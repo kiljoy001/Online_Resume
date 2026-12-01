@@ -1,12 +1,68 @@
 @page "/projects/{Slug}"
 @inject IResume Resume
 
-<PageTitle>Project — @Resume.FirstName @Resume.LastName</PageTitle>
+@if (SelectedProject is null)
+{
+    <NotFoundPage />
+}
+else
+{
+    <PageTitle>@SelectedProject.Name — @Resume.FirstName @Resume.LastName</PageTitle>
 
-<h1>Project</h1>
-<p>@Slug</p>
+    <p><a href="/projects/">← Back to projects</a></p>
+
+    <article class="project-detail">
+        <header>
+            <p class="eyebrow">@SelectedProject.Kind project</p>
+            <h1>@SelectedProject.Name</h1>
+            <p class="tagline">@SelectedProject.Tagline</p>
+            @if (!string.IsNullOrWhiteSpace(SelectedProject.Language) || !string.IsNullOrWhiteSpace(SelectedProject.Status))
+            {
+                <p class="meta">
+                    @SelectedProject.Language
+                    @if (!string.IsNullOrWhiteSpace(SelectedProject.Language) && !string.IsNullOrWhiteSpace(SelectedProject.Status))
+                    {
+                        <span aria-hidden="true"> · </span>
+                    }
+                    @SelectedProject.Status
+                </p>
+            }
+            <p><a class="repo-link" href="@SelectedProject.RepositoryUrl">@SelectedProject.RepositoryUrl</a></p>
+        </header>
+
+        @foreach (var paragraph in SelectedProject.Paragraphs)
+        {
+            <p>@paragraph</p>
+        }
+
+        @if (SelectedProject.Highlights.Count > 0)
+        {
+            <h2>Highlights</h2>
+            <ul>
+                @foreach (var highlight in SelectedProject.Highlights)
+                {
+                    <li>@highlight</li>
+                }
+            </ul>
+        }
+
+        @if (SelectedProject.Limitations.Count > 0)
+        {
+            <h2>Current limits</h2>
+            <ul>
+                @foreach (var limitation in SelectedProject.Limitations)
+                {
+                    <li>@limitation</li>
+                }
+            </ul>
+        }
+    </article>
+}
 
 @code {
     [Parameter]
     public string Slug { get; set; } = "";
+
+    private IResumeProject? SelectedProject =>
+        Resume.Projects.FirstOrDefault(project => string.Equals(project.Slug, Slug, StringComparison.Ordinal));
 }

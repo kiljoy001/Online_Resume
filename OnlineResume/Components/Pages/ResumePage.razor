@@ -3,5 +3,102 @@
 
 <PageTitle>@Resume.FirstName @Resume.LastName — Resume</PageTitle>
 
-<h1>@Resume.FirstName @Resume.LastName</h1>
-<p>@Resume.Headline</p>
+<header class="resume-header">
+    <h1>@Resume.FirstName @Resume.MiddleName @Resume.LastName</h1>
+    <p class="headline">@Resume.Headline</p>
+    <p class="location">@Resume.Region</p>
+    <p class="contact">
+        @if (!string.IsNullOrWhiteSpace(Resume.GitHub))
+        {
+            <a href="@Resume.GitHub">GitHub</a>
+        }
+        @if (!string.IsNullOrWhiteSpace(Resume.LinkedIn))
+        {
+            <span aria-hidden="true"> · </span>
+            <a href="@Resume.LinkedIn">LinkedIn</a>
+        }
+        @if (!string.IsNullOrWhiteSpace(Resume.Website))
+        {
+            <span aria-hidden="true"> · </span>
+            <a href="@Resume.Website">Website</a>
+        }
+    </p>
+</header>
+
+<section aria-labelledby="summary">
+    <SectionHeading Title="Summary" Id="summary" />
+    @foreach (var paragraph in Resume.Paragraphs)
+    {
+        <p>@paragraph</p>
+    }
+</section>
+
+<section aria-labelledby="skills">
+    <SectionHeading Title="Skills" Id="skills" />
+    <div class="skill-grid">
+        @foreach (var skill in Resume.Skills)
+        {
+            <SkillList Skill="skill" />
+        }
+    </div>
+</section>
+
+<section aria-labelledby="experience">
+    <SectionHeading Title="Experience" Id="experience" />
+    @foreach (var block in Resume.Experience)
+    {
+        <TextBlock Block="block" />
+    }
+</section>
+
+<section aria-labelledby="education">
+    <SectionHeading Title="Education" Id="education" />
+    @foreach (var block in Resume.Education)
+    {
+        <TextBlock Block="block" />
+    }
+</section>
+
+<section aria-labelledby="certifications">
+    <SectionHeading Title="Certifications" Id="certifications" />
+    <ul class="certifications">
+        @foreach (var certification in Resume.Certifications)
+        {
+            <li>
+                <strong>@certification.Name</strong>
+                @if (!string.IsNullOrWhiteSpace(certification.Issuer))
+                {
+                    <span> — @certification.Issuer</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(certification.CredentialId))
+                {
+                    <span> #@certification.CredentialId</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(certification.Date))
+                {
+                    <span> · @certification.Date</span>
+                }
+            </li>
+        }
+    </ul>
+</section>
+
+<section aria-labelledby="software-projects">
+    <SectionHeading Title="Software projects" Id="software-projects" />
+    <div class="project-grid">
+        @foreach (var project in Resume.Projects.Where(project => project.Kind == ProjectKind.Software))
+        {
+            <ProjectCard Project="project" />
+        }
+    </div>
+</section>
+
+<section aria-labelledby="hardware-bring-up">
+    <SectionHeading Title="Hardware bring-up" Id="hardware-bring-up" />
+    <div class="project-grid">
+        @foreach (var project in Resume.Projects.Where(project => project.Kind == ProjectKind.Hardware))
+        {
+            <ProjectCard Project="project" />
+        }
+    </div>
+</section>

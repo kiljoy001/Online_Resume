@@ -265,3 +265,4 @@ __pycache__/
 
 # Prerendered static site output
 dist/
+OnlineResume/dist/

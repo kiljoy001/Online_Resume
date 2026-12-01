@@ -32,7 +32,7 @@ public sealed class ResumePageTests : BunitContext
         Assert.Contains("Experience", cut.Markup);
         Assert.Contains("Education", cut.Markup);
         Assert.Contains("Certifications", cut.Markup);
-        Assert.Contains("Public GitHub activity", cut.Markup);
+        Assert.Contains("Hardware bring-up", cut.Markup);
     }
 
     [Fact]

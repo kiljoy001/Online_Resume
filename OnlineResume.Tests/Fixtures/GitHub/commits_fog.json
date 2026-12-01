@@ -1,0 +1,12 @@
+[
+  {
+    "commit": {
+      "message": "Add cluster membership\n\nDetails that should not be in the subject."
+    }
+  },
+  {
+    "commit": {
+      "message": "Fix 9P attach handling"
+    }
+  }
+]

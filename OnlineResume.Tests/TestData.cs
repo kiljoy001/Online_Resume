@@ -6,6 +6,34 @@ namespace OnlineResume.Tests;
 
 public static class TestData
 {
+    public static GitHubData GitHub() =>
+        new()
+        {
+            User = "kiljoy001",
+            Model = "gpt-oss-20b",
+            ContextWindow = 32768,
+            PromptVersion = 1,
+            Repositories =
+            [
+                new GitHubRepository
+                {
+                    Repo = "kiljoy001/Fog",
+                    Name = "Fog",
+                    Url = "https://github.com/kiljoy001/Fog",
+                    Description = "A Plan 9-style platform.",
+                    Language = "C#",
+                    Stars = 12,
+                    LastPush = "2026-11-30T12:00:00Z",
+                    Commits = ["Add cluster membership", "Fix 9P attach handling"],
+                    ReadmeExcerpt = "Fog is a distributed runtime.",
+                    Summary = "Fog presents a distributed Plan 9-style runtime.",
+                    InputHash = new string('a', 64),
+                    Model = "gpt-oss-20b",
+                    ContextWindow = 32768
+                }
+            ]
+        };
+
     public static IResume Resume()
     {
         return new Resume

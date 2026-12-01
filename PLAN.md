@@ -453,6 +453,7 @@ projects, Scott's later device results.
 | Project | Source | Page focus |
 | --- | --- | --- |
 | **Fog** | `.ref/Fog/README.md` | Distributed Plan 9-style runtime on .NET 10 + Orleans; single system image inside a cluster, 9P2000 outside; gefs copy-on-write storage with Tendermint BFT; BDD, Coyote, and Stryker mutation testing (README reports 1,600+ tests). |
+| **SYCL work on Ternary Bonsai** | Verified facts supplied by Scott; upstream PR link | Upstream PrismML-Eng/llama.cpp PR #326, "sycl: faster concat, get_rows and few-row f16/bf16 mat-vec for short rows", merged 2026-11-24 (+82/-30). PrismML released Ternary Bonsai 2.5 27B the same day with SYCL as a supported backend. Separate fork-only work: SYCL XMX kernels for PQ2_0/PTQ1_0, PTQ1_0 decoded in-kernel, mat-muls fused with neighbouring ops (Oct 6-7 2026); 200k-token context on an Intel Arc Pro B50 (16 GB), about 420 tokens/s prompt reading and 16 tokens/s generation; fixed the Intel oneAPI 2026.2 SYCL VMM assertion on the ternary kernels. The XMX kernels are not upstream. |
 | **NinePSharp** | `.ref/NinePSharp/README.md` | Modular .NET 9P toolkit and server; F# parser; namespace/Orleans adapters; NuGet packages; BDD/xUnit/FsCheck, coverage and mutation gates. |
 | **dp9ik.net** | `.ref/dp9ik.net/README.md` | Managed .NET implementation of 9front dp9ik: AuthPAK/SPAKE2-EE over Ed448, p9any client/server, form 1 and form 0 tickets, TLS-PSK; BouncyCastle, no native code. |
 | **go-dp9ik** | `.ref/go-dp9ik/README.md` | Go library for dp9ik using CGo around drawterm's C crypto; low-level protocol plus reusable `p9auth` server verifier; tested against a live 9front auth server. Not a standalone auth server. |
@@ -1066,9 +1067,8 @@ Scott approved these defaults:
   pushed automatically.
 - GitHub tests use recorded fixtures and fake HTTP handlers; no test makes a
   network request or needs a running model.
-- All twelve project entries have a page with factual, README-derived content,
-  including the two hardware bring-up projects in the projects section and on
-  the resume.
+- All thirteen project entries have a page with factual content, including the
+  two hardware bring-up projects and the SYCL contribution.
 - The two hardware pages state what is done and what is not; neither implies a
   complete port.
 - The only external content dependencies are links to public repositories and

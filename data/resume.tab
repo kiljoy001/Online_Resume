@@ -125,6 +125,25 @@ type=project
 	highlight=BDD, Coyote concurrency exploration, and Stryker mutation testing; the README reports 1,600+ verified tests.
 
 type=project
+	slug=bonsai-sycl
+	name=SYCL work on Ternary Bonsai
+	tagline=SYCL kernels and an upstream llama.cpp contribution for Ternary Bonsai
+	kind=software
+	language=C++ / SYCL
+	status=Public
+	repo=https://github.com/PrismML-Eng/llama.cpp/pull/326
+	featured=true
+	paragraph=Upstream contribution: PrismML-Eng/llama.cpp PR #326, "sycl: faster concat, get_rows and few-row f16/bf16 mat-vec for short rows", by kiljoy001, was merged on 2026-11-24 (+82/-30). PrismML released Ternary Bonsai 2.5 27B the same day, with SYCL (Intel GPUs) as a supported backend.
+	paragraph=Separate fork work, not merged upstream: SYCL XMX kernels for the ternary PQ2_0/PTQ1_0 formats from the TernSYCL work. PTQ1_0 is decoded in-kernel, and the mat-muls are fused with neighbouring ops (Oct 6-7 2026).
+	paragraph=On an Intel Arc Pro B50 (16 GB), the ternary 27B model serves a 200k-token context locally, at about 420 tokens/s prompt reading and 16 tokens/s generation.
+	paragraph=Root-caused an Intel oneAPI 2026.2 regression in which the SYCL VMM memory pool asserted on the ternary kernels, and fixed it.
+	highlight=Upstream PR #326 merged 2026-11-24 with +82/-30.
+	highlight=Fork-only XMX kernels for PQ2_0 and PTQ1_0; not upstream.
+	highlight=200k-token context on an Intel Arc Pro B50 (16 GB).
+	highlight=Fixed the oneAPI 2026.2 SYCL VMM memory-pool assertion on the ternary kernels.
+	limitation=The XMX kernels are fork-only and are not part of the upstream PR.
+
+type=project
 	slug=ninepsharp
 	name=NinePSharp
 	tagline=A modular .NET 9P toolkit and server

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -50,6 +51,17 @@ public sealed class PrerenderTests
                     .Select(path => File.ReadAllTextAsync(path, cancellationToken))));
             TestAssertions.AssertNoSensitiveContent(allHtml);
 
+            var allText = string.Join("\n", await Task.WhenAll(
+                Directory.EnumerateFiles(output, "*", SearchOption.AllDirectories)
+                    .Select(path => File.ReadAllTextAsync(path, cancellationToken))));
+            TestAssertions.AssertNoSensitiveContent(allText);
+
+            foreach (var file in Directory.EnumerateFiles(output, "*.html", SearchOption.AllDirectories))
+            {
+                var html = await File.ReadAllTextAsync(file, cancellationToken);
+                AssertAccessible(Path.GetRelativePath(output, file), html);
+            }
+
             var writtenSet = written.ToHashSet(StringComparer.Ordinal);
             var internalLinks = Regex.Matches(allHtml, "href=\"(/[^\"#]*)\"")
                 .Select(match => match.Groups[1].Value)
@@ -76,6 +88,27 @@ public sealed class PrerenderTests
             {
                 Directory.Delete(output, recursive: true);
             }
+        }
+    }
+
+    private static void AssertAccessible(string relativePath, string html)
+    {
+        var document = new HtmlParser().ParseDocument(html);
+
+        Assert.True(document.DocumentElement.GetAttribute("lang") == "en", $"{relativePath}: missing lang=en");
+        Assert.False(string.IsNullOrWhiteSpace(document.Title), $"{relativePath}: missing title");
+        Assert.Equal(1, document.QuerySelectorAll("h1").Length);
+        Assert.NotNull(document.QuerySelector("a.skip-link[href='#main']"));
+        Assert.NotNull(document.QuerySelector("main#main"));
+        Assert.NotNull(document.QuerySelector("meta[name='viewport']"));
+        Assert.NotNull(document.QuerySelector("nav[aria-label='Primary']"));
+        Assert.DoesNotContain("blazor.web.js", html, StringComparison.Ordinal);
+
+        foreach (var anchor in document.QuerySelectorAll("a"))
+        {
+            var hasText = !string.IsNullOrWhiteSpace(anchor.TextContent);
+            var hasLabel = !string.IsNullOrWhiteSpace(anchor.GetAttribute("aria-label"));
+            Assert.True(hasText || hasLabel, $"{relativePath}: link without accessible text");
         }
     }
 

@@ -96,6 +96,39 @@ The model is discovered from `GET /v1/models` at `http://localhost:8080`; pass
 Review every generated summary in the diff before deploying. The token is used
 only for the GitHub request and is never written to the data file.
 
+## Local CI-less build
+
+```sh
+bash scripts/build-local.sh
+```
+
+This runs the Release build, the full test suite, the prerender, and
+`scripts/audit-dist.sh`. The audit scans `dist/` for phone numbers, street
+addresses, `mailto:` links, and the interactive Blazor script, then checks each
+page for `lang="en"`, a title, exactly one `h1`, the skip link, `main#main`, the
+viewport meta tag, and the primary nav label.
+
+## Before publishing
+
+1. Refresh the full public snapshot with a token and review every summary:
+
+   ```sh
+   GITHUB_TOKEN=<token> dotnet run --project OnlineResume -c Release -- --refresh-github --max-repos 0 --context-window 200000
+   git diff -- data/github.tab
+   ```
+
+2. Run the local gate:
+
+   ```sh
+   bash scripts/build-local.sh
+   ```
+
+3. Deploy the resulting `dist/` at the domain root.
+
+The checked-in `data/github.tab` currently covers the 12 featured repositories;
+the token refresh expands it to the full public set. The refresh never commits,
+pushes, or deploys by itself.
+
 ## Deploy
 
 Upload `dist/` to any static host at the domain root. The optional container is
@@ -119,4 +152,5 @@ OnlineResume/            Blazor Web App
   Prerender/             static site generator
 OnlineResume.Tests/      xUnit + bUnit tests and recorded fixtures
 data/                    resume.tab and generated github.tab
+scripts/                 CI-less build and dist audit
 ```

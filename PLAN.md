@@ -1075,3 +1075,18 @@ Scott approved these defaults:
   profile pages; no CDN assets.
 - The old Azure/Autofac/upload code is gone.
 - `git status` is clean after each commit, and no commit is pushed.
+
+## 16. Security, accessibility and local build gate
+
+- `scripts/build-local.sh` runs the Release build, the full test suite, the
+  prerender, and the dist audit in one local command. It requires no CI, token,
+  network, or model server.
+- `scripts/audit-dist.sh` scans `dist/` for phone numbers, street addresses,
+  `mailto:` links, and `blazor.web.js`.
+- The same audit checks every generated HTML page for `lang="en"`, a nonempty
+  title, exactly one `h1`, the skip link, `main#main`, the viewport meta tag,
+  and the primary navigation label.
+- Prerender tests also parse every generated HTML page and fail on a broken
+  internal link or missing accessibility landmark.
+- `dist/` stays git-ignored; the checked-in source remains the reviewable
+  artifact.

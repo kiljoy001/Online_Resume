@@ -30,6 +30,20 @@ else
             <p><a class="repo-link" href="@SelectedProject.RepositoryUrl">@SelectedProject.RepositoryUrl</a></p>
         </header>
 
+        @if (!string.IsNullOrWhiteSpace(SelectedProject.CalloutTitle) || SelectedProject.Callout.Count > 0)
+        {
+            <section class="project-callout" aria-labelledby="project-callout">
+                @if (!string.IsNullOrWhiteSpace(SelectedProject.CalloutTitle))
+                {
+                    <h2 id="project-callout">@SelectedProject.CalloutTitle</h2>
+                }
+                @foreach (var paragraph in SelectedProject.Callout)
+                {
+                    <p>@paragraph</p>
+                }
+            </section>
+        }
+
         @foreach (var paragraph in SelectedProject.Paragraphs)
         {
             <p>@paragraph</p>

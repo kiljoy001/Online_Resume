@@ -21,7 +21,8 @@ public static partial class ResumeDataLoader
     private static readonly HashSet<string> ProjectKeys =
     [
         "slug", "name", "tagline", "kind", "language", "status", "period", "repo",
-        "featured", "paragraph", "highlight", "limitation", "link"
+        "featured", "paragraph", "highlight", "limitation", "link",
+        "callout_title", "callout"
     ];
 
     public static IResume Load(string path)
@@ -199,6 +200,8 @@ public static partial class ResumeDataLoader
                 Slug = slug,
                 Name = Required(record, "name", sourceName),
                 Tagline = Required(record, "tagline", sourceName),
+                CalloutTitle = EmptyToNull(Optional(record, "callout_title")),
+                Callout = Texts(record, "callout", sourceName),
                 Kind = kind,
                 RepositoryUrl = Required(record, "repo", sourceName),
                 Language = EmptyToNull(Optional(record, "language")),

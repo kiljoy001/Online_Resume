@@ -55,6 +55,24 @@ public sealed class ContentTests
     }
 
     [Fact]
+    public void RealResumeDataIncludesFogWithFactualProjectCopy()
+    {
+        var resume = ResumeDataLoader.Load(DataPath);
+        var fog = resume.Projects.Single(project => project.Slug == "fog");
+        var text = string.Join(" ", fog.Paragraphs.Concat(fog.Highlights));
+
+        Assert.Equal("Fog", fog.Name);
+        Assert.Equal("Public", fog.Status);
+        Assert.Equal("https://github.com/kiljoy001/Fog", fog.RepositoryUrl);
+        Assert.Contains("Plan 9", fog.Tagline, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Plan 9", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Orleans", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("9P2000", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("1,600+", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("production-ready", text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void LoaderRejectsUnknownKeys()
     {
         var error = Assert.Throws<TabFormatException>(() => ResumeDataLoader.LoadFromText("""

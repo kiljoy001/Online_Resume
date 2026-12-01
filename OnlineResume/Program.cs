@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using OnlineResume.Components;
 using OnlineResume.Content;
 using OnlineResume.GitHub;
@@ -24,11 +25,21 @@ app.MapGet("/api/resume.json", (IResume resume) => Results.Json(resume));
 if (args.Contains("--refresh-github", StringComparer.Ordinal))
 {
     var resume = app.Services.GetRequiredService<IResume>();
-    var user = GetOption(args, "--github-user") ?? resume.GitHubUser ?? "kiljoy001";
-    var llmBase = GetOption(args, "--llm-base") ?? "http://localhost:8080";
-    var model = GetOption(args, "--model");
-    var apiBase = GetOption(args, "--api-base") ?? "https://api.github.com";
-    var contextWindow = GetIntOption(args, "--context-window", 32768);
+    var user = GetOption(args, "--github-user")
+        ?? builder.Configuration["GitHub:User"]
+        ?? resume.GitHubUser
+        ?? "kiljoy001";
+    var llmBase = GetOption(args, "--llm-base")
+        ?? builder.Configuration["GitHub:LlmBase"]
+        ?? "http://localhost:8080";
+    var model = GetOption(args, "--model") ?? builder.Configuration["GitHub:Model"];
+    var apiBase = GetOption(args, "--api-base")
+        ?? builder.Configuration["GitHub:ApiBase"]
+        ?? "https://api.github.com";
+    var contextWindow = GetIntOption(
+        args,
+        "--context-window",
+        builder.Configuration.GetValue<int?>("GitHub:ContextWindow") ?? 32768);
     var dataPath = GitHubDataPath.Resolve(builder.Environment.ContentRootPath);
     var existing = GitHubDataLoader.LoadIfExists(dataPath);
     var options = new GitHubOptions

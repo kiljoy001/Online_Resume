@@ -66,7 +66,7 @@ The refresh:
 - caches summaries by SHA-256 input hash and model name;
 - writes `data/github.tab` atomically, only when something changed.
 
-Options:
+Options (command line overrides `appsettings.json` `GitHub:*`):
 
 ```text
 --github-user <user>       default: kiljoy001

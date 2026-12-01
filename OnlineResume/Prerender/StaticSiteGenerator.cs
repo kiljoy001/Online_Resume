@@ -17,6 +17,16 @@ public static class StaticSiteGenerator
         var resume = app.Services.GetRequiredService<IResume>();
         var routes = BuildRoutes(resume);
         var written = new List<string>();
+        var fullOutput = Path.GetFullPath(outputDirectory);
+        var contentRoot = Path.GetFullPath(app.Environment.ContentRootPath);
+
+        if (fullOutput == contentRoot
+            || fullOutput == Path.GetPathRoot(fullOutput)
+            || contentRoot.StartsWith(fullOutput + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Refusing to prerender into {fullOutput}; choose a dedicated output directory such as dist.");
+        }
 
         if (Directory.Exists(outputDirectory))
         {
@@ -53,12 +63,28 @@ public static class StaticSiteGenerator
                 written.Add(relativePath);
             }
 
-            var webRoot = app.Environment.WebRootPath;
+            var webRoot = new[]
+            {
+                app.Environment.WebRootPath,
+                Path.Combine(app.Environment.ContentRootPath, "wwwroot"),
+                Path.Combine(AppContext.BaseDirectory, "wwwroot")
+            }.FirstOrDefault(candidate =>
+                !string.IsNullOrWhiteSpace(candidate)
+                && Directory.Exists(candidate)
+                && File.Exists(Path.Combine(candidate, "site.css")));
+
             if (!string.IsNullOrWhiteSpace(webRoot) && Directory.Exists(webRoot))
             {
                 foreach (var source in Directory.EnumerateFiles(webRoot, "*", SearchOption.AllDirectories))
                 {
                     var relative = Path.GetRelativePath(webRoot, source).Replace(Path.DirectorySeparatorChar, '/');
+                    if (relative.StartsWith("_framework/", StringComparison.Ordinal)
+                        || relative.EndsWith(".gz", StringComparison.OrdinalIgnoreCase)
+                        || relative.EndsWith(".br", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
                     var target = Path.Combine(outputDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     File.Copy(source, target, overwrite: true);

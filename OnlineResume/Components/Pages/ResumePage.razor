@@ -18,6 +18,11 @@
             <span aria-hidden="true"> · </span>
             <a href="@Resume.LinkedIn">LinkedIn</a>
         }
+        @if (!string.IsNullOrWhiteSpace(Resume.Email))
+        {
+            <span aria-hidden="true"> · </span>
+            <a href="mailto:@Resume.Email">Email</a>
+        }
         @if (!string.IsNullOrWhiteSpace(Resume.Website))
         {
             <span aria-hidden="true"> · </span>

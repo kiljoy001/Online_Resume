@@ -987,9 +987,9 @@ find dist -type f | sort
     run the full test suite and prerender, inspect `dist/github/index.html`.
     Commit the reviewed generated file. Never push.
 
-Current status: a reviewed 9-repository seed is checked in. The full public
-refresh is blocked on an unauthenticated GitHub rate limit; Scott can rerun
-with `GITHUB_TOKEN` and `--max-repos 0` and review the summaries before deploy.
+Current status: a reviewed 12-repository seed covering the featured projects is
+checked in. The full public refresh still needs a token; Scott can rerun with
+`GITHUB_TOKEN` and `--max-repos 0` and review the summaries before deploy.
 
 Commit subjects are plain and descriptive, with no co-author or tool
 attribution lines. Nothing is pushed.

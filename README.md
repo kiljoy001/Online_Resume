@@ -83,8 +83,8 @@ still builds; `/github` shows the refresh instruction.
 
 ### Full public refresh with a token
 
-The checked-in `data/github.tab` is a reviewed 9-repository seed. To refresh the
-full public set, supply a token and run:
+The checked-in `data/github.tab` is a reviewed 12-repository seed covering the
+featured projects. To refresh the full public set, supply a token and run:
 
 ```sh
 GITHUB_TOKEN=<token> dotnet run --project OnlineResume -c Release -- --refresh-github --max-repos 0 --context-window 200000

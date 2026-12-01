@@ -23,15 +23,43 @@ public sealed class ContentTests
     }
 
     [Fact]
-    public void RealResumeDataHasTwoHardwareProjectsWithLimitations()
+    public void RealResumeDataHasThreeHardwareProjectsWithLimitations()
     {
         var resume = ResumeDataLoader.Load(DataPath);
         var hardware = resume.Projects.Where(project => project.Kind == ProjectKind.Hardware).ToArray();
 
-        Assert.Equal(2, hardware.Length);
+        Assert.Equal(3, hardware.Length);
         Assert.Contains(hardware, project => project.Slug == "harvey-goyave");
         Assert.Contains(hardware, project => project.Slug == "harvey-borneo");
+        Assert.Contains(hardware, project => project.Slug == "harvey-opi3b");
         Assert.All(hardware, project => Assert.NotEmpty(project.Limitations));
+    }
+
+    [Fact]
+    public void RealResumeDataRecordsTheHarveyDeviceCorrections()
+    {
+        var resume = ResumeDataLoader.Load(DataPath);
+        var goyave = resume.Projects.Single(project => project.Slug == "harvey-goyave");
+        var borneo = resume.Projects.Single(project => project.Slug == "harvey-borneo");
+        var opi3b = resume.Projects.Single(project => project.Slug == "harvey-opi3b");
+
+        Assert.Contains("Spreadtrum SC7730 (SC8830 family)", string.Join(" ", goyave.Paragraphs), StringComparison.Ordinal);
+        Assert.Equal("https://github.com/kiljoy001/harvey-danger", goyave.RepositoryUrl);
+        Assert.Equal("https://github.com/kiljoy001/harvey-danger", borneo.RepositoryUrl);
+
+        Assert.Equal("Harvey on Orange Pi 3B (RK3566)", opi3b.Name);
+        Assert.Equal("https://github.com/kiljoy001/harvey-danger", opi3b.RepositoryUrl);
+        var text = string.Join(" ", opi3b.Paragraphs.Concat(opi3b.Highlights));
+        Assert.Contains("arm64 Harvey port", text, StringComparison.Ordinal);
+        Assert.Contains("shaded, blended and textured quads", text, StringComparison.Ordinal);
+        Assert.Contains("off-screen surface", text, StringComparison.Ordinal);
+        Assert.Contains("VOP2 display controller", text, StringComparison.Ordinal);
+        Assert.Contains("IOMMU mapping", text, StringComparison.Ordinal);
+        Assert.Contains("GPU submit ring with fences", text, StringComparison.Ordinal);
+        Assert.Contains("HDMI output came up on a real monitor on 2026-12-01", text, StringComparison.Ordinal);
+        Assert.Contains("RK809 PMIC", text, StringComparison.Ordinal);
+        Assert.Contains("pmicfs", text, StringComparison.Ordinal);
+        Assert.Contains("vendor source and reverse-engineered firmware", text, StringComparison.Ordinal);
     }
 
     [Fact]

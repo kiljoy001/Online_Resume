@@ -384,7 +384,7 @@ fast with a readable error if the data file is missing or invalid.
   repository linked on the page. Claims are kept as claims (for example, "the
   README reports over 1,600 tests"), not invented metrics.
 - No private repository names are published. The two Harvey hardware projects
-  are described from the public `kiljoy001/harvey-danger` `arm32-port` branch,
+  are described from the public `kiljoy001/harvey-danger` main branch,
   its public `ports/goyave` and LKL documentation, and the public
   `kiljoy001/focaltech-ft8009-isa` repository.
 - The `ports/goyave` README is Phase 0 and says no device is attached. Scott's
@@ -463,8 +463,9 @@ projects, Scott's later device results.
 | **rcpud** | `.ref/rcpud/README.md` | 9P-native remote shell and graphics daemon for Linux; drawterm cpu protocol, dp9ik auth through factotum, TLS-PSK, exportfs namespace, wsysmsg graphics (graphics path still WIP). |
 | **objective-9c** | `.ref/objective-9c/README.md` and `CHANGELOG.md` | `o9` language that transpiles to Plan 9 C; CSP actors, 9P method facade, `.tab` data, namespace shaping; v0.4.0 on 9front; native end-to-end tests. |
 | **9mint** | `.ref/9mint/README.md` and `PLAN9.md` | Maintained fork of Tendermint Core v0.34.24 with native Plan 9/9front support; committed vendor tree and five dependency patches; builds and runs on 9front amd64; engine/ABCI/RPC unchanged. |
-| **Harvey on Samsung Galaxy Tab E Lite / Tab 3 Lite** (`harvey-goyave`) | `.ref/harvey-danger/ports/goyave/README.md`, `docs/hardware.md`, plus Scott's later device results | New 32-bit ARM (ARMv7-A) Harvey port on discarded SM-T113/SM-T116 tablets: Spreadtrum SC8830, 4x Cortex-A7, 1 GB RAM. The device has no UART, so the screen is the only output. Boot was fixed by cleaning the page table to memory before enabling the MMU, because the bootloader hands over with caches on. The Melfas MMS-449 touch controller was brought up from the vendor sources and reverse-engineered firmware; multi-touch works. The PMIC/ADI rail, I2C, and GPIO were brought up. Kernel sanitizers (UBSan, stack protector, pool poisoning) were used to hunt faults on the device. Status: incremental bring-up, not a complete port. |
+| **Harvey on Samsung Galaxy Tab E Lite / Tab 3 Lite** (`harvey-goyave`) | `.ref/harvey-danger/ports/goyave/README.md`, `docs/hardware.md`, plus Scott's later device results | New 32-bit ARM (ARMv7-A) Harvey port on discarded SM-T113/SM-T116 tablets: Spreadtrum SC7730 (SC8830 family), 4x Cortex-A7, 1 GB RAM. The device has no UART, so the screen is the only output. Boot was fixed by cleaning the page table to memory before enabling the MMU, because the bootloader hands over with caches on. The Melfas MMS-449 touch controller was brought up from the vendor sources and reverse-engineered firmware; multi-touch works. The PMIC/ADI rail, I2C, and GPIO were brought up. Kernel sanitizers (UBSan, stack protector, pool poisoning) were used to hunt faults on the device. Status: incremental bring-up, not a complete port. |
 | **Harvey on Motorola Moto G Power (2021)** (`harvey-borneo`) | `.ref/harvey-danger/doc/drivers/lkl.md`, `.ref/focaltech-ft8009-isa/README.md` | Harvey boots on the Motorola Moto G Power (2021) (borneo, Qualcomm SM6115). Linux drivers are hosted through LKL (Linux Kernel Library) behind 9P as the first step before native drivers. The FocalTech FT8009 touch MCU's undocumented instruction set was reconstructed, with a Ghidra SLEIGH processor module published at `kiljoy001/focaltech-ft8009-isa`; its README reports 0 unknown `.w` instructions across 27,283 disassembled instructions and 401 functions in slot A. Status: LKL hosting is the first step; native drivers and a complete phone port are not claimed. |
+| **Harvey on Orange Pi 3B (RK3566)** (`harvey-opi3b`) | Verified facts supplied by Scott; public `kiljoy001/harvey-danger` main | ARM64 Harvey port. A native Mali GPU path renders shaded, blended and textured quads plus an off-screen surface, with page flips through the VOP2 display controller, IOMMU mapping, and a GPU submit ring with fences. HDMI output came up on a real monitor on 2026-12-01 from Harvey's own RK809 PMIC driver, which powers the HDMI PHY rails over I2C and exposes the PMIC as a 9P file server (pmicfs). Every hardware step is cited against the vendor source and reverse-engineered firmware. |
 
 The two Harvey pages will state plainly what is done and what is not. The
 tablet page will not imply a complete daily-driver port, and the phone page
@@ -1067,8 +1068,8 @@ Scott approved these defaults:
   pushed automatically.
 - GitHub tests use recorded fixtures and fake HTTP handlers; no test makes a
   network request or needs a running model.
-- All thirteen project entries have a page with factual content, including the
-  two hardware bring-up projects and the SYCL contribution.
+- All fourteen project entries have a page with factual content, including the
+  three hardware bring-up projects and the SYCL contribution.
 - The two hardware pages state what is done and what is not; neither implies a
   complete port.
 - The only external content dependencies are links to public repositories and

@@ -1,14 +1,10 @@
 ﻿using OnlineResume.Interfaces.ResumeParts;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
-namespace OnlineResume.Models
+namespace OnlineResume.Models;
+
+public sealed class ResumeSkill : IResumeSkill
 {
-    public class ResumeSkill : IResumeSkill
-    {
-        public string SkillName { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public decimal SelfSkillRating { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-    }
+    public string SkillName { get; set; } = "";
+    public decimal SelfSkillRating { get; set; }
+    public List<string> Details { get; set; } = [];
 }

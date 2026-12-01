@@ -1,23 +1,27 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>netcoreapp2.1</TargetFramework>
-    <UserSecretsId>a1f0b559-7340-4e40-95fc-731371c89692</UserSecretsId>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
-    <Folder Include="wwwroot\" />
+    <Content Include="..\data\resume.tab" Link="data\resume.tab" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\data\github.tab" Link="data\github.tab" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\data\github.tab')" />
   </ItemGroup>
 
+  <!-- The 2019 MVC prototype files are retained on disk for reference but are
+       not part of the Blazor build. -->
   <ItemGroup>
-    <PackageReference Include="Autofac" Version="4.9.2" />
-    <PackageReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Microsoft.Azure.Services.AppAuthentication" Version="1.0.3" />
-    <PackageReference Include="Microsoft.Azure.Storage.Blob" Version="10.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Configuration" Version="2.1.1" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.AzureKeyVault" Version="2.1.1" />
-    <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="2.1.1" />
-    <PackageReference Include="Newtonsoft.Json" Version="12.0.1" />
+    <Compile Remove="Controllers\**\*.cs" />
+    <Compile Remove="Utility\**\*.cs" />
+    <Compile Remove="Startup.cs" />
+    <Content Remove="libman.json" />
+    <None Remove="libman.json" />
+    <Compile Remove="Properties\**\*.cs" />
   </ItemGroup>
 
 </Project>

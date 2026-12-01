@@ -1,13 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+﻿namespace OnlineResume.Interfaces.ResumeParts;
 
-namespace OnlineResume.Interfaces.ResumeParts
+public interface IResumeSkill
 {
-    public interface IResumeSkill
-    {
-        string SkillName { get; set; }
-        decimal SelfSkillRating { get; set; } 
-    }
+    string SkillName { get; set; }
+    decimal SelfSkillRating { get; set; }
+    List<string> Details { get; set; }
 }

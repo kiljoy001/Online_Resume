@@ -1,0 +1,12 @@
+@if (Skill.Details.Count > 0)
+{
+    <div class="skill">
+        <h3>@Skill.SkillName</h3>
+        <p>@string.Join(" · ", Skill.Details)</p>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IResumeSkill Skill { get; set; } = default!;
+}

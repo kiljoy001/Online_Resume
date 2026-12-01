@@ -1,0 +1,142 @@
+using OnlineResume.Content;
+using OnlineResume.Interfaces.ResumeParts;
+
+namespace OnlineResume.Tests;
+
+public sealed class ContentTests
+{
+    private static string DataPath =>
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "data", "resume.tab"));
+
+    [Fact]
+    public void RealResumeDataLoadsAndValidates()
+    {
+        var resume = ResumeDataLoader.Load(DataPath);
+
+        Assert.Equal("Scott", resume.FirstName);
+        Assert.Equal("Guyton", resume.LastName);
+        Assert.NotEmpty(resume.Skills);
+        Assert.NotEmpty(resume.Experience);
+        Assert.NotEmpty(resume.Education);
+        Assert.NotEmpty(resume.Certifications);
+        Assert.NotEmpty(resume.Projects);
+    }
+
+    [Fact]
+    public void RealResumeDataHasTwoHardwareProjectsWithLimitations()
+    {
+        var resume = ResumeDataLoader.Load(DataPath);
+        var hardware = resume.Projects.Where(project => project.Kind == ProjectKind.Hardware).ToArray();
+
+        Assert.Equal(2, hardware.Length);
+        Assert.Contains(hardware, project => project.Slug == "harvey-goyave");
+        Assert.Contains(hardware, project => project.Slug == "harvey-borneo");
+        Assert.All(hardware, project => Assert.NotEmpty(project.Limitations));
+    }
+
+    [Fact]
+    public void RealResumeDataHasNoPhoneNumberOrStreetAddress()
+    {
+        var text = File.ReadAllText(DataPath);
+
+        TestAssertions.AssertNoSensitiveContent(text);
+    }
+
+    [Fact]
+    public void LoaderRejectsUnknownKeys()
+    {
+        var error = Assert.Throws<TabFormatException>(() => ResumeDataLoader.LoadFromText("""
+            type=profile
+            	first_name=Scott
+            	last_name=Guyton
+            	headline=Architect
+            	region=Renton, Washington
+            	typo=value
+            """));
+
+        Assert.Contains("typo", error.Message);
+    }
+
+    [Fact]
+    public void LoaderRejectsMissingRequiredFields()
+    {
+        var error = Assert.Throws<TabFormatException>(() => ResumeDataLoader.LoadFromText("""
+            type=profile
+            	first_name=Scott
+            """));
+
+        Assert.Contains("last_name", error.Message);
+    }
+
+    [Fact]
+    public void LoaderRejectsDuplicateProjectSlugs()
+    {
+        var error = Assert.Throws<TabFormatException>(() => ResumeDataLoader.LoadFromText("""
+            type=profile
+            	first_name=Scott
+            	last_name=Guyton
+            	headline=Architect
+            	region=Renton, Washington
+
+            type=skill
+            	category=Systems
+            	item=C
+
+            type=experience
+            	title=Engineer
+            	organization=Example
+            	start=2020
+            	end=Present
+
+            type=education
+            	institution=Example
+            	credential=Degree
+
+            type=project
+            	slug=fog
+            	name=Fog
+            	tagline=One
+            	repo=https://example.test/fog
+            	paragraph=First.
+
+            type=project
+            	slug=fog
+            	name=Fog again
+            	tagline=Two
+            	repo=https://example.test/fog2
+            	paragraph=Second.
+            """));
+
+        Assert.Contains("fog", error.Message);
+    }
+
+    [Fact]
+    public void LoaderRejectsForbiddenContactKeys()
+    {
+        var error = Assert.Throws<TabFormatException>(() => ResumeDataLoader.LoadFromText("""
+            type=profile
+            	first_name=Scott
+            	last_name=Guyton
+            	headline=Architect
+            	region=Renton, Washington
+            	phone=555-0100
+            """));
+
+        Assert.Contains("phone", error.Message);
+    }
+
+    [Fact]
+    public void LoaderRejectsSensitiveContentInsideAValue()
+    {
+        var error = Assert.Throws<TabFormatException>(() => ResumeDataLoader.LoadFromText("""
+            type=profile
+            	first_name=Scott
+            	last_name=Guyton
+            	headline=Architect
+            	region=Renton, Washington
+            	paragraph=Call 555-0100 for details.
+            """));
+
+        Assert.Contains("paragraph", error.Message);
+    }
+}

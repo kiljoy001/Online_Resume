@@ -1,16 +1,14 @@
 ﻿using OnlineResume.Interfaces.ResumeParts;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
-namespace OnlineResume.Models
+namespace OnlineResume.Models;
+
+public sealed class ResumeTextBlock : IResumeTextBlock
 {
-    public class ResumeTextBlock : IResumeTextBlock
-    {
-        public string Title { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public string StartDate { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public string EndDate { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public string Description { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-    }
+    public string Title { get; set; } = "";
+    public string Subtitle { get; set; } = "";
+    public string StartDate { get; set; } = "";
+    public string EndDate { get; set; } = "";
+    public string Location { get; set; } = "";
+    public string Description { get; set; } = "";
+    public List<string> Highlights { get; set; } = [];
 }

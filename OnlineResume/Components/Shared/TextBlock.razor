@@ -1,0 +1,41 @@
+<section class="text-block">
+    <h3>@Block.Title</h3>
+    @if (!string.IsNullOrWhiteSpace(Block.Subtitle))
+    {
+        <p class="subtitle">@Block.Subtitle</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(Block.StartDate) || !string.IsNullOrWhiteSpace(Block.EndDate) || !string.IsNullOrWhiteSpace(Block.Location))
+    {
+        <p class="meta">
+            @Block.StartDate
+            @if (!string.IsNullOrWhiteSpace(Block.StartDate) && !string.IsNullOrWhiteSpace(Block.EndDate))
+            {
+                <span aria-hidden="true"> – </span>
+            }
+            @Block.EndDate
+            @if (!string.IsNullOrWhiteSpace(Block.Location))
+            {
+                <span aria-hidden="true"> · </span>
+                @Block.Location
+            }
+        </p>
+    }
+    @if (!string.IsNullOrWhiteSpace(Block.Description))
+    {
+        <p>@Block.Description</p>
+    }
+    @if (Block.Highlights.Count > 0)
+    {
+        <ul>
+            @foreach (var highlight in Block.Highlights)
+            {
+                <li>@highlight</li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public IResumeTextBlock Block { get; set; } = default!;
+}

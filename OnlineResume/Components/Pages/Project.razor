@@ -1,0 +1,12 @@
+@page "/projects/{Slug}"
+@inject IResume Resume
+
+<PageTitle>Project — @Resume.FirstName @Resume.LastName</PageTitle>
+
+<h1>Project</h1>
+<p>@Slug</p>
+
+@code {
+    [Parameter]
+    public string Slug { get; set; } = "";
+}

@@ -1,20 +1,24 @@
 ﻿using OnlineResume.Interfaces;
 using OnlineResume.Interfaces.ResumeParts;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
-namespace OnlineResume.Models
+namespace OnlineResume.Models;
+
+public sealed class Resume : IResume
 {
-    public class Resume : IResume
-    {
-        public string FirstName { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public string LastName { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public string PhoneNumber { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public List<IResumeTextBlock> Education { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public List<IResumeTextBlock> Experience { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public List<IResumeTextBlock> Projects { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-        public List<IResumeSkill> Skills { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
-    }
+    public string FirstName { get; set; } = "";
+    public string MiddleName { get; set; } = "";
+    public string LastName { get; set; } = "";
+    public string Headline { get; set; } = "";
+    public string Region { get; set; } = "";
+    public string? Email { get; set; }
+    public string? GitHub { get; set; }
+    public string? GitHubUser { get; set; }
+    public string? LinkedIn { get; set; }
+    public string? Website { get; set; }
+    public List<string> Paragraphs { get; set; } = [];
+    public List<IResumeSkill> Skills { get; set; } = [];
+    public List<IResumeTextBlock> Experience { get; set; } = [];
+    public List<IResumeTextBlock> Education { get; set; } = [];
+    public List<IResumeCertification> Certifications { get; set; } = [];
+    public List<IResumeProject> Projects { get; set; } = [];
 }

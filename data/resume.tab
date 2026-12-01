@@ -1,0 +1,291 @@
+# Hand-written resume content. This is the authoritative source.
+# Fields are indented under a type= record. Repeated keys preserve order.
+
+type=profile
+	first_name=Scott
+	middle_name=J.
+	last_name=Guyton
+	headline=AI-Augmented Systems Architect
+	region=Renton, Washington
+	github=https://github.com/kiljoy001
+	github_user=kiljoy001
+	linkedin=https://www.linkedin.com/in/scottjguyton/
+	paragraph=Experienced technology professional who leverages AI tools to achieve 10x productivity in system architecture and technical analysis. Specializes in directing AI to solve complex problems, validate outputs, and synthesize solutions across multiple domains.
+	paragraph=Proven ability to use AI for rapid prototyping, comprehensive codebase analysis, and architectural decision-making.
+
+type=skill
+	category=AI Orchestration
+	item=Claude Code (primary), Gemini, DeepSeek, Ollama
+	item=Expert prompt engineering
+
+type=skill
+	category=AI/ML Development
+	item=GPU acceleration (CUDA)
+	item=Neural networks, reinforcement learning
+	item=CoqGym and model training
+
+type=skill
+	category=Systems Programming
+	item=F#, C, Rust, Python, Go
+	item=x86-64 assembly
+	item=Microkernel architecture and formal verification
+
+type=skill
+	category=Architecture
+	item=System design and technical analysis
+	item=Risk assessment and implementation planning
+
+type=skill
+	category=Traditional Skills
+	item=Python, C#, PowerShell, SQL
+	item=Linux, Windows Server, Azure, Docker
+
+type=skill
+	category=Security
+	item=CISSP certified
+	item=Compliance, risk assessment, security architecture, smart contracts
+
+type=experience
+	title=AI-Augmented Systems Researcher
+	organization=Independent
+	location=Remote
+	start=Oct 2023
+	end=Present
+	bullet=Direct AI to analyze codebases of 5,000+ files and generate implementation strategies.
+	bullet=Use AI to produce formal verification proofs; 400+ Coq theorems successfully compiled.
+	bullet=Leverage AI for rapid prototyping of complex systems in blockchain, filesystems, and OS components.
+	bullet=Validate and correct AI outputs using domain expertise and systematic testing.
+
+type=experience
+	title=Chief Technical Officer
+	organization=Global Systems Integration LLC
+	location=Honolulu, HI
+	start=June 2023
+	end=Oct 2023
+	bullet=Led technical strategy for a correctional institution management system.
+	bullet=Identified critical compliance issues and recommended remediation.
+	bullet=Departed after discovering ethical concerns with data handling practices.
+
+type=experience
+	title=Project Engineer
+	organization=Wipro / Microsoft
+	location=Redmond, WA
+	start=March 2021
+	end=Sept 2022
+	bullet=Automated Azure Linux validation testing infrastructure.
+	bullet=Reduced system downtime through proactive monitoring implementation.
+	bullet=Managed data center lab expansion and equipment configuration.
+
+type=experience
+	title=Software Engineer
+	organization=HCL America / Microsoft
+	location=Redmond, WA
+	start=June 2018
+	end=Sept 2019
+	bullet=Developed a Solr-based search solution processing terabytes of data.
+	bullet=Automated Azure deployments using PowerShell runbooks.
+	bullet=Fixed accessibility issues in Microsoft PowerApps.
+
+type=experience
+	title=Prior Experience
+	organization=Allyis / Microsoft, Arvixe, and technical support roles
+	start=2007
+	end=2018
+	description=Support Engineer at Allyis/Microsoft (2017-2018), System Administrator at Arvixe (2013-2015), and various technical support roles (2007-2013).
+
+type=education
+	institution=University of Washington
+	credential=Master of Cybersecurity & Leadership
+	end=June 2024
+
+type=education
+	institution=Renton Technical College
+	credential=Bachelor of Applied Science in Application Development
+	end=June 2019
+
+type=certification
+	name=Certified Information Systems Security Professional (CISSP)
+	issuer=ISC2
+	credential_id=1816046
+	date=January 2024
+
+type=project
+	slug=fog
+	name=Fog
+	tagline=Plan 9 on a resilient cluster
+	kind=software
+	language=C# / .NET 10
+	status=Active
+	repo=https://github.com/kiljoy001/Fog
+	featured=true
+	paragraph=Fog is a distributed, fault-tolerant Plan 9-style operating system runtime for multi-machine clusters. Inside a cluster it presents one system image through Microsoft Orleans virtual actors; outside it speaks standard 9P2000.
+	paragraph=Durable state is held in a C# port of 9front gefs copy-on-write B-epsilon trees, with 16 KiB blocks verified by SHA-256 and replicated through a C# Tendermint BFT consensus implementation.
+	highlight=Single system image with a unified PID space, descriptors, and namespaces across silos.
+	highlight=gefs storage with content-addressed blocks and peer repair.
+	highlight=BDD, Coyote concurrency exploration, and Stryker mutation testing; the README reports 1,600+ verified tests.
+
+type=project
+	slug=ninepsharp
+	name=NinePSharp
+	tagline=A modular .NET 9P toolkit and server
+	kind=software
+	language=C# / F#
+	status=Active
+	repo=https://github.com/kiljoy001/NinePSharp
+	featured=true
+	paragraph=NinePSharp exposes local or service-backed resources through a unified 9P filesystem interface. The repository separates protocol primitives, an F# parser, server abstractions, namespace state, and Orleans adapters.
+	paragraph=It ships as a set of NuGet packages and includes a runnable example host.
+	highlight=Core 9P message types, serialization, and a parser.
+	highlight=Plan 9 mount tables, virtual process groups, fid sessions, and namespace contracts.
+	highlight=BDD and xUnit suites with coverage, CRAP, Semgrep, and scoped Stryker mutation gates.
+
+type=project
+	slug=dp9ik-net
+	name=dp9ik.net
+	tagline=9front dp9ik authentication in managed .NET
+	kind=software
+	language=C#
+	status=Active
+	repo=https://github.com/kiljoy001/dp9ik.net
+	featured=true
+	paragraph=dp9ik.net implements 9front's dp9ik authentication in managed code. It covers passtokey, AuthPAK (SPAKE2-EE over Ed448-Goldilocks), form 1 and form 0 tickets and authenticators, ticket requests, and the dp9ik session secret.
+	paragraph=The P9Auth package implements both sides of the p9any/dp9ik exchange over a Stream, and the TLS package provides TLS 1.2 PSK keyed by the session secret.
+	highlight=No native code, OpenSSL, or helper processes; cryptography uses BouncyCastle.
+	highlight=Behavior is compared with drawterm's libauthsrv reference implementation.
+	highlight=Server and client paths, including ticket retrieval from an auth server.
+
+type=project
+	slug=go-dp9ik
+	name=go-dp9ik
+	tagline=Go bindings for 9front dp9ik
+	kind=software
+	language=Go / CGo
+	status=Active
+	repo=https://github.com/kiljoy001/go-dp9ik
+	featured=true
+	paragraph=go-dp9ik is a Go library for 9front dp9ik authentication. It wraps drawterm's C cryptography through CGo and exposes low-level protocol primitives plus a reusable server-side p9any + dp9ik verifier.
+	paragraph=The library is developed with tests against a live 9front auth server and protects CGo calls with a Go mutex.
+	highlight=AuthPAK, ticket and authenticator marshaling, and password derivation.
+	highlight=Reusable p9auth verifier for 9P services.
+	limitation=It is not a standalone 9front auth server and does not replace one.
+
+type=project
+	slug=factotum-dp9ik
+	name=factotum-dp9ik
+	tagline=Standalone plan9port factotum with dp9ik
+	kind=software
+	language=C
+	status=Active
+	repo=https://github.com/kiljoy001/factotum-dp9ik
+	featured=true
+	paragraph=factotum-dp9ik is a self-contained build of the plan9port factotum changes that add dp9ik support, extracted from plan9port pull request 786.
+	paragraph=It builds factotum, passwd, and netkey with their Plan 9 dependencies statically linked, and supports p9sk1, dp9ik, and p9any negotiation.
+	highlight=Built for Linux with gcc and make.
+	highlight=Includes the AuthPAK, Ed448, SPAKE2-EE, ChaCha20-Poly1305, SHA-512, and HKDF pieces needed by dp9ik.
+	limitation=It is an unofficial standalone distribution, not an upstream plan9port release.
+
+type=project
+	slug=libtab
+	name=libtab
+	tagline=Tabular storage in Plan 9 ndb syntax
+	kind=software
+	language=C
+	status=Active
+	repo=https://github.com/kiljoy001/libtab
+	featured=true
+	paragraph=libtab stores tables as plain attribute-value text in Plan 9 ndb syntax. A row is identified by the hash of its canonical content, and the library adds an in-memory index, typed cells, quoting, and atomic commits.
+	paragraph=Hashed and signed cells are backed by Monocypher, and a streaming writer avoids materializing a whole table before the first byte reaches disk.
+	highlight=Rows are content-addressed and deduplicated by a BLAKE2b hash.
+	highlight=Example tests, property tests with theft, and ASan/UBSan runs.
+	highlight=The C implementation is the source of truth for Go and Python bindings.
+
+type=project
+	slug=vtfs
+	name=vtfs
+	tagline=A persistent terminal for agents, exposed as 9P files
+	kind=software
+	language=C
+	status=Active
+	repo=https://github.com/kiljoy001/vtfs
+	featured=true
+	paragraph=vtfs is a user-level 9P file server for Plan 9 and 9front. It runs a long-lived rc shell and publishes the terminal as files: write to input, read the rendered screen, interrupt through ctl, and poll status.
+	paragraph=There is no pty and no per-command exec; the session is the object and survives between requests. p9client.py and an MCP server implement the quiescence loop.
+	highlight=Idempotent screen snapshots without terminal escape sequences.
+	highlight=Token-gated 9P listener for remote sessions.
+	limitation=The VT parser covers a common subset, not a complete xterm.
+
+type=project
+	slug=rcpud
+	name=rcpud
+	tagline=Remote CPU daemon for 9front clients
+	kind=software
+	language=Go / C
+	status=Active
+	repo=https://github.com/kiljoy001/rcpud
+	featured=true
+	paragraph=rcpud connects 9front clients to Linux machines using the standard rcpu command. It implements drawterm's cpu protocol, dp9ik authentication through factotum, a TLS-PSK channel, and exportfs namespace serving.
+	paragraph=A drawsrv companion captures the Linux framebuffer and forwards it over the wsysmsg draw protocol.
+	highlight=No client-side changes are needed on 9front.
+	highlight=Interactive rc shell with pty job control and note relay.
+	limitation=The graphical drawsrv path is still work in progress.
+
+type=project
+	slug=objective-9c
+	name=objective-9c
+	tagline=A small 9front language that transpiles to Plan 9 C
+	kind=software
+	language=C / o9
+	status=Active
+	repo=https://github.com/kiljoy001/objective-9c
+	featured=true
+	paragraph=objective-9c compiles o9 source to Plan 9 C. Objects are CSP actors, public methods can be served through a 9P facade, structured data moves as .tab text, and programs can shape their own namespaces.
+	paragraph=Release 0.4.0 adds the Goose DataStack, scoped O9DataFrame scratchpads, and stdlib work. The compiler and runtime target 9front.
+	highlight=Generated C only; no binary blob.
+	highlight=Native end-to-end tests under o9c/test and stdlib.
+	highlight=Small complete examples for CLIs and 9P services.
+
+type=project
+	slug=9mint
+	name=9mint
+	tagline=Tendermint on Plan 9
+	kind=software
+	language=Go
+	status=Active
+	repo=https://github.com/kiljoy001/9mint
+	featured=true
+	paragraph=9mint is a maintained fork of classic Tendermint Core v0.34.24 with native Plan 9/9front support. The consensus engine, config format, ABCI protocol, and RPC remain unchanged from Tendermint v0.34.
+	paragraph=The vendor tree is committed so a build needs no network or patch step, and five dependency patches are reproduced by a script.
+	highlight=Builds and runs on 9front amd64 with Go 1.27.4.
+	highlight=Single-validator node commits blocks and serves the RPC.
+	limitation=The 9front Go toolchain used here had no CA bundle, so module downloads require a TLS-capable machine; the vendor tree is shipped to avoid that.
+
+type=project
+	slug=harvey-goyave
+	name=Harvey on Samsung Galaxy Tab E Lite / Tab 3 Lite
+	tagline=ARMv7 Harvey on discarded tablets
+	kind=hardware
+	language=C / ARMv7 assembly
+	status=In progress
+	repo=https://github.com/kiljoy001/harvey-danger/tree/arm32-port
+	featured=true
+	paragraph=This is a new 32-bit ARM Harvey port for discarded Samsung Galaxy Tab E Lite and Tab 3 Lite tablets (SM-T113 / SM-T116): Spreadtrum SC8830, four Cortex-A7 cores, and 1 GB RAM.
+	paragraph=The device has no UART, so the screen is the only output. Boot was fixed by cleaning the page table to memory before enabling the MMU, because the bootloader hands over with caches on.
+	highlight=The Melfas MMS-449 touch controller was brought up from the vendor sources and reverse-engineered firmware; multi-touch works.
+	highlight=The PMIC/ADI rail, I2C, and GPIO were brought up.
+	highlight=Kernel sanitizers (UBSan, stack protector, pool poisoning) were used to hunt faults on the device.
+	limitation=This is an incremental bring-up, not a complete daily-driver port.
+
+type=project
+	slug=harvey-borneo
+	name=Harvey on Motorola Moto G Power (2021)
+	tagline=LKL driver hosting on a Qualcomm SM6115 phone
+	kind=hardware
+	language=C / LKL
+	status=In progress
+	repo=https://github.com/kiljoy001/harvey-danger/tree/arm32-port
+	featured=true
+	paragraph=Harvey boots on the Motorola Moto G Power (2021) (borneo, Qualcomm SM6115). Linux drivers are hosted through LKL (Linux Kernel Library) behind 9P as the first step before native drivers.
+	paragraph=The FocalTech FT8009 touch MCU has no public documentation. Its instruction set was reconstructed from firmware and published as a Ghidra SLEIGH processor module.
+	highlight=LKL provides a path to Linux driver coverage while the native Harvey core owns boot, console, memory, interrupts, display, and the Plan 9 network stack.
+	highlight=The FT8009 Ghidra module reports 0 unknown .w instructions across 27,283 disassembled instructions and 401 functions in slot A.
+	limitation=LKL hosting is the first step; native drivers and a complete phone port are not claimed.

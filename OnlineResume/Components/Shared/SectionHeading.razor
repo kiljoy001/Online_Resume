@@ -1,0 +1,16 @@
+@if (!string.IsNullOrWhiteSpace(Id))
+{
+    <h2 id="@Id">@Title</h2>
+}
+else
+{
+    <h2>@Title</h2>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter]
+    public string? Id { get; set; }
+}

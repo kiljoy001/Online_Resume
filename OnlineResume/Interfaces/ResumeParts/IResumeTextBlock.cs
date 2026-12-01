@@ -1,15 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+﻿namespace OnlineResume.Interfaces.ResumeParts;
 
-namespace OnlineResume.Interfaces.ResumeParts
+public interface IResumeTextBlock
 {
-    public interface IResumeTextBlock
-    {
-        string Title { get; set; }
-        string StartDate { get; set; }
-        string EndDate { get; set; }
-        string Description { get; set; }
-    }
+    string Title { get; set; }
+    string Subtitle { get; set; }
+    string StartDate { get; set; }
+    string EndDate { get; set; }
+    string Location { get; set; }
+    string Description { get; set; }
+    List<string> Highlights { get; set; }
 }

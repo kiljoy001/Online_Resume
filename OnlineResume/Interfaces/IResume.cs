@@ -1,20 +1,23 @@
 ﻿using OnlineResume.Interfaces.ResumeParts;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
-namespace OnlineResume.Interfaces
+namespace OnlineResume.Interfaces;
+
+public interface IResume
 {
-    public interface IResume
-    {
-        string FirstName { get; set; }
-        string LastName { get; set; }
-        string PhoneNumber { get; set; }
-        List<IResumeTextBlock> Education { get; set; }
-        List<IResumeTextBlock> Experience { get; set; }
-        List<IResumeTextBlock> Projects { get; set; }
-        List<IResumeSkill> Skills { get; set; }
-
-    }
+    string FirstName { get; set; }
+    string MiddleName { get; set; }
+    string LastName { get; set; }
+    string Headline { get; set; }
+    string Region { get; set; }
+    string? Email { get; set; }
+    string? GitHub { get; set; }
+    string? GitHubUser { get; set; }
+    string? LinkedIn { get; set; }
+    string? Website { get; set; }
+    List<string> Paragraphs { get; set; }
+    List<IResumeSkill> Skills { get; set; }
+    List<IResumeTextBlock> Experience { get; set; }
+    List<IResumeTextBlock> Education { get; set; }
+    List<IResumeCertification> Certifications { get; set; }
+    List<IResumeProject> Projects { get; set; }
 }

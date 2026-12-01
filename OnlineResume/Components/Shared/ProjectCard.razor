@@ -1,0 +1,21 @@
+<article class="project-card">
+    <h3><a href="/projects/@Project.Slug/">@Project.Name</a></h3>
+    <p class="tagline">@Project.Tagline</p>
+    @if (!string.IsNullOrWhiteSpace(Project.Language) || !string.IsNullOrWhiteSpace(Project.Status))
+    {
+        <p class="meta">
+            @Project.Language
+            @if (!string.IsNullOrWhiteSpace(Project.Language) && !string.IsNullOrWhiteSpace(Project.Status))
+            {
+                <span aria-hidden="true"> · </span>
+            }
+            @Project.Status
+        </p>
+    }
+    <a class="repo-link" href="@Project.RepositoryUrl">@Project.RepositoryUrl</a>
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public IResumeProject Project { get; set; } = default!;
+}

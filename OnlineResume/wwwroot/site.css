@@ -270,6 +270,47 @@ li {
     margin: 0.2rem 0;
 }
 
+@media (max-width: 40rem) {
+    .site {
+        width: min(100% - 1.25rem, 72rem);
+    }
+
+    .site-header {
+        padding-top: 1rem;
+    }
+
+    .site-header nav {
+        gap: 0.85rem;
+    }
+
+    main {
+        padding: 1.5rem 0 3rem;
+    }
+
+    .contact {
+        gap: 0.35rem;
+    }
+
+    h1,
+    h2,
+    h3,
+    .project-card,
+    .github-card,
+    .generated-summary {
+        overflow-wrap: anywhere;
+    }
+
+    .skill-grid,
+    .project-grid {
+        gap: 0.75rem;
+    }
+
+    .project-card,
+    .github-card {
+        padding: 0.85rem;
+    }
+}
+
 @media print {
     :root {
         color-scheme: light;

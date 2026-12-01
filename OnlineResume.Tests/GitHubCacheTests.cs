@@ -173,6 +173,49 @@ public sealed class GitHubCacheTests
             request.RequestUri!.AbsolutePath.EndsWith("/v1/models", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task DiscoversTheServedModelWhenNoneIsConfigured()
+    {
+        var options = new GitHubOptions
+        {
+            User = "kiljoy001",
+            Model = null,
+            ContextWindow = 200000,
+            PromptVersion = 1
+        };
+        var githubHandler = GitHubHandler();
+        var llmHandler = new FakeHttpMessageHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/v1/models", StringComparison.Ordinal))
+            {
+                return Task.FromResult(FakeHttpMessageHandler.Text(
+                    """{"data":[{"id":"Ternary Bonsai"}]}""",
+                    mediaType: "application/json"));
+            }
+
+            Assert.EndsWith("/v1/chat/completions", path);
+            return Task.FromResult(FakeHttpMessageHandler.Json(new
+            {
+                choices = new[] { new { message = new { content = "summary from the served model" } } }
+            }));
+        });
+
+        using var githubHttp = new HttpClient(githubHandler);
+        using var llmHttp = new HttpClient(llmHandler);
+        var service = new GitHubRefreshService(
+            new GitHubClient(githubHttp, options),
+            new ImpactSummarizer(llmHttp, options),
+            options);
+
+        var result = await service.BuildAsync(null, TestContext.Current.CancellationToken);
+
+        Assert.Equal("Ternary Bonsai", result.Model);
+        Assert.Equal(200000, result.ContextWindow);
+        Assert.Equal("Ternary Bonsai", Assert.Single(result.Repositories).Model);
+        Assert.Equal("summary from the served model", Assert.Single(result.Repositories).Summary);
+    }
+
     private static FakeHttpMessageHandler GitHubHandler(int stars = 12) =>
         new((request, _) =>
         {

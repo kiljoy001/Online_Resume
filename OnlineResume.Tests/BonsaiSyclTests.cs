@@ -36,6 +36,7 @@ public sealed class BonsaiSyclTests : BunitContext
         Assert.Contains(project.Links, link => link.Label.Contains("#328 open, in review", StringComparison.Ordinal));
 
         var text = string.Join(" ", project.Paragraphs.Concat(project.Highlights));
+        var callout = string.Join(" ", project.Callout);
         Assert.Contains("5 merged PRs", text, StringComparison.Ordinal);
         Assert.Contains("Ternary Bonsai 2.5 27B on 2026-11-24", text, StringComparison.Ordinal);
         Assert.Contains("#235 is the original SYCL support", text, StringComparison.Ordinal);
@@ -44,6 +45,15 @@ public sealed class BonsaiSyclTests : BunitContext
         Assert.Contains("200k-token context", text, StringComparison.Ordinal);
         Assert.Contains("420 tokens/s", text, StringComparison.Ordinal);
         Assert.Contains("oneAPI 2026.2", text, StringComparison.Ordinal);
+
+        Assert.Equal("x86 CPU path (#248): ternary models on old CPUs with no GPU", project.CalloutTitle);
+        Assert.Contains("Before #248, PTQ1_0 had no x86 SIMD path", callout, StringComparison.Ordinal);
+        Assert.Contains("SSE2 (any x86-64) and SSSE3 tiers", callout, StringComparison.Ordinal);
+        Assert.Contains("i5-12600K with AVX disabled", callout, StringComparison.Ordinal);
+        Assert.Contains("9.9 -> 45 tokens/s (4.5x)", callout, StringComparison.Ordinal);
+        Assert.Contains("0.6 -> 2.1 tokens/s (3.5x)", callout, StringComparison.Ordinal);
+        Assert.Contains("2010 dual Xeon E5645 (Westmere, no AVX)", callout, StringComparison.Ordinal);
+        Assert.Contains("124k random inputs per format", callout, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -69,6 +79,16 @@ public sealed class BonsaiSyclTests : BunitContext
         Assert.Contains("open, in review", cut.Markup);
         Assert.Contains("not merged upstream", cut.Markup);
         Assert.Contains("Current limits", cut.Markup);
+
+        var callout = cut.Find(".project-callout").TextContent;
+        Assert.Contains("x86 CPU path (#248)", callout, StringComparison.Ordinal);
+        Assert.Contains("Before #248, PTQ1_0 had no x86 SIMD path", callout, StringComparison.Ordinal);
+        Assert.Contains("SSE2 (any x86-64) and SSSE3 tiers", callout, StringComparison.Ordinal);
+        Assert.Contains("9.9 -> 45 tokens/s (4.5x)", callout, StringComparison.Ordinal);
+        Assert.Contains("0.6 -> 2.1 tokens/s (3.5x)", callout, StringComparison.Ordinal);
+        Assert.Contains("i5-12600K with AVX disabled", callout, StringComparison.Ordinal);
+        Assert.Contains("2010 dual Xeon E5645 (Westmere, no AVX)", callout, StringComparison.Ordinal);
+        Assert.Contains("124k random inputs per format", callout, StringComparison.Ordinal);
         TestAssertions.AssertNoSensitiveContent(cut.Markup);
     }
 

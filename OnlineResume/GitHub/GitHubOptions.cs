@@ -10,5 +10,6 @@ public sealed class GitHubOptions
     public int MaxCommits { get; init; } = 30;
     public int MaxReadmeChars { get; init; } = 4000;
     public int PromptVersion { get; init; } = 1;
+    public int MaxRepos { get; init; }
     public string? GitHubToken { get; init; }
 }

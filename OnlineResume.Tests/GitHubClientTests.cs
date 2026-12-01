@@ -110,6 +110,48 @@ public sealed class GitHubClientTests
     }
 
     [Fact]
+    public async Task MaxReposLimitsWhichRepositoriesAreProcessed()
+    {
+        var handler = new FakeHttpMessageHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/repos", StringComparison.Ordinal))
+            {
+                return Task.FromResult(FakeHttpMessageHandler.Text(
+                    """
+                    [
+                      {"full_name":"kiljoy001/A","name":"A","html_url":"https://github.com/kiljoy001/A","pushed_at":"2026-03-01T00:00:00Z","private":false},
+                      {"full_name":"kiljoy001/B","name":"B","html_url":"https://github.com/kiljoy001/B","pushed_at":"2026-02-01T00:00:00Z","private":false},
+                      {"full_name":"kiljoy001/C","name":"C","html_url":"https://github.com/kiljoy001/C","pushed_at":"2026-01-01T00:00:00Z","private":false}
+                    ]
+                    """,
+                    mediaType: "application/json"));
+            }
+
+            if (path.EndsWith("/readme", StringComparison.Ordinal))
+            {
+                return Task.FromResult(FakeHttpMessageHandler.NotFound());
+            }
+
+            if (path.EndsWith("/commits", StringComparison.Ordinal))
+            {
+                return Task.FromResult(FakeHttpMessageHandler.Text("[]", mediaType: "application/json"));
+            }
+
+            return Task.FromResult(FakeHttpMessageHandler.NotFound());
+        });
+
+        using var http = new HttpClient(handler);
+        var client = new GitHubClient(http, new GitHubOptions { User = "kiljoy001", MaxRepos = 2 });
+
+        var repositories = await client.FetchPublicRepositoriesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["kiljoy001/A", "kiljoy001/B"], repositories.Select(repository => repository.Repo));
+        Assert.DoesNotContain(handler.Requests, request =>
+            request.RequestUri!.AbsolutePath.Contains("/kiljoy001/C/", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task RateLimitIsReported()
     {
         var handler = new FakeHttpMessageHandler((_, _) =>

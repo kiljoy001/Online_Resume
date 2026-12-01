@@ -84,7 +84,7 @@ serves `dist/`; it is not a second architecture.
 | DI | Built-in `Microsoft.Extensions.DependencyInjection` |
 | Content format | Plan 9 `ndb`-style `key=value` table: `data/resume.tab` (hand-written) and generated `data/github.tab` |
 | GitHub data | Build-time `--refresh-github`; public repos only; plain `HttpClient`; optional `GITHUB_TOKEN` env var |
-| Impact summaries | Local llama.cpp OpenAI-compatible server, `gpt-oss-20b`, cached by SHA-256 input hash |
+| Impact summaries | Local llama.cpp OpenAI-compatible server; model discovered from `/v1/models`; cached by SHA-256 input hash |
 | Build output | Prerendered HTML in `dist/` |
 | Primary deployment | Static files on any web server or CDN |
 | Optional packaging | Multi-stage Dockerfile ending in `nginx:alpine` |
@@ -127,11 +127,13 @@ new NuGet dependency. The optional `GITHUB_TOKEN` environment variable is read
 at refresh time only. It is never written to `github.tab`, logs, or source.
 
 The local model is reached through the OpenAI-compatible endpoint at
-`http://localhost:8080/v1/chat/completions` with model `gpt-oss-20b` and a
-32,768-token context window. Inputs are chunked locally to fit that window.
-Each generated summary stores the SHA-256 hash of its exact inputs and the
-model name, so unchanged inputs reuse the existing summary without calling the
-model.
+`http://localhost:8080` (configurable), and the served model name is discovered
+from `GET /v1/models` unless `--model` is passed. The context window defaults
+to 32,768 tokens and is configurable with `--context-window` for larger models
+such as Ternary Bonsai (200k). Inputs are chunked locally to fit the configured
+window. Each generated summary stores the SHA-256 hash of its exact inputs and
+the discovered model name, so unchanged inputs reuse the existing summary
+without calling the model.
 
 The hand-written `data/resume.tab` remains the only authoring source. The
 generated `data/github.tab` is a derived cache/provenance file, not a second
@@ -460,7 +462,7 @@ projects, Scott's later device results.
 | **objective-9c** | `.ref/objective-9c/README.md` and `CHANGELOG.md` | `o9` language that transpiles to Plan 9 C; CSP actors, 9P method facade, `.tab` data, namespace shaping; v0.4.0 on 9front; native end-to-end tests. |
 | **9mint** | `.ref/9mint/README.md` and `PLAN9.md` | Maintained fork of Tendermint Core v0.34.24 with native Plan 9/9front support; committed vendor tree and five dependency patches; builds and runs on 9front amd64; engine/ABCI/RPC unchanged. |
 | **Harvey on Samsung Galaxy Tab E Lite / Tab 3 Lite** (`harvey-goyave`) | `.ref/harvey-danger/ports/goyave/README.md`, `docs/hardware.md`, plus Scott's later device results | New 32-bit ARM (ARMv7-A) Harvey port on discarded SM-T113/SM-T116 tablets: Spreadtrum SC8830, 4x Cortex-A7, 1 GB RAM. The device has no UART, so the screen is the only output. Boot was fixed by cleaning the page table to memory before enabling the MMU, because the bootloader hands over with caches on. The Melfas MMS-449 touch controller was brought up from the vendor sources and reverse-engineered firmware; multi-touch works. The PMIC/ADI rail, I2C, and GPIO were brought up. Kernel sanitizers (UBSan, stack protector, pool poisoning) were used to hunt faults on the device. Status: incremental bring-up, not a complete port. |
-| **Harvey on Motorola Moto G** (`harvey-borneo`) | `.ref/harvey-danger/doc/drivers/lkl.md`, `.ref/focaltech-ft8009-isa/README.md` | Harvey boots on the Motorola Moto G (borneo, Qualcomm SM6115). Linux drivers are hosted through LKL (Linux Kernel Library) behind 9P as the first step before native drivers. The FocalTech FT8009 touch MCU's undocumented instruction set was reconstructed, with a Ghidra SLEIGH processor module published at `kiljoy001/focaltech-ft8009-isa`; its README reports 0 unknown `.w` instructions across 27,283 disassembled instructions and 401 functions in slot A. Status: LKL hosting is the first step; native drivers and a complete phone port are not claimed. |
+| **Harvey on Motorola Moto G Power (2021)** (`harvey-borneo`) | `.ref/harvey-danger/doc/drivers/lkl.md`, `.ref/focaltech-ft8009-isa/README.md` | Harvey boots on the Motorola Moto G Power (2021) (borneo, Qualcomm SM6115). Linux drivers are hosted through LKL (Linux Kernel Library) behind 9P as the first step before native drivers. The FocalTech FT8009 touch MCU's undocumented instruction set was reconstructed, with a Ghidra SLEIGH processor module published at `kiljoy001/focaltech-ft8009-isa`; its README reports 0 unknown `.w` instructions across 27,283 disassembled instructions and 401 functions in slot A. Status: LKL hosting is the first step; native drivers and a complete phone port are not claimed. |
 
 The two Harvey pages will state plainly what is done and what is not. The
 tablet page will not imply a complete daily-driver port, and the phone page
@@ -524,9 +526,9 @@ Behavior:
 
 - writes `data/github.tab` in the working tree;
 - never runs `git add`, `git commit`, `git push`, or a deploy;
-- defaults to user `kiljoy001`, LLM base `http://localhost:8080`, and model
-  `gpt-oss-20b`; `--github-user`, `--llm-base`, and `--model` can override
-  them for local testing;
+- defaults to user `kiljoy001`, LLM base `http://localhost:8080`, and a model
+  discovered from `GET /v1/models`; `--github-user`, `--llm-base`, `--model`,
+  and `--context-window` can override them for local testing;
 - reads `data/resume.tab` for the public GitHub username, but never copies
   hand-written project text into generated records;
 - prints one line per repository: `cached` or `generated`, plus the summary
@@ -573,12 +575,20 @@ computes SHA-256 over the UTF-8 canonical JSON and stores the lowercase hex in
 The local model is an OpenAI-compatible llama.cpp server:
 
 ```text
+GET  http://localhost:8080/v1/models
 POST http://localhost:8080/v1/chat/completions
-model: gpt-oss-20b
-context: 32768 tokens
+model: discovered from /v1/models, or --model
+context: --context-window (default 32768; Ternary Bonsai can use 200000)
 stream: false
 temperature: 0
 ```
+
+The endpoint and model are configuration, not constants. If `--model` is not
+provided, the refresh calls `GET /v1/models` and uses the first returned model
+id. The discovered id is stored with every summary. If the server later serves
+a different model, the hash changes and the summaries regenerate. The context
+window is raised with `--context-window` when the served model supports more
+than 32,768 tokens.
 
 The request body is ordinary OpenAI chat-completions JSON with a system
 message and a user message. The system prompt says, in substance:
@@ -610,7 +620,7 @@ Markdown or HTML. The README excerpt is likewise displayed as encoded plain
 text, not Markdown or HTML. If the model server is unavailable, the refresh
 fails with a clear error and leaves the previous generated file intact.
 
-Each generated record stores the configured model name (`gpt-oss-20b`) and the
+Each generated record stores the discovered/configured model name and the
 input hash. The page shows the model name next to the marker.
 
 ### 9.5 Generated data file: `data/github.tab`
@@ -625,6 +635,7 @@ a generated-file comment:
 type=github_run
 	user=kiljoy001
 	model=gpt-oss-20b
+	context_window=32768
 	prompt_version=1
 
 type=github_repo
@@ -641,6 +652,7 @@ type=github_repo
 	summary=...
 	input_hash=...
 	model=gpt-oss-20b
+	context_window=32768
 ```
 
 Rules:
@@ -709,10 +721,10 @@ server.
   README, 30-commit bound, first-line commit subjects, rate-limit error,
   optional token header, no token in output, private repository filtered
   before README/commit calls.
-- `ImpactSummarizerTests`: request path, model `gpt-oss-20b`, temperature 0,
-  only-facts prompt, response parsing, non-200 and malformed-response errors,
-  chunking over the context budget, combine prompt receives only summaries,
-  prompt-injection text is treated as data.
+- `ImpactSummarizerTests`: request path, model discovery from `/v1/models`,
+  `--model` override, context-window chunking, temperature 0, only-facts
+  prompt, response parsing, non-200 and malformed-response errors, combine
+  prompt receives only summaries, prompt-injection text is treated as data.
 - `GitHubCacheTests`: same inputs reuse summary with zero LLM calls; changed
   stars/commits/README/model/prompt version triggers a call; deterministic
   `github.tab`; unchanged rerun writes no diff.
@@ -992,25 +1004,24 @@ attribution lines. Nothing is pushed.
 - Deployment to a live host or any `git push`.
 - Any use of the GitHub CLI.
 
-## 14. Open questions for Scott
+## 14. Resolved defaults
 
-1. **Email:** leave it out for now, use `scott@rentonsoftworks.com` (from the
-   AI resume), or use another address? The data format supports `email=`, and
-   the component renders it only when set.
-2. **Project wording:** the plan uses README facts. Is there any claim that
-   should be softened or emphasized?
-3. **Hardware naming:** use the labels "Samsung Galaxy Tab E Lite / Tab 3 Lite
-   (SM-T113/SM-T116)" and "Motorola Moto G (borneo, SM6115)" exactly? The
-   FT8009 README calls the phone "Moto G Power 2021"; confirm the public label.
-4. **Deployment target:** root of a domain, or a subpath? Root is assumed.
-5. **JSON endpoint:** keep `/api/resume.json` as a public artifact, or make the
-   site HTML-only?
-6. **GitHub scope:** summarize every public repository, or only selected ones?
-   The plan defaults to all public repositories, with six shown on the resume.
-7. **Generated file:** keep `data/github.tab` tracked in git after review? The
-   plan assumes yes, because the diff is the publish gate.
-8. **Summary length:** two or three factual sentences per repository? The plan
-   uses that as the prompt target.
+Scott approved these defaults:
+
+- no email is published;
+- project claims are used as written in the reviewed plan;
+- the phone project is labelled **Motorola Moto G Power (2021) (borneo,
+  SM6115)**;
+- deployment is at the root path;
+- `/api/resume.json` is kept;
+- all public repositories are summarized, with six shown on the resume;
+- `data/github.tab` is tracked in git after review, because its diff is the
+  publish gate;
+- summaries target two or three factual sentences;
+- the local LLM endpoint defaults to `http://localhost:8080`, the model name is
+  discovered from `GET /v1/models`, and `--model` / `--context-window` can
+  override it for `gpt-oss-20b`, Ternary Bonsai (200k), or another served
+  model.
 
 ## 15. Acceptance criteria
 
@@ -1032,8 +1043,11 @@ attribution lines. Nothing is pushed.
   address.
 - `--refresh-github` is the only path that calls GitHub or the local model; the
   prerender and page render make no such calls.
-- Each generated summary records its `input_hash` and `model`; unchanged inputs
-  reuse the summary without an LLM call.
+- Each generated summary records its `input_hash` and the discovered/configured
+  `model`; unchanged inputs reuse the summary without an LLM call.
+- The local LLM endpoint is configurable, the model name comes from
+  `GET /v1/models` unless `--model` is given, and `--context-window` controls
+  chunking.
 - The generated marker text is present on every generated summary:
   `summary generated by a local model from public repository data`.
 - The GitHub page and resume section render from `data/github.tab`; the

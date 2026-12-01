@@ -15,5 +15,6 @@ public sealed class ResumeProject : IResumeProject
     public List<string> Paragraphs { get; set; } = [];
     public List<string> Highlights { get; set; } = [];
     public List<string> Limitations { get; set; } = [];
+    public List<ProjectLink> Links { get; set; } = [];
     public bool Featured { get; set; }
 }

@@ -21,7 +21,7 @@ public static partial class ResumeDataLoader
     private static readonly HashSet<string> ProjectKeys =
     [
         "slug", "name", "tagline", "kind", "language", "status", "period", "repo",
-        "featured", "paragraph", "highlight", "limitation"
+        "featured", "paragraph", "highlight", "limitation", "link"
     ];
 
     public static IResume Load(string path)
@@ -207,6 +207,7 @@ public static partial class ResumeDataLoader
                 Paragraphs = Texts(record, "paragraph", sourceName),
                 Highlights = Texts(record, "highlight", sourceName),
                 Limitations = Texts(record, "limitation", sourceName),
+                Links = Links(record, sourceName),
                 Featured = ParseBool(Optional(record, "featured"), false, sourceName, record.LineNumber)
             };
 
@@ -287,6 +288,32 @@ public static partial class ResumeDataLoader
         }
 
         return values;
+    }
+
+    private static List<ProjectLink> Links(TabRecord record, string sourceName)
+    {
+        var links = new List<ProjectLink>();
+        foreach (var field in record.Fields.Where(field => field.Key.Equals("link", StringComparison.OrdinalIgnoreCase)))
+        {
+            var separator = field.Value.IndexOf('|');
+            if (separator <= 0 || separator == field.Value.Length - 1)
+            {
+                throw new TabFormatException(sourceName, field.LineNumber, "link must be label|https://url");
+            }
+
+            var label = field.Value[..separator].Trim();
+            var url = field.Value[(separator + 1)..].Trim();
+            if (label.Length == 0
+                || !Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                || uri.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new TabFormatException(sourceName, field.LineNumber, "link must be label|https://url");
+            }
+
+            links.Add(new ProjectLink { Label = label, Url = url });
+        }
+
+        return links;
     }
 
     private static bool ParseBool(string? value, bool fallback, string sourceName, int lineNumber)

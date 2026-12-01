@@ -35,6 +35,17 @@ else
             <p>@paragraph</p>
         }
 
+        @if (SelectedProject.Links.Count > 0)
+        {
+            <h2>Pull requests</h2>
+            <ul class="project-links">
+                @foreach (var link in SelectedProject.Links)
+                {
+                    <li><a href="@link.Url">@link.Label</a></li>
+                }
+            </ul>
+        }
+
         @if (SelectedProject.Highlights.Count > 0)
         {
             <h2>Highlights</h2>

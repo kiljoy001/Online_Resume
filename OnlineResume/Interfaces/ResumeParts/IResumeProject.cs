@@ -19,5 +19,6 @@ public interface IResumeProject
     List<string> Paragraphs { get; set; }
     List<string> Highlights { get; set; }
     List<string> Limitations { get; set; }
+    List<ProjectLink> Links { get; set; }
     bool Featured { get; set; }
 }

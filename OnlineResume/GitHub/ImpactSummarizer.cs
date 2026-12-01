@@ -119,7 +119,7 @@ public sealed class ImpactSummarizer
             },
             temperature = 0,
             stream = false,
-            max_tokens = 300
+            max_tokens = 1024
         };
 
         using var response = await _http.PostAsJsonAsync(uri, payload, JsonOptions, cancellationToken);

@@ -40,6 +40,10 @@ if (args.Contains("--refresh-github", StringComparer.Ordinal))
         args,
         "--context-window",
         builder.Configuration.GetValue<int?>("GitHub:ContextWindow") ?? 32768);
+    var maxRepos = GetIntOption(
+        args,
+        "--max-repos",
+        builder.Configuration.GetValue<int?>("GitHub:MaxRepos") ?? 0);
     var dataPath = GitHubDataPath.Resolve(builder.Environment.ContentRootPath);
     var existing = GitHubDataLoader.LoadIfExists(dataPath);
     var options = new GitHubOptions
@@ -49,6 +53,7 @@ if (args.Contains("--refresh-github", StringComparer.Ordinal))
         LlmBase = llmBase,
         Model = model,
         ContextWindow = contextWindow,
+        MaxRepos = maxRepos,
         GitHubToken = Environment.GetEnvironmentVariable("GITHUB_TOKEN")
     };
 

@@ -73,6 +73,7 @@ Options (command line overrides `appsettings.json` `GitHub:*`):
 --llm-base <url>           default: http://localhost:8080
 --model <name>             default: first model from /v1/models
 --context-window <tokens>  default: 32768 (use 200000 for Ternary Bonsai)
+--max-repos <count>        default: 0 (all public repos; use a bound without a token)
 --api-base <url>           default: https://api.github.com
 ```
 

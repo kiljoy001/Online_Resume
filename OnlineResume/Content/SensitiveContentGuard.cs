@@ -22,7 +22,9 @@ public static partial class SensitiveContentGuard
             return;
         }
 
-        if (PhonePattern().IsMatch(text) || ShortPhonePattern().IsMatch(text))
+        if (PhonePattern().IsMatch(text)
+            || SeparatedPhonePattern().IsMatch(text)
+            || ShortPhonePattern().IsMatch(text))
         {
             throw new SensitiveContentException(field, "phone number");
         }
@@ -33,8 +35,11 @@ public static partial class SensitiveContentGuard
         }
     }
 
-    [GeneratedRegex(@"(?<!\d)(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<!\d)(?:\+?1[\s.-]?)?\(\d{3}\)[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)", RegexOptions.CultureInvariant)]
     private static partial Regex PhonePattern();
+
+    [GeneratedRegex(@"(?<!\d)(?:\+?1[\s.-]?)?\d{3}[\s.-]\d{3}[\s.-]\d{4}(?!\d)", RegexOptions.CultureInvariant)]
+    private static partial Regex SeparatedPhonePattern();
 
     [GeneratedRegex(@"(?<!\d)\d{3}[-.]\d{4}(?!\d)", RegexOptions.CultureInvariant)]
     private static partial Regex ShortPhonePattern();

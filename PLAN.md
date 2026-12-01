@@ -529,7 +529,9 @@ Behavior:
 - never runs `git add`, `git commit`, `git push`, or a deploy;
 - defaults to user `kiljoy001`, LLM base `http://localhost:8080`, and a model
   discovered from `GET /v1/models`; `--github-user`, `--llm-base`, `--model`,
-  and `--context-window` can override them for local testing;
+  `--context-window`, and `--max-repos` can override them for local testing;
+  `--max-repos 0` (the default) means all public repositories, while a positive
+  value bounds a refresh that runs without a GitHub token;
 - reads `data/resume.tab` for the public GitHub username, but never copies
   hand-written project text into generated records;
 - prints one line per repository: `cached` or `generated`, plus the summary

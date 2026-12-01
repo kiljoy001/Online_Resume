@@ -68,6 +68,7 @@ public sealed class ImpactSummarizerTests
         using var request = JsonDocument.Parse(body!);
         Assert.Equal("gpt-oss-20b", request.RootElement.GetProperty("model").GetString());
         Assert.Equal(0, request.RootElement.GetProperty("temperature").GetDouble());
+        Assert.True(request.RootElement.GetProperty("max_tokens").GetInt32() >= 1024);
         var messages = request.RootElement.GetProperty("messages");
         var system = messages[0].GetProperty("content").GetString();
         var user = messages[1].GetProperty("content").GetString();

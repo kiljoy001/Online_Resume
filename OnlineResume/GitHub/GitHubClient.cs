@@ -73,7 +73,10 @@ public sealed class GitHubClient
             }
         }
 
-        return repositories;
+        var ordered = repositories.OrderByDescending(repository => repository.PushedAt, StringComparer.Ordinal);
+        return _options.MaxRepos > 0
+            ? ordered.Take(_options.MaxRepos).ToList()
+            : ordered.ToList();
     }
 
     private async Task<string?> GetReadmeAsync(string fullName, CancellationToken cancellationToken)

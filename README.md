@@ -81,6 +81,21 @@ The refresh never commits, pushes, publishes, or deploys. Review the generated
 diff before running the prerender. If `data/github.tab` is absent, the site
 still builds; `/github` shows the refresh instruction.
 
+### Full public refresh with a token
+
+The checked-in `data/github.tab` is a reviewed 9-repository seed. To refresh the
+full public set, supply a token and run:
+
+```sh
+GITHUB_TOKEN=<token> dotnet run --project OnlineResume -c Release -- --refresh-github --max-repos 0 --context-window 200000
+git diff -- data/github.tab
+```
+
+The model is discovered from `GET /v1/models` at `http://localhost:8080`; pass
+`--model <name>` to pin it, or `--context-window 32768` for a smaller model.
+Review every generated summary in the diff before deploying. The token is used
+only for the GitHub request and is never written to the data file.
+
 ## Deploy
 
 Upload `dist/` to any static host at the domain root. The optional container is

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -31,6 +32,10 @@ public sealed class PrerenderTests
             Assert.Contains("404.html", written);
             Assert.Contains("api/resume.json", written);
             Assert.Contains("site.css", written);
+            foreach (var project in TestData.Resume().Projects)
+            {
+                Assert.Contains($"projects/{project.Slug}/index.html", written);
+            }
 
             Assert.Contains("Scott", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("Hardware bring-up", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
@@ -44,6 +49,26 @@ public sealed class PrerenderTests
                 Directory.EnumerateFiles(output, "*.html", SearchOption.AllDirectories)
                     .Select(path => File.ReadAllTextAsync(path, cancellationToken))));
             TestAssertions.AssertNoSensitiveContent(allHtml);
+
+            var writtenSet = written.ToHashSet(StringComparer.Ordinal);
+            var internalLinks = Regex.Matches(allHtml, "href=\"(/[^\"#]*)\"")
+                .Select(match => match.Groups[1].Value)
+                .Distinct(StringComparer.Ordinal);
+
+            foreach (var href in internalLinks)
+            {
+                var relative = href.Trim('/').Replace('\\', '/');
+                if (relative.Length == 0)
+                {
+                    relative = "index.html";
+                }
+                else if (href.EndsWith('/'))
+                {
+                    relative += "/index.html";
+                }
+
+                Assert.True(writtenSet.Contains(relative), $"Broken internal link: {href}");
+            }
         }
         finally
         {

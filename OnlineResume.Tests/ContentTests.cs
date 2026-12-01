@@ -43,6 +43,18 @@ public sealed class ContentTests
     }
 
     [Fact]
+    public void RealResumeDataLabelsThePhoneProjectAndHasNoPhoneNumber()
+    {
+        var resume = ResumeDataLoader.Load(DataPath);
+        var phone = resume.Projects.Single(project => project.Slug == "harvey-borneo");
+
+        Assert.Equal("Harvey on Motorola Moto G Power (2021)", phone.Name);
+        Assert.Contains("SM6115", string.Join(" ", phone.Paragraphs));
+        Assert.DoesNotContain("phone", phone.Name, StringComparison.OrdinalIgnoreCase);
+        TestAssertions.AssertNoSensitiveContent(File.ReadAllText(DataPath));
+    }
+
+    [Fact]
     public void LoaderRejectsUnknownKeys()
     {
         var error = Assert.Throws<TabFormatException>(() => ResumeDataLoader.LoadFromText("""

@@ -83,4 +83,4 @@ while IFS= read -r file; do
     fi
 done < <(find dist -name '*.html' -type f | sort)
 
-printf 'audit: dist/ passed contact, private-data, and accessibility checks\n'
+printf 'audit: dist/ passed contact and accessibility checks\n'

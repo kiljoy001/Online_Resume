@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OnlineResume.Components;
+using OnlineResume.Content;
 using OnlineResume.Interfaces;
 using OnlineResume.Prerender;
 
@@ -40,6 +41,12 @@ public sealed class PrerenderTests
 
             Assert.Contains("Scott", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("Hardware bring-up", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
+            Assert.Contains("Published packages", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
+            Assert.Contains("27 NuGet packages", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
+            Assert.Contains("17,000", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
+            Assert.Contains("downloads", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
+            Assert.Contains("as of 2026-12-01", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
+            Assert.Contains("https://www.nuget.org/packages/NinePSharp", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("Not found", await File.ReadAllTextAsync(Path.Combine(output, "404.html"), cancellationToken));
             Assert.Contains("GitHub activity", await File.ReadAllTextAsync(Path.Combine(output, "github/index.html"), cancellationToken));
             Assert.Contains(
@@ -124,6 +131,7 @@ public sealed class PrerenderTests
         builder.Services.AddRazorComponents();
         builder.Services.AddSingleton<IResume>(TestData.Resume());
         builder.Services.AddSingleton(TestData.GitHub());
+        builder.Services.AddSingleton(NuGetDataLoader.Load(Path.Combine(root, "data", "nuget.tab")));
 
         var app = builder.Build();
         app.UseStaticFiles();

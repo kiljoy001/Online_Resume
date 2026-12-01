@@ -5,6 +5,7 @@ using OnlineResume.Content;
 using OnlineResume.GitHub;
 using OnlineResume.Interfaces;
 using OnlineResume.Models;
+using OnlineResume.NuGet;
 using OnlineResume.Prerender;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,6 +15,8 @@ builder.Services.AddSingleton<IResume>(_ =>
     ResumeDataLoader.Load(ResumeDataPath.Resolve(builder.Environment.ContentRootPath)));
 builder.Services.AddSingleton(_ =>
     GitHubDataLoader.LoadIfExists(GitHubDataPath.Resolve(builder.Environment.ContentRootPath)));
+builder.Services.AddSingleton(_ =>
+    NuGetDataLoader.LoadIfExists(NuGetDataPath.Resolve(builder.Environment.ContentRootPath)));
 
 var app = builder.Build();
 
@@ -75,6 +78,31 @@ if (args.Contains("--refresh-github", StringComparer.Ordinal))
         return;
     }
     catch (Exception error) when (error is GitHubRefreshException or SensitiveContentException or HttpRequestException)
+    {
+        Console.Error.WriteLine(error.Message);
+        Environment.Exit(1);
+    }
+}
+
+if (args.Contains("--refresh-nuget", StringComparer.Ordinal))
+{
+    var dataPath = NuGetDataPath.Resolve(builder.Environment.ContentRootPath);
+    var existing = NuGetDataLoader.LoadIfExists(dataPath);
+
+    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+    var service = new NuGetRefreshService(new NuGetClient(http));
+
+    try
+    {
+        var data = await service.BuildAsync(existing, DateOnly.FromDateTime(DateTime.UtcNow));
+        var changed = await NuGetDataWriter.WriteIfChangedAsync(dataPath, data);
+        Console.WriteLine(changed
+            ? $"Updated {dataPath} with {data.SearchPackages} search-listed packages."
+            : $"No changes for {dataPath}.");
+        Console.WriteLine("Review: git diff -- data/nuget.tab");
+        return;
+    }
+    catch (Exception error) when (error is NuGetRefreshException or HttpRequestException)
     {
         Console.Error.WriteLine(error.Message);
         Environment.Exit(1);

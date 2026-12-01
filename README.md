@@ -11,8 +11,9 @@ files. It has no database, authentication, uploads, or runtime writes.
 
 - `data/resume.tab` — hand-written, authoritative resume and project content.
 - `data/github.tab` — generated public GitHub snapshot; reviewed before deploy.
+- `data/nuget.tab` — checked-in NuGet profile fallback; refreshed with `--refresh-nuget`.
 
-Both files use a Plan 9 `ndb`-style `type=` / indented `key=value` format.
+These files use a Plan 9 `ndb`-style `type=` / indented `key=value` format.
 `resume.tab` is the only file the LaTeX resume repository needs to share.
 
 The site never contains a street address or phone number. Email is supported by
@@ -110,24 +111,46 @@ viewport meta tag, and the primary nav label.
 
 ## Before publishing
 
-1. Refresh the full public snapshot with a token and review every summary:
+1. Refresh the full public GitHub snapshot with a token and review every summary:
 
    ```sh
    GITHUB_TOKEN=<token> dotnet run --project OnlineResume -c Release -- --refresh-github --max-repos 0 --context-window 200000
    git diff -- data/github.tab
    ```
 
-2. Run the local gate:
+2. Refresh the checked-in NuGet snapshot and review its diff:
+
+   ```sh
+   dotnet run --project OnlineResume -c Release -- --refresh-nuget
+   git diff -- data/nuget.tab
+   ```
+
+3. Run the local gate:
 
    ```sh
    bash scripts/build-local.sh
    ```
 
-3. Deploy the resulting `dist/` at the domain root.
+4. Deploy the resulting `dist/` at the domain root.
 
 The checked-in `data/github.tab` currently covers the 12 featured repositories;
 the token refresh expands it to the full public set. The refresh never commits,
 pushes, or deploys by itself.
+
+## Refresh published-package data
+
+The page section reads the checked-in `data/nuget.tab`, so the build works
+offline. Refresh the search-API numbers explicitly:
+
+```sh
+dotnet run --project OnlineResume -c Release -- --refresh-nuget
+git diff -- data/nuget.tab
+```
+
+This uses `https://azuresearch-usnc.nuget.org/query?q=owner:kiljoy001&take=100&prerelease=true`
+with plain `HttpClient`. The profile headline stays `27 NuGet packages,
+17,000+ downloads`; the page also shows the current search-listed count and
+download total with the `as of` date.
 
 ## Deploy
 

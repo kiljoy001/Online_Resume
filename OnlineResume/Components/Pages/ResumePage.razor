@@ -1,6 +1,7 @@
 @page "/"
 @inject IResume Resume
 @inject GitHubData GitHub
+@inject NuGetData NuGet
 
 <PageTitle>@Resume.FirstName @Resume.LastName — Resume</PageTitle>
 
@@ -108,6 +109,60 @@
         }
     </div>
 </section>
+
+@if (NuGet.Groups.Count > 0)
+{
+    <section aria-labelledby="packages">
+        <SectionHeading Title="Published packages" Id="packages" />
+        <p class="package-headline">
+            <strong>@NuGet.ProfilePackages NuGet packages, @NuGet.HeadlineDownloads downloads</strong>
+            <span class="meta">as of @NuGet.AsOf</span>
+        </p>
+        @if (NuGet.SearchPackages > 0
+            && (NuGet.SearchPackages != NuGet.ProfilePackages || NuGet.SearchDownloads != NuGet.ProfileDownloads))
+        {
+            <p class="meta">
+                NuGet search currently lists @NuGet.SearchPackages packages with
+                @NuGet.SearchDownloads.ToString("N0") downloads; the profile total above is the fallback figure.
+            </p>
+        }
+
+        <div class="package-groups">
+            @foreach (var group in NuGet.Groups)
+            {
+                <section class="package-group">
+                    <h3>@group.Name</h3>
+                    <p class="meta">
+                        @group.Version
+                        @if (!string.IsNullOrWhiteSpace(group.Meta))
+                        {
+                            <span aria-hidden="true"> · </span>
+                            @group.Meta
+                        }
+                    </p>
+                    <p>@group.Description</p>
+                    <ul class="package-list">
+                        @foreach (var package in group.Packages)
+                        {
+                            <li>
+                                <a href="@package.Url">@package.Id</a>
+                                <span class="meta">@package.Version</span>
+                                @if (package.Downloads is not null)
+                                {
+                                    <span class="meta"> · @package.Downloads.Value.ToString("N0") downloads</span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(package.Note))
+                                {
+                                    <span class="meta"> · @package.Note</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </div>
+    </section>
+}
 
 @if (GitHub.Repositories.Count > 0)
 {

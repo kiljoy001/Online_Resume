@@ -12,6 +12,7 @@ public sealed class SnapshotTests : BunitContext
     {
         Services.AddSingleton<IResume>(TestData.Resume());
         Services.AddSingleton(TestData.GitHub());
+        Services.AddSingleton(NuGetData.Empty);
     }
 
     [Fact]

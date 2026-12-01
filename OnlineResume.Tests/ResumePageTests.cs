@@ -12,6 +12,7 @@ public sealed class ResumePageTests : BunitContext
     {
         Services.AddSingleton<IResume>(TestData.Resume());
         Services.AddSingleton(GitHubData.Empty);
+        Services.AddSingleton(NuGetData.Empty);
     }
 
     [Fact]
@@ -73,6 +74,7 @@ public sealed class ResumePageTests : BunitContext
         using var context = new BunitContext();
         context.Services.AddSingleton<IResume>(TestData.Resume());
         context.Services.AddSingleton(TestData.GitHub());
+        context.Services.AddSingleton(NuGetData.Empty);
 
         var cut = context.Render<ResumePage>();
 

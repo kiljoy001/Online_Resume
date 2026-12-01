@@ -1090,3 +1090,18 @@ Scott approved these defaults:
   internal link or missing accessibility landmark.
 - `dist/` stays git-ignored; the checked-in source remains the reviewable
   artifact.
+
+## 17. Published NuGet packages
+
+- `data/nuget.tab` is the checked-in fallback snapshot; the build and page
+  render never call the network.
+- The profile headline is `27 NuGet packages, 17,000+ downloads`, as of
+  `2026-12-01`; the page also shows the search-listed count and download total
+  when they differ.
+- Packages are grouped as NinePSharp, Dp9ik, Plan9.Utf, LibTab, and
+  simple_sia_library; each package links to
+  `https://www.nuget.org/packages/<id>`.
+- `--refresh-nuget` fetches the public NuGet search API with plain
+  `HttpClient`, updates the search count/downloads and `as_of` date, preserves
+  the curated groups, and writes `data/nuget.tab` atomically only when it
+  changes.

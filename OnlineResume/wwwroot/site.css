@@ -209,6 +209,49 @@ li {
     color: var(--muted);
 }
 
+.package-headline {
+    margin-bottom: 0.25rem;
+}
+
+.package-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.package-group {
+    padding: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 0.5rem;
+    break-inside: avoid;
+}
+
+.package-group h3 {
+    margin-top: 0;
+}
+
+.package-list {
+    list-style: none;
+    padding-left: 0;
+    margin-bottom: 0;
+}
+
+.package-list li {
+    padding: 0.25rem 0;
+    border-bottom: 1px solid var(--rule);
+    overflow-wrap: anywhere;
+}
+
+.package-list li:last-child {
+    border-bottom: 0;
+}
+
+.package-list .meta {
+    font-size: 0.82rem;
+}
+
 .repo-link {
     overflow-wrap: anywhere;
     font-size: 0.88rem;
@@ -316,7 +359,8 @@ li {
     .project-card,
     .github-card,
     .generated-summary,
-    .project-callout {
+    .project-callout,
+    .package-group {
         overflow-wrap: anywhere;
     }
 

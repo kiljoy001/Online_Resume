@@ -1,0 +1,13 @@
+.git
+.gitignore
+.ref
+dist
+OnlineResume/dist
+**/bin
+**/obj
+OnlineResume.Tests
+PLAN.md
+README.md
+LICENSE
+opencode.json
+global.json

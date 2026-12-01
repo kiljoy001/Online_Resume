@@ -1,2 +1,106 @@
-# Online_Resume
-Building an online resume website to showcase projects and experience
+# Online Resume
+
+A Blazor Web App (.NET 10) that renders Scott J. Guyton's resume, project pages,
+and a build-time snapshot of his public GitHub work with local-model impact
+summaries.
+
+The site is static server-side rendered (static SSR) and prerendered to plain
+files. It has no database, authentication, uploads, or runtime writes.
+
+## Data
+
+- `data/resume.tab` — hand-written, authoritative resume and project content.
+- `data/github.tab` — generated public GitHub snapshot; reviewed before deploy.
+
+Both files use a Plan 9 `ndb`-style `type=` / indented `key=value` format.
+`resume.tab` is the only file the LaTeX resume repository needs to share.
+
+The site never contains a street address or phone number. Email is supported by
+the format but is intentionally unset.
+
+## Build and test
+
+```sh
+dotnet restore
+dotnet build OnlineResume.sln -c Release
+dotnet test --solution OnlineResume.sln -c Release
+```
+
+The test project uses xUnit v3, bUnit 2, recorded GitHub fixtures, and fake HTTP
+handlers. No test needs network access or a running model server.
+
+## Run locally
+
+```sh
+dotnet run --project OnlineResume
+```
+
+## Prerender
+
+```sh
+dotnet run --project OnlineResume -c Release -- --prerender dist
+```
+
+Output goes to `dist/`. The generator starts the real Blazor static-SSR
+pipeline on loopback, fetches every route, copies `wwwroot`, and writes
+`404.html`, `robots.txt`, and the JSON endpoint. Set `SITE_BASE_URL` to emit
+`sitemap.xml`.
+
+## Refresh public GitHub data
+
+```sh
+dotnet run --project OnlineResume -c Release -- --refresh-github
+git diff -- data/github.tab
+```
+
+The refresh:
+
+- reads only public repositories for `kiljoy001` through the GitHub REST API;
+- uses plain `HttpClient`, not the GitHub CLI;
+- optionally reads `GITHUB_TOKEN` to raise rate limits — the token is never
+  written to data or logs;
+- discovers the served model from `GET /v1/models` at
+  `http://localhost:8080` unless `--model` is given;
+- sends only fetched facts to the local llama.cpp server and asks for a short
+  factual impact summary;
+- caches summaries by SHA-256 input hash and model name;
+- writes `data/github.tab` atomically, only when something changed.
+
+Options:
+
+```text
+--github-user <user>       default: kiljoy001
+--llm-base <url>           default: http://localhost:8080
+--model <name>             default: first model from /v1/models
+--context-window <tokens>  default: 32768 (use 200000 for Ternary Bonsai)
+--api-base <url>           default: https://api.github.com
+```
+
+The refresh never commits, pushes, publishes, or deploys. Review the generated
+diff before running the prerender. If `data/github.tab` is absent, the site
+still builds; `/github` shows the refresh instruction.
+
+## Deploy
+
+Upload `dist/` to any static host at the domain root. The optional container is
+a multi-stage build that prerenders and serves the result with nginx:
+
+```sh
+docker build -t online-resume .
+docker run --rm -p 8080:80 online-resume
+```
+
+The image build reads the committed `data/github.tab` and never calls GitHub or
+the local model.
+
+## Layout
+
+```text
+OnlineResume/            Blazor Web App
+  Components/            pages, layout, shared components
+  Content/               tab parser, resume/GitHub loaders, guards
+  GitHub/                REST client, summarizer, cache, refresh service
+  Prerender/             static site generator
+OnlineResume.Tests/      xUnit + bUnit tests and recorded fixtures
+data/                    resume.tab and generated github.tab
+```

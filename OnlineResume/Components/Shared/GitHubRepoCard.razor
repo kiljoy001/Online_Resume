@@ -1,0 +1,60 @@
+@using System.Globalization
+
+<article class="github-card" id="@AnchorId">
+    <header>
+        <h3><a href="@Repository.Url">@Repository.Name</a></h3>
+        <p class="repo-full">@Repository.Repo</p>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(Repository.Description))
+    {
+        <p>@Repository.Description</p>
+    }
+
+    <p class="meta">
+        @if (!string.IsNullOrWhiteSpace(Repository.Language))
+        {
+            @Repository.Language
+            <span aria-hidden="true"> · </span>
+        }
+        @Repository.Stars stars
+        @if (!string.IsNullOrWhiteSpace(Repository.LastPush))
+        {
+            <span aria-hidden="true"> · </span>
+            <span>last push @FormatDate(Repository.LastPush)</span>
+        }
+    </p>
+
+    @if (Repository.Commits.Count > 0)
+    {
+        <h4>Recent commits</h4>
+        <ul>
+            @foreach (var commit in Repository.Commits.Take(5))
+            {
+                <li>@commit</li>
+            }
+        </ul>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Repository.ReadmeExcerpt))
+    {
+        <details>
+            <summary>README excerpt</summary>
+            <p class="readme-excerpt">@Repository.ReadmeExcerpt</p>
+        </details>
+    }
+
+    <GeneratedSummary Summary="@Repository.Summary" Model="@Repository.Model" />
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public GitHubRepository Repository { get; set; } = default!;
+
+    private string AnchorId => "repo-" + Repository.Repo.Replace('/', '-').Replace('.', '-');
+
+    private static string FormatDate(string value) =>
+        DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date)
+            ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : value;
+}

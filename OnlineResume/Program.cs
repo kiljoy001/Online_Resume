@@ -1,6 +1,9 @@
-﻿using OnlineResume.Components;
+﻿using Microsoft.Extensions.DependencyInjection;
+using OnlineResume.Components;
 using OnlineResume.Content;
+using OnlineResume.GitHub;
 using OnlineResume.Interfaces;
+using OnlineResume.Models;
 using OnlineResume.Prerender;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,6 +11,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents();
 builder.Services.AddSingleton<IResume>(_ =>
     ResumeDataLoader.Load(ResumeDataPath.Resolve(builder.Environment.ContentRootPath)));
+builder.Services.AddSingleton(_ =>
+    GitHubDataLoader.LoadIfExists(GitHubDataPath.Resolve(builder.Environment.ContentRootPath)));
 
 var app = builder.Build();
 
@@ -15,6 +20,50 @@ app.UseStaticFiles();
 app.UseAntiforgery();
 app.MapRazorComponents<App>();
 app.MapGet("/api/resume.json", (IResume resume) => Results.Json(resume));
+
+if (args.Contains("--refresh-github", StringComparer.Ordinal))
+{
+    var resume = app.Services.GetRequiredService<IResume>();
+    var user = GetOption(args, "--github-user") ?? resume.GitHubUser ?? "kiljoy001";
+    var llmBase = GetOption(args, "--llm-base") ?? "http://localhost:8080";
+    var model = GetOption(args, "--model");
+    var apiBase = GetOption(args, "--api-base") ?? "https://api.github.com";
+    var contextWindow = GetIntOption(args, "--context-window", 32768);
+    var dataPath = GitHubDataPath.Resolve(builder.Environment.ContentRootPath);
+    var existing = GitHubDataLoader.LoadIfExists(dataPath);
+    var options = new GitHubOptions
+    {
+        User = user,
+        ApiBase = apiBase,
+        LlmBase = llmBase,
+        Model = model,
+        ContextWindow = contextWindow,
+        GitHubToken = Environment.GetEnvironmentVariable("GITHUB_TOKEN")
+    };
+
+    using var githubHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+    using var llmHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(180) };
+    var service = new GitHubRefreshService(
+        new GitHubClient(githubHttp, options),
+        new ImpactSummarizer(llmHttp, options),
+        options);
+
+    try
+    {
+        var data = await service.BuildAsync(existing);
+        var changed = await GitHubDataWriter.WriteIfChangedAsync(dataPath, data);
+        Console.WriteLine(changed
+            ? $"Updated {dataPath} with {data.Repositories.Count} public repositories."
+            : $"No changes for {dataPath}.");
+        Console.WriteLine("Review: git diff -- data/github.tab");
+        return;
+    }
+    catch (Exception error) when (error is GitHubRefreshException or SensitiveContentException or HttpRequestException)
+    {
+        Console.Error.WriteLine(error.Message);
+        Environment.Exit(1);
+    }
+}
 
 var prerenderIndex = Array.IndexOf(args, "--prerender");
 if (prerenderIndex >= 0)
@@ -49,6 +98,29 @@ static string ResolveOutputDirectory(string path, string contentRoot)
     }
 
     return Path.GetFullPath(Path.Combine(directory?.FullName ?? contentRoot, path));
+}
+
+static string? GetOption(string[] arguments, string name)
+{
+    var index = Array.IndexOf(arguments, name);
+    return index >= 0 && index + 1 < arguments.Length ? arguments[index + 1] : null;
+}
+
+static int GetIntOption(string[] arguments, string name, int fallback)
+{
+    var value = GetOption(arguments, name);
+    if (string.IsNullOrWhiteSpace(value))
+    {
+        return fallback;
+    }
+
+    if (!int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+    {
+        Console.Error.WriteLine($"{name} must be an integer.");
+        Environment.Exit(2);
+    }
+
+    return parsed;
 }
 
 public partial class Program

@@ -1,5 +1,6 @@
 @page "/"
 @inject IResume Resume
+@inject GitHubData GitHub
 
 <PageTitle>@Resume.FirstName @Resume.LastName — Resume</PageTitle>
 
@@ -102,3 +103,21 @@
         }
     </div>
 </section>
+
+@if (GitHub.Repositories.Count > 0)
+{
+    <section aria-labelledby="github-activity">
+        <SectionHeading Title="Public GitHub activity" Id="github-activity" />
+        <p>
+            <a href="/github/">All public repositories and local-model impact summaries</a>
+        </p>
+        <div class="project-grid">
+            @foreach (var repository in GitHub.Repositories
+                .OrderByDescending(repository => repository.LastPush, StringComparer.Ordinal)
+                .Take(6))
+            {
+                <GitHubRepoCard Repository="repository" />
+            }
+        </div>
+    </section>
+}

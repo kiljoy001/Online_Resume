@@ -1,6 +1,6 @@
 # Online Resume — implementation plan
 
-Status: proposed. No site code will be written until this plan is reviewed.
+Status: approved and implemented. See README.md for build, refresh, and deploy commands.
 
 ## 1. Goal
 
@@ -176,7 +176,7 @@ hand-edited content file.
 │   │   ├── Pages/Projects.razor
 │   │   ├── Pages/Project.razor
 │   │   ├── Pages/GitHubActivity.razor
-│   │   ├── Pages/NotFound.razor
+│   │   ├── Pages/NotFoundPage.razor
 │   │   └── Shared/{ProjectCard,GitHubRepoCard,GeneratedSummary,SectionHeading,SkillList,TextBlock}.razor
 │   ├── Content/
 │   │   ├── TabTable.cs           # generic ndb-style parser
@@ -218,6 +218,7 @@ hand-edited content file.
 │   ├── GitHubCacheTests.cs
 │   ├── GitHubPrivacyTests.cs
 │   ├── GitHubRefreshTests.cs
+│   ├── GitHubDataLoaderTests.cs
 │   ├── GitHubPageTests.cs
 │   ├── Fixtures/GitHub/*.json
 │   ├── Fixtures/GitHub/*.b64
@@ -413,7 +414,7 @@ git-ignored and is never committed.
 | `/projects` | `Pages/Projects.razor` | All projects grouped into Software and Hardware bring-up, with tagline, language, status, repo link, and a link to `/github` |
 | `/projects/{Slug}` | `Pages/Project.razor` | One project: summary, factual paragraphs, highlights, a "Current limits" section when `limitation` records exist, repository link, back link |
 | `/github` | `Pages/GitHubActivity.razor` | Generated public GitHub snapshot: all public repos, stars, language, last push, recent commits, README excerpt, local-model impact summary, generated marker |
-| `/not-found` | `Pages/NotFound.razor` | Not-found content; prerendered as `404.html` |
+| `/not-found` | `Pages/NotFoundPage.razor` | Not-found content; prerendered as `404.html` |
 | `/api/resume.json` | minimal API | The same resume model as JSON, for reuse and testing |
 | `/robots.txt` | generated | Allow all; sitemap only if `SITE_BASE_URL` is configured |
 | `/sitemap.xml` | generated when `SITE_BASE_URL` is set | Absolute URLs for all pages |

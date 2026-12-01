@@ -1,6 +1,28 @@
 @page "/github"
 @inject IResume Resume
+@inject GitHubData GitHub
 
 <PageTitle>GitHub activity — @Resume.FirstName @Resume.LastName</PageTitle>
 
 <h1>GitHub activity</h1>
+
+@if (GitHub.Repositories.Count == 0)
+{
+    <p>No public GitHub snapshot has been generated yet.</p>
+    <p>
+        Run <code>dotnet run --project OnlineResume -- --refresh-github</code>, then review
+        <code>data/github.tab</code> before deploying.
+    </p>
+}
+else
+{
+    <p>
+        Public repositories only. Summaries were generated locally by
+        <strong>@GitHub.Model</strong> from the fetched repository facts.
+    </p>
+
+    @foreach (var repository in GitHub.Repositories.OrderByDescending(repository => repository.LastPush, StringComparer.Ordinal))
+    {
+        <GitHubRepoCard Repository="repository" />
+    }
+}

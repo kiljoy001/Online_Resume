@@ -269,9 +269,9 @@ public static class StaticSiteGenerator
         if (directory is not null)
         {
             var client = Path.Combine(directory.FullName, "OnlineResume.Client", "bin", "Release", "net10.0");
-            yield return Path.Combine(client, "publish", "wwwroot");
-            yield return Path.Combine(client, "browser-wasm", "publish", "wwwroot");
             yield return Path.Combine(client, "wwwroot");
+            yield return Path.Combine(client, "browser-wasm", "publish", "wwwroot");
+            yield return Path.Combine(client, "publish", "wwwroot");
         }
     }
 

@@ -776,3 +776,31 @@ slice, then the full suite at the end.
     motion.
 
 No open decisions block the implementation slices.
+
+## 13. Fog spike gate (paused 2026-12-02)
+
+The optional Fog kernel spike is **not started**. It is parked here so the
+compatibility work is not lost.
+
+Gate:
+
+- Audit `NinePSharp.Fog.Kernel` and `NinePSharp.Fog.Rc` for a browser
+  WebAssembly host before writing any spike code.
+- Boot only the kernel and an rc `echo` program with a RamFs and the resume
+  tree; expose only `cons`, `proc`, and `pipe`.
+- Do not bring in Orleans, Tendermint, Gefs, networking, `Fog.Wasm`, or the
+  full `Commands` set.
+- If a real WASM publish fails, stop and report. If it runs, report size and
+  performance and wait for an explicit go-ahead before integrating anything.
+
+Audit notes so far:
+
+- `NinePSharp.Fog.Kernel` targets `net10.0`; its package references are
+  `NinePSharp.Namespaces` and `Plan9.Utf`.
+- `NinePSharp.Fog.Rc` targets `net10.0` and references only the kernel.
+- `NinePSharp.Fog.Wasm` is a WASI guest runtime, not a browser host; the
+  browser host would still need to be written.
+- The existing Fog tests exercise the kernel through desktop processes and
+  sockets, so passing them does not establish browser compatibility.
+
+Resume the spike only after the three queued user-facing items are committed.

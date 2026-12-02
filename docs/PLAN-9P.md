@@ -13,8 +13,7 @@ The same tree feeds:
 
 - the build-time static prerender (plain HTML, no JavaScript required),
 - the first interactive Blazor WebAssembly island: a visible 9P inspector, an
-  interactive namespace graph, and data-flow transitions; the terminal shell is
-  phase 2,
+  interactive namespace graph, a terminal shell, and data-flow transitions,
 - a later optional real 9P export from one of Scott's machines.
 
 Blazor owns the 9P client, tree state, routing, and accessible content.
@@ -252,15 +251,12 @@ Ship in the first island:
   completed `Rread` row to the rendered text block shows the data path. It is
   CSS/TypeScript only and is disabled by `prefers-reduced-motion`.
 
-Defer to phase 2:
+- **(c) Terminal shell — selected.** `ls`, `cat`, `cd`, `walk`, and `stat`
+  over the same tree, with rc-style prompts, history, and keyboard-first input.
+  It is a second input model, so it ships with focused accessibility tests and
+  a visible command help panel.
 
-- **(c) Terminal shell** (`ls`, `cat`, `cd`, `walk`, `stat`, rc-style prompt).
-  It is valuable, but it is a second input model with its own keyboard,
-  history, and error behavior. The inspector and graph already exercise the
-  same walk/open/read path; add the terminal after those are solid.
-
-All four are in the long-term direction; a/b/d are the first interactive
-release.
+All four ship in the first interactive release.
 
 ### 4.3 Projects and components
 
@@ -280,7 +276,7 @@ OnlineResume.Client/OnlineResume.Client.csproj    Blazor WebAssembly
   Components/NinePNamespaceGraph.razor
   Components/NinePFlowSurface.razor
   Components/NinePTreeView.razor
-  Components/NinePTerminal.razor    phase 2
+  Components/NinePTerminal.razor
   Services/ClientNinePSession.cs    fetch .tab, build tree, start server
   Services/NinePTreeReader.cs       walk/open/read through NinePSharp.Client
   Interop/NinePInterop.cs           typed IJSObjectReference wrapper
@@ -295,7 +291,7 @@ web/                                 TypeScript source
   ts/graph.ts
   ts/flow.ts
   ts/interop.ts
-  ts/terminal.ts                     phase 2
+  ts/terminal.ts
 ```
 
 `tsc` emits `OnlineResume/wwwroot/js/ninep-interop.js`; the static generator
@@ -390,9 +386,10 @@ Estimates before implementation; confirm with a Release publish and Brotli:
 | `/api/resume.json` | 0 KB | 0 KB | static JSON |
 | `/9p` | ~3.0–4.5 MB compressed | ~10–20 KB gzip | .NET WASM runtime + FSharp.Core + NinePSharp client/parser + tree; TS modules; ~20 KB Brotli `.tab` data |
 
-Budget: `/9p` total compressed payload including WASM, TypeScript, and data
-≤ 5 MB. Every non-`/9p` page loads 0 KB JavaScript. CSS is shared but budgeted
-at ≤ 10 KB gzip.
+There is **no hard WASM cap**. Measure and report the compressed per-page
+payload after each build; the island stays lazy-loaded on `/9p` only. Every
+non-`/9p` page still loads 0 KB JavaScript. CSS is shared but tracked in the
+size report.
 
 If the inspector is later added as a lazy drawer on content pages, initial
 weight stays 0 and the same WASM/TS payload is paid only when opened.
@@ -425,12 +422,14 @@ Target is still GitHub Pages or Cloudflare Pages at the domain root:
   emit step before prerender. If dependencies are missing, it fails with the
   install command rather than silently skipping the enhancement.
 - TypeScript unit tests use Node's built-in `node --test` for pure layout,
-  command parsing (phase 2), and message formatting. No Jest/Vitest framework.
+  command parsing, and message formatting. No Jest/Vitest framework.
 
-### 6.2 Budgets
+### 6.2 Size reporting
 
-- TypeScript source may be larger; shipped JS ≤ 30 KB raw / ≤ 10 KB gzip.
-- No third-party JS runtime; no icon font; no CSS framework.
+- No hard WASM cap; report compressed/uncompressed sizes for every route and
+  the `/9p` island after each build.
+- Keep shipped TypeScript lean and measured; no third-party JS runtime, no icon
+  font, no CSS framework.
 - Inspector virtualizes to ≤ 200 visible frames; the full log stays in a ring
   buffer with a configurable cap.
 - Graph targets ≤ 300 nodes and ≤ 600 edges; beyond that, collapse subtrees.
@@ -485,53 +484,114 @@ Target is still GitHub Pages or Cloudflare Pages at the domain root:
 - `prefers-reduced-motion` respected by CSS and TypeScript.
 - WASM loading and failure states are announced and offer the static fallback.
 
-## 7. Visual identity
+## 7. Visual identity: Wada colour collections
 
-The identity is **Plan 9 / 9P / rio**, done tastefully and originally. No
-company logos, no copied product branding, no neon cyberpunk, no fake terminal
-chrome.
+The identity is **Plan 9 / 9P / rio structure with Wada colour combinations**,
+done tastefully and originally. No company logos, no copied product branding,
+no neon cyberpunk, no fake terminal chrome.
 
-### 7.1 Two palettes
+### 7.1 Source and licence note
 
-| Token | Rio paper (default) | 9front night |
-| --- | --- | --- |
-| Background | `#f7f6f1` warm paper | `#111514` near-black |
-| Panel | `#fffdf7` | `#181d1b` |
-| Ink | `#1c1f1d` | `#e6e8e4` |
-| Muted ink | `#666b66` | `#9ea6a1` |
-| Rule | `#d4d1c7` | `#303734` |
-| Rio blue | `#3f6f8a` | `#7fc4d4` |
-| Amber accent | `#a45a2a` | `#d59a63` |
+Scott's own source file:
 
-All pairings must pass AA contrast. Color never carries state alone.
+```text
+Source: /home/scott/Repo/hellatablet/theme/wada.conf
+Copied to: data/wada.conf
+Date: 2026-12-02
+```
 
-### 7.2 Typography and form
+Its header says it was generated from Sanzo Wada, *A Dictionary of Color
+Combinations*. The copy in this repo keeps that note and must not be edited
+here; the source remains authoritative. The file has 228 `theme "Wada N"`
+blocks, each with:
+
+```text
+bg  fg  accent  accent-fg  tile(6)  patch(3)  tile-fg
+```
+
+### 7.2 Build-time conversion
+
+`web/tools/wada-build.ts` parses `data/wada.conf` and emits:
+
+```text
+OnlineResume/wwwroot/css/wada-themes.css
+OnlineResume/wwwroot/data/wada-themes.json
+```
+
+CSS shape:
+
+```css
+[data-wada="122"] {
+  --w-bg: #5c0818;
+  --w-fg: #ffffff;
+  --w-accent: #fdbf68;
+  --w-accent-fg: #111314;
+  --w-tile-1: #cc1236;
+  --w-tile-2: #fdbf68;
+  --w-tile-3: #00978d;
+  --w-tile-4: #fed295;
+  --w-tile-5: #fdbf68;
+  --w-tile-6: #6f2634;
+  --w-patch-1: #cc1236;
+  --w-patch-2: #fdbf68;
+  --w-patch-3: #00978d;
+  --w-tile-fg: #ffffff;
+}
+```
+
+The JSON manifest lists only themes that pass contrast, with their id,
+background luminance, and a light/dark flag. The build warns and skips any
+theme that fails WCAG AA for `fg` against `bg`; `accent-fg` against `accent` is
+also checked because the source pairs them. The default is **Wada 122**.
+
+### 7.3 Runtime selection
+
+- The prerendered HTML ships `data-wada="122"` and Wada 122 tokens, so no-JS
+  and first paint look right.
+- On load, TypeScript picks one theme at random from the passing manifest,
+  sets `data-wada`, and applies the CSS custom properties.
+- `prefers-color-scheme` is a **filter only**:
+  - light preference: choose from light-background themes,
+  - dark preference: choose from dark-background themes.
+  It is never a fixed palette.
+- A small status line shows `Wada 188` (example) and a keyboard-accessible
+  “reroll” control. The choice is remembered for the tab session, not forever.
+- Reduced motion disables any color/row transitions; the theme still changes.
+- The theme label and reroll control are visible on `/9p`; a compact version
+  can appear in the footer of static pages without loading WASM.
+
+### 7.4 Typography and form
 
 - Prose: system sans stack; no external fonts.
 - Paths, fids, qids, hex, and protocol fields: system monospace stack
   (`ui-monospace`, `SFMono-Regular`, Menlo, Consolas, Liberation Mono).
 - Thin 1px rules, square corners, window-like panels, tab labels, breadcrumb
   paths, and small `qid`/`fid` chips.
+- Wada colors replace the earlier fixed Rio/9front palette. The structure
+  remains rio-like; the colours come from the selected Wada collection.
 - A simple original wordmark: `9P` over a slash, or `resume/9P`; no imitation of
   Bell Labs, 9front, or any company mark.
-- The visual hierarchy follows rio: quiet paper, one blue accent, one warm
-  highlight, content first.
 
-### 7.3 Motion
+### 7.5 Motion
 
 - Inspector rows: 120–180 ms fade/slide.
 - Graph: a single-node pulse on walk; no constant animation.
 - Flow: one short line/dot from `Rread` to rendered text.
-- All motion is optional; `prefers-reduced-motion` removes transforms and
-  transitions.
+- Theme changes: no flashy transition; a short cross-fade only if motion is
+  allowed.
+- All motion honours `prefers-reduced-motion`; the content and theme update
+  regardless.
 
-### 7.4 Density
+### 7.6 Density and phone width
 
-- The resume pages stay editorial: 72ch measure, generous line height, print
+- Resume pages stay editorial: 72ch measure, generous line height, print
   stylesheet.
-- `/9p` is denser: monospace paths, compact rows, filter bar, and a graph panel.
-- On phone widths, the inspector becomes a single-column timeline; the graph
-  becomes a collapsible tree with the same keyboard model.
+- `/9p` is denser: monospace paths, compact rows, filter bar, graph panel,
+  terminal.
+- On phone widths, the inspector becomes a single-column timeline, the graph
+  becomes a collapsible indented tree with the same keyboard model, and the
+  terminal gets a full-width prompt row.
+- Long Wada theme names and package paths wrap; no horizontal scroll.
 
 ## 8. Optional later: real 9P export
 
@@ -584,28 +644,30 @@ Open question for Scott:
 - Optional browser smoke test with JavaScript disabled: every static page still
   renders its text.
 
-### 9.4 Size budgets
+### 9.4 Size reporting
 
-- `/9p` compressed WASM + app + data + TypeScript ≤ 5 MB.
-- Shipped TypeScript ≤ 30 KB raw / ≤ 10 KB gzip.
-- Every non-`/9p` page: 0 WASM, 0 TypeScript, 0 `blazor.web.js`, no `_framework`
-  request.
-- Static `dist/` remains under an agreed cap (current `dist` is 284 KB; the WASM
-  subtree is the expected growth).
-- The build fails if a budget is exceeded.
+- No hard WASM cap. Report compressed and uncompressed bytes per route and for
+  the `/9p` island after every build.
+- Report shipped TypeScript and CSS bytes; no runtime JS framework, icon font, or
+  CSS framework may appear in `dist/`.
+- Every non-`/9p` page must load 0 WASM, 0 TypeScript, 0 `blazor.web.js`, and
+  request no `_framework` asset.
+- Track static `dist/` growth against the current 284 KB baseline.
 
 ### 9.5 Existing suite
 
 - All current 103 tests must keep passing.
 - New bUnit tests render the inspector, graph container, flow surface, and
-  (phase 2) shell against a fake tap/client that feeds real 9P frames.
+  terminal against a fake tap/client that feeds real 9P frames.
+- The terminal tests cover `ls`, `cat`, `cd`, `walk`, `stat`, `pwd`, history,
+  unknown commands, and `cd ..` clamping.
 - The existing contact/accessibility audit extends to the 9P tree and `/9p`.
 
 ### 9.6 TypeScript and interop
 
 - `tsc --noEmit` passes; `npm run build:ts` emits the expected modules.
-- `node --test` covers pure graph layout, hex formatting, and (phase 2) command
-  parsing. No browser framework is added.
+- `node --test` covers pure graph layout, hex formatting, and command parsing.
+  No browser framework is added.
 - Serialize representative C# `WireMessage`, `TreeSnapshot`, and `FlowEvent`
   DTOs and compare the JSON shape to `contracts.ts`.
 - Test that TypeScript receives no 9P frames directly and that all walk/read
@@ -618,73 +680,99 @@ Open question for Scott:
 - Optional Playwright smoke test for the `/9p` island at phone and desktop
   widths, with reduced motion and keyboard-only profiles.
 
+### 9.7 Wada themes
+
+- Parse all 228 `theme` blocks in `data/wada.conf`; the default Wada 122 exists
+  and maps all six tile, three patch, and foreground tokens.
+- Contrast test: for every theme, compute WCAG AA for `fg` against `bg`; check
+  `accent-fg` against `accent`; skip failing themes and assert they are absent
+  from the manifest.
+- Build test: emitted CSS and JSON are deterministic; no duplicate theme ids;
+  only passing themes are selectable.
+- Runtime test: random selection is seeded in tests; `prefers-color-scheme`
+  filters to light-bg or dark-bg themes only; no fixed palette.
+- No-JS test: prerendered HTML contains `data-wada="122"` and Wada 122 values.
+- UI test: the theme name and reroll control are visible, keyboard-operable, and
+  the reroll changes the selected theme without a page reload.
+
 ## 10. Risks
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | `NinePSharp.Server` is not WASM-safe | Blocks browser server | Use the small read-only in-memory server over `NinePSharp` core; keep `NinePSharp.Server` for the optional TCP host. |
 | `NinePSharp.Client` includes socket code (`TcpClient`) | Trim/link warnings, size | Use `NinePSequentialClient(Stream)`; measure trimming; if needed, propose a stream-only client package. |
-| F# parser + FSharp.Core in WASM | Startup and download size | Include in the 5 MB budget; test trimming/AOT; keep the parser out of the static pages. |
+| F# parser + FSharp.Core in WASM | Startup and download size | Measure and report; no hard cap; test trimming/AOT; keep the parser out of the static pages. |
 | Blazor Web App static + WASM island on a static host | `/9p` fails to boot | Prove with a Release publish early; fallback standalone `/9p` app or iframe. |
 | 9P2000 vs 9P2000.L mismatch | Client mount/read failures | Standardize on 9P2000 for the in-memory tree; test with `NinePSequentialClient`; document the dialect. |
 | Long values exceed `msize` | Truncated/incorrect reads | Loop `Tread`; test boundaries at 8192/65536; assert full payload. |
 | Tree and `IResume` models diverge | Wrong page text | Round-trip tests from `.tab` through 9P to `IResume` and HTML. |
 | Qid/mtime instability | Broken caches, noisy diffs | Hash canonical paths; use data dates, never build time. |
-| WASM size creep | Poor `/9p` experience | Budget 5 MB; measure Brotli; no inspector on content pages. |
+| WASM size creep | Poor `/9p` experience | Report compressed sizes; no hard cap; keep the island lazy on `/9p`; content pages load no JS. |
 | Static-host MIME/compression | WASM fails or is large | Document required MIME; test GitHub Pages/Cloudflare Pages; serve `.br` where supported. |
 | TypeScript build/toolchain | Build fails without Node/npm | Pin `typescript` in `web/package-lock.json`; `tsc --noEmit` in the gate; clear install error; no runtime npm dependencies. |
 | TypeScript/.NET contract drift | Inspector or graph gets malformed data | Checked-in `contracts.ts`, C# source-generated JSON, representative shape tests. |
 | SVG graph scale | Slow or unusable on large trees | Collapse subtrees, cap visible nodes/edges, deterministic layout, no physics library. |
 | Motion/accessibility regressions | Distracting or inaccessible interaction | `prefers-reduced-motion`, keyboard model, ARIA live summaries, no color-only state, focus restoration. |
-| Visual identity becomes pastiche | Looks like copied branding | Original tokens and wordmark; Plan 9/rio inspiration only; no company logos or copied chrome. |
+| Wada theme contrast/filtering | Some themes unusable or too few pass | Build-time AA check, skip failures, default Wada 122, fallback list, report skipped count. |
+| Random theme flash/instability | First paint jumps after WASM | Default Wada 122 in prerender; apply random theme after hydration; no motion when reduced. |
+| Visual identity becomes pastiche | Looks like copied branding | Original structure and wordmark; Wada colours only; no company logos or copied chrome. |
 | Remote 9P exposure | Unauthorized reads | Keep off by default; decide no-auth read-only on LAN vs Dp9ik. |
 
 ## 11. Implementation slices (after approval)
 
-1. Add `OnlineResume.NineP` tree model/builder and round-trip tests; no UI.
-2. Add the in-memory 9P server, duplex pipe transport, tap, and conformance
-   tests.
-3. Add the `web/` TypeScript toolchain, `contracts.ts`, inspector timeline, and
-   pure-function `node:test` coverage; wire `tsc --noEmit` into the local gate.
-4. Add the Blazor WebAssembly client project and `/9p` island: inspector, SVG
-   namespace graph, typed interop, and reduced-motion data-flow transition;
-   cover with bUnit and a real frame tap.
-5. Replace direct `IResume` loading with `NinePResumeReader` in prerender; add
-   WASM/TypeScript asset copying, static-host checks, size budgets, no-JS
-   fallback, and update the local audit.
-6. Add the phase-2 terminal shell (`ls`, `cat`, `cd`, `walk`, `stat`) over the
-   same client, with rc-style prompts and keyboard/history tests.
-7. Only then consider the optional real 9P TCP host and its auth decision.
+1. **(a) Tree builder** — add `OnlineResume.NineP` tree model/builder from the
+   three `.tab` files; round-trip and sensitive-content tests. No UI.
+2. **(b) 9P server and transport** — add the read-only in-memory server, duplex
+   pipe transport, tap, and 9P2000 conformance tests; verify the WASM-safe
+   package subset.
+3. **(c) Blazor from 9P reads** — add the client-side 9P reader, make the
+   static pages render from the tree, and prove prerender identity with and
+   without the WASM island.
+4. **(d) TypeScript interaction** — add the Blazor WebAssembly `/9p` island:
+   inspector, layered SVG namespace graph, terminal (`ls`, `cat`, `cd`,
+   `walk`, `stat`), and data-flow transitions; typed interop; keyboard and
+   reduced-motion tests.
+5. **(e) Wada theming** — copy `data/wada.conf`, build CSS/JSON at build time,
+   add the AA contrast filter, random theme selection, default Wada 122,
+   theme label and reroll; tests for parsing, contrast, no-JS default, and
+   prefers-color-scheme filtering.
+6. **Optional remote 9P host** — only after the static tree and `/9p` are
+   stable; auth decision remains open.
 
-## 12. Open decisions for Scott
+Tests first in each slice; run only the targeted test project/filter for the
+slice, then the full suite at the end.
 
-1. **First release scope:** ship the inspector (a), namespace graph (b), and
-   data-flow transitions (d), with the terminal (c) as phase 2? Or include a
-   minimal terminal in the first release?
-2. **Inspector placement:** dedicated `/9p` page only (recommended) or a lazy
-   drawer on every page?
-3. **WASM budget:** accept ~3–4.5 MB compressed on `/9p` with a 5 MB cap, or
-   trim features/packages to go smaller?
-4. **TypeScript toolchain:** commit a `typescript` devDependency and require
-   Node/npm for the build, or vendor a compiler? No runtime JS framework either
-   way.
-5. **Visual identity:** default to the light “Rio paper” palette, dark
-   “9front night”, or system preference? Is the proposed `/` and `9P` wordmark
-   direction acceptable?
-6. **Motion:** are the short inspector/flow transitions welcome by default, or
-   should motion be opt-in even when `prefers-reduced-motion` is not set?
-7. **Graph layout:** deterministic radial, layered, or collapsible tree view?
-   The plan recommends a layered/indented SVG that degrades to a tree on phones.
-8. **9P dialect:** 9P2000 only (recommended for the in-memory tree), or add
-   9P2000.L support later?
-9. **Hosting shape:** Blazor Web App WebAssembly island in the static site, or
-   a standalone `/9p/` WASM app if the island cannot be prerendered/static-hosted
-   reliably?
-10. **Tree names:** is the proposed `/resume/...` layout final, including
-    `skills`, `education`, `certifications`, `link/<n>`, and `callout`?
-11. **Remote 9P later:** no auth on a read-only LAN service, or Dp9ik from the
-    start? Which machine and port? Keep it disabled until decided.
-12. **`/api/resume.json`:** keep it (already approved) and derive it from the
-    tree, or replace it with `/resume` 9P reads only?
-13. **No-JS `/9p`:** is a static tree index plus “inspector requires
-    WebAssembly” acceptable?
+## 12. Recorded decisions (2026-12-02)
+
+1. **First release scope: everything.** Ship the terminal (`ls`, `cat`, `cd`,
+   `stat` over the tree), the live inspector, the namespace graph, and the
+   data-flow transitions together.
+2. **WASM size: no cap.** Measure and report the compressed per-page payload
+   anyway. Keep the island lazy-loaded on `/9p` only; content pages stay at
+   0 KB JavaScript.
+3. **Palette: Wada colours, randomized per visit.** Use
+   `/home/scott/Repo/hellatablet/theme/wada.conf` as the source (read-only; do
+   not modify it), copy it to `data/wada.conf` with a source note, and convert
+   it at build time into CSS custom-property sets.
+   - Each visit picks one passing theme at random.
+   - The prerendered HTML ships default **Wada 122** for no-JS and first paint.
+   - Verify `fg` against `bg` at WCAG AA; skip failing themes.
+   - Show the theme name (“Wada 188” etc.) and a reroll control.
+   - `prefers-color-scheme` filters to light-bg or dark-bg themes only; it is not
+     a fixed palette.
+4. **Toolchain:** Node/npm with a `typescript` devDependency; `tsc` runs in the
+   build. No runtime JavaScript framework.
+5. **Inspector placement:** dedicated `/9p` page, together with the terminal.
+6. **9P dialect:** 9P2000 only for the in-memory tree; 9P2000.L is later.
+7. **Graph:** layered/indented graph that degrades to a collapsible tree on
+   phones; keyboard-navigable.
+8. **`/api/resume.json`:** keep it, derived from the 9P tree.
+9. **No-JS `/9p`:** show a static tree index and explain that the inspector,
+   graph, terminal, and transitions require WebAssembly.
+10. **Remote 9P export:** stays disabled until explicitly revisited; auth
+    (none vs Dp9ik) remains an open question for later.
+11. **Motion:** inspector and flow motion are on by default, honouring
+    `prefers-reduced-motion`; the theme control and all content work without
+    motion.
+
+No open decisions block the implementation slices.

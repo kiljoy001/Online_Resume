@@ -368,10 +368,11 @@ checked-in snapshot files and the in-memory 9P server.
 
 ### 5.2 No-JS behavior
 
-All resume content remains readable without JavaScript. `/9p` renders a static
-tree index, a short protocol explanation, and a note that the live inspector,
-graph, and transitions require WebAssembly. Crawlers see the same resume and
-project text as today. No content is hidden behind a loading spinner.
+All resume content remains readable without JavaScript. `/9p` renders a short
+protocol explanation and a note that the interactive file tree, terminal, and
+inspector require WebAssembly. It does not ship a static file index. Crawlers
+see the same resume and project text as today. No content is hidden behind a
+loading spinner.
 
 ### 5.3 WASM and TypeScript weight per page
 
@@ -474,7 +475,7 @@ Target is still GitHub Pages or Cloudflare Pages at the domain root:
 ### 6.6 Accessibility
 
 - Plain HTML first: all resume/project/GitHub/NuGet text exists before WASM.
-- `/9p` no-JS fallback lists the tree and explains the interactive limitation.
+- `/9p` no-JS fallback explains the interactive limitation and ships no tree list.
 - Keyboard-only operation for inspector, graph, and future terminal.
 - Visible focus rings, skip links, logical tab order, no focus stealing during
   updates.
@@ -764,11 +765,13 @@ slice, then the full suite at the end.
    build. No runtime JavaScript framework.
 5. **Inspector placement:** dedicated `/9p` page, together with the terminal.
 6. **9P dialect:** 9P2000 only for the in-memory tree; 9P2000.L is later.
-7. **Graph:** layered/indented graph that degrades to a collapsible tree on
-   phones; keyboard-navigable.
+7. **Graph:** a normal expandable file tree with disclosure triangles,
+   indentation guides, folder/file distinction, and keyboard navigation; it
+   stays a tree on phones rather than becoming a diagram.
 8. **`/api/resume.json`:** keep it, derived from the 9P tree.
-9. **No-JS `/9p`:** show a static tree index and explain that the inspector,
-   graph, terminal, and transitions require WebAssembly.
+9. **No-JS `/9p`:** show a short explanation that the interactive file tree,
+   terminal, and inspector require WebAssembly. Do not render a static file
+   index; the live tree is the page.
 10. **Remote 9P export:** stays disabled until explicitly revisited; auth
     (none vs Dp9ik) remains an open question for later.
 11. **Motion:** inspector and flow motion are on by default, honouring

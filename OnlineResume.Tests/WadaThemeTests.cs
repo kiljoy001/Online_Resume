@@ -31,6 +31,7 @@ public sealed class WadaThemeTests
         Assert.Contains("html[data-wada=\"122\"]", css, StringComparison.Ordinal);
         Assert.Contains("--w-bg: #5c0818", css, StringComparison.Ordinal);
         Assert.Contains("color-scheme: dark", css, StringComparison.Ordinal);
+        Assert.Contains("--term-bg:", css, StringComparison.Ordinal);
 
         var app = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "Components", "App.razor"));
         Assert.Contains("data-wada=\"122\"", app, StringComparison.Ordinal);
@@ -56,6 +57,17 @@ public sealed class WadaThemeTests
             Assert.True(
                 Contrast(theme.GetProperty("accentFg").GetString()!, theme.GetProperty("accent").GetString()!) >= 4.5,
                 $"Wada {id} accent contrast is below AA");
+
+            var terminal = theme.GetProperty("terminal");
+            Assert.True(
+                Contrast(terminal.GetProperty("fg").GetString()!, terminal.GetProperty("bg").GetString()!) >= 4.5,
+                $"Wada {id} terminal text contrast is below AA");
+            Assert.True(
+                Contrast(terminal.GetProperty("accent").GetString()!, terminal.GetProperty("bg").GetString()!) >= 4.5,
+                $"Wada {id} terminal accent contrast is below AA");
+            Assert.True(
+                Contrast(terminal.GetProperty("titleFg").GetString()!, terminal.GetProperty("titleBg").GetString()!) >= 4.5,
+                $"Wada {id} terminal title contrast is below AA");
         }
     }
 

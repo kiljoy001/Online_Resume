@@ -66,6 +66,26 @@ function mix(a: string, b: string, amount: number): string {
   return "#" + values.map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 
+function terminalPalette(theme: Theme) {
+  const bg = mix(theme.bg, "000000", 0.72);
+  const fgCandidate = "#" + theme.fg.toLowerCase();
+  const fg = contrast(fgCandidate, bg) >= 4.5
+    ? fgCandidate
+    : contrast("#ffffff", bg) >= 4.5
+      ? "#ffffff"
+      : mix(theme.bg, theme.fg, 0.92);
+  const accentCandidate = "#" + theme.accent.toLowerCase();
+  return {
+    bg,
+    fg,
+    accent: contrast(accentCandidate, bg) >= 4.5 ? accentCandidate : fg,
+    border: mix(bg, theme.accent, 0.45),
+    titleBg: accentCandidate,
+    titleFg: "#" + theme.accentFg.toLowerCase(),
+    muted: mix(bg, fg, 0.55)
+  };
+}
+
 const passing: Theme[] = [];
 const skipped: string[] = [];
 for (const theme of themes) {
@@ -91,6 +111,7 @@ for (const theme of passing) {
   const accent = "#" + theme.accent.toLowerCase();
   const accentFg = "#" + theme.accentFg.toLowerCase();
   const dark = luminance(theme.bg) < 0.35;
+  const term = terminalPalette(theme);
   lines.push(`html[data-wada="${theme.id}"] {`);
   lines.push(`  color-scheme: ${dark ? "dark" : "light"};`);
   lines.push(`  --w-bg: ${bg};`);
@@ -107,6 +128,13 @@ for (const theme of passing) {
   lines.push(`  --rule: ${mix(theme.bg, theme.fg, 0.20)};`);
   lines.push(`  --accent: ${accent};`);
   lines.push(`  --accent-soft: ${mix(theme.bg, theme.accent, 0.18)};`);
+  lines.push(`  --term-bg: ${term.bg};`);
+  lines.push(`  --term-fg: ${term.fg};`);
+  lines.push(`  --term-accent: ${term.accent};`);
+  lines.push(`  --term-border: ${term.border};`);
+  lines.push(`  --term-title-bg: ${term.titleBg};`);
+  lines.push(`  --term-title-fg: ${term.titleFg};`);
+  lines.push(`  --term-muted: ${term.muted};`);
   lines.push("}");
   lines.push("");
 }
@@ -133,7 +161,8 @@ const manifest = {
     bg: "#" + theme.bg.toLowerCase(),
     fg: "#" + theme.fg.toLowerCase(),
     accent: "#" + theme.accent.toLowerCase(),
-    accentFg: "#" + theme.accentFg.toLowerCase()
+    accentFg: "#" + theme.accentFg.toLowerCase(),
+    terminal: terminalPalette(theme)
   }))
 };
 

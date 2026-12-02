@@ -19,36 +19,63 @@
             @tree.Nodes.Count nodes. Every view below is a walk/open/read against the in-memory server.
         </p>
 
-        <div class="playground-grid">
-            <section aria-labelledby="graph-title">
-                <h3 id="graph-title">Namespace graph</h3>
-                <p class="meta">Layered tree; files are buttons that walk and read.</p>
-                <div @ref="graphRef" class="ninep-graph-host"></div>
+        <nav class="ninep-breadcrumb" aria-label="Current 9P path">
+            <button type="button" class="crumb-up" @onclick="GoUpAsync" aria-label="Go to parent directory">..</button>
+            <ol>
+                @foreach (var segment in ResumePath.Segments(currentPath))
+                {
+                    <li>
+                        <button type="button"
+                                class="crumb @(segment.Path == currentPath ? "current" : null)"
+                                aria-current="@(segment.Path == currentPath ? "page" : null)"
+                                @onclick="() => NavigateAsync(segment.Path)">@segment.Name</button>
+                    </li>
+                }
+            </ol>
+        </nav>
+
+        <section class="tree-panel" aria-labelledby="graph-title">
+            <h3 id="graph-title">File tree</h3>
+            <p class="meta">Read-only 9P namespace. Folders expand; files walk and read.</p>
+            <div @ref="graphRef" class="ninep-graph-host" aria-label="9P namespace file tree"></div>
+        </section>
+
+        <div class="playground-lower">
+            <section class="terminal-panel" aria-labelledby="terminal-title">
+                <div class="rc-window">
+                    <div class="rc-titlebar">
+                        <span class="rc-title">rc — @currentPath</span>
+                        <span class="rc-chrome" aria-hidden="true">□</span>
+                    </div>
+                    <div class="rc-body">
+                        <h3 id="terminal-title" class="sr-only">rc terminal</h3>
+                        <p class="meta rc-meta">Commands: ls, cat, cd, walk, stat, pwd, help.</p>
+                        <pre class="terminal-output" aria-live="polite">@output</pre>
+                        <label class="sr-only" for="ninep-command">9P command</label>
+                        <div class="terminal-line">
+                            <span class="prompt" aria-hidden="true">@currentPath</span>
+                            <span class="block-cursor" aria-hidden="true"></span>
+                            <input @ref="terminalRef" id="ninep-command" autocomplete="off" spellcheck="false" />
+                        </div>
+                    </div>
+                </div>
+
+                <section @ref="outputRef" aria-labelledby="output-title" class="ninep-output">
+                    <div class="output-heading">
+                        <h3 id="output-title">Read-only output</h3>
+                        <span class="read-only-badge">read-only</span>
+                    </div>
+                    <p class="meta">@currentPath · @outputKind</p>
+                    <pre>@selectedText</pre>
+                </section>
             </section>
 
-            <section aria-labelledby="inspector-title">
+            <section class="inspector-panel" aria-labelledby="inspector-title">
                 <h3 id="inspector-title">9P inspector</h3>
                 <p class="meta">T/R messages, newest last; byte-level hex and decoded fields.</p>
                 <div @ref="inspectorRef" class="ninep-inspector" role="log" aria-live="polite"></div>
             </section>
-
-            <section aria-labelledby="terminal-title">
-                <h3 id="terminal-title">rc-style terminal</h3>
-                <p class="meta">Commands: ls, cat, cd, walk, stat, pwd, help.</p>
-                <pre class="terminal-output" aria-live="polite">@output</pre>
-                <label class="sr-only" for="ninep-command">9P command</label>
-                <div class="terminal-line">
-                    <span class="prompt" aria-hidden="true">@currentPath</span>
-                    <input @ref="terminalRef" id="ninep-command" autocomplete="off" spellcheck="false" />
-                </div>
-            </section>
         </div>
-
-        <section @ref="outputRef" aria-labelledby="output-title" class="ninep-output">
-            <h3 id="output-title">Read output</h3>
-            <p class="meta">@currentPath</p>
-            <pre>@selectedText</pre>
-        </section>
     }
 </section>
 
@@ -62,9 +89,9 @@
     private ElementReference graphRef;
     private ElementReference terminalRef;
     private ElementReference outputRef;
-    private string currentPath = "/resume";
-    private string command = "";
+    private string currentPath = ResumePath.Root;
     private string selectedText = "Select a file or run `cat /resume/name`.";
+    private string outputKind = "not read";
     private string output = "ready\n";
     private string? error;
     private bool graphCreated;
@@ -95,7 +122,7 @@
 
         module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/interop.js");
         await module.InvokeVoidAsync("createInspector", inspectorRef);
-        await module.InvokeVoidAsync("createGraph", graphRef, GraphNodes(), callbacks);
+        await module.InvokeVoidAsync("createGraph", graphRef, GraphNodes(), callbacks, currentPath);
         await module.InvokeVoidAsync("createTerminal", terminalRef, callbacks);
         graphCreated = true;
 
@@ -171,11 +198,13 @@
 
         try
         {
-            currentPath = path;
-            selectedText = await session.ReadFileAsync(path);
+            currentPath = ResumePath.Resolve(currentPath, path);
+            selectedText = await session.ReadFileAsync(currentPath);
+            outputKind = "file";
+            await SyncPathAsync();
             if (module is not null)
             {
-                await module.InvokeVoidAsync("animateRead", outputRef, path);
+                await module.InvokeVoidAsync("animateRead", outputRef, currentPath);
             }
 
             StateHasChanged();
@@ -183,6 +212,44 @@
         catch (Exception exception)
         {
             selectedText = exception.Message;
+            outputKind = "error";
+            StateHasChanged();
+        }
+    }
+
+    private async Task NavigateAsync(string path)
+    {
+        if (session is null)
+        {
+            return;
+        }
+
+        try
+        {
+            currentPath = ResumePath.Resolve(currentPath, path);
+            var entries = await session.ListAsync(currentPath);
+            selectedText = entries.Count == 0
+                ? "(empty directory)"
+                : string.Join('\n', entries.Select(entry => (entry.IsDirectory ? "d " : "- ") + entry.Name));
+            outputKind = "directory listing";
+            await SyncPathAsync();
+            StateHasChanged();
+        }
+        catch (Exception exception)
+        {
+            selectedText = exception.Message;
+            outputKind = "error";
+            StateHasChanged();
+        }
+    }
+
+    private Task GoUpAsync() => NavigateAsync(ResumePath.Parent(currentPath));
+
+    private async Task SyncPathAsync()
+    {
+        if (module is not null)
+        {
+            await module.InvokeVoidAsync("setCurrentPath", graphRef, currentPath);
         }
     }
 
@@ -193,12 +260,12 @@
             return;
         }
 
-        command = line;
         try
         {
-            var parts = command.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            var parts = line.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
             var verb = parts[0];
             var argument = parts.Length > 1 ? parts[1].Trim() : currentPath;
+            var resolved = ResumePath.Resolve(currentPath, argument);
             switch (verb)
             {
                 case "pwd":
@@ -208,31 +275,28 @@
                     output += "ls [path], cat <path>, cd <path>, walk <path>, stat <path>, pwd\n";
                     break;
                 case "ls":
-                    foreach (var entry in await session.ListAsync(argument))
+                    foreach (var entry in await session.ListAsync(resolved))
                     {
                         output += (entry.IsDirectory ? "d " : "- ") + entry.Name + "\n";
                     }
                     break;
                 case "cat":
-                    selectedText = await session.ReadFileAsync(argument);
-                    currentPath = argument;
+                    await ReadAsync(resolved);
                     output += selectedText.TrimEnd() + "\n";
                     break;
                 case "cd":
-                    await session.ListAsync(argument);
-                    currentPath = argument.StartsWith("/resume", StringComparison.Ordinal)
-                        ? argument
-                        : "/resume/" + argument.Trim('/');
+                    await NavigateAsync(resolved);
+                    output += "cwd " + currentPath + "\n";
                     break;
                 case "walk":
-                    foreach (var qid in await session.WalkAsync(argument))
+                    foreach (var qid in await session.WalkAsync(resolved))
                     {
                         output += $"qid 0x{qid.Path:x} type 0x{(byte)qid.Type:x2}\n";
                     }
                     break;
                 case "stat":
                 {
-                    var stat = await session.StatAsync(argument);
+                    var stat = await session.StatAsync(resolved);
                     output += $"{stat.Name} mode 0x{stat.Mode:x} length {stat.Length} mtime {stat.Mtime}\n";
                     break;
                 }
@@ -246,6 +310,7 @@
             output += "error: " + exception.Message + "\n";
         }
 
+        await SyncPathAsync();
         StateHasChanged();
     }
 
@@ -280,6 +345,9 @@
 
         [JSInvokable]
         public Task OnNodeSelected(string path) => owner.ReadAsync(path);
+
+        [JSInvokable]
+        public Task OnDirectorySelected(string path) => owner.NavigateAsync(path);
 
         [JSInvokable]
         public Task OnTerminalCommand(string command) => owner.RunTerminalCommandAsync(command);

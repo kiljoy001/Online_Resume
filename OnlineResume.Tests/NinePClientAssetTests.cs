@@ -17,5 +17,18 @@ public sealed class NinePClientAssetTests
         Assert.Contains("createGraph", text);
         Assert.Contains("createTerminal", text);
         Assert.Contains("animateRead", text);
+        Assert.Contains("setCurrentPath", text);
+
+        var graph = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "wwwroot", "js", "graph.js"));
+        Assert.Contains("aria-expanded", graph, StringComparison.Ordinal);
+        Assert.Contains("data-graph-row", graph, StringComparison.Ordinal);
+
+        var css = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "wwwroot", "site.css"));
+        Assert.Contains(".tree-panel", css, StringComparison.Ordinal);
+        Assert.Contains(".rc-window", css, StringComparison.Ordinal);
+        Assert.Contains(".block-cursor", css, StringComparison.Ordinal);
+
+        var wada = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "wwwroot", "css", "wada-themes.css"));
+        Assert.Contains("--term-bg:", wada, StringComparison.Ordinal);
     }
 }

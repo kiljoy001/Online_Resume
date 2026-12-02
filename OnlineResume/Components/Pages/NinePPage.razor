@@ -6,24 +6,9 @@
 
 <h1>9P playground</h1>
 <p>
-    The resume is a read-only 9P tree. This page walks, opens, and reads that tree
-    through NinePSharp over an in-memory transport. The static index below works
-    without JavaScript; the inspector, graph, terminal, and transitions load as a
-    Blazor WebAssembly island.
+    The resume is exposed as a read-only 9P tree. The interactive file tree,
+    terminal, and inspector load as a Blazor WebAssembly island and need
+    WebAssembly; without JavaScript this page is only this explanation.
 </p>
-
-<section aria-labelledby="static-tree">
-    <h2 id="static-tree">Static tree index</h2>
-    <p class="meta">@Snapshot.Tree.Nodes.Count nodes, no JavaScript required.</p>
-    <ul class="ninep-static-tree">
-        @foreach (var node in Snapshot.Tree.Nodes.Values
-            .Where(node => !node.IsDirectory)
-            .OrderBy(node => node.Path, StringComparer.Ordinal)
-            .Take(80))
-        {
-            <li><code>@node.Path</code></li>
-        }
-    </ul>
-</section>
 
 <NinePPlayground @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" />

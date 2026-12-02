@@ -376,40 +376,38 @@ li {
 }
 
 
-.playground-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-    gap: 1rem;
+.tree-panel {
     margin: 1rem 0;
 }
 
-.ninep-static-tree,
+.playground-lower {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+    margin: 1rem 0;
+}
+
 .ninep-tree,
 .ninep-graph {
     list-style: none;
     padding-left: 0;
     margin: 0;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-    font-size: 0.82rem;
+    font-size: 0.95rem;
 }
 
-.ninep-static-tree li,
-.ninep-tree li,
 .ninep-graph li {
-    padding: 0.15rem 0;
     overflow-wrap: anywhere;
 }
 
 .ninep-graph {
-    max-height: 28rem;
+    max-height: min(62vh, 44rem);
     overflow: auto;
     border: 1px solid var(--rule);
     padding: 0.5rem;
     background: var(--surface);
-}
-
-.graph-directory {
-    color: var(--muted);
+    font-size: 0.95rem;
 }
 
 .link-button {
@@ -464,7 +462,60 @@ li {
     color: var(--muted);
 }
 
-.terminal-output,
+.rc-window {
+    border: 1px solid var(--term-border, var(--rule));
+    background: var(--term-bg, #16100f);
+    color: var(--term-fg, #f5f0e8);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+.rc-titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.3rem 0.55rem;
+    border-bottom: 1px solid var(--term-border, var(--rule));
+    background: var(--term-title-bg, var(--accent));
+    color: var(--term-title-fg, var(--accent-fg));
+    font-size: 0.8rem;
+}
+
+.rc-title {
+    overflow-wrap: anywhere;
+}
+
+.rc-chrome {
+    display: inline-block;
+    width: 0.85rem;
+    height: 0.85rem;
+    border: 1px solid currentColor;
+    flex: 0 0 auto;
+}
+
+.rc-body {
+    padding: 0.65rem;
+}
+
+.rc-meta {
+    color: var(--term-muted, var(--muted));
+    margin: 0 0 0.5rem;
+}
+
+.rc-window .terminal-output {
+    max-height: 18rem;
+    overflow: auto;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: 0;
+    color: var(--term-fg, #f5f0e8);
+    font-family: inherit;
+    font-size: 0.84rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 .ninep-output pre {
     max-height: 18rem;
     overflow: auto;
@@ -479,7 +530,7 @@ li {
 
 .terminal-line {
     display: flex;
-    gap: 0.5rem;
+    gap: 0.4rem;
     align-items: center;
     margin-top: 0.5rem;
 }
@@ -487,18 +538,41 @@ li {
 .terminal-line input {
     flex: 1;
     min-width: 0;
-    padding: 0.45rem 0.55rem;
-    border: 1px solid var(--rule);
-    background: var(--surface);
-    color: var(--text);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    padding: 0.35rem 0.4rem;
+    border: 1px solid var(--term-border, var(--rule));
+    background: transparent;
+    color: var(--term-fg, #f5f0e8);
+    caret-color: var(--term-accent, var(--accent));
+    font-family: inherit;
+}
+
+.rc-window .terminal-line input:focus-visible {
+    outline: 2px solid var(--term-accent, var(--accent));
+    outline-offset: 1px;
 }
 
 .prompt {
-    color: var(--accent);
+    color: var(--term-accent, var(--accent));
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     font-size: 0.8rem;
     overflow-wrap: anywhere;
+}
+
+.block-cursor {
+    display: inline-block;
+    width: 0.6em;
+    height: 1.1em;
+    background: var(--term-accent, var(--accent));
+    animation: rc-blink 1.1s steps(1, end) infinite;
+}
+
+@keyframes rc-blink {
+    0%, 49% {
+        opacity: 1;
+    }
+    50%, 100% {
+        opacity: 0;
+    }
 }
 
 .ninep-output {
@@ -536,8 +610,8 @@ li {
     border: 0;
 }
 
-@media (max-width: 40rem) {
-    .playground-grid {
+@media (max-width: 52rem) {
+    .playground-lower {
         grid-template-columns: 1fr;
     }
 
@@ -551,13 +625,167 @@ li {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .ninep-output.flowing {
+    .ninep-output.flowing,
+    .block-cursor {
         animation: none;
+    }
+
+    .block-cursor {
+        opacity: 1;
     }
 }
 
 
 
+
+
+.ninep-breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+    margin: 0.75rem 0 1rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.82rem;
+}
+
+.ninep-breadcrumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    align-items: center;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.ninep-breadcrumb ol li + li::before {
+    content: "/";
+    color: var(--muted);
+    margin-right: 0.25rem;
+}
+
+.crumb,
+.crumb-up {
+    appearance: none;
+    border: 1px solid transparent;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    padding: 0.1rem 0.3rem;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+}
+
+.crumb-up {
+    border-color: var(--rule);
+    color: var(--text);
+    text-decoration: none;
+}
+
+.crumb.current {
+    background: var(--accent-soft);
+    color: var(--text);
+    text-decoration: none;
+    border-color: var(--rule);
+}
+
+.crumb:focus-visible,
+.crumb-up:focus-visible,
+.graph-directory:focus-visible,
+.graph-file:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.ninep-graph [data-graph-row] {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 2.2rem;
+    border: 1px solid transparent;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    padding: 0.35rem 0.5rem;
+    cursor: pointer;
+}
+
+.ninep-graph [data-graph-row]:hover {
+    background: var(--surface);
+    border-color: var(--rule);
+}
+
+.graph-directory::before,
+.graph-file::before {
+    display: inline-block;
+    width: 1.1rem;
+    flex: 0 0 1.1rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
+.graph-directory::before {
+    content: "▶";
+}
+
+.graph-directory[aria-expanded="true"]::before {
+    content: "▼";
+}
+
+.graph-file::before {
+    content: "·";
+    text-align: center;
+}
+
+.ninep-graph ul {
+    list-style: none;
+    padding-left: 0.65rem;
+    margin: 0 0 0 0.9rem;
+    border-left: 1px solid var(--rule);
+}
+
+.ninep-graph [data-graph-row][aria-current="page"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--text);
+    text-decoration: none;
+}
+
+.ninep-graph .graph-file {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.ninep-graph .graph-file:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+}
+
+.output-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.output-heading h3 {
+    margin-bottom: 0.25rem;
+}
+
+.read-only-badge {
+    border: 1px solid var(--rule);
+    padding: 0.1rem 0.4rem;
+    font-size: 0.72rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
 
 .wada-theme {
     display: flex;

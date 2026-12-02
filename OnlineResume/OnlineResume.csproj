@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="OnlineResume.Tests" />
     <Content Include="..\data\resume.tab" Link="data\resume.tab" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\data\github.tab" Link="data\github.tab" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\data\github.tab')" />
     <Content Include="..\data\nuget.tab" Link="data\nuget.tab" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\data\nuget.tab')" />

@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -53,16 +55,33 @@ public static class StaticSiteGenerator
                 BaseAddress = new Uri(address.TrimEnd('/') + "/")
             };
 
+            var resourceCollections = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (route, relativePath) in routes)
             {
                 using var response = await client.GetAsync(route, cancellationToken);
                 response.EnsureSuccessStatusCode();
 
+                var payload = await response.Content.ReadAsByteArrayAsync(cancellationToken);
                 var target = Path.Combine(outputDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                await File.WriteAllBytesAsync(target, await response.Content.ReadAsByteArrayAsync(cancellationToken), cancellationToken);
+                await File.WriteAllBytesAsync(target, payload, cancellationToken);
                 written.Add(relativePath);
+
+                if (relativePath.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var path in FindResourceCollectionPaths(Encoding.UTF8.GetString(payload)))
+                    {
+                        resourceCollections.Add(path);
+                    }
+                }
             }
+
+            await CaptureResourceCollectionsAsync(
+                client,
+                outputDirectory,
+                resourceCollections,
+                written,
+                cancellationToken);
 
             var webRoot = new[]
             {
@@ -152,6 +171,90 @@ public static class StaticSiteGenerator
         }
     }
 
+    internal static async Task CaptureResourceCollectionsAsync(
+        HttpClient client,
+        string outputDirectory,
+        IReadOnlyCollection<string> discovered,
+        List<string> written,
+        CancellationToken cancellationToken)
+    {
+        byte[]? fallback = null;
+        if (await TryGetAsync(client, "_framework/resource-collection.js", cancellationToken) is { } generic)
+        {
+            fallback = generic;
+            await WriteAssetAsync(outputDirectory, "_framework/resource-collection.js", generic, written);
+        }
+
+        foreach (var relative in discovered)
+        {
+            var payload = await TryGetAsync(client, relative, cancellationToken) ?? fallback;
+            if (payload is not null)
+            {
+                await WriteAssetAsync(outputDirectory, relative, payload, written);
+            }
+        }
+    }
+
+    private static async Task<byte[]?> TryGetAsync(
+        HttpClient client,
+        string relative,
+        CancellationToken cancellationToken)
+    {
+        using var response = await client.GetAsync(relative.TrimStart('/'), cancellationToken);
+        return response.IsSuccessStatusCode
+            ? await response.Content.ReadAsByteArrayAsync(cancellationToken)
+            : null;
+    }
+
+    private static async Task WriteAssetAsync(
+        string outputDirectory,
+        string relative,
+        byte[] payload,
+        List<string> written)
+    {
+        var target = Path.Combine(outputDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        await File.WriteAllBytesAsync(target, payload, CancellationToken.None);
+        if (!written.Contains(relative))
+        {
+            written.Add(relative);
+        }
+    }
+
+    internal static IEnumerable<string> FindResourceCollectionPaths(string html)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        var scanned = new HashSet<string>(StringComparer.Ordinal);
+        Scan(html, depth: 3);
+        return found;
+
+        void Scan(string text, int depth)
+        {
+            if (depth < 0 || !scanned.Add(text))
+            {
+                return;
+            }
+
+            foreach (Match match in Regex.Matches(text, @"_framework/resource-collection\.[A-Za-z0-9_-]+\.js"))
+            {
+                found.Add(match.Value);
+            }
+
+            foreach (Match match in Regex.Matches(text, @"[A-Za-z0-9+/]{16,}={0,2}"))
+            {
+                try
+                {
+                    var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(match.Value));
+                    Scan(decoded, depth - 1);
+                }
+                catch (FormatException)
+                {
+                    // Not base64; keep scanning the next candidate.
+                }
+            }
+        }
+    }
+
     private static IEnumerable<string> CandidateAssetRoots()
     {
         yield return Path.Combine(AppContext.BaseDirectory, "wwwroot");
@@ -165,7 +268,10 @@ public static class StaticSiteGenerator
 
         if (directory is not null)
         {
-            yield return Path.Combine(directory.FullName, "OnlineResume.Client", "bin", "Release", "net10.0", "wwwroot");
+            var client = Path.Combine(directory.FullName, "OnlineResume.Client", "bin", "Release", "net10.0");
+            yield return Path.Combine(client, "publish", "wwwroot");
+            yield return Path.Combine(client, "browser-wasm", "publish", "wwwroot");
+            yield return Path.Combine(client, "wwwroot");
         }
     }
 

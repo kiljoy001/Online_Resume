@@ -25,12 +25,13 @@ public sealed class LayoutTests : BunitContext
     }
 
     [Fact]
-    public void PrimaryNavigationHasResumeProjectsAndGitHub()
+    public void PrimaryNavigationHasResumeProjectsGitHubAndNineP()
     {
         var cut = Render<SiteHeader>();
 
         Assert.Contains("href=\"/\"", cut.Markup);
         Assert.Contains("href=\"/projects/\"", cut.Markup);
         Assert.Contains("href=\"/github/\"", cut.Markup);
+        Assert.Contains("href=\"/9p/\"", cut.Markup);
     }
 }

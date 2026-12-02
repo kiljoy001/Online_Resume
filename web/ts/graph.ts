@@ -200,4 +200,5 @@ export function setCurrentPath(root: HTMLElement, path: string): void {
     }
   }
   render(state);
+  rowFor(state, path)?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }

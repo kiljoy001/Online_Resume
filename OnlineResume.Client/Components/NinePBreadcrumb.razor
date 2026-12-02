@@ -1,0 +1,26 @@
+@using OnlineResume.NineP
+
+<nav class="ninep-breadcrumb" aria-label="Current 9P path">
+    <button type="button" class="crumb-up" @onclick="GoUp" aria-label="Go to parent directory">..</button>
+    <ol>
+        @foreach (var segment in ResumePath.Segments(CurrentPath))
+        {
+            <li>
+                <button type="button"
+                        class="crumb @(segment.Path == CurrentPath ? "current" : null)"
+                        aria-current="@(segment.Path == CurrentPath ? "page" : null)"
+                        @onclick="() => Navigate.InvokeAsync(segment.Path)">@segment.Name</button>
+            </li>
+        }
+    </ol>
+</nav>
+
+@code {
+    [Parameter, EditorRequired]
+    public string CurrentPath { get; set; } = ResumePath.Root;
+
+    [Parameter]
+    public EventCallback<string> Navigate { get; set; }
+
+    private Task GoUp() => Navigate.InvokeAsync(ResumePath.Parent(CurrentPath));
+}

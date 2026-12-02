@@ -4,6 +4,7 @@
 
 <section class="playground" aria-labelledby="playground-title">
     <h2 id="playground-title">/9p playground</h2>
+    <p class="meta read-only-note">Browsing only; no writes exist in the protocol session (any Twrite would Rerror).</p>
 
     @if (error is not null)
     {
@@ -18,21 +19,6 @@
         <p class="meta">
             @tree.Nodes.Count nodes. Every view below is a walk/open/read against the in-memory server.
         </p>
-
-        <nav class="ninep-breadcrumb" aria-label="Current 9P path">
-            <button type="button" class="crumb-up" @onclick="GoUpAsync" aria-label="Go to parent directory">..</button>
-            <ol>
-                @foreach (var segment in ResumePath.Segments(currentPath))
-                {
-                    <li>
-                        <button type="button"
-                                class="crumb @(segment.Path == currentPath ? "current" : null)"
-                                aria-current="@(segment.Path == currentPath ? "page" : null)"
-                                @onclick="() => NavigateAsync(segment.Path)">@segment.Name</button>
-                    </li>
-                }
-            </ol>
-        </nav>
 
         <section class="tree-panel" aria-labelledby="graph-title">
             <h3 id="graph-title">File tree</h3>
@@ -62,10 +48,10 @@
 
                 <section @ref="outputRef" aria-labelledby="output-title" class="ninep-output">
                     <div class="output-heading">
-                        <h3 id="output-title">Read-only output</h3>
-                        <span class="read-only-badge">read-only</span>
+                        <h3 id="output-title">Read output (read-only — this tree is served, not edited)</h3>
                     </div>
-                    <p class="meta">@currentPath · @outputKind</p>
+                    <NinePBreadcrumb CurrentPath="@currentPath" Navigate="@NavigateAsync" />
+                    <p class="meta">@outputKind</p>
                     <pre>@selectedText</pre>
                 </section>
             </section>
@@ -242,8 +228,6 @@
             StateHasChanged();
         }
     }
-
-    private Task GoUpAsync() => NavigateAsync(ResumePath.Parent(currentPath));
 
     private async Task SyncPathAsync()
     {

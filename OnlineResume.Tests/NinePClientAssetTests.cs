@@ -22,6 +22,19 @@ public sealed class NinePClientAssetTests
         var graph = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "wwwroot", "js", "graph.js"));
         Assert.Contains("aria-expanded", graph, StringComparison.Ordinal);
         Assert.Contains("data-graph-row", graph, StringComparison.Ordinal);
+        Assert.Contains("scrollIntoView", graph, StringComparison.Ordinal);
+
+        var playground = File.ReadAllText(Path.Combine(
+            RepoRoot, "OnlineResume.Client", "Components", "NinePPlayground.razor"));
+        Assert.Contains(
+            "Browsing only; no writes exist in the protocol session (any Twrite would Rerror).",
+            playground,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Read output (read-only — this tree is served, not edited)",
+            playground,
+            StringComparison.Ordinal);
+        Assert.Contains("NinePBreadcrumb", playground, StringComparison.Ordinal);
 
         var css = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "wwwroot", "site.css"));
         Assert.Contains(".tree-panel", css, StringComparison.Ordinal);

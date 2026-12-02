@@ -170,4 +170,5 @@ export function setCurrentPath(root, path) {
         }
     }
     render(state);
+    rowFor(state, path)?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }

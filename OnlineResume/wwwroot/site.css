@@ -777,16 +777,6 @@ li {
     margin-bottom: 0.25rem;
 }
 
-.read-only-badge {
-    border: 1px solid var(--rule);
-    padding: 0.1rem 0.4rem;
-    font-size: 0.72rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--muted);
-}
-
 .wada-theme {
     display: flex;
     flex-wrap: wrap;

@@ -14,6 +14,10 @@
     <Content Include="..\data\nuget.tab" Link="data\nuget.tab" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\data\nuget.tab')" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\OnlineResume.Core\OnlineResume.Core.csproj" />
+  </ItemGroup>
+
   <!-- The 2019 MVC prototype files are retained on disk for reference but are
        not part of the Blazor build. -->
   <ItemGroup>

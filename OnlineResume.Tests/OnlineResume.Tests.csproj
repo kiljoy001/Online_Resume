@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OnlineResume\OnlineResume.csproj" />
+    <ProjectReference Include="..\OnlineResume.NineP\OnlineResume.NineP.csproj" />
   </ItemGroup>
 
   <ItemGroup>

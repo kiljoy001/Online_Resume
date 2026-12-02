@@ -1,16 +1,18 @@
 @inject IHttpContextAccessor HttpContextAccessor
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-wada="122">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <link rel="stylesheet" href="/site.css" />
+    <link rel="stylesheet" href="/css/wada-themes.css" />
     <HeadOutlet />
 </head>
 <body>
     <Routes />
+    <script src="/js/theme.js" defer></script>
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/9p") == true)
     {
         <script src="_framework/blazor.web.js"></script>

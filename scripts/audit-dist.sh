@@ -14,6 +14,9 @@ required=(
     404.html
     robots.txt
     site.css
+    css/wada-themes.css
+    data/wada-themes.json
+    js/theme.js
     api/resume.json
     projects/index.html
     github/index.html

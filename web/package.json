@@ -3,9 +3,13 @@
   "private": true,
   "scripts": {
     "build:ts": "tsc -p tsconfig.json",
-    "check:ts": "tsc -p tsconfig.json --noEmit"
+    "check:ts": "tsc -p tsconfig.json --noEmit",
+    "build:wada": "tsc -p tsconfig.tools.json && node dist-tools/tools/wada-build.js",
+    "check:wada": "tsc -p tsconfig.tools.json --noEmit",
+    "test:ts": "node --test tests/*.test.cjs"
   },
   "devDependencies": {
+    "@types/node": "^22.10.0",
     "typescript": "^5.7.0"
   }
 }

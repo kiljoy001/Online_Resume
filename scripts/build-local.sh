@@ -9,7 +9,7 @@ if [ ! -d web/node_modules ]; then
     exit 1
 fi
 
-(cd web && npm run check:ts && npm run build:ts)
+(cd web && npm run check:ts && npm run build:ts && npm run check:wada && npm run build:wada && npm run test:ts)
 
 dotnet build OnlineResume.sln -c Release -warnaserror
 dotnet test --solution OnlineResume.sln -c Release

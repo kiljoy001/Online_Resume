@@ -558,6 +558,32 @@ li {
 
 
 
+
+.wada-theme {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 0.75rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+}
+
+.wada-theme button {
+    appearance: none;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    padding: 0.2rem 0.5rem;
+    cursor: pointer;
+}
+
+.wada-theme button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
 @media print {
     :root {
         color-scheme: light;

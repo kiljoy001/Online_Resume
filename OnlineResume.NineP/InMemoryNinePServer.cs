@@ -12,14 +12,20 @@ public sealed class InMemoryNinePServer
     private readonly NinePTree tree;
     private readonly Dictionary<uint, FidState> fids = [];
     private readonly uint maximumMessageSize;
+    private readonly Action<NinePMessageEvent>? observer;
     private uint messageSize = 8192;
     private bool negotiated;
 
-    public InMemoryNinePServer(Stream stream, NinePTree tree, uint maximumMessageSize = 65536)
+    public InMemoryNinePServer(
+        Stream stream,
+        NinePTree tree,
+        uint maximumMessageSize = 65536,
+        Action<NinePMessageEvent>? observer = null)
     {
         this.stream = stream;
         this.tree = tree;
         this.maximumMessageSize = maximumMessageSize;
+        this.observer = observer;
     }
 
     public async Task RunAsync(CancellationToken cancellationToken = default)
@@ -209,6 +215,7 @@ public sealed class InMemoryNinePServer
             await stream.ReadExactlyAsync(frame.AsMemory(NinePConstants.HeaderSize), cancellationToken);
         }
 
+        observer?.Invoke(new NinePMessageEvent(true, frame));
         return frame;
     }
 
@@ -218,6 +225,7 @@ public sealed class InMemoryNinePServer
         message.WriteTo(bytes);
         await stream.WriteAsync(bytes, cancellationToken);
         await stream.FlushAsync(cancellationToken);
+        observer?.Invoke(new NinePMessageEvent(false, bytes));
     }
 
     private Task ErrorAsync(ushort tag, string message, CancellationToken cancellationToken) =>

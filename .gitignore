@@ -266,3 +266,7 @@ __pycache__/
 # Prerendered static site output
 dist/
 OnlineResume/dist/
+
+# TypeScript toolchain
+web/node_modules/
+web/dist-tools/

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
+using OnlineResume.Content;
 using OnlineResume.Interfaces;
 
 namespace OnlineResume.Prerender;
@@ -92,6 +93,39 @@ public static class StaticSiteGenerator
                 }
             }
 
+            foreach (var assetRoot in CandidateAssetRoots())
+            {
+                if (!Directory.Exists(assetRoot))
+                {
+                    continue;
+                }
+
+                foreach (var source in Directory.EnumerateFiles(assetRoot, "*", SearchOption.AllDirectories))
+                {
+                    var relative = Path.GetRelativePath(assetRoot, source).Replace(Path.DirectorySeparatorChar, '/');
+                    var target = Path.Combine(outputDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(source, target, overwrite: true);
+                    if (!written.Contains(relative))
+                    {
+                        written.Add(relative);
+                    }
+                }
+            }
+
+            var dataFile = ResumeDataPath.Resolve(app.Environment.ContentRootPath);
+            var dataDirectory = Path.GetDirectoryName(dataFile);
+            if (dataDirectory is not null)
+            {
+                foreach (var file in Directory.EnumerateFiles(dataDirectory, "*.tab"))
+                {
+                    var target = Path.Combine(outputDirectory, "data", Path.GetFileName(file));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(file, target, overwrite: true);
+                    written.Add("data/" + Path.GetFileName(file));
+                }
+            }
+
             await File.WriteAllTextAsync(
                 Path.Combine(outputDirectory, "robots.txt"),
                 baseUrl is null
@@ -118,6 +152,23 @@ public static class StaticSiteGenerator
         }
     }
 
+    private static IEnumerable<string> CandidateAssetRoots()
+    {
+        yield return Path.Combine(AppContext.BaseDirectory, "wwwroot");
+        yield return Path.Combine(AppContext.BaseDirectory, "publish", "wwwroot");
+
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "OnlineResume.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        if (directory is not null)
+        {
+            yield return Path.Combine(directory.FullName, "OnlineResume.Client", "bin", "Release", "net10.0", "wwwroot");
+        }
+    }
+
     private static List<(string Route, string Path)> BuildRoutes(IResume resume)
     {
         var routes = new List<(string Route, string Path)>
@@ -125,6 +176,7 @@ public static class StaticSiteGenerator
             ("/", "index.html"),
             ("/projects", "projects/index.html"),
             ("/github", "github/index.html"),
+            ("/9p", "9p/index.html"),
             ("/not-found", "404.html"),
             ("/api/resume.json", "api/resume.json")
         };

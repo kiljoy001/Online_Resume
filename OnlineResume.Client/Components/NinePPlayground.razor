@@ -1,0 +1,287 @@
+@inject HttpClient Http
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<section class="playground" aria-labelledby="playground-title">
+    <h2 id="playground-title">/9p playground</h2>
+
+    @if (error is not null)
+    {
+        <p class="error">@error</p>
+    }
+    else if (session is null || tree is null)
+    {
+        <p>Loading the 9P tree…</p>
+    }
+    else
+    {
+        <p class="meta">
+            @tree.Nodes.Count nodes. Every view below is a walk/open/read against the in-memory server.
+        </p>
+
+        <div class="playground-grid">
+            <section aria-labelledby="graph-title">
+                <h3 id="graph-title">Namespace graph</h3>
+                <p class="meta">Layered tree; files are buttons that walk and read.</p>
+                <div @ref="graphRef" class="ninep-graph-host"></div>
+            </section>
+
+            <section aria-labelledby="inspector-title">
+                <h3 id="inspector-title">9P inspector</h3>
+                <p class="meta">T/R messages, newest last; byte-level hex and decoded fields.</p>
+                <div @ref="inspectorRef" class="ninep-inspector" role="log" aria-live="polite"></div>
+            </section>
+
+            <section aria-labelledby="terminal-title">
+                <h3 id="terminal-title">rc-style terminal</h3>
+                <p class="meta">Commands: ls, cat, cd, walk, stat, pwd, help.</p>
+                <pre class="terminal-output" aria-live="polite">@output</pre>
+                <label class="sr-only" for="ninep-command">9P command</label>
+                <div class="terminal-line">
+                    <span class="prompt" aria-hidden="true">@currentPath</span>
+                    <input @ref="terminalRef" id="ninep-command" autocomplete="off" spellcheck="false" />
+                </div>
+            </section>
+        </div>
+
+        <section @ref="outputRef" aria-labelledby="output-title" class="ninep-output">
+            <h3 id="output-title">Read output</h3>
+            <p class="meta">@currentPath</p>
+            <pre>@selectedText</pre>
+        </section>
+    }
+</section>
+
+@code {
+    private ClientNinePSession? session;
+    private NinePTree? tree;
+    private readonly List<NinePMessageEvent> messages = [];
+    private IJSObjectReference? module;
+    private DotNetObjectReference<NinePCallbacks>? callbacks;
+    private ElementReference inspectorRef;
+    private ElementReference graphRef;
+    private ElementReference terminalRef;
+    private ElementReference outputRef;
+    private string currentPath = "/resume";
+    private string command = "";
+    private string selectedText = "Select a file or run `cat /resume/name`.";
+    private string output = "ready\n";
+    private string? error;
+    private bool graphCreated;
+    private bool disposed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        callbacks = DotNetObjectReference.Create(new NinePCallbacks(this));
+        try
+        {
+            session = new ClientNinePSession(Http);
+            session.Message += OnMessage;
+            await session.StartAsync();
+            tree = session.Tree;
+        }
+        catch (Exception exception)
+        {
+            error = exception.Message;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (tree is null || session is null || graphCreated)
+        {
+            return;
+        }
+
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/interop.js");
+        await module.InvokeVoidAsync("createInspector", inspectorRef);
+        await module.InvokeVoidAsync("createGraph", graphRef, GraphNodes(), callbacks);
+        await module.InvokeVoidAsync("createTerminal", terminalRef, callbacks);
+        graphCreated = true;
+
+        foreach (var message in messages)
+        {
+            await PushMessageAsync(message);
+        }
+    }
+
+    private void OnMessage(NinePMessageEvent message)
+    {
+        messages.Add(message);
+        if (messages.Count > 500)
+        {
+            messages.RemoveRange(0, messages.Count - 500);
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            await PushMessageAsync(message);
+            StateHasChanged();
+        });
+    }
+
+    private async Task PushMessageAsync(NinePMessageEvent message)
+    {
+        if (module is null)
+        {
+            return;
+        }
+
+        var hex = Convert.ToHexString(message.Frame.AsSpan(0, Math.Min(message.Frame.Length, 48)));
+        if (message.Frame.Length > 48)
+        {
+            hex += "…";
+        }
+
+        await module.InvokeVoidAsync("pushMessage", inspectorRef, new
+        {
+            direction = message.Inbound ? "T" : "R",
+            type = message.Type.ToString(),
+            tag = message.Tag,
+            size = message.Frame.Length,
+            hex
+        });
+    }
+
+    private IReadOnlyList<object> GraphNodes()
+    {
+        if (tree is null)
+        {
+            return [];
+        }
+
+        return tree.Nodes.Values
+            .OrderBy(node => node.Path, StringComparer.Ordinal)
+            .Select(node => (object)new
+            {
+                path = node.Path,
+                name = node.Name,
+                directory = node.IsDirectory,
+                depth = Math.Max(0, node.Path.Count(character => character == '/') - 1)
+            })
+            .ToArray();
+    }
+
+    private async Task ReadAsync(string path)
+    {
+        if (session is null)
+        {
+            return;
+        }
+
+        try
+        {
+            currentPath = path;
+            selectedText = await session.ReadFileAsync(path);
+            if (module is not null)
+            {
+                await module.InvokeVoidAsync("animateRead", outputRef, path);
+            }
+
+            StateHasChanged();
+        }
+        catch (Exception exception)
+        {
+            selectedText = exception.Message;
+        }
+    }
+
+    private async Task RunTerminalCommandAsync(string line)
+    {
+        if (session is null || string.IsNullOrWhiteSpace(line))
+        {
+            return;
+        }
+
+        command = line;
+        try
+        {
+            var parts = command.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            var verb = parts[0];
+            var argument = parts.Length > 1 ? parts[1].Trim() : currentPath;
+            switch (verb)
+            {
+                case "pwd":
+                    output += currentPath + "\n";
+                    break;
+                case "help":
+                    output += "ls [path], cat <path>, cd <path>, walk <path>, stat <path>, pwd\n";
+                    break;
+                case "ls":
+                    foreach (var entry in await session.ListAsync(argument))
+                    {
+                        output += (entry.IsDirectory ? "d " : "- ") + entry.Name + "\n";
+                    }
+                    break;
+                case "cat":
+                    selectedText = await session.ReadFileAsync(argument);
+                    currentPath = argument;
+                    output += selectedText.TrimEnd() + "\n";
+                    break;
+                case "cd":
+                    await session.ListAsync(argument);
+                    currentPath = argument.StartsWith("/resume", StringComparison.Ordinal)
+                        ? argument
+                        : "/resume/" + argument.Trim('/');
+                    break;
+                case "walk":
+                    foreach (var qid in await session.WalkAsync(argument))
+                    {
+                        output += $"qid 0x{qid.Path:x} type 0x{(byte)qid.Type:x2}\n";
+                    }
+                    break;
+                case "stat":
+                {
+                    var stat = await session.StatAsync(argument);
+                    output += $"{stat.Name} mode 0x{stat.Mode:x} length {stat.Length} mtime {stat.Mtime}\n";
+                    break;
+                }
+                default:
+                    output += $"unknown command: {verb}\n";
+                    break;
+            }
+        }
+        catch (Exception exception)
+        {
+            output += "error: " + exception.Message + "\n";
+        }
+
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        disposed = true;
+        if (module is not null)
+        {
+            await module.DisposeAsync();
+        }
+
+        callbacks?.Dispose();
+        if (session is not null)
+        {
+            await session.DisposeAsync();
+        }
+    }
+
+    private sealed class NinePCallbacks
+    {
+        private readonly NinePPlayground owner;
+
+        public NinePCallbacks(NinePPlayground owner)
+        {
+            this.owner = owner;
+        }
+
+        [JSInvokable]
+        public Task OnNodeSelected(string path) => owner.ReadAsync(path);
+
+        [JSInvokable]
+        public Task OnTerminalCommand(string command) => owner.RunTerminalCommandAsync(command);
+    }
+}

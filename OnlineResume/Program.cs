@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Configuration;
+﻿using Microsoft.AspNetCore.Components.WebAssembly.Server;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OnlineResume.Components;
 using OnlineResume.Content;
@@ -11,7 +12,8 @@ using OnlineResume.Prerender;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddRazorComponents();
+builder.Services.AddRazorComponents().AddInteractiveWebAssemblyComponents();
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(_ =>
 {
     var dataPath = ResumeDataPath.Resolve(builder.Environment.ContentRootPath);
@@ -26,8 +28,11 @@ builder.Services.AddSingleton(services => services.GetRequiredService<NinePSnaps
 var app = builder.Build();
 
 app.UseStaticFiles();
+app.MapStaticAssets();
 app.UseAntiforgery();
-app.MapRazorComponents<App>();
+app.MapRazorComponents<App>()
+    .AddInteractiveWebAssemblyRenderMode()
+    .AddAdditionalAssemblies(typeof(OnlineResume.Client._Imports).Assembly);
 app.MapGet("/api/resume.json", (IResume resume) => Results.Json(resume));
 
 if (args.Contains("--refresh-github", StringComparer.Ordinal))

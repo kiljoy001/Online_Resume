@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmitOnError": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "outDir": "../OnlineResume/wwwroot/js",
+    "rootDir": "ts",
+    "sourceMap": false,
+    "declaration": false
+  },
+  "include": ["ts/**/*.ts"]
+}

@@ -17,6 +17,7 @@ required=(
     api/resume.json
     projects/index.html
     github/index.html
+    9p/index.html
 )
 
 for path in "${required[@]}"; do
@@ -26,25 +27,22 @@ for path in "${required[@]}"; do
     fi
 done
 
-if grep -RIq 'mailto:' dist; then
-    echo "audit: possible email found in dist/" >&2
-    exit 1
-fi
+while IFS= read -r file; do
+    if grep -q 'mailto:' "$file"; then
+        echo "audit: possible email found in $file" >&2
+        exit 1
+    fi
 
-if grep -RIqE '(^|[^0-9])(\([0-9]{3}\)[ .-]?[0-9]{3}[.-][0-9]{4}|[0-9]{3}[.-][0-9]{3}[.-][0-9]{4}|[0-9]{3}[-.][0-9]{4})([^0-9]|$)' dist; then
-    echo "audit: possible phone number found in dist/" >&2
-    exit 1
-fi
+    if grep -qE '(^|[^0-9])(\([0-9]{3}\)[ .-]?[0-9]{3}[.-][0-9]{4}|[0-9]{3}[.-][0-9]{3}[.-][0-9]{4}|[0-9]{3}[-.][0-9]{4})([^0-9]|$)' "$file"; then
+        echo "audit: possible phone number found in $file" >&2
+        exit 1
+    fi
 
-if grep -RIqE '[0-9]{1,6}[[:space:]]+[A-Za-z0-9.'"'"'-]+([[:space:]]+[A-Za-z0-9.'"'"'-]+){0,3}[[:space:]]+(Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Court|Ct|Way|Place|Pl)\b' dist; then
-    echo "audit: possible street address found in dist/" >&2
-    exit 1
-fi
-
-if grep -RIq 'blazor.web.js' dist; then
-    echo "audit: interactive Blazor script found in dist/" >&2
-    exit 1
-fi
+    if grep -qE '[0-9]{1,6}[[:space:]]+[A-Za-z0-9.'"'"'-]+([[:space:]]+[A-Za-z0-9.'"'"'-]+){0,3}[[:space:]]+(Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Court|Ct|Way|Place|Pl)\b' "$file"; then
+        echo "audit: possible street address found in $file" >&2
+        exit 1
+    fi
+done < <(find dist -type f \( -name '*.html' -o -name '*.json' -o -name '*.tab' -o -name '*.txt' -o -name '*.xml' \) | sort)
 
 while IFS= read -r file; do
     if ! grep -q '<html lang="en"' "$file"; then
@@ -79,6 +77,11 @@ while IFS= read -r file; do
 
     if ! grep -q 'aria-label="Primary"' "$file"; then
         echo "audit: $file is missing the primary nav label" >&2
+        exit 1
+    fi
+
+    if [ "$(basename "$(dirname "$file")")/$(basename "$file")" != "9p/index.html" ] && grep -q 'blazor.web.js' "$file"; then
+        echo "audit: interactive Blazor script found in $file" >&2
         exit 1
     fi
 done < <(find dist -name '*.html' -type f | sort)

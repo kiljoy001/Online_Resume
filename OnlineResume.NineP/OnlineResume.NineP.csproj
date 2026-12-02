@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OnlineResume.Core\OnlineResume.Core.csproj" />
+    <PackageReference Include="NinePSharp" Version="0.2.5" />
   </ItemGroup>
 
 </Project>

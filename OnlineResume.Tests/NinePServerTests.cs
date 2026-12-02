@@ -69,6 +69,49 @@ public sealed class NinePServerTests
         }
     }
 
+
+    [Fact]
+    public async Task WalksNestedPathsIncludingProfileFiles()
+    {
+        var (clientStream, serverStream) = DuplexPipeStream.CreatePair();
+        var tree = NinePTreeBuilder.BuildFromFiles(DataDirectory);
+        var server = new InMemoryNinePServer(serverStream, tree);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var serverTask = server.RunAsync(cts.Token);
+
+        try
+        {
+            await using var client = new NinePSequentialClient(clientStream);
+            await client.NegotiateAsync(TestContext.Current.CancellationToken);
+            await client.ExchangeAsync<Rattach>(
+                tag => new Tattach(tag, 1, NinePConstants.NoFid, "scott", "/resume"),
+                TestContext.Current.CancellationToken);
+
+            var profile = await client.ExchangeAsync<Rwalk>(
+                tag => new Twalk(tag, 1, 2, ["profile"]),
+                TestContext.Current.CancellationToken);
+            Assert.Single(profile.Wqid);
+
+            var first = await client.ExchangeAsync<Rwalk>(
+                tag => new Twalk(tag, 2, 3, ["first_name"]),
+                TestContext.Current.CancellationToken);
+            Assert.Single(first.Wqid);
+
+            await client.ExchangeAsync<Ropen>(
+                tag => new Topen(tag, 3, 0),
+                TestContext.Current.CancellationToken);
+            var read = await client.ExchangeAsync<Rread>(
+                tag => new Tread(tag, 3, 0, 4096),
+                TestContext.Current.CancellationToken);
+            Assert.Equal("Scott", Encoding.UTF8.GetString(read.Data.Span));
+        }
+        finally
+        {
+            cts.Cancel();
+            await serverTask;
+        }
+    }
+
     [Fact]
     public async Task DirectoryReadsReturnStatEntries()
     {

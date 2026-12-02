@@ -5,18 +5,23 @@ using OnlineResume.Content;
 using OnlineResume.GitHub;
 using OnlineResume.Interfaces;
 using OnlineResume.Models;
+using OnlineResume.NineP;
 using OnlineResume.NuGet;
 using OnlineResume.Prerender;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents();
-builder.Services.AddSingleton<IResume>(_ =>
-    ResumeDataLoader.Load(ResumeDataPath.Resolve(builder.Environment.ContentRootPath)));
 builder.Services.AddSingleton(_ =>
-    GitHubDataLoader.LoadIfExists(GitHubDataPath.Resolve(builder.Environment.ContentRootPath)));
-builder.Services.AddSingleton(_ =>
-    NuGetDataLoader.LoadIfExists(NuGetDataPath.Resolve(builder.Environment.ContentRootPath)));
+{
+    var dataPath = ResumeDataPath.Resolve(builder.Environment.ContentRootPath);
+    var dataDirectory = Path.GetDirectoryName(dataPath)
+        ?? throw new InvalidOperationException($"No data directory for {dataPath}.");
+    return NinePSnapshot.LoadFromFiles(dataDirectory);
+});
+builder.Services.AddSingleton<IResume>(services => services.GetRequiredService<NinePSnapshot>().Resume);
+builder.Services.AddSingleton(services => services.GetRequiredService<NinePSnapshot>().GitHub);
+builder.Services.AddSingleton(services => services.GetRequiredService<NinePSnapshot>().NuGet);
 
 var app = builder.Build();
 

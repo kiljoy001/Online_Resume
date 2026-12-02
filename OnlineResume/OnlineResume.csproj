@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OnlineResume.Core\OnlineResume.Core.csproj" />
+    <ProjectReference Include="..\OnlineResume.NineP\OnlineResume.NineP.csproj" />
   </ItemGroup>
 
   <!-- The 2019 MVC prototype files are retained on disk for reference but are

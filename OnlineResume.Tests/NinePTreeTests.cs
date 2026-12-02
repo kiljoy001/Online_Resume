@@ -15,6 +15,7 @@ public sealed class NinePTreeTests
         var resume = ResumeDataLoader.Load(Path.Combine(DataDirectory, "resume.tab"));
 
         Assert.Equal("Scott J. Guyton", Text(tree, "/resume/name"));
+        Assert.Equal("Scott", Text(tree, "/resume/profile/first_name"));
         Assert.Equal(string.Join("\n\n", resume.Paragraphs), Text(tree, "/resume/summary"));
         Assert.Contains("Renton, Washington", Text(tree, "/resume/contact"));
         Assert.Contains("https://github.com/kiljoy001", Text(tree, "/resume/contact"));

@@ -24,6 +24,17 @@ public static class NinePTreeBuilder
     {
         var builder = new Builder();
         builder.AddDirectory("/resume");
+        builder.AddDirectory("/resume/profile");
+        builder.AddFile("/resume/profile/first_name", resume.FirstName, ResumeDate);
+        builder.AddFile("/resume/profile/middle_name", resume.MiddleName, ResumeDate);
+        builder.AddFile("/resume/profile/last_name", resume.LastName, ResumeDate);
+        builder.AddFile("/resume/profile/headline", resume.Headline, ResumeDate);
+        builder.AddFile("/resume/profile/region", resume.Region, ResumeDate);
+        builder.AddFile("/resume/profile/email", resume.Email ?? "", ResumeDate);
+        builder.AddFile("/resume/profile/github", resume.GitHub ?? "", ResumeDate);
+        builder.AddFile("/resume/profile/github_user", resume.GitHubUser ?? "", ResumeDate);
+        builder.AddFile("/resume/profile/linkedin", resume.LinkedIn ?? "", ResumeDate);
+        builder.AddFile("/resume/profile/website", resume.Website ?? "", ResumeDate);
         builder.AddFile("/resume/name", FullName(resume), ResumeDate);
         builder.AddFile("/resume/contact", Contact(resume), ResumeDate);
         builder.AddFile("/resume/summary", string.Join("\n\n", resume.Paragraphs), ResumeDate);
@@ -90,7 +101,12 @@ public static class NinePTreeBuilder
             builder.AddDirectory(path);
             builder.AddFile(path + "/title", block.Title, ResumeDate);
             builder.AddFile(path + "/org", block.Subtitle, ResumeDate);
+            builder.AddFile(path + "/location", block.Location, ResumeDate);
+            builder.AddFile(path + "/start", block.StartDate, ResumeDate);
+            builder.AddFile(path + "/end", block.EndDate, ResumeDate);
             builder.AddFile(path + "/dates", Dates(block), ResumeDate);
+            builder.AddFile(path + "/description", block.Description, ResumeDate);
+            builder.AddFile(path + "/highlight", string.Join("\n", block.Highlights), ResumeDate);
             builder.AddFile(path + "/text", Text(block), ResumeDate);
         }
     }
@@ -104,7 +120,12 @@ public static class NinePTreeBuilder
             builder.AddDirectory(path);
             builder.AddFile(path + "/institution", block.Title, ResumeDate);
             builder.AddFile(path + "/credential", block.Subtitle, ResumeDate);
+            builder.AddFile(path + "/location", block.Location, ResumeDate);
+            builder.AddFile(path + "/start", block.StartDate, ResumeDate);
+            builder.AddFile(path + "/end", block.EndDate, ResumeDate);
             builder.AddFile(path + "/dates", Dates(block), ResumeDate);
+            builder.AddFile(path + "/description", block.Description, ResumeDate);
+            builder.AddFile(path + "/highlight", string.Join("\n", block.Highlights), ResumeDate);
             builder.AddFile(path + "/text", Text(block), ResumeDate);
         }
     }
@@ -125,15 +146,19 @@ public static class NinePTreeBuilder
 
     private static void AddProjects(Builder builder, IResume resume)
     {
-        foreach (var project in resume.Projects)
+        for (var projectIndex = 0; projectIndex < resume.Projects.Count; projectIndex++)
         {
+            var project = resume.Projects[projectIndex];
             var path = $"/resume/projects/{project.Slug}";
             builder.AddDirectory(path);
+            builder.AddFile(path + "/order", (projectIndex + 1).ToString(CultureInfo.InvariantCulture), ResumeDate);
             builder.AddFile(path + "/name", project.Name, ResumeDate);
             builder.AddFile(path + "/tagline", project.Tagline, ResumeDate);
             builder.AddFile(path + "/kind", project.Kind.ToString().ToLowerInvariant(), ResumeDate);
             builder.AddFile(path + "/language", project.Language ?? "", ResumeDate);
             builder.AddFile(path + "/status", project.Status ?? "", ResumeDate);
+            builder.AddFile(path + "/period", project.Period ?? "", ResumeDate);
+            builder.AddFile(path + "/featured", project.Featured ? "true" : "false", ResumeDate);
             builder.AddFile(path + "/paragraph", string.Join("\n\n", project.Paragraphs), ResumeDate);
             builder.AddFile(path + "/highlight", string.Join("\n", project.Highlights), ResumeDate);
             builder.AddFile(path + "/repo", project.RepositoryUrl, ResumeDate);
@@ -159,6 +184,10 @@ public static class NinePTreeBuilder
         builder.AddDirectory("/resume/packages");
         builder.AddFile("/resume/packages/headline", $"{nuget.ProfilePackages} NuGet packages, {nuget.HeadlineDownloads} downloads", AsOf(nuget.AsOf));
         builder.AddFile("/resume/packages/as_of", nuget.AsOf, AsOf(nuget.AsOf));
+        builder.AddFile("/resume/packages/profile_packages", nuget.ProfilePackages.ToString(), AsOf(nuget.AsOf));
+        builder.AddFile("/resume/packages/profile_downloads", nuget.ProfileDownloads.ToString(), AsOf(nuget.AsOf));
+        builder.AddFile("/resume/packages/search_packages", nuget.SearchPackages.ToString(), AsOf(nuget.AsOf));
+        builder.AddFile("/resume/packages/search_downloads", nuget.SearchDownloads.ToString(), AsOf(nuget.AsOf));
 
         for (var index = 0; index < nuget.Groups.Count; index++)
         {
@@ -167,18 +196,23 @@ public static class NinePTreeBuilder
             builder.AddDirectory(groupPath);
             builder.AddFile(groupPath + "/name", group.Name, AsOf(nuget.AsOf));
             builder.AddFile(groupPath + "/version", group.Version, AsOf(nuget.AsOf));
+            builder.AddFile(groupPath + "/meta", group.Meta ?? "", AsOf(nuget.AsOf));
             builder.AddFile(groupPath + "/description", group.Description, AsOf(nuget.AsOf));
         }
 
+        var packageIndex = 0;
         foreach (var package in nuget.Groups.SelectMany(group => group.Packages))
         {
+            packageIndex++;
             var path = $"/resume/packages/{package.Id}";
             builder.AddDirectory(path);
+            builder.AddFile(path + "/order", packageIndex.ToString(CultureInfo.InvariantCulture), AsOf(nuget.AsOf));
             builder.AddFile(path + "/package", package.Id, AsOf(nuget.AsOf));
             builder.AddFile(path + "/version", package.Version, AsOf(nuget.AsOf));
             builder.AddFile(path + "/downloads", package.Downloads?.ToString(CultureInfo.InvariantCulture) ?? "", AsOf(nuget.AsOf));
             builder.AddFile(path + "/url", package.Url, AsOf(nuget.AsOf));
             builder.AddFile(path + "/group", package.Group, AsOf(nuget.AsOf));
+            builder.AddFile(path + "/note", package.Note ?? "", AsOf(nuget.AsOf));
         }
     }
 
@@ -190,17 +224,22 @@ public static class NinePTreeBuilder
         }
 
         builder.AddDirectory("/resume/github");
+        builder.AddFile("/resume/github/user", github.User, AsOf(string.Empty));
         builder.AddFile("/resume/github/model", github.Model, AsOf(string.Empty));
+        builder.AddFile("/resume/github/context_window", github.ContextWindow.ToString(CultureInfo.InvariantCulture), AsOf(string.Empty));
+        builder.AddFile("/resume/github/prompt_version", github.PromptVersion.ToString(CultureInfo.InvariantCulture), AsOf(string.Empty));
         builder.AddFile("/resume/github/count", github.Repositories.Count.ToString(CultureInfo.InvariantCulture), AsOf(string.Empty));
 
-        foreach (var repository in github.Repositories)
+        for (var repoIndex = 0; repoIndex < github.Repositories.Count; repoIndex++)
         {
+            var repository = github.Repositories[repoIndex];
             var parts = repository.Repo.Split('/', 2);
             var path = parts.Length == 2
                 ? $"/resume/github/{parts[0]}/{parts[1]}"
                 : $"/resume/github/{repository.Repo}";
             builder.AddDirectory(path);
             var date = AsOf(repository.LastPush);
+            builder.AddFile(path + "/order", (repoIndex + 1).ToString(CultureInfo.InvariantCulture), date);
             builder.AddFile(path + "/repo", repository.Repo, date);
             builder.AddFile(path + "/name", repository.Name, date);
             builder.AddFile(path + "/summary", repository.Summary, date);
@@ -210,6 +249,9 @@ public static class NinePTreeBuilder
             builder.AddFile(path + "/description", repository.Description ?? "", date);
             builder.AddFile(path + "/readme", repository.ReadmeExcerpt ?? "", date);
             builder.AddFile(path + "/url", repository.Url, date);
+            builder.AddFile(path + "/input_hash", repository.InputHash, date);
+            builder.AddFile(path + "/model", repository.Model, date);
+            builder.AddFile(path + "/context_window", repository.ContextWindow.ToString(CultureInfo.InvariantCulture), date);
             for (var index = 0; index < repository.Commits.Count; index++)
             {
                 builder.AddFile($"{path}/commit/{index + 1}", repository.Commits[index], date);

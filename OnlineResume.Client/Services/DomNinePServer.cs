@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using NinePSharp.Client;
 using NinePSharp.Constants;
 using NinePSharp.Interfaces;
 using NinePSharp.Messages;
@@ -41,20 +42,22 @@ public sealed class DomNinePSession : IAsyncDisposable
     private readonly CancellationTokenSource stopping = new();
     private Task serverTask = Task.CompletedTask;
 
-    private DomNinePSession(DomDocument document, Stream clientStream)
+    private DomNinePSession(DomDocument document, Stream clientStream, NinePClient client)
     {
         Document = document;
         ClientStream = clientStream;
+        Client = client;
     }
 
     public DomDocument Document { get; }
     public Stream ClientStream { get; }
+    public NinePClient Client { get; }
 
     public static DomNinePSession Create()
     {
         var document = new DomDocument();
         var (client, server) = DuplexPipeStream.CreatePair();
-        var session = new DomNinePSession(document, client);
+        var session = new DomNinePSession(document, client, new NinePClient(client));
         var fs = new DomNinePServer(server, document);
         session.serverTask = fs.RunAsync(session.stopping.Token);
         return session;
@@ -110,6 +113,10 @@ public sealed class DomNinePServer
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+        }
+        catch (InvalidOperationException)
+        {
+            // The peer closed its pipe while a reply was in flight.
         }
     }
 
@@ -167,7 +174,9 @@ public sealed class DomNinePServer
                     data = DirectoryBytes(fid.Node);
                 }
 
-                var offset = request.Offset > (ulong)data.Length ? data.Length : (int)request.Offset;
+                var offset = fid.Node.Event
+                    ? 0
+                    : request.Offset > (ulong)data.Length ? data.Length : (int)request.Offset;
                 var count = Math.Min((int)request.Count, data.Length - offset);
                 await WriteAsync(new Rread(tag, data.AsMemory(offset, count)), cancellationToken);
                 return;

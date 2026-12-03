@@ -17,3 +17,8 @@ Only the Draw surface is included; Tk is not shipped.
 `echo.dis` (32-bit console demo) is copied from
 `disvm-sharp/DisVM.Tests/fixtures/purgatorio32/echo.dis`; it prints the
 argument text through Sys->print.
+
+
+`domcount32.dis` is copied from `disvm-sharp/DisVM.Tests/fixtures/ninep/`.
+It loops on the DOM button event and writes the incremented count to the DOM
+label through the same 9P tree.

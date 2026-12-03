@@ -998,17 +998,9 @@ Paths for the DisVM agent:
 real click, then return `click\n`. `DomNinePSession.ClientStream` is exposed at
 the VM boundary.
 
-A later trial with `disvm-sharp` `e56958d` and `domcount32.dis` hit a browser
-blocker before the applet could run:
-
-```text
-System.PlatformNotSupportedException: Cannot wait on monitors on this runtime.
-  at DisVM.P9Mount.Connect(...)
-  at DisVM.DisVm.Mount9P(...)
-```
-
-Pre-negotiating/attaching avoids `Connect`, but `P9Mount.Open` and `DisVm.Run`
-still block via `.GetAwaiter().GetResult()` / `Task.WhenAny(...).GetResult()`,
-which Blazor WASM cannot wait on. The 9P DOM panel remains available; the
-applet is not wired and no mock/fake event source is used. DisVM needs an async
-mount/open/run/pump API for the browser host.
+Resolved by DisVM `eae940f`: `Mount9PAsync` and `RunAsync` await the 9P
+opening and event Tread instead of blocking on monitors. `/dis` mode
+`32-bit: domcount (9P DOM)` mounts this server's client at `/dom`, runs the real
+`domcount32.dis`, and the rendered button click completes the pending event.
+Headless check: label 0 → 1 → 2 after two real clicks, status remains
+`running — waiting for clicks`, no console errors.

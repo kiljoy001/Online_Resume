@@ -16,6 +16,7 @@
                     <option value="32-draw">32-bit: drawtest (Draw canvas)</option>
                     <option value="64-draw">64-bit: drawtest (Draw canvas)</option>
                     <option value="32-echo">32-bit: echo (console)</option>
+                    <option value="32-dom">32-bit: domcount (9P DOM)</option>
                 </select>
             </label>
             <button type="button" @onclick="RunAsync">Run / Restart</button>
@@ -54,6 +55,12 @@
             return;
         }
 
+        if (mode == "32-dom")
+        {
+            await RunDomCountAsync();
+            return;
+        }
+
         status = "Loading drawtest.dis…";
         StateHasChanged();
         try
@@ -62,7 +69,7 @@
             var size = mode.StartsWith("32", StringComparison.Ordinal) ? WordSize.Bits32 : WordSize.Bits64;
             using var writer = new StringWriter();
             var vm = new DisVm(size, writer);
-            vm.RegisterNativeModule(SysNative.Create(writer, "/tmp"));
+            vm.RegisterNativeModule(SysNative.Create(writer, "/tmp", new MemoryStream()));
             DisModule module;
             _draw = null;
             if (mode.EndsWith("draw", StringComparison.Ordinal))
@@ -92,6 +99,37 @@
             status = $"{module.Name} · {size} · exit {result.ExitCode}";
             log = writer.ToString();
             _pendingPresent = _draw?.LastPresented;
+        }
+        catch (Exception error)
+        {
+            status = "fault: " + error.GetType().Name + ": " + error.Message;
+            log = error.ToString();
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task RunDomCountAsync()
+    {
+        if (domSession is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var bytes = await Http.GetByteArrayAsync("/dis/domcount32.dis");
+            var module = DisModule.Load(bytes, WordSize.Bits32, "domcount32.dis");
+            var writer = new StringWriter();
+            var vm = new DisVm(WordSize.Bits32, writer);
+            vm.RegisterNativeModule(SysNative.Create(writer, "/tmp", new MemoryStream()));
+            await vm.Mount9PAsync("/dom", domSession.Client);
+            status = "DomCount · Bits32 · running — waiting for clicks";
+            StateHasChanged();
+            var result = await vm.RunAsync(module, 10_000_000);
+            status = $"{module.Name} · Bits32 · exit {result.ExitCode}"
+                + (string.IsNullOrWhiteSpace(result.ExitMessage) ? "" : " · " + result.ExitMessage);
+            log = writer.ToString();
         }
         catch (Exception error)
         {

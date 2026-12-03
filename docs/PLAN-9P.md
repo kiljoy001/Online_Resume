@@ -996,5 +996,19 @@ Paths for the DisVM agent:
 
 `text` reads/writes the rendered element's text. `event` reads block until a
 real click, then return `click\n`. `DomNinePSession.ClientStream` is exposed at
-the VM boundary. As of this commit, `disvm-sharp` has no host mount API or
-`domcount32.dis`; the applet is not wired and no mock is used.
+the VM boundary.
+
+A later trial with `disvm-sharp` `e56958d` and `domcount32.dis` hit a browser
+blocker before the applet could run:
+
+```text
+System.PlatformNotSupportedException: Cannot wait on monitors on this runtime.
+  at DisVM.P9Mount.Connect(...)
+  at DisVM.DisVm.Mount9P(...)
+```
+
+Pre-negotiating/attaching avoids `Connect`, but `P9Mount.Open` and `DisVm.Run`
+still block via `.GetAwaiter().GetResult()` / `Task.WhenAny(...).GetResult()`,
+which Blazor WASM cannot wait on. The 9P DOM panel remains available; the
+applet is not wired and no mock/fake event source is used. DisVM needs an async
+mount/open/run/pump API for the browser host.

@@ -871,11 +871,24 @@ one
 
 - No console errors or exceptions. The 20s kernel/rc bounds were not hit.
 
-### Phase 2 plan
+### Phase 2 status: blocked on the namespace seed
 
-Use the kernel's namespace, with the resume tree mounted through the existing
-in-memory 9P session where the kernel supports it. The terminal pane becomes
-the rc console; WDA/9P views stay unchanged. The fake verb switch is removed.
+The browser host boots Fog and runs rc, but the resume tree could not be placed
+at `/resume`:
+
+- `init.CreateAsync("/resume", ...)` returns `SyscallException: mounted
+  directory forbids creation: '/resume'` because `/` is the store mount.
+- Seeding into a writable path (`/tmp/resume`) succeeds, but
+  `init.BindAsync("/tmp/resume", "/resume", Replace | Create)` returns
+  `SyscallException: file does not exist: '/resume'`; the bind does not create
+  the missing target.
+- A writable `/root/resume` seed is also unavailable (`file does not exist:
+  '/root/resume'`), while the kernel's own writable store paths (for example
+  `/root/rc/lib`) work.
+
+The terminal remains on the working Phase-1/fake path. Phase 2 needs a supported
+namespace seed/mount API (or a kernel-host resource mount) before the fake
+switch can be deleted; no broken terminal is shipped.
 
 ### Earlier parked audit
 

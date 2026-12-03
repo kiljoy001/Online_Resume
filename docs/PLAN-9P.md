@@ -502,7 +502,13 @@ Target is still GitHub Pages or Cloudflare Pages at the domain root:
 
 ## 7. Visual identity: Wada colour collections
 
-The identity is **Plan 9 / 9P / rio structure with Wada colour combinations**,
+The identity is **Plan 9 / 9P / rio structure with Wada colour combinations**.
+Wada paints the page and surfaces (bg/fg/accent/tile/patch) and resolves text
+with `fg_on`; the terminal window is the one exception: a white interior with
+black monospace text. Rio rules keep the chrome plain: square corners, no
+shadows or gradients, theme-coloured borders (active full strength, inactive a
+tint of the same theme), left-hand scrollbars, and an inline `%` prompt.
+
 done tastefully and originally. No company logos, no copied product branding,
 no neon cyberpunk, no fake terminal chrome.
 
@@ -590,12 +596,9 @@ best-possible foreground. The default is **Wada 122**.
   - light preference: choose from light-background themes,
   - dark preference: choose from dark-background themes.
   It is never a fixed palette.
-- `/9p` is pinned to **Wada 122** on load (strong dark/light separation and
-  resolved on-colours); the rest of the site still randomises. The reroll
-  control remains, and on `/9p` it starts a random walk again until reload.
-- `/9p` is pinned to **Wada 122** on load (strong separation and resolved
-  on-colours); the rest of the site still randomises. The reroll control
-  remains, and on `/9p` it starts a random walk again until reload.
+- Every page, `/9p` included, randomises on load. The prerendered
+  `data-wada="122"` is only the no-JS/first-paint fallback; the manifest replaces
+  it once loaded. Reroll never repeats the current theme.
 - A small status line shows `Wada 188` (example) and a keyboard-accessible
   “reroll” control.
 - Reduced motion disables any color/row transitions; the theme still changes.

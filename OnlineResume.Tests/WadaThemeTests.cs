@@ -30,8 +30,7 @@ public sealed class WadaThemeTests
         var css = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "wwwroot", "css", "wada-themes.css"));
         Assert.Contains("html[data-wada=\"122\"]", css, StringComparison.Ordinal);
         Assert.Contains("--w-bg: #5c0818", css, StringComparison.Ordinal);
-        Assert.Contains("color-scheme: dark", css, StringComparison.Ordinal);
-        Assert.Contains("--term-bg:", css, StringComparison.Ordinal);
+        Assert.Contains("--window-border-active:", css, StringComparison.Ordinal);
 
         var app = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "Components", "App.razor"));
         Assert.Contains("data-wada=\"122\"", app, StringComparison.Ordinal);

@@ -98,7 +98,13 @@ function render(state) {
         }
     };
     append(state.roots, list);
-    state.root.replaceChildren(list);
+    const scroll = document.createElement("div");
+    scroll.className = "tree-scroll";
+    const inner = document.createElement("div");
+    inner.className = "tree-scroll-inner";
+    inner.append(list);
+    scroll.append(inner);
+    state.root.replaceChildren(scroll);
 }
 export function createGraph(root, nodes, dotNet, currentPath) {
     root.classList.add("ts-graph");

@@ -23,8 +23,6 @@ interface ThemeManifest {
 }
 
 const root = document.documentElement;
-const playground = location.pathname.replace(/\/+$/, "") === "/9p";
-const pinnedTheme = "122";
 const nameElement = document.querySelector<HTMLElement>("[data-wada-name]");
 const rerollButton = document.querySelector<HTMLButtonElement>("[data-wada-reroll]");
 let manifest: ThemeManifest | null = null;
@@ -57,9 +55,8 @@ async function start(): Promise<void> {
   try {
     const response = await fetch("/data/wada-themes.json", { cache: "no-store" });
     manifest = (await response.json()) as ThemeManifest;
-    const theme = playground
-      ? manifest.themes.find((entry) => entry.id === pinnedTheme) ?? randomTheme()
-      : randomTheme();
+    // The prerender ships Wada 122 for first paint/no-JS; randomise on every load.
+    const theme = randomTheme();
     if (theme) {
       applyTheme(theme);
     }

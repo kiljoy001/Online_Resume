@@ -1,7 +1,5 @@
 "use strict";
 const root = document.documentElement;
-const playground = location.pathname.replace(/\/+$/, "") === "/9p";
-const pinnedTheme = "122";
 const nameElement = document.querySelector("[data-wada-name]");
 const rerollButton = document.querySelector("[data-wada-reroll]");
 let manifest = null;
@@ -29,9 +27,8 @@ async function start() {
     try {
         const response = await fetch("/data/wada-themes.json", { cache: "no-store" });
         manifest = (await response.json());
-        const theme = playground
-            ? manifest.themes.find((entry) => entry.id === pinnedTheme) ?? randomTheme()
-            : randomTheme();
+        // The prerender ships Wada 122 for first paint/no-JS; randomise on every load.
+        const theme = randomTheme();
         if (theme) {
             applyTheme(theme);
         }

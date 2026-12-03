@@ -13,30 +13,26 @@
     }
     else
     {
+        <div class="playground-path">
+            <NinePBreadcrumb CurrentPath="@currentPath" Navigate="@NavigateFromBreadcrumbAsync" />
+        </div>
+
         <div class="playground-layout">
             <section class="tree-panel" aria-label="9P file tree">
                 <div @ref="graphRef" class="ninep-graph-host"></div>
             </section>
 
-            <section class="terminal-panel" aria-label="rc terminal">
-                <div class="rc-window">
-                    <div class="rc-titlebar">
-                        <span class="rc-title">rc — @currentPath</span>
-                        <span class="read-only-badge">read-only</span>
-                        <span class="rc-chrome" aria-hidden="true">□</span>
-                    </div>
-                    <div class="rc-body">
-                        <pre class="terminal-output" aria-live="polite">@output</pre>
+            <section class="terminal-panel" aria-label="rc terminal" @onclick="FocusTerminalAsync">
+                <div @ref="terminalPaneRef" class="terminal-pane">
+                    <div class="terminal-flow">
+                        <pre @ref="scrollbackRef" class="terminal-scrollback" aria-live="polite">@output</pre>
+                        <div class="terminal-live">
+                            <span class="prompt">% </span>
+                            <span class="typed">@typed</span><span class="block-cursor" aria-hidden="true"></span>
+                        </div>
                         <label class="sr-only" for="ninep-command">9P command</label>
-                        <div class="terminal-line">
-                            <span class="prompt" aria-hidden="true">@currentPath</span>
-                            <span class="block-cursor" aria-hidden="true"></span>
-                            <input @ref="terminalRef" id="ninep-command" autocomplete="off" spellcheck="false" />
-                        </div>
-                        <div @ref="outputRef" class="rc-read" aria-live="polite" aria-label="@($"Read output ({outputKind})")">
-                            <NinePBreadcrumb CurrentPath="@currentPath" Navigate="@NavigateAsync" />
-                            <pre>@selectedText</pre>
-                        </div>
+                        <input @ref="terminalRef" id="ninep-command" class="terminal-input"
+                               value="@typed" @oninput="OnTyped" autocomplete="off" spellcheck="false" />
                     </div>
                 </div>
             </section>
@@ -58,13 +54,16 @@
     private ElementReference inspectorRef;
     private ElementReference graphRef;
     private ElementReference terminalRef;
-    private ElementReference outputRef;
+    private ElementReference terminalPaneRef;
+    private ElementReference scrollbackRef;
     private string currentPath = ResumePath.Root;
-    private string selectedText = "Select a file or run `cat /resume/name`.";
-    private string outputKind = "not read";
-    private string output = "ready\n";
+    private string typed = "";
+    private string output = "";
+    private string bootText = "";
     private string? error;
+    private CancellationTokenSource? boot;
     private bool graphCreated;
+    private bool bootStarted;
     private bool disposed;
 
     protected override async Task OnInitializedAsync()
@@ -94,13 +93,15 @@
         module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/interop.js");
         await module.InvokeVoidAsync("createInspector", inspectorRef);
         await module.InvokeVoidAsync("createGraph", graphRef, GraphNodes(), callbacks, currentPath);
-        await module.InvokeVoidAsync("createTerminal", terminalRef, callbacks);
+        await module.InvokeVoidAsync("createTerminal", terminalRef, callbacks, terminalPaneRef);
         graphCreated = true;
 
         foreach (var message in messages)
         {
             await PushMessageAsync(message);
         }
+
+        await PlayBootAsync();
     }
 
     private async Task SelectInitialAsync()
@@ -118,21 +119,117 @@
             .ThenBy(node => node.Name, StringComparer.Ordinal)
             .FirstOrDefault();
 
+        var content = string.Empty;
         if (project is not null)
         {
             currentPath = project.Path;
-            selectedText = await session.ReadFileAsync(project.Path + "/tagline");
-            if (string.IsNullOrWhiteSpace(selectedText))
+            content = await session.ReadFileAsync(project.Path + "/tagline");
+            if (string.IsNullOrWhiteSpace(content))
             {
-                selectedText = await session.ReadFileAsync(project.Path + "/name");
+                content = await session.ReadFileAsync(project.Path + "/name");
             }
-            outputKind = "file";
+        }
+        else
+        {
+            currentPath = "/resume/name";
+            content = await session.ReadFileAsync(currentPath);
+        }
+
+        bootText = $"attached /resume (read-only)\ntype help, or cat a file\n\n{content.Trim()}\n\n";
+    }
+
+    private async Task PlayBootAsync()
+    {
+        if (bootStarted)
+        {
             return;
         }
 
-        currentPath = "/resume/name";
-        selectedText = await session.ReadFileAsync(currentPath);
-        outputKind = "file";
+        bootStarted = true;
+        if (string.IsNullOrEmpty(bootText) || module is null)
+        {
+            return;
+        }
+
+        if (await module.InvokeAsync<bool>("prefersReducedMotion"))
+        {
+            output = bootText;
+            StateHasChanged();
+            await ScrollTerminalAsync();
+            return;
+        }
+
+        boot = new CancellationTokenSource();
+        for (var index = 0; index < bootText.Length; index++)
+        {
+            if (boot.IsCancellationRequested)
+            {
+                break;
+            }
+
+            output += bootText[index];
+            if (index % 4 == 0)
+            {
+                StateHasChanged();
+                try
+                {
+                    await Task.Delay(8, boot.Token);
+                }
+                catch (TaskCanceledException)
+                {
+                    break;
+                }
+            }
+        }
+
+        if (!boot.IsCancellationRequested)
+        {
+            output = bootText;
+        }
+
+        StateHasChanged();
+        await ScrollTerminalAsync();
+    }
+
+    private void CancelBoot()
+    {
+        boot?.Cancel();
+    }
+
+    private void UpdateDraft(string value)
+    {
+        typed = value;
+        CancelBoot();
+        StateHasChanged();
+    }
+
+    private void OnTyped(ChangeEventArgs change)
+    {
+        typed = change.Value?.ToString() ?? "";
+        if (typed.Length > 0)
+        {
+            CancelBoot();
+        }
+    }
+
+    private async Task FocusTerminalAsync()
+    {
+        try
+        {
+            await terminalRef.FocusAsync();
+        }
+        catch (InvalidOperationException)
+        {
+            // The terminal is not rendered yet.
+        }
+    }
+
+    private async Task ScrollTerminalAsync()
+    {
+        if (module is not null)
+        {
+            await module.InvokeVoidAsync("scrollTerminal", scrollbackRef);
+        }
     }
 
     private void OnMessage(NinePMessageEvent message)
@@ -204,25 +301,27 @@
         try
         {
             currentPath = ResumePath.Resolve(currentPath, path);
-            selectedText = await session.ReadFileAsync(currentPath);
-            outputKind = "file";
+            var content = await session.ReadFileAsync(currentPath);
+            output += $"% cat {currentPath}\n{content.TrimEnd()}\n";
             await SyncPathAsync();
             if (module is not null)
             {
-                await module.InvokeVoidAsync("animateRead", outputRef, currentPath);
+                await module.InvokeVoidAsync("animateRead", terminalPaneRef, currentPath);
             }
-
+            await ScrollTerminalAsync();
             StateHasChanged();
         }
         catch (Exception exception)
         {
-            selectedText = exception.Message;
-            outputKind = "error";
+            output += "error: " + exception.Message + "\n";
+            await ScrollTerminalAsync();
             StateHasChanged();
         }
     }
 
-    private async Task NavigateAsync(string path)
+    private Task NavigateFromBreadcrumbAsync(string path) => NavigateAsync(path);
+
+    private async Task NavigateAsync(string path, bool echoListing = true)
     {
         if (session is null)
         {
@@ -233,17 +332,21 @@
         {
             currentPath = ResumePath.Resolve(currentPath, path);
             var entries = await session.ListAsync(currentPath);
-            selectedText = entries.Count == 0
+            var listing = entries.Count == 0
                 ? "(empty directory)"
                 : string.Join('\n', entries.Select(entry => (entry.IsDirectory ? "d " : "- ") + entry.Name));
-            outputKind = "directory listing";
+            if (echoListing)
+            {
+                output += $"% ls {currentPath}\n{listing}\n";
+            }
             await SyncPathAsync();
+            await ScrollTerminalAsync();
             StateHasChanged();
         }
         catch (Exception exception)
         {
-            selectedText = exception.Message;
-            outputKind = "error";
+            output += "error: " + exception.Message + "\n";
+            await ScrollTerminalAsync();
             StateHasChanged();
         }
     }
@@ -263,6 +366,8 @@
             return;
         }
 
+        CancelBoot();
+        output += $"% {line}\n";
         try
         {
             var parts = line.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
@@ -284,12 +389,14 @@
                     }
                     break;
                 case "cat":
-                    await ReadAsync(resolved);
-                    output += selectedText.TrimEnd() + "\n";
+                {
+                    var content = await session.ReadFileAsync(resolved);
+                    currentPath = resolved;
+                    output += content.TrimEnd() + "\n";
                     break;
+                }
                 case "cd":
-                    await NavigateAsync(resolved);
-                    output += "cwd " + currentPath + "\n";
+                    await NavigateAsync(resolved, echoListing: false);
                     break;
                 case "walk":
                     foreach (var qid in await session.WalkAsync(resolved))
@@ -313,7 +420,9 @@
             output += "error: " + exception.Message + "\n";
         }
 
+        typed = "";
         await SyncPathAsync();
+        await ScrollTerminalAsync();
         StateHasChanged();
     }
 
@@ -325,6 +434,7 @@
         }
 
         disposed = true;
+        CancelBoot();
         if (module is not null)
         {
             await module.DisposeAsync();
@@ -354,5 +464,19 @@
 
         [JSInvokable]
         public Task OnTerminalCommand(string command) => owner.RunTerminalCommandAsync(command);
+
+        [JSInvokable]
+        public Task OnTerminalDraft(string value)
+        {
+            owner.UpdateDraft(value);
+            return Task.CompletedTask;
+        }
+
+        [JSInvokable]
+        public Task OnTerminalKey()
+        {
+            owner.CancelBoot();
+            return Task.CompletedTask;
+        }
     }
 }

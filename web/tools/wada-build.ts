@@ -2,8 +2,10 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   accentText,
+  contrastRatio,
   fgOn,
   isDark,
+  markColor,
   mixHex,
   normalize,
   relativeLuminance,
@@ -45,16 +47,43 @@ for (const line of source.split(/\r?\n/)) {
 if (current?.id) themes.push(current as Theme);
 
 function terminalPalette(theme: Theme) {
-  const bg = mixHex(theme.bg, "000000", 0.72);
-  const fg = fgOn(bg, theme);
+  const bg = "#ffffff";
+  const fg = "#111314";
+  const accent = accentText(bg, theme);
   return {
     bg,
     fg,
-    accent: accentText(bg, theme),
-    border: mixHex(bg, theme.accent, 0.45),
-    titleBg: normalize(theme.accent),
-    titleFg: fgOn(theme.accent, theme),
-    muted: mixHex(bg, fg, 0.55)
+    accent,
+    onAccent: fgOn(accent, theme),
+    border: "#111314",
+    activeBorder: contrastRatio(theme.accent, bg) >= 3 ? normalize(theme.accent) : markColor(theme),
+    titleBg: "#f2f2f2",
+    titleFg: fg,
+    muted: "#5f6468"
+  };
+}
+
+function rioPalette(theme: Theme) {
+  const bg = "#ffffff";
+  const ink = "#111314";
+  const tiles = [...theme.tile, ...theme.patch]
+    .filter(Boolean)
+    .sort((left, right) => relativeLuminance(left) - relativeLuminance(right));
+  const lightest = tiles[tiles.length - 1] ?? theme.accent;
+  const selectionBg = mixHex(lightest, "#ffffff", 0.78);
+  return {
+    bg,
+    ink,
+    surface: "#ffffff",
+    muted: "#5f6468",
+    rule: "#c9c9c9",
+    borderIdle: "#8a8a8a",
+    borderActive: contrastRatio(theme.accent, bg) >= 3 ? normalize(theme.accent) : markColor(theme),
+    selectionBg,
+    selectionFg: fgOn(selectionBg, theme),
+    accentSoft: mixHex(bg, theme.accent, 0.12),
+    accentText: accentText(bg, theme),
+    onAccentSoft: fgOn(mixHex(bg, theme.accent, 0.12), theme)
   };
 }
 
@@ -81,8 +110,8 @@ for (const theme of passing) {
   const accentFg = normalize(theme.accentFg);
   const text = resolveText(theme);
   const term = terminalPalette(theme);
+  const rio = rioPalette(theme);
   lines.push(`html[data-wada="${theme.id}"] {`);
-  lines.push(`  color-scheme: ${isDark(theme.bg) ? "dark" : "light"};`);
   lines.push(`  --w-bg: ${bg};`);
   lines.push(`  --w-fg: ${fg};`);
   lines.push(`  --w-accent: ${accent};`);
@@ -95,9 +124,12 @@ for (const theme of passing) {
   lines.push(`  --bg: ${bg};`);
   lines.push(`  --text: ${text.onBg};`);
   lines.push(`  --on-bg: ${text.onBg};`);
-  lines.push(`  --surface: ${mixHex(theme.bg, text.onBg, 0.10)};`);
+  lines.push(`  --surface: ${mixHex(theme.bg, text.onBg, isDark(theme.bg) ? 0.10 : 0.04)};`);
   lines.push(`  --muted: ${mixHex(theme.bg, text.onBg, 0.55)};`);
   lines.push(`  --rule: ${mixHex(theme.bg, text.onBg, 0.20)};`);
+  lines.push(`  --selection-bg: ${rio.selectionBg};`);
+  lines.push(`  --selection-fg: ${rio.selectionFg};`);
+  lines.push(`  --window-border-active: ${rio.borderActive};`);
   lines.push(`  --accent: ${accent};`);
   lines.push(`  --accent-soft: ${mixHex(theme.bg, theme.accent, 0.18)};`);
   lines.push(`  --accent-text: ${text.accentText};`);
@@ -106,13 +138,9 @@ for (const theme of passing) {
   lines.push(`  --on-tile: ${text.onTile};`);
   text.onTiles.forEach((value, index) => lines.push(`  --on-tile-${index + 1}: ${value};`));
   lines.push(`  --mark: ${text.mark};`);
-  lines.push(`  --term-bg: ${term.bg};`);
-  lines.push(`  --term-fg: ${term.fg};`);
   lines.push(`  --term-accent: ${term.accent};`);
-  lines.push(`  --term-border: ${term.border};`);
-  lines.push(`  --term-title-bg: ${term.titleBg};`);
-  lines.push(`  --term-title-fg: ${term.titleFg};`);
-  lines.push(`  --term-muted: ${term.muted};`);
+  lines.push(`  --term-active-border: ${term.activeBorder};`);
+  lines.push(`  --term-on-accent: ${term.onAccent};`);
   lines.push("}");
   lines.push("");
 }
@@ -163,7 +191,8 @@ const manifest = {
         mark: text.mark,
         onAccentSoft: text.onAccentSoft
       },
-      terminal: terminalPalette(theme)
+      terminal: terminalPalette(theme),
+      rio: rioPalette(theme)
     };
   })
 };

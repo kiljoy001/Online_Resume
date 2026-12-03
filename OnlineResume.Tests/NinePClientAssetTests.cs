@@ -26,23 +26,26 @@ public sealed class NinePClientAssetTests
 
         var playground = File.ReadAllText(Path.Combine(
             RepoRoot, "OnlineResume.Client", "Components", "NinePPlayground.razor"));
-        Assert.Contains(
-            "Browsing only; no writes exist in the protocol session (any Twrite would Rerror).",
-            playground,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Read output (read-only — this tree is served, not edited)",
-            playground,
-            StringComparison.Ordinal);
         Assert.Contains("NinePBreadcrumb", playground, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"prompt\">% </span>", playground, StringComparison.Ordinal);
+        Assert.Contains("terminal-live", playground, StringComparison.Ordinal);
+        Assert.Contains("terminal-input", playground, StringComparison.Ordinal);
+        Assert.DoesNotContain("rc-titlebar", playground, StringComparison.Ordinal);
+        Assert.DoesNotContain("read-only-badge", playground, StringComparison.Ordinal);
+
+        var page = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "Components", "Pages", "NinePPage.razor"));
+        Assert.Contains("any Twrite returns", page, StringComparison.Ordinal);
+        Assert.Contains("Rerror", page, StringComparison.Ordinal);
 
         var css = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "wwwroot", "site.css"));
         Assert.Contains(".tree-panel", css, StringComparison.Ordinal);
-        Assert.Contains(".rc-window", css, StringComparison.Ordinal);
+        Assert.Contains(".terminal-pane", css, StringComparison.Ordinal);
+        Assert.Contains(".tree-scroll", css, StringComparison.Ordinal);
         Assert.Contains(".block-cursor", css, StringComparison.Ordinal);
+        Assert.Contains("--term-bg: #ffffff", css, StringComparison.Ordinal);
 
         var wada = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "wwwroot", "css", "wada-themes.css"));
-        Assert.Contains("--term-bg:", wada, StringComparison.Ordinal);
+        Assert.Contains("--window-border-active:", wada, StringComparison.Ordinal);
         Assert.Contains("--on-accent:", wada, StringComparison.Ordinal);
         Assert.Contains("--on-tile:", wada, StringComparison.Ordinal);
         Assert.Contains("--accent-text:", wada, StringComparison.Ordinal);

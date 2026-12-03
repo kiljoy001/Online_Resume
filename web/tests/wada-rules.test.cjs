@@ -8,6 +8,10 @@ const {
   relativeLuminance
 } = require("../dist-tools/tools/wada-rules.js");
 const manifest = require("../../OnlineResume/wwwroot/data/wada-themes.json");
+const css = require("node:fs").readFileSync(
+  require("node:path").join(__dirname, "..", "..", "OnlineResume", "wwwroot", "css", "wada-themes.css"),
+  "utf8"
+);
 
 function theme(overrides = {}) {
   return {
@@ -63,6 +67,13 @@ test("mark_color falls back to fg when every patch is within 45 luminance of bg"
   });
 
   assert.equal(markColor(flat), flat.fg);
+});
+
+test("generated themes paint the page and expose theme borders", () => {
+  assert.match(css, /html\[data-wada="122"\]\s*{[^}]*--bg:/s);
+  assert.match(css, /html\[data-wada="122"\]\s*{[^}]*--text:/s);
+  assert.match(css, /--window-border-active:/);
+  assert.match(css, /--term-accent:/);
 });
 
 test("every generated theme stores the C algorithm's resolved text tokens", () => {

@@ -20,7 +20,7 @@ const manifest = {
   ]
 };
 
-function runTheme({ prefersDark, fails = false, pathname = "/" }) {
+function runTheme({ prefersDark, fails = false, pathname = "/", randomValue }) {
   const root = { dataset: { wada: "122" } };
   const name = { textContent: "Wada 122" };
   let clickHandler = null;
@@ -28,7 +28,7 @@ function runTheme({ prefersDark, fails = false, pathname = "/" }) {
 
   const context = {
     console,
-    Math,
+    Math: { random: () => randomValue ?? Math.random(), floor: Math.floor },
     fetch: async () => {
       if (fails) throw new Error("offline");
       return { json: async () => manifest };
@@ -69,11 +69,11 @@ test("reroll chooses a different passing theme", async () => {
   assert.notEqual(page.root.dataset.wada, first);
 });
 
-test("pins Wada 122 on the 9P playground", async () => {
-  const page = runTheme({ prefersDark: true, pathname: "/9p/" });
-  await settle();
-  assert.equal(page.root.dataset.wada, "122");
-  assert.equal(page.name.textContent, "Wada 122");
+test("randomises on load on the 9P playground too", async () => {
+  const page = runTheme({ prefersDark: true, pathname: "/9p/", randomValue: 0.99 });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.notEqual(page.root.dataset.wada, "122");
+  assert.equal(page.name.textContent, "Wada 133");
 });
 
 test("keeps the prerendered Wada 122 when the manifest cannot load", async () => {

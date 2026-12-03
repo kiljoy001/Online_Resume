@@ -14,6 +14,7 @@ interface ThemeEntry {
   dark: boolean;
   bg: string;
   colors: ThemeColors;
+  playgroundEligible?: boolean;
 }
 
 interface ThemeManifest {
@@ -23,12 +24,14 @@ interface ThemeManifest {
 }
 
 const root = document.documentElement;
+const playground = location.pathname.replace(/\/+$/, "") === "/9p";
 const nameElement = document.querySelector<HTMLElement>("[data-wada-name]");
 const rerollButton = document.querySelector<HTMLButtonElement>("[data-wada-reroll]");
 let manifest: ThemeManifest | null = null;
 
 function filterThemes(themes: ThemeEntry[]): ThemeEntry[] {
-  const usable = themes.filter((theme) => theme.colors?.onAccent && theme.colors?.onTile);
+  const eligible = playground ? themes.filter((theme) => theme.playgroundEligible !== false) : themes;
+  const usable = eligible.filter((theme) => theme.colors?.onAccent && theme.colors?.onTile);
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const filtered = usable.filter((theme) => theme.dark === prefersDark);
   return filtered.length > 0 ? filtered : usable;

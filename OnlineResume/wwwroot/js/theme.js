@@ -1,10 +1,12 @@
 "use strict";
 const root = document.documentElement;
+const playground = location.pathname.replace(/\/+$/, "") === "/9p";
 const nameElement = document.querySelector("[data-wada-name]");
 const rerollButton = document.querySelector("[data-wada-reroll]");
 let manifest = null;
 function filterThemes(themes) {
-    const usable = themes.filter((theme) => theme.colors?.onAccent && theme.colors?.onTile);
+    const eligible = playground ? themes.filter((theme) => theme.playgroundEligible !== false) : themes;
+    const usable = eligible.filter((theme) => theme.colors?.onAccent && theme.colors?.onTile);
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     const filtered = usable.filter((theme) => theme.dark === prefersDark);
     return filtered.length > 0 ? filtered : usable;

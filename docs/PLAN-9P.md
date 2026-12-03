@@ -520,6 +520,11 @@ with `fg_on`; the terminal window is the one exception: a white interior with
 black monospace text. Rio rules keep the chrome plain: square corners, no
 shadows or gradients, theme-coloured borders (active full strength, inactive a
 tint of the same theme), left-hand scrollbars, and an inline `%` prompt.
+Selection uses tile-1 at full strength with its `fg_on` text; tiles and patches
+also colour the root strip, breadcrumb chip, inspector summary and disclosure
+triangles. A theme is ineligible on `/9p` only when the maximum chroma
+(`max(r,g,b) - min(r,g,b)`) across its tile, patch and accent colours is below
+**40**; all other pages keep the full pool.
 
 done tastefully and originally. No company logos, no copied product branding,
 no neon cyberpunk, no fake terminal chrome.

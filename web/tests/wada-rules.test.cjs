@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
   accentText,
+  chromaOf,
   contrastRatio,
   fgOn,
   markColor,
@@ -95,6 +96,13 @@ test("every generated theme stores the C algorithm's resolved text tokens", () =
 
     assert.equal(entry.colors.onAccent, onAccent, `Wada ${entry.id} on-accent`);
     assert.equal(entry.colors.onTile, onTile, `Wada ${entry.id} on-tile`);
+    assert.equal(entry.colors.selectionBg, entry.tile[0], `Wada ${entry.id} selection is tile-1`);
+    assert.equal(entry.colors.selectionFg, entry.text.onTiles[0], `Wada ${entry.id} selection text`);
+    assert.equal(
+      entry.playgroundEligible,
+      Math.max(...[...entry.tile, ...entry.patch, entry.accent].map(chromaOf)) >= 40,
+      `Wada ${entry.id} playground eligibility`
+    );
     assert.equal(entry.text.onAccent, onAccent, `Wada ${entry.id} text on-accent`);
     assert.equal(entry.text.onTile, onTile, `Wada ${entry.id} text on-tile`);
     assert.equal(entry.text.accentText, accentText(entry.bg, raw), `Wada ${entry.id} accent-text`);

@@ -115,6 +115,9 @@ function render(state: GraphState): void {
         entry.append(row);
       }
 
+      if (item.path === "/resume") {
+        row.classList.add("graph-root");
+      }
       parent.append(entry);
     }
   };

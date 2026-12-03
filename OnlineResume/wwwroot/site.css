@@ -210,6 +210,10 @@ li {
     margin-top: 0;
 }
 
+.resume-grid > section > h2 {
+    border-bottom: 2px solid var(--accent);
+}
+
 .resume-skills .skill-grid {
     grid-template-columns: 1fr;
 }
@@ -259,7 +263,8 @@ li {
 .skill {
     padding: 0.9rem 1rem;
     background: var(--surface);
-    border: 1px solid color-mix(in srgb, var(--window-border-active) 55%, white);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--accent);
     border-radius: 0;
 }
 
@@ -276,7 +281,8 @@ li {
 .project-card {
     padding: 1rem;
     background: var(--surface);
-    border: 1px solid color-mix(in srgb, var(--window-border-active) 55%, white);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--accent);
     border-radius: 0;
 }
 
@@ -302,7 +308,8 @@ li {
 .package-group {
     padding: 1rem;
     background: var(--surface);
-    border: 1px solid color-mix(in srgb, var(--window-border-active) 55%, white);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--accent);
     border-radius: 0;
     break-inside: avoid;
 }
@@ -520,9 +527,11 @@ li {
 }
 
 .inspector-strip summary {
-    padding: 0.3rem 0.1rem;
+    padding: 0.3rem 0.5rem;
     cursor: pointer;
     font-weight: 600;
+    background: var(--w-patch-1);
+    color: var(--on-patch-1);
 }
 
 .inspector-strip[open] summary {
@@ -834,9 +843,11 @@ li {
 }
 
 .crumb.current {
-    color: var(--text);
+    background: var(--w-tile-3);
+    color: var(--on-tile-3);
     font-weight: 700;
-    text-decoration-color: var(--accent);
+    padding: 0.1rem 0.35rem;
+    text-decoration-color: var(--on-tile-3);
 }
 
 .crumb:focus-visible,
@@ -871,8 +882,17 @@ li {
     display: inline-block;
     width: 1.1rem;
     flex: 0 0 1.1rem;
-    color: var(--mark);
+    color: var(--w-patch-1);
     font-size: 0.75rem;
+}
+
+.graph-file::before {
+    color: var(--w-patch-2);
+}
+
+.ninep-graph .graph-root {
+    background: var(--w-tile-3);
+    color: var(--on-tile-3);
 }
 
 .graph-directory::before {

@@ -128,11 +128,17 @@ export function isDark(hex: string): boolean {
   return relativeLuminance(hex) < 0.35;
 }
 
+export function chromaOf(hex: string): number {
+  const [r, g, b] = rgb(hex);
+  return Math.max(r, g, b) - Math.min(r, g, b);
+}
+
 export interface ResolvedText {
   onBg: string;
   onAccent: string;
   onTile: string;
   onTiles: string[];
+  onPatches: string[];
   accentText: string;
   mark: string;
   onAccentSoft: string;
@@ -146,6 +152,7 @@ export function resolveText(theme: ThemeColors): ResolvedText {
     onAccent: fgOn(theme.accent, theme),
     onTile: fgOn(tile1, theme),
     onTiles: theme.tile.map((tile) => fgOn(tile, theme)),
+    onPatches: theme.patch.map((patch) => fgOn(patch, theme)),
     accentText: accentText(theme.bg, theme),
     mark: markColor(theme),
     onAccentSoft: fgOn(accentSoft, theme)

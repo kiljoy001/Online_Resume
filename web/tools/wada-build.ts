@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   accentText,
+  chromaOf,
   contrastRatio,
   fgOn,
   isDark,
@@ -70,7 +71,7 @@ function rioPalette(theme: Theme) {
     .filter(Boolean)
     .sort((left, right) => relativeLuminance(left) - relativeLuminance(right));
   const lightest = tiles[tiles.length - 1] ?? theme.accent;
-  const selectionBg = mixHex(lightest, "#ffffff", 0.78);
+  const selectionColor = theme.tile[0] ?? theme.patch[0] ?? theme.accent;
   return {
     bg,
     ink,
@@ -79,8 +80,8 @@ function rioPalette(theme: Theme) {
     rule: "#c9c9c9",
     borderIdle: "#8a8a8a",
     borderActive: contrastRatio(theme.accent, bg) >= 3 ? normalize(theme.accent) : markColor(theme),
-    selectionBg,
-    selectionFg: fgOn(selectionBg, theme),
+    selectionBg: normalize(selectionColor),
+    selectionFg: fgOn(selectionColor, theme),
     accentSoft: mixHex(bg, theme.accent, 0.12),
     accentText: accentText(bg, theme),
     onAccentSoft: fgOn(mixHex(bg, theme.accent, 0.12), theme)
@@ -137,6 +138,7 @@ for (const theme of passing) {
   lines.push(`  --on-accent-soft: ${text.onAccentSoft};`);
   lines.push(`  --on-tile: ${text.onTile};`);
   text.onTiles.forEach((value, index) => lines.push(`  --on-tile-${index + 1}: ${value};`));
+  text.onPatches.forEach((value, index) => lines.push(`  --on-patch-${index + 1}: ${value};`));
   lines.push(`  --mark: ${text.mark};`);
   lines.push(`  --term-accent: ${term.accent};`);
   lines.push(`  --term-active-border: ${term.activeBorder};`);
@@ -163,6 +165,7 @@ const manifest = {
   themes: passing.map((theme) => {
     const text = resolveText(theme);
     const tile1 = normalize(theme.tile[1] ?? theme.tile[0] ?? theme.bg);
+    const chroma = Math.max(...[...theme.tile, ...theme.patch, theme.accent].map(chromaOf));
     return {
       id: theme.id,
       name: `Wada ${theme.id}`,
@@ -181,12 +184,18 @@ const manifest = {
         tile1,
         onAccent: fgOn(theme.accent, theme),
         onTile: fgOn(tile1, theme),
+        selectionBg: normalize(theme.tile[0] ?? theme.patch[0] ?? theme.accent),
+        selectionFg: fgOn(theme.tile[0] ?? theme.patch[0] ?? theme.accent, theme),
         rail: normalize(theme.patch[0] ?? tile1)
       },
+      chroma,
+      playgroundEligible: chroma >= 40,
       text: {
         onBg: text.onBg,
         onAccent: text.onAccent,
         onTile: text.onTile,
+        onTiles: text.onTiles,
+        onPatches: text.onPatches,
         accentText: text.accentText,
         mark: text.mark,
         onAccentSoft: text.onAccentSoft

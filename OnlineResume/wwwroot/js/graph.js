@@ -94,6 +94,9 @@ function render(state) {
                 });
                 entry.append(row);
             }
+            if (item.path === "/resume") {
+                row.classList.add("graph-root");
+            }
             parent.append(entry);
         }
     };

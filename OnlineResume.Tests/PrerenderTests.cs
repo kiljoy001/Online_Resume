@@ -34,6 +34,7 @@ public sealed class PrerenderTests
             Assert.Contains("projects/harvey-goyave/index.html", written);
             Assert.Contains("github/index.html", written);
             Assert.Contains("9p/index.html", written);
+            Assert.Contains("dis/index.html", written);
             Assert.Contains("404.html", written);
             Assert.Contains("api/resume.json", written);
             Assert.Contains("site.css", written);
@@ -76,6 +77,9 @@ public sealed class PrerenderTests
             Assert.DoesNotContain("ninep-static-tree", nineP, StringComparison.Ordinal);
             Assert.DoesNotContain("/resume/certifications/1/date", nineP, StringComparison.Ordinal);
             Assert.Contains("blazor.web.js", nineP, StringComparison.Ordinal);
+            var dis = await File.ReadAllTextAsync(Path.Combine(output, "dis/index.html"), cancellationToken);
+            Assert.Contains("DisVM canvas needs WebAssembly", dis, StringComparison.Ordinal);
+            Assert.Contains("blazor.web.js", dis, StringComparison.Ordinal);
             Assert.DoesNotContain("blazor.web.js", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             var home = await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken);
             Assert.Contains("data-wada=\"122\"", home, StringComparison.Ordinal);
@@ -146,7 +150,9 @@ public sealed class PrerenderTests
         Assert.NotNull(document.QuerySelector("main#main"));
         Assert.NotNull(document.QuerySelector("meta[name='viewport']"));
         Assert.NotNull(document.QuerySelector("nav[aria-label='Primary']"));
-        if (!relativePath.Replace('\\', '/').EndsWith("9p/index.html", StringComparison.Ordinal))
+        var normalized = relativePath.Replace('\\', '/');
+        if (!normalized.EndsWith("9p/index.html", StringComparison.Ordinal)
+            && !normalized.EndsWith("dis/index.html", StringComparison.Ordinal))
         {
             Assert.DoesNotContain("blazor.web.js", html, StringComparison.Ordinal);
         }

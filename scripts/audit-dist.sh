@@ -83,7 +83,8 @@ while IFS= read -r file; do
         exit 1
     fi
 
-    if [ "$(basename "$(dirname "$file")")/$(basename "$file")" != "9p/index.html" ] && grep -q 'blazor.web.js' "$file"; then
+    relative="$(basename "$(dirname "$file")")/$(basename "$file")"
+    if [ "$relative" != "9p/index.html" ] && [ "$relative" != "dis/index.html" ] && grep -q 'blazor.web.js' "$file"; then
         echo "audit: interactive Blazor script found in $file" >&2
         exit 1
     fi

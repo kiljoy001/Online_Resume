@@ -1,0 +1,20 @@
+@page "/dis"
+@using Microsoft.AspNetCore.Components.Web
+
+<PageTitle>Dis — Scott Guyton</PageTitle>
+
+<div class="dis-page">
+    <h1>Dis</h1>
+    <p class="dis-intro">
+        Real Limbo applets running in the browser on the DisVM interpreter.
+        The 64-bit mode runs the Draw applet; the 32-bit mode runs a console
+        applet because .dis files are compiled per word size. Tk is not
+        included. This page needs WebAssembly.
+    </p>
+
+    <DisPlayground @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" />
+
+    <noscript>
+        <p class="meta">The DisVM canvas needs WebAssembly and JavaScript.</p>
+    </noscript>
+</div>

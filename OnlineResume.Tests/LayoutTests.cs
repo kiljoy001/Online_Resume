@@ -33,5 +33,6 @@ public sealed class LayoutTests : BunitContext
         Assert.Contains("href=\"/projects/\"", cut.Markup);
         Assert.Contains("href=\"/github/\"", cut.Markup);
         Assert.Contains("href=\"/9p/\"", cut.Markup);
+        Assert.Contains("href=\"/dis/\"", cut.Markup);
     }
 }

@@ -299,6 +299,7 @@ public static class StaticSiteGenerator
             ("/projects", "projects/index.html"),
             ("/github", "github/index.html"),
             ("/9p", "9p/index.html"),
+            ("/dis", "dis/index.html"),
             ("/not-found", "404.html"),
             ("/api/resume.json", "api/resume.json")
         };

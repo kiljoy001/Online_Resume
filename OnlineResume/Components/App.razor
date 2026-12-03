@@ -14,11 +14,16 @@
 <body>
     <Routes />
     <script src="/js/theme.js" defer></script>
+    @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/dis") == true)
+    {
+        <script src="_content/DisVM.Blazor/disvm.js"></script>
+    }
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/github") == true)
     {
         <script type="module" src="/js/github-live.js"></script>
     }
-    @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/9p") == true)
+    @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/9p") == true
+        || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/dis") == true)
     {
         <script src="_framework/blazor.web.js"></script>
     }

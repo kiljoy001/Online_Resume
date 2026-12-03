@@ -21,4 +21,8 @@
     <ProjectReference Include="../../Fog/NinePSharp.Fog.Rc/NinePSharp.Fog.Rc.csproj" />
     <ProjectReference Include="../../Fog/NinePSharp.Fog.Commands/NinePSharp.Fog.Commands.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../disvm-sharp/DisVM/DisVM.csproj" />
+    <ProjectReference Include="../../disvm-sharp/DisVM.Blazor/DisVM.Blazor.csproj" />
+  </ItemGroup>
 </Project>

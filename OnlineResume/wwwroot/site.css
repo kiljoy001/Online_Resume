@@ -993,6 +993,75 @@ li {
     }
 }
 
+
+.dis-page {
+    width: min(1100px, calc(100vw - 3rem));
+    margin-left: calc(50% - min(550px, 50vw - 1.5rem));
+}
+
+.dis-intro {
+    max-width: 75ch;
+    color: var(--muted);
+}
+
+.dis-window {
+    margin: 1rem 0;
+    padding: 0.7rem;
+    border: 3px solid var(--window-border-active);
+    background: var(--surface);
+}
+
+.dis-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    align-items: center;
+    margin-bottom: 0.8rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.85rem;
+}
+
+.dis-controls select,
+.dis-controls button {
+    border: 1px solid var(--border-idle);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    padding: 0.2rem 0.4rem;
+}
+
+.dis-canvas-frame {
+    display: flex;
+    justify-content: center;
+    background: #fff;
+    border: 1px solid var(--rule);
+    padding: 0.75rem;
+}
+
+.dis-canvas-frame .disvm-display {
+    width: min(640px, 100%);
+    height: auto;
+    aspect-ratio: 4 / 3;
+    image-rendering: pixelated;
+}
+
+.dis-status {
+    margin: 0.6rem 0 0.3rem;
+}
+
+.dis-log {
+    margin: 0;
+    max-height: 12rem;
+    overflow: auto;
+    padding: 0.5rem;
+    border-top: 1px solid var(--rule);
+    background: #fff;
+    color: #111314;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+}
+
 @media print {
     .resume-page {
         width: auto;

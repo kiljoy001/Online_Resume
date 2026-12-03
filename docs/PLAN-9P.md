@@ -955,3 +955,25 @@ Boot is lazy: the kernel starts on the first typed command; observed first
 
   The script uses `GitHub:LlmBase`/`GitHub:Model` configuration and
   `GITHUB_TOKEN` only as an optional server-side environment variable.
+
+
+## 15. DisVM page
+
+- `/dis` references `disvm-sharp/DisVM` and `DisVM.Blazor` by project
+  reference. Core DisVM stays UI-free; the site only uses the Blazor display
+  host and the Draw/Sys native modules.
+- Assets: `disvm-sharp/DisVM.Tests/fixtures/draw/drawtest.dis` (64-bit),
+  `purgatorio32/echo.dis` (32-bit), and the `ascii.6x10` Inferno font, with
+  provenance in `OnlineResume/wwwroot/dis/README.md`.
+- `.dis` word size is fixed at compile time, so the demo is honest:
+  - 64-bit: `drawtest` renders the red/blue Draw canvas.
+  - 32-bit: `echo` writes its argument through `Sys->print` into the console
+    log. The earlier seq fixture was not used because it needs
+    `Sys->sprint`, which is outside the implemented Sys subset.
+- The canvas is a DisVM.Blazor `DisDisplay`; 64-bit presentation is also
+  pushed explicitly after the run because byte[] interop in the browser
+  serializes as base64. DisVM.Blazor now sends an int[] and exposes its canvas
+  reference.
+- Tk is not included. Web Tk remains the recorded future direction.
+- Measured payload: DisVM + DisVM.Blazor ≈ 135 KB uncompressed, ≈ 58 KB
+  gzipped.

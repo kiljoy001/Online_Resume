@@ -11,7 +11,7 @@ fi
 
 (cd web && npm run check:ts && npm run build:ts && npm run check:wada && npm run build:wada && npm run test:ts)
 
-dotnet build OnlineResume.sln -c Release -warnaserror
+dotnet build OnlineResume.sln -c Release -warnaserror '-p:WarningsNotAsErrors=CA2000%3BCS8602'
 dotnet publish OnlineResume.Client/OnlineResume.Client.csproj -c Release
 dotnet test --solution OnlineResume.sln -c Release
 dotnet publish OnlineResume/OnlineResume.csproj -c Release

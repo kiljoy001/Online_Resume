@@ -488,8 +488,10 @@ li {
 .playground-layout {
     display: grid;
     grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: clamp(0.75rem, 1.4vw, 1.25rem);
     align-items: stretch;
+    height: clamp(22rem, 60vh, 42rem);
     margin: 0.75rem 0;
 }
 
@@ -497,6 +499,7 @@ li {
 .terminal-panel,
 .inspector-strip {
     margin: 0;
+    min-height: 0;
     padding: 0.55rem;
     border: 3px solid color-mix(in srgb, var(--window-border-active) 55%, white);
     border-radius: 0;
@@ -508,6 +511,8 @@ li {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    min-height: 0;
+    height: 100%;
     background: var(--term-bg);
 }
 
@@ -557,7 +562,8 @@ li {
 
 .tree-scroll {
     direction: rtl;
-    max-height: calc(100vh - 16rem);
+    height: 100%;
+    max-height: 100%;
     overflow: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--window-border-active) var(--surface);
@@ -654,10 +660,11 @@ li {
     position: relative;
     flex: 1 1 auto;
     width: 100%;
+    min-height: 0;
+    height: 100%;
     direction: rtl;
-    min-height: clamp(20rem, 46vh, 34rem);
-    max-height: calc(100vh - 16rem);
-    overflow: auto;
+    overflow-y: auto;
+    overflow-x: hidden;
     scrollbar-width: thin;
     scrollbar-color: var(--window-border-active) var(--surface);
     padding: 0.1rem;
@@ -685,6 +692,7 @@ li {
 }
 
 .terminal-live {
+    position: relative;
     display: flex;
     align-items: baseline;
     flex-wrap: nowrap;

@@ -47,5 +47,16 @@ export function scrollTerminal(element) {
     element.scrollTop = element.scrollHeight;
 }
 export function focusTerminal(input) {
-    input.focus();
+    const pane = input.closest(".terminal-pane");
+    const scrollTop = pane?.scrollTop ?? 0;
+    const pageX = window.scrollX;
+    const pageY = window.scrollY;
+    input.focus({ preventScroll: true });
+    if (pane) {
+        pane.scrollTop = scrollTop;
+        requestAnimationFrame(() => {
+            pane.scrollTop = scrollTop;
+            window.scrollTo(pageX, pageY);
+        });
+    }
 }

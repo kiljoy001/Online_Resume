@@ -29,10 +29,10 @@
                         <div class="terminal-live">
                             <span class="prompt">% </span>
                             <span class="typed">@typed</span><span class="block-cursor" aria-hidden="true"></span>
+                            <label class="sr-only" for="ninep-command">9P command</label>
+                            <input @ref="terminalRef" id="ninep-command" class="terminal-input"
+                                   value="@typed" @oninput="OnTyped" autocomplete="off" spellcheck="false" />
                         </div>
-                        <label class="sr-only" for="ninep-command">9P command</label>
-                        <input @ref="terminalRef" id="ninep-command" class="terminal-input"
-                               value="@typed" @oninput="OnTyped" autocomplete="off" spellcheck="false" />
                     </div>
                 </div>
             </section>
@@ -216,6 +216,12 @@
 
     private async Task FocusTerminalAsync()
     {
+        if (module is not null)
+        {
+            await module.InvokeVoidAsync("focusTerminal", terminalRef);
+            return;
+        }
+
         try
         {
             await terminalRef.FocusAsync();
@@ -230,7 +236,7 @@
     {
         if (module is not null)
         {
-            await module.InvokeVoidAsync("scrollTerminal", scrollbackRef);
+            await module.InvokeVoidAsync("scrollTerminal", terminalPaneRef);
         }
     }
 

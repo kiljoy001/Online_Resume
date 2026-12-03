@@ -64,6 +64,7 @@
     private CancellationTokenSource? boot;
     private bool graphCreated;
     private bool bootStarted;
+    private bool bootCanceled;
     private bool disposed;
 
     protected override async Task OnInitializedAsync()
@@ -146,7 +147,7 @@
         }
 
         bootStarted = true;
-        if (string.IsNullOrEmpty(bootText) || module is null)
+        if (bootCanceled || string.IsNullOrEmpty(bootText) || module is null)
         {
             return;
         }
@@ -193,6 +194,7 @@
 
     private void CancelBoot()
     {
+        bootCanceled = true;
         boot?.Cancel();
     }
 
@@ -298,10 +300,15 @@
             return;
         }
 
+        CancelBoot();
         try
         {
             currentPath = ResumePath.Resolve(currentPath, path);
             var content = await session.ReadFileAsync(currentPath);
+            if (output.Length > 0 && !output.EndsWith('\n'))
+            {
+                output += "\n";
+            }
             output += $"% cat {currentPath}\n{content.TrimEnd()}\n";
             await SyncPathAsync();
             if (module is not null)
@@ -328,6 +335,7 @@
             return;
         }
 
+        CancelBoot();
         try
         {
             currentPath = ResumePath.Resolve(currentPath, path);
@@ -337,6 +345,10 @@
                 : string.Join('\n', entries.Select(entry => (entry.IsDirectory ? "d " : "- ") + entry.Name));
             if (echoListing)
             {
+                if (output.Length > 0 && !output.EndsWith('\n'))
+                {
+                    output += "\n";
+                }
                 output += $"% ls {currentPath}\n{listing}\n";
             }
             await SyncPathAsync();

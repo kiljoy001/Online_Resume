@@ -89,4 +89,52 @@ while IFS= read -r file; do
     fi
 done < <(find dist -name '*.html' -type f | sort)
 
-printf 'audit: dist/ passed contact and accessibility checks\n'
+
+boot_files=(
+    _framework/blazor.web.js
+    _framework/blazor.webassembly.js
+    _framework/dotnet.js
+    favicon.png
+)
+
+for path in "${boot_files[@]}"; do
+    if [ ! -f "dist/$path" ]; then
+        echo "audit: missing boot asset dist/$path" >&2
+        exit 1
+    fi
+done
+
+for pattern in     'dist/_framework/dotnet.native.*.wasm'     'dist/_framework/OnlineResume.Client.*.wasm'     'dist/_framework/resource-collection.*.js'; do
+    if ! compgen -G "$pattern" >/dev/null; then
+        echo "audit: missing boot asset matching $pattern" >&2
+        exit 1
+    fi
+done
+
+python3 - <<'PYAUDIT'
+import base64
+import os
+import re
+
+html = open("dist/9p/index.html", encoding="utf-8").read()
+found = set()
+
+def scan(text, depth):
+    if depth < 0:
+        return
+    for match in re.finditer(r"_framework/resource-collection\.[A-Za-z0-9_-]+\.js", text):
+        found.add(match.group(0))
+    for match in re.finditer(r"[A-Za-z0-9+/]{16,}={0,2}", text):
+        try:
+            scan(base64.b64decode(match.group(0)).decode("utf-8"), depth - 1)
+        except Exception:
+            pass
+
+scan(html, 3)
+for relative in sorted(found):
+    path = os.path.join("dist", relative)
+    if not os.path.isfile(path):
+        raise SystemExit(f"audit: boot state references missing {relative}")
+PYAUDIT
+
+printf 'audit: dist/ passed contact, boot-asset and accessibility checks\n'

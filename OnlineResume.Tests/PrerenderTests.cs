@@ -40,6 +40,13 @@ public sealed class PrerenderTests
             Assert.Contains("css/wada-themes.css", written);
             Assert.Contains("data/wada-themes.json", written);
             Assert.Contains("js/theme.js", written);
+            Assert.Contains("favicon.png", written);
+            Assert.Contains("_framework/blazor.webassembly.js", written);
+            Assert.Contains("_framework/dotnet.js", written);
+            Assert.Contains(written, path => path.StartsWith("_framework/dotnet.native.", StringComparison.Ordinal)
+                && path.EndsWith(".wasm", StringComparison.Ordinal));
+            Assert.Contains(written, path => path.StartsWith("_framework/OnlineResume.Client.", StringComparison.Ordinal)
+                && path.EndsWith(".wasm", StringComparison.Ordinal));
             foreach (var project in TestData.Resume().Projects)
             {
                 Assert.Contains($"projects/{project.Slug}/index.html", written);

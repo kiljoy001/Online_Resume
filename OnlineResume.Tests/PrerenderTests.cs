@@ -48,6 +48,9 @@ public sealed class PrerenderTests
             Assert.Contains("Scott", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("Hardware bring-up", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("Published packages", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
+            Assert.Contains("resume-grid", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
+            Assert.Contains("resume-identity", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
+            Assert.Contains("resume-projects", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("27 NuGet packages", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("17,000", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("downloads", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));

@@ -5,7 +5,9 @@
 
 <PageTitle>@Resume.FirstName @Resume.LastName — Resume</PageTitle>
 
-<header class="resume-header">
+<div class="resume-page">
+<div class="resume-grid">
+<header class="resume-header resume-identity">
     <h1>@Resume.FirstName @Resume.MiddleName @Resume.LastName</h1>
     <p class="headline">@Resume.Headline</p>
     <p class="location">@Resume.Region</p>
@@ -32,7 +34,7 @@
     </p>
 </header>
 
-<section aria-labelledby="summary">
+<section class="resume-summary" aria-labelledby="summary">
     <SectionHeading Title="Summary" Id="summary" />
     @foreach (var paragraph in Resume.Paragraphs)
     {
@@ -40,7 +42,7 @@
     }
 </section>
 
-<section aria-labelledby="skills">
+<section class="resume-skills" aria-labelledby="skills">
     <SectionHeading Title="Skills" Id="skills" />
     <div class="skill-grid">
         @foreach (var skill in Resume.Skills)
@@ -50,7 +52,7 @@
     </div>
 </section>
 
-<section aria-labelledby="experience">
+<section class="resume-experience" aria-labelledby="experience">
     <SectionHeading Title="Experience" Id="experience" />
     @foreach (var block in Resume.Experience)
     {
@@ -58,7 +60,7 @@
     }
 </section>
 
-<section aria-labelledby="education">
+<section class="resume-education" aria-labelledby="education">
     <SectionHeading Title="Education" Id="education" />
     @foreach (var block in Resume.Education)
     {
@@ -66,7 +68,7 @@
     }
 </section>
 
-<section aria-labelledby="certifications">
+<section class="resume-certifications" aria-labelledby="certifications">
     <SectionHeading Title="Certifications" Id="certifications" />
     <ul class="certifications">
         @foreach (var certification in Resume.Certifications)
@@ -90,7 +92,7 @@
     </ul>
 </section>
 
-<section aria-labelledby="software-projects">
+<section class="resume-projects" aria-labelledby="software-projects">
     <SectionHeading Title="Software projects" Id="software-projects" />
     <div class="project-grid">
         @foreach (var project in Resume.Projects.Where(project => project.Kind == ProjectKind.Software))
@@ -100,7 +102,7 @@
     </div>
 </section>
 
-<section aria-labelledby="hardware-bring-up">
+<section class="resume-hardware" aria-labelledby="hardware-bring-up">
     <SectionHeading Title="Hardware bring-up" Id="hardware-bring-up" />
     <div class="project-grid">
         @foreach (var project in Resume.Projects.Where(project => project.Kind == ProjectKind.Hardware))
@@ -112,7 +114,7 @@
 
 @if (NuGet.Groups.Count > 0)
 {
-    <section aria-labelledby="packages">
+    <section class="resume-packages" aria-labelledby="packages">
         <SectionHeading Title="Published packages" Id="packages" />
         <p class="package-headline">
             <strong>@NuGet.ProfilePackages NuGet packages, @NuGet.HeadlineDownloads downloads</strong>
@@ -166,7 +168,7 @@
 
 @if (GitHub.Repositories.Count > 0)
 {
-    <section aria-labelledby="github-activity">
+    <section class="resume-github" aria-labelledby="github-activity">
         <SectionHeading Title="Public GitHub activity" Id="github-activity" />
         <p>
             <a href="/github/">All public repositories and local-model impact summaries</a>
@@ -181,3 +183,5 @@
         </div>
     </section>
 }
+</div>
+</div>

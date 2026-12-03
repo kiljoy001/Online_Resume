@@ -410,7 +410,19 @@ size report.
 If the inspector is later added as a lazy drawer on content pages, initial
 weight stays 0 and the same WASM/TS payload is paid only when opened.
 
-### 5.4 Hosting
+### 5.4 Responsive layout
+
+- `/9p` uses `width: min(1400px, 100vw - 3rem)` with a 55/45 tree/terminal grid
+  from 768px up; below that it stacks tree first, then terminal.
+- `/` uses named CSS grid areas: identity/skills/certs in the rail,
+  summary/experience/education in the reading column, projects and packages
+  full width. The rail collapses at 767px into the order identity, summary,
+  experience, projects, skills, education, certifications, hardware, packages,
+  GitHub.
+- Project and package cards use 2-3 columns on desktop; reading columns keep a
+  65-75ch measure. Print collapses both pages to one clean column.
+
+### 5.5 Hosting
 
 Target is still GitHub Pages or Cloudflare Pages at the domain root:
 

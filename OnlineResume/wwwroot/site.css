@@ -155,6 +155,70 @@ li {
     margin-bottom: 0.25rem;
 }
 
+.resume-page {
+    width: min(1400px, calc(100vw - 3rem));
+    margin-left: calc(50% - min(700px, 50vw - 1.5rem));
+    margin-right: 0;
+    font-size: clamp(0.95rem, 0.2vw + 0.88rem, 1.06rem);
+}
+
+.resume-grid {
+    display: grid;
+    grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+    grid-template-areas:
+        "identity summary"
+        "skills experience"
+        "certs education"
+        "projects projects"
+        "hardware hardware"
+        "packages packages"
+        "github github";
+    gap: clamp(1rem, 2vw, 2rem);
+    align-items: start;
+}
+
+.resume-identity {
+    grid-area: identity;
+    position: sticky;
+    top: 1rem;
+    padding-left: 1rem;
+    border-left: 3px solid var(--window-border-active);
+}
+
+.resume-summary { grid-area: summary; }
+.resume-skills { grid-area: skills; }
+.resume-experience { grid-area: experience; }
+.resume-education { grid-area: education; }
+.resume-certifications { grid-area: certs; }
+.resume-projects { grid-area: projects; }
+.resume-hardware { grid-area: hardware; }
+.resume-packages { grid-area: packages; }
+.resume-github { grid-area: github; }
+
+.resume-identity,
+.resume-grid > section {
+    min-width: 0;
+}
+
+.resume-summary p,
+.resume-experience,
+.resume-education {
+    max-width: 75ch;
+}
+
+.resume-grid > section > h2:first-child {
+    margin-top: 0;
+}
+
+.resume-skills .skill-grid {
+    grid-template-columns: 1fr;
+}
+
+.resume-projects .project-grid,
+.resume-hardware .project-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+
 .resume-header {
     margin-bottom: 1.5rem;
 }
@@ -195,7 +259,7 @@ li {
 .skill {
     padding: 0.9rem 1rem;
     background: var(--surface);
-    border: 1px solid var(--rule);
+    border: 1px solid color-mix(in srgb, var(--window-border-active) 55%, white);
     border-radius: 0;
 }
 
@@ -212,7 +276,7 @@ li {
 .project-card {
     padding: 1rem;
     background: var(--surface);
-    border: 1px solid var(--rule);
+    border: 1px solid color-mix(in srgb, var(--window-border-active) 55%, white);
     border-radius: 0;
 }
 
@@ -238,7 +302,7 @@ li {
 .package-group {
     padding: 1rem;
     background: var(--surface);
-    border: 1px solid var(--border-idle);
+    border: 1px solid color-mix(in srgb, var(--window-border-active) 55%, white);
     border-radius: 0;
     break-inside: avoid;
 }
@@ -708,17 +772,9 @@ li {
     border: 0;
 }
 
-@media (max-width: 52rem) {
+@media (max-width: 767px) {
     .playground-layout {
         grid-template-columns: 1fr;
-    }
-
-    .terminal-line {
-        flex-wrap: wrap;
-    }
-
-    .terminal-line input {
-        flex-basis: 100%;
     }
 }
 
@@ -885,7 +941,49 @@ li {
     outline-offset: 2px;
 }
 
+@media (max-width: 1199px) {
+    .resume-grid {
+        grid-template-columns: minmax(13rem, 18rem) minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 767px) {
+    .resume-grid {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "identity"
+            "summary"
+            "experience"
+            "projects"
+            "skills"
+            "education"
+            "certs"
+            "hardware"
+            "packages"
+            "github";
+    }
+
+    .resume-identity {
+        position: static;
+    }
+}
+
 @media print {
+    .resume-page {
+        width: auto;
+        margin: 0;
+    }
+
+    .resume-grid {
+        display: block;
+    }
+
+    .resume-identity {
+        position: static;
+        border-left: 0;
+        padding-left: 0;
+    }
+
     :root {
         color-scheme: light;
         --bg: #fff;

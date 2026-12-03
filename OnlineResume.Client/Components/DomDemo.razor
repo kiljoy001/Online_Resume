@@ -7,7 +7,8 @@
         The panel below is real Blazor DOM, served by an in-process 9P2000
         tree. A client walks <code>html/body/div[1]/span[1]/text</code> to write
         the label and <code>html/body/div[1]/button[1]/event</code> to wait for
-        a click. The DisVM mount/applet wiring is pending its host mount API.
+        a click. The `32-bit: domcount (9P DOM)` mode runs the real Limbo applet
+        against this panel through the VM's async 9P mount.
     </p>
     <div class="dom-frame">
         <span class="dom-label">@Session.Document.Text</span>

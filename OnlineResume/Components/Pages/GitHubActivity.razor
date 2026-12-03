@@ -2,6 +2,14 @@
 @inject IResume Resume
 @inject GitHubData GitHub
 
+@{
+    var snapshotDate = GitHub.Repositories
+        .Select(repository => repository.LastPush)
+        .Where(value => !string.IsNullOrWhiteSpace(value))
+        .OrderByDescending(value => value, StringComparer.Ordinal)
+        .FirstOrDefault() ?? "an earlier date";
+}
+
 <PageTitle>GitHub activity — @Resume.FirstName @Resume.LastName</PageTitle>
 
 <h1>GitHub activity</h1>
@@ -21,8 +29,13 @@ else
         <strong>@GitHub.Model</strong> from the fetched repository facts.
     </p>
 
-    @foreach (var repository in GitHub.Repositories.OrderByDescending(repository => repository.LastPush, StringComparer.Ordinal))
-    {
-        <GitHubRepoCard Repository="repository" />
-    }
+    <div id="github-live"
+         data-github-user="@GitHub.User"
+         data-github-as-of="@snapshotDate">
+        @foreach (var repository in GitHub.Repositories.OrderByDescending(repository => repository.LastPush, StringComparer.Ordinal))
+        {
+            <GitHubRepoCard Repository="repository" />
+        }
+    </div>
+    <p class="meta" data-github-live-status aria-live="polite"></p>
 }

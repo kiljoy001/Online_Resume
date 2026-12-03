@@ -58,6 +58,10 @@ public sealed class PrerenderTests
             Assert.Contains("resume-grid", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("resume-identity", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("resume-projects", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
+            var github = await File.ReadAllTextAsync(Path.Combine(output, "github/index.html"), cancellationToken);
+            Assert.Contains("id=\"github-live\"", github, StringComparison.Ordinal);
+            Assert.Contains("data-github-live-status", github, StringComparison.Ordinal);
+            Assert.Contains("/js/github-live.js", github, StringComparison.Ordinal);
             Assert.Contains("27 NuGet packages", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("17,000", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("downloads", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));

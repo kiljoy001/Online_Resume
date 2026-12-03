@@ -933,3 +933,18 @@ Boot is lazy: the kernel starts on the first typed command; observed first
 - Hostile defaults to replace: `HostConsole.System` (Console/Task.Run),
   `HostNetwork.System` and `IpDevice` (sockets), boot network mounts.
 
+
+
+## 14. GitHub live data and direction summaries (2026-12-03)
+
+- `/github` keeps the prerendered `github.tab` snapshot as the no-JS and
+  fallback content. TypeScript fetches public repos + events from
+  `api.github.com` at view time, caches the payload in `localStorage` for one
+  hour, and re-renders the cards.
+- No token is present in the page. On 403/rate-limit/offline, the snapshot
+  stays and the page shows
+  `live data unavailable — showing snapshot of <date>`.
+- `data/github-summary.json` carries per-project direction summaries,
+  latest-commit direction, generation time and model. The browser merges it
+  into the live cards; a missing/stale file is shown honestly with its date.
+- Refresh remains operator-run; no hosted scheduler is added.

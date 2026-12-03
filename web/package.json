@@ -6,7 +6,7 @@
     "check:ts": "tsc -p tsconfig.json --noEmit",
     "build:wada": "tsc -p tsconfig.tools.json && node dist-tools/tools/wada-build.js",
     "check:wada": "tsc -p tsconfig.tools.json --noEmit",
-    "test:ts": "node --test tests/*.test.cjs"
+    "test:ts": "tsc ts/github-logic.ts --module commonjs --target ES2022 --lib ES2022,DOM --outDir dist-tests --skipLibCheck && node --test tests/*.test.cjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

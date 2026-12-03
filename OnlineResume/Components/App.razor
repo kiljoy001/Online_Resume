@@ -14,6 +14,10 @@
 <body>
     <Routes />
     <script src="/js/theme.js" defer></script>
+    @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/github") == true)
+    {
+        <script type="module" src="/js/github-live.js"></script>
+    }
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/9p") == true)
     {
         <script src="_framework/blazor.web.js"></script>

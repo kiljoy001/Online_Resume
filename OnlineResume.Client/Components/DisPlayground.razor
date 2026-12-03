@@ -1,3 +1,4 @@
+@implements IAsyncDisposable
 @using System.Text
 @using DisVM
 @using DisVM.Draw
@@ -6,6 +7,7 @@
 @inject IJSRuntime JS
 
 <section class="dis-playground" aria-label="DisVM playground">
+    <DomDemo Session="domSession!" />
     <div class="dis-window">
         <div class="dis-controls">
             <label>
@@ -29,6 +31,7 @@
 
 @code {
     private DisVM.Blazor.DisDisplay? displayHost;
+    private DomNinePSession? domSession;
     private string mode = "32-draw";
     private string status = "Ready. Run the applet.";
     private string log = "";
@@ -38,6 +41,11 @@
     private byte[]? fontData;
     private DrawNative? _draw;
     private DisImage? _pendingPresent;
+
+    protected override void OnInitialized()
+    {
+        domSession = DomNinePSession.Create();
+    }
 
     private async Task RunAsync()
     {
@@ -118,6 +126,14 @@
         public void Open(DisVM.Draw.DisDisplay display, string title) => canvas.Open(display, title);
         public void Present(DisVM.Draw.DisDisplay display) { }
         public void Close() => canvas.Close();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (domSession is not null)
+        {
+            await domSession.DisposeAsync();
+        }
     }
 
     private async Task LoadAssetsAsync()

@@ -1062,6 +1062,35 @@ li {
     white-space: pre-wrap;
 }
 
+
+.dom-demo {
+    margin: 1rem 0;
+}
+
+.dom-frame {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.8rem;
+    border: 2px solid var(--window-border-active);
+    background: var(--surface);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+.dom-label {
+    min-width: 2ch;
+    color: var(--text);
+    font-size: 1.2rem;
+}
+
+.dom-frame button {
+    border: 1px solid var(--border-idle);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    padding: 0.25rem 0.6rem;
+}
+
 @media print {
     .resume-page {
         width: auto;

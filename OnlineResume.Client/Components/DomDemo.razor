@@ -1,0 +1,41 @@
+@implements IDisposable
+
+
+<section class="dom-demo" aria-label="9P DOM demo">
+    <h2>9P-served DOM</h2>
+    <p class="meta">
+        The panel below is real Blazor DOM, served by an in-process 9P2000
+        tree. A client walks <code>html/body/div[1]/span[1]/text</code> to write
+        the label and <code>html/body/div[1]/button[1]/event</code> to wait for
+        a click. The DisVM mount/applet wiring is pending its host mount API.
+    </p>
+    <div class="dom-frame">
+        <span class="dom-label">@Session.Document.Text</span>
+        <button type="button" @onclick="Click">click</button>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public DomNinePSession Session { get; set; } = default!;
+
+    private bool subscribed;
+
+    protected override void OnInitialized()
+    {
+        Session.Document.Changed += OnChanged;
+        subscribed = true;
+    }
+
+    private void Click() => Session.Document.Click();
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        if (subscribed)
+        {
+            Session.Document.Changed -= OnChanged;
+        }
+    }
+}

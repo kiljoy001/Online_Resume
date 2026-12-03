@@ -977,3 +977,24 @@ Boot is lazy: the kernel starts on the first typed command; observed first
 - Tk is not included. Web Tk remains the recorded future direction.
 - Measured payload: DisVM + DisVM.Blazor ≈ 135 KB uncompressed, ≈ 58 KB
   gzipped. The 32-bit fixture adds 628 bytes.
+
+
+## 16. 9P-DOM trial on /dis
+
+The DOM panel is a real Blazor-rendered `span[1]` plus `button[1]`, backed by
+an in-process mutable 9P2000 tree. Walk resolves only `tag` and `tag[n]`
+segments and stores the walked element object on the fid, so the fid stays
+pinned even if siblings change.
+
+Paths for the DisVM agent:
+
+```text
+/dom/html/body/div[1]/span[1]/text
+/dom/html/body/div[1]/button[1]/text
+/dom/html/body/div[1]/button[1]/event
+```
+
+`text` reads/writes the rendered element's text. `event` reads block until a
+real click, then return `click\n`. `DomNinePSession.ClientStream` is exposed at
+the VM boundary. As of this commit, `disvm-sharp` has no host mount API or
+`domcount32.dis`; the applet is not wired and no mock is used.

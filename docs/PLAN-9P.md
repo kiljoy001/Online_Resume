@@ -886,8 +886,19 @@ at `/resume`:
   '/root/resume'`), while the kernel's own writable store paths (for example
   `/root/rc/lib`) work.
 
-The terminal remains on the working Phase-1/fake path. Phase 2 needs a supported
-namespace seed/mount API (or a kernel-host resource mount) before the fake
+The terminal remains on the working Phase-1/fake path. An interactive rc
+actually works: a long-lived kernel/rc process, console input/output, echo,
+variables, and pipes all stream correctly. The 9P mount was also wired over a
+kernel pipe to the in-memory server, but the mount still fails at the missing
+`/resume` target:
+
+```text
+init.MountAsync(mountFd, -1, "/resume", Replace | Create, "")
+  -> SyscallException: file does not exist: '/resume'
+```
+
+Seeding `#R/resume` and re-binding `/root` over `/` did not expose `/resume`
+either. Phase 2 needs a supported namespace seed/mount API before the fake
 switch can be deleted; no broken terminal is shipped.
 
 ### Earlier parked audit

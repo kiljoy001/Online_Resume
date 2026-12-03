@@ -136,12 +136,27 @@ public static class StaticSiteGenerator
             var dataDirectory = Path.GetDirectoryName(dataFile);
             if (dataDirectory is not null)
             {
-                foreach (var file in Directory.EnumerateFiles(dataDirectory, "*.tab"))
+                foreach (var file in Directory.EnumerateFiles(dataDirectory, "*.tab").Concat(
+                    Directory.Exists(Path.Combine(dataDirectory, "github-summary.json"))
+                        ? [Path.Combine(dataDirectory, "github-summary.json")]
+                        : Array.Empty<string>()))
                 {
                     var target = Path.Combine(outputDirectory, "data", Path.GetFileName(file));
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     File.Copy(file, target, overwrite: true);
                     written.Add("data/" + Path.GetFileName(file));
+                }
+            }
+
+            if (dataDirectory is not null)
+            {
+                var summary = Path.Combine(dataDirectory, "github-summary.json");
+                if (File.Exists(summary))
+                {
+                    var target = Path.Combine(outputDirectory, "data", "github-summary.json");
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(summary, target, overwrite: true);
+                    written.Add("data/github-summary.json");
                 }
             }
 

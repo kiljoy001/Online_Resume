@@ -947,4 +947,11 @@ Boot is lazy: the kernel starts on the first typed command; observed first
 - `data/github-summary.json` carries per-project direction summaries,
   latest-commit direction, generation time and model. The browser merges it
   into the live cards; a missing/stale file is shown honestly with its date.
-- Refresh remains operator-run; no hosted scheduler is added.
+- Refresh remains operator-run; no hosted scheduler is added. The cron line is:
+
+```cron
+17 * * * * cd /home/scott/Repo/Online_Resume && scripts/refresh-github-summary >> /tmp/github-summary.log 2>&1
+```
+
+  The script uses `GitHub:LlmBase`/`GitHub:Model` configuration and
+  `GITHUB_TOKEN` only as an optional server-side environment variable.

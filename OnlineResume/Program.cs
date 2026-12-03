@@ -119,6 +119,34 @@ if (args.Contains("--refresh-nuget", StringComparer.Ordinal))
     }
 }
 
+if (args.Contains("--refresh-github-summary", StringComparer.Ordinal))
+{
+    var dataPath = GitHubDataPath.Resolve(builder.Environment.ContentRootPath);
+    var existing = GitHubDataLoader.LoadIfExists(dataPath)
+        ?? throw new InvalidOperationException($"No GitHub snapshot at {dataPath}.");
+    var options = new GitHubOptions
+    {
+        User = builder.Configuration["GitHub:User"] ?? existing.User,
+        ApiBase = builder.Configuration["GitHub:ApiBase"] ?? "https://api.github.com",
+        LlmBase = builder.Configuration["GitHub:LlmBase"] ?? "http://localhost:8080",
+        Model = builder.Configuration["GitHub:Model"],
+        ContextWindow = builder.Configuration.GetValue<int?>("GitHub:ContextWindow") ?? existing.ContextWindow,
+        GitHubToken = Environment.GetEnvironmentVariable("GITHUB_TOKEN")
+    };
+    using var githubHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+    using var llmHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+    var summarizer = new ImpactSummarizer(llmHttp, options);
+    var model = string.IsNullOrWhiteSpace(options.Model)
+        ? await summarizer.DiscoverModelAsync()
+        : options.Model;
+    var service = new GitHubSummaryRefreshService(new GitHubClient(githubHttp, options), summarizer, options);
+    var summary = await service.BuildAsync(existing, model);
+    var summaryPath = Path.Combine(Path.GetDirectoryName(dataPath)!, "github-summary.json");
+    await GitHubSummaryRefreshService.WriteAsync(summaryPath, summary);
+    Console.WriteLine($"Wrote {summaryPath} with {summary.Projects.Count} project directions.");
+    return;
+}
+
 var prerenderIndex = Array.IndexOf(args, "--prerender");
 if (prerenderIndex >= 0)
 {

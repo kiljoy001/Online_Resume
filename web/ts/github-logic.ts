@@ -42,7 +42,7 @@ export interface MergedRepo {
 export interface ProjectDirection {
   repo: string;
   summary: string;
-  latestCommit?: { sha?: string; direction?: string } | null;
+  latest_commit?: { sha?: string; direction?: string } | null;
 }
 
 export interface DirectionFile {

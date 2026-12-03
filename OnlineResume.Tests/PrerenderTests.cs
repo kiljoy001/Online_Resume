@@ -39,6 +39,7 @@ public sealed class PrerenderTests
             Assert.Contains("site.css", written);
             Assert.Contains("css/wada-themes.css", written);
             Assert.Contains("data/wada-themes.json", written);
+            Assert.Contains("data/github-summary.json", written);
             Assert.Contains("js/theme.js", written);
             Assert.Contains("favicon.png", written);
             Assert.Contains("_framework/blazor.webassembly.js", written);

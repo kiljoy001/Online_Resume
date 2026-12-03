@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { fallbackMessage, isFresh, mergeRepositories } = require("../dist-tests/github-logic.js");
+const { directionFor, fallbackMessage, isFresh, mergeRepositories } = require("../dist-tests/github-logic.js");
 
 test("cache is fresh only inside the one-hour TTL", () => {
   const now = 10_000_000;
@@ -20,6 +20,12 @@ test("merge keeps public non-forks and attaches push-event commits", () => {
   );
   assert.deepEqual(merged.map((repo) => repo.name), ["Fog"]);
   assert.deepEqual(merged[0].commits, ["direction"]);
+});
+
+test("direction lookup is by repository", () => {
+  const file = { projects: [{ repo: "kiljoy001/Fog", summary: "Direction", latest_commit: { sha: "a", direction: "Latest" } }] };
+  assert.equal(directionFor(file, "kiljoy001/Fog")?.summary, "Direction");
+  assert.equal(directionFor(file, "kiljoy001/NinePSharp"), null);
 });
 
 test("fallback names the snapshot date", () => {

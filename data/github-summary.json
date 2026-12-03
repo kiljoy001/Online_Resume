@@ -1,0 +1,102 @@
+{
+  "generated_at": "2026-12-03T09:21:56.6584792\u002B00:00",
+  "model": "Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf",
+  "projects": [
+    {
+      "repo": "kiljoy001/9mint",
+      "summary": "9mint is a maintained fork of classic Tendermint Core v0.34.24 written in Go, adding native Plan 9/9front support and a committed vendor tree. The repository\u0027s direction centers on maintaining this fork with its Plan 9/9front integration. The most recent activity is a documentation commit adding the repository URL, and the project currently has zero stars.",
+      "latest_commit": {
+        "sha": "dec0ea5f9034dea935f31c281b6229b7eb096761",
+        "direction": "A documentation update adding the repository URL to the project."
+      }
+    },
+    {
+      "repo": "kiljoy001/Fog",
+      "summary": "Fog is developing a distributed Plan 9 operating system runtime on .NET 10 and Microsoft Orleans, structured into modular projects covering the kernel, Gefs copy-on-write storage, namespaces, and the rc shell. The architecture targets a Single System Image cluster with 9P2000 external interfaces, Tendermint BFT consensus, and virtual actor grains for process, descriptor, and namespace state. Current work focuses on stabilizing the rc shell implementation, specifically addressing a timeout bug where a null-coalescing expression drops lp.Next in a Conclist, leaving a left list of two or more elements that never terminates.",
+      "latest_commit": {
+        "sha": "82bde0d4b1defa82386154f0ac66c9d86c553a60",
+        "direction": "Accepts a timeout in fog-rc where a null-coalescing expression drops lp.Next in a Conclist, leaving a left list of two or more elements that only ends by timing out."
+      }
+    },
+    {
+      "repo": "kiljoy001/NinePSharp",
+      "summary": "The repository is a modular .NET 9P toolkit and server that exposes local or service-backed resources through a unified 9P filesystem interface. Current development focuses on Plan 9 namespace behavior including virtual processes, process groups, bind/mount/unmount, union mounts, channel and fid lifetime, and control files. The local namespace feature set emphasizes independent descriptor groups and explicit resource cleanup such as final-owner exit, close-on-exec, empty-table rfork, admitted I/O references, and provider-close failure handling. The project also integrates Orleans adapters for distributed namespace and data-plane operations, with a comprehensive quality gate covering builds, analyzers, BDD/xUnit/FsCheck suites, coverage thresholds, mutation testing, and fuzzing.",
+      "latest_commit": {
+        "sha": "efd174ce631413cdfc111bc72d0ffd707dafbef9",
+        "direction": "Hardens in-flight request lifecycle by leaving the cancellation source undisposed so that a concurrent flush or session close that cancels the request at its end becomes a no-op rather than a failure."
+      }
+    },
+    {
+      "repo": "kiljoy001/dp9ik.net",
+      "summary": "The repository implements 9front\u0027s dp9ik authentication protocol in managed .NET code, providing both server and client sides of the p9any/dp9ik exchange along with TLS 1.2 PSK channels. It uses BouncyCastle for all cryptography with no native dependencies, and its message formats and key derivations follow 9front\u0027s libauthsrv and drawterm\u0027s p9any. The project is at release 0.4.2, with current work focused on aligning TLS-PSK renegotiation behavior with drawterm\u0027s implementation. The codebase covers AuthPAK (SPAKE2-EE over Ed448-Goldilocks), form 1 and form 0 tickets, ticket requests, and session secret derivation, with tests comparing primitives against a reference built from drawterm\u0027s libauthsrv.",
+      "latest_commit": {
+        "sha": "87926d60b0ff0c5984fa1fb867750f6db4966690",
+        "direction": "Release 0.4.2, addressing a TLS-PSK client that signals no secure renegotiation, matching drawterm\u0027s behavior."
+      }
+    },
+    {
+      "repo": "kiljoy001/factotum-dp9ik",
+      "summary": "This repository provides a standalone, self-contained build of the Plan 9 factotum authentication agent with dp9ik (modern 9front) authentication support, extracted from plan9port PR #786 for users needing dp9ik support without waiting for upstream merge. Written in C, it bundles all Plan 9 dependencies as static builds and produces factotum, passwd, and netkey binaries. It supports multiple authentication protocols including p9sk1, dp9ik, p9any, apop, chap, cram, mschap, pass, rsa, and wpapsk, with dp9ik implementing AuthPAK, Ed448-Goldilocks cryptography, SPAKE2-EE, and modern primitives like ChaCha20-Poly1305. The project aims to serve as a complete, independent distribution for 9front-compatible authentication.",
+      "latest_commit": {
+        "sha": "1bdd9f664fca0b502a5eac3aed23f84ba59257f7",
+        "direction": "Fixes a .gitignore pattern by prefixing factotum, passwd, and netkey entries with / to avoid matching source directories."
+      }
+    },
+    {
+      "repo": "kiljoy001/focaltech-ft8009-isa",
+      "summary": "The repository reconstructs the undocumented instruction set of the FocalTech FT8009 TDDI touch MCU from firmware and provides a Ghidra SLEIGH processor module. The core 16-bit ISA (FT8009:BE:16:default) is described as complete for disassembly and decompilation across slot A, with documented control flow, registers, ALU operations, addressing modes, and memory maps. The current direction extends this work to a 32-bit FocalTech TDDI ISA variant (FT8756:BE:32:default), broadening coverage beyond the original FT8009 target. Tools for parsing firmware images and recursive-descent walking are included, though no firmware is shipped due to property restrictions.",
+      "latest_commit": {
+        "sha": "3e1051e56eded2adfde522024d0eb5c4b346f741",
+        "direction": "Adds a 32-bit FocalTech TDDI ISA variant (FT8756:BE:32:default), extending the Ghidra processor module beyond the original 16-bit FT8009 target."
+      }
+    },
+    {
+      "repo": "kiljoy001/go-dp9ik",
+      "summary": "The repository is a Go library implementing 9front dp9ik authentication (AuthPAK/SPAKE2-EE on Ed448) via CGo wrappers around drawterm\u0027s C crypto code. Its current direction centers on providing two reusable layers: a low-level \u0060dp9ik\u0060 package for protocol, crypto, and wire-format primitives, and a \u0060p9auth\u0060 package offering a server-side verifier for 9P services. The project explicitly does not replace the auth server itself but serves custom Plan 9 clients, ticket-acquisition tools, and 9P services requiring 9front auth before attach. Testing is TDD-driven against a live 9front auth server, covering happy paths, error handling, concurrency, and marshaling.",
+      "latest_commit": {
+        "sha": "ba4c65eb2897463c99f121de117826fc3b038c4a",
+        "direction": "Merging a pull request focused on auth ticket validation, continuing the development of the dp9ik authentication library\u0027s ticket-handling capabilities."
+      }
+    },
+    {
+      "repo": "kiljoy001/harvey-danger",
+      "summary": "The repository is a fork of the Harvey distributed operating system project, which descends from Plan 9 and aims to be a practical, general-purpose OS. Its current direction centers on an experimental micro-kernel branch (micro-kvm) that runs an AMD64 microkernel under a minimal KVM hypervisor with Objective-9C actor-based userland as PID 1. The project uses modern LLVM toolchains, a host-passthrough namespace for diskless operation, and CSP channels for concurrency. The latest commit subject references arm32 preemption on the clock interrupt, indicating ongoing work toward ARM32 portability or scheduler improvements.",
+      "latest_commit": {
+        "sha": "a787b58f8e9a430dd47c6a4441735cc9b1a8db76",
+        "direction": "The commit addresses ARM32 preemption by leveraging the clock interrupt, pointing toward scheduler or portability work for the ARM32 architecture."
+      }
+    },
+    {
+      "repo": "kiljoy001/libtab",
+      "summary": "The repository provides tabular storage in Plan 9 ndb syntax with hashed, signed, and encrypted cells backed by Monocypher, serving as the C source of truth for Go and Python bindings. Its current direction is cross-platform maturation: the library targets both native Plan 9 and plan9port/POSIX builds, with streaming writers using temp-file-and-rename on POSIX versus direct truncate-and-write on native. The data model keys rows by BLAKE2b hash of canonical row bytes, making addition idempotent and search return all matches. Text cells use entity-based escaping for round-trip safety, and nil semantics distinguish semantic nil from literal text. Testing covers example tests, property tests, and sanitizer runs across both platforms.",
+      "latest_commit": {
+        "sha": "b27f35db741deeed1722d25625bd951ca6d5c423",
+        "direction": "Addresses platform-specific correctness by fixing native type widths and gating the POSIX writer path, indicating ongoing work to ensure the library behaves correctly across native Plan 9 and plan9port/POSIX build targets."
+      }
+    },
+    {
+      "repo": "kiljoy001/objective-9c",
+      "summary": "The repository is a small 9front language (o9) that transpiles source to Plan 9 C, currently at release 0.4.0. Its stated focus is keeping the language small while growing useful standard library objects and examples. The project provides a compiler (o9c), build tooling (o9build, o9plumb, o9proj), a native QuickJS embedding library for Plan 9, and a browser-based playground. It targets 9front with generated C output and no binary blobs, and includes e2e tests, documentation, and small complete examples for CLI apps, 9P services, and structured data handling.",
+      "latest_commit": {
+        "sha": "c01dc17fd81464c143f294782c42cb5c7cae09bc",
+        "direction": "A documentation update that links the live playground, continuing the project\u0027s effort to make the language accessible and discoverable through external resources."
+      }
+    },
+    {
+      "repo": "kiljoy001/rcpud",
+      "summary": "The repository develops rcpud, a Go-based remote CPU daemon enabling 9front users to connect to Linux machines via standard \u0060rcpu\u0060 using drawterm\u0027s cpu protocol. It implements dp9ik authentication through factotum, TLS-PSK encrypted transport, 9P namespace export, and wsysmsg draw protocol. Shell functionality\u2014pty job control, \u0060/dev/cons\u0060 proxying, ANSI escape stripping, and local directory mounting\u2014is marked done. The graphical desktop forwarding component (drawsrv) handles framebuffer capture, uinput mouse injection, and TCP sockets, but keyboard injection, channel format conversion, and framebuffer delta updates remain TBD. The project differentiates itself from similar C-based projects by using Go, drawterm wire compatibility, and native wsysmsg instead of VNC.",
+      "latest_commit": {
+        "sha": "125f0cf48bf47d1b18333e53a17964f89e72f579",
+        "direction": "A cleanup commit, indicated by its subject \u0022forgot to take out the trash,\u0022 suggesting removal of leftover or unnecessary code or files."
+      }
+    },
+    {
+      "repo": "kiljoy001/vtfs",
+      "summary": "vtfs is a user-level 9P file server for Plan 9/9front that exposes a long-lived rc shell as files, giving LLM agents a persistent terminal session with input, screen, control, and status endpoints. The project emphasizes stateful operation over one-shot commands, providing persistence, observation, interruption, retry safety, and multi-client sharing. An MCP server layer wraps the terminal as agent tools. The current direction focuses on operational hardening\u2014process supervision for in-place restarts and token-based authentication to gate 9P attaches\u2014alongside an authenticated TCP listener for remote access.",
+      "latest_commit": {
+        "sha": "4ac7dcdcfc0350b85b8de3311e14ca06d6ad9bb7",
+        "direction": "The latest commit adds process supervision so the rc shell can be restarted in place and introduces token-gated 9P attaches, moving the project toward secure, self-healing operation for remote agent access."
+      }
+    }
+  ]
+}

@@ -103,7 +103,14 @@ function render(root, repositories, direction, asOf) {
             const marker = document.createElement("p");
             marker.className = "generated-marker";
             marker.textContent = `direction summary generated ${formatDate(direction?.generated_at ?? "")}${direction?.model ? ` · model: ${direction.model}` : ""}`;
-            summary.append(paragraph, marker);
+            summary.append(paragraph);
+            if (project.latest_commit?.direction) {
+                const latest = document.createElement("p");
+                latest.className = "latest-commit-direction";
+                latest.textContent = `Latest commit: ${project.latest_commit.direction}`;
+                summary.append(latest);
+            }
+            summary.append(marker);
             article.append(summary);
         }
         if (repository.commits.length > 0) {

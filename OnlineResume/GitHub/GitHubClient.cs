@@ -114,6 +114,24 @@ public sealed class GitHubClient
         return Excerpt(text.Trim(), _options.MaxReadmeChars);
     }
 
+    public async Task<(string Sha, string Message)?> FetchLatestCommitAsync(
+        string fullName,
+        CancellationToken cancellationToken = default)
+    {
+        var path = $"repos/{fullName}/commits?per_page=1";
+        using var response = await SendAsync(path, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        var commits = await response.Content.ReadFromJsonAsync<List<CommitDto>>(JsonOptions, cancellationToken) ?? [];
+        var commit = commits.FirstOrDefault();
+        return commit is null
+            ? null
+            : (commit.Sha ?? "", FirstLine(commit.Commit?.Message) ?? "");
+    }
+
     private async Task<List<string>> GetCommitsAsync(string fullName, CancellationToken cancellationToken)
     {
         var path = $"repos/{fullName}/commits?per_page={_options.MaxCommits}";
@@ -224,6 +242,9 @@ public sealed class GitHubClient
 
     private sealed class CommitDto
     {
+        [JsonPropertyName("sha")]
+        public string? Sha { get; init; }
+
         [JsonPropertyName("commit")]
         public CommitDetail? Commit { get; init; }
     }

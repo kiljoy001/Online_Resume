@@ -30,6 +30,11 @@ public sealed class NinePClientAssetTests
         Assert.Contains("<span class=\"prompt\">% </span>", playground, StringComparison.Ordinal);
         Assert.Contains("terminal-live", playground, StringComparison.Ordinal);
         Assert.Contains("terminal-input", playground, StringComparison.Ordinal);
+        Assert.DoesNotContain("case \"ls\":", playground, StringComparison.Ordinal);
+        Assert.DoesNotContain("case \"cat\":", playground, StringComparison.Ordinal);
+        Assert.DoesNotContain("case \"walk\":", playground, StringComparison.Ordinal);
+        Assert.DoesNotContain("case \"stat\":", playground, StringComparison.Ordinal);
+        Assert.DoesNotContain("unknown command:", playground, StringComparison.Ordinal);
         Assert.DoesNotContain("rc-titlebar", playground, StringComparison.Ordinal);
         Assert.DoesNotContain("read-only-badge", playground, StringComparison.Ordinal);
 

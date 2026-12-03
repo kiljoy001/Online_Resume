@@ -1,6 +1,5 @@
 @inject HttpClient Http
 @inject IJSRuntime JS
-@inject NavigationManager Navigation
 @implements IAsyncDisposable
 
 <section class="playground" aria-label="9P playground">
@@ -66,13 +65,12 @@
     private bool graphCreated;
     private bool bootStarted;
     private bool bootCanceled;
-    private bool fogRequested;
+    private FogTerminalSession? fog;
     private bool disposed;
 
     protected override async Task OnInitializedAsync()
     {
         callbacks = DotNetObjectReference.Create(new NinePCallbacks(this));
-        fogRequested = Navigation.Uri.Contains("fog=1", StringComparison.OrdinalIgnoreCase);
         try
         {
             session = new ClientNinePSession(Http);
@@ -107,21 +105,6 @@
 
         await PlayBootAsync();
 
-        if (fogRequested)
-        {
-            try
-            {
-                output += "\n[fog] kernel+rc spike\n";
-                output += await FogRcSpike.RunAsync("echo hello; x=world; echo $x; echo one | cat; echo /bin/*");
-            }
-            catch (Exception exception)
-            {
-                output += "\n[fog error] " + exception + "\n";
-            }
-
-            await ScrollTerminalAsync();
-            StateHasChanged();
-        }
     }
 
     private async Task SelectInitialAsync()
@@ -404,53 +387,15 @@
         }
 
         CancelBoot();
-        output += $"% {line}\n";
         try
         {
-            var parts = line.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-            var verb = parts[0];
-            var argument = parts.Length > 1 ? parts[1].Trim() : currentPath;
-            var resolved = ResumePath.Resolve(currentPath, argument);
-            switch (verb)
+            if (fog is null)
             {
-                case "pwd":
-                    output += currentPath + "\n";
-                    break;
-                case "help":
-                    output += "ls [path], cat <path>, cd <path>, walk <path>, stat <path>, pwd\n";
-                    break;
-                case "ls":
-                    foreach (var entry in await session.ListAsync(resolved))
-                    {
-                        output += (entry.IsDirectory ? "d " : "- ") + entry.Name + "\n";
-                    }
-                    break;
-                case "cat":
-                {
-                    var content = await session.ReadFileAsync(resolved);
-                    currentPath = resolved;
-                    output += content.TrimEnd() + "\n";
-                    break;
-                }
-                case "cd":
-                    await NavigateAsync(resolved, echoListing: false);
-                    break;
-                case "walk":
-                    foreach (var qid in await session.WalkAsync(resolved))
-                    {
-                        output += $"qid 0x{qid.Path:x} type 0x{(byte)qid.Type:x2}\n";
-                    }
-                    break;
-                case "stat":
-                {
-                    var stat = await session.StatAsync(resolved);
-                    output += $"{stat.Name} mode 0x{stat.Mode:x} length {stat.Length} mtime {stat.Mtime}\n";
-                    break;
-                }
-                default:
-                    output += $"unknown command: {verb}\n";
-                    break;
+                fog = await FogTerminalSession.StartAsync(tree!, AppendFogOutput, OnMessage);
             }
+
+            output += $"% {line}\n";
+            await fog.SendAsync(line);
         }
         catch (Exception exception)
         {
@@ -458,9 +403,18 @@
         }
 
         typed = "";
-        await SyncPathAsync();
         await ScrollTerminalAsync();
         StateHasChanged();
+    }
+
+    private void AppendFogOutput(string text)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            output += text;
+            await ScrollTerminalAsync();
+            StateHasChanged();
+        });
     }
 
     public async ValueTask DisposeAsync()
@@ -472,6 +426,11 @@
 
         disposed = true;
         CancelBoot();
+        if (fog is not null)
+        {
+            await fog.DisposeAsync();
+        }
+
         if (module is not null)
         {
             await module.DisposeAsync();

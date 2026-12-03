@@ -886,20 +886,32 @@ at `/resume`:
   '/root/resume'`), while the kernel's own writable store paths (for example
   `/root/rc/lib`) work.
 
-The terminal remains on the working Phase-1/fake path. An interactive rc
-actually works: a long-lived kernel/rc process, console input/output, echo,
-variables, and pipes all stream correctly. The 9P mount was also wired over a
-kernel pipe to the in-memory server, but the mount still fails at the missing
-`/resume` target:
+Phase 2 is integrated with a long-lived kernel + rc process and a real 9P
+mount. The rc child binds `/root` into `/` with `After` and creates the mount
+target; `/` itself still forbids creation, and `/mnt` is not writable, so the
+mount is placed at `/tmp/resume`, rc starts with `cd /tmp/resume`, and the
+terminal maps that path to `/resume` for display/input. Reads are real 9P
+through the existing server, not a RamFs copy.
+
+Verified headless:
 
 ```text
-init.MountAsync(mountFd, -1, "/resume", Replace | Create, "")
-  -> SyscallException: file does not exist: '/resume'
+echo hello              -> hello
+x=world; echo $x        -> world
+echo one | cat          -> one
+ls /resume/projects     -> ... fog ... ninepsharp ...
+cat /resume/name        -> Scott J. Guyton
+cd /resume/projects; pwd-> /resume/projects
+echo x > /resume/name   -> echo: write error: read-only tree
+frobnicate              -> /fd/0:9: frobnicate: file does not exist
 ```
 
-Seeding `#R/resume` and re-binding `/root` over `/` did not expose `/resume`
-either. Phase 2 needs a supported namespace seed/mount API before the fake
-switch can be deleted; no broken terminal is shipped.
+The inspector count grows during terminal reads (14 -> 106+), proving the
+terminal's `Twalk`/`Tread` traffic reaches the same tap. The fake verb switch
+is deleted.
+
+Boot is lazy: the kernel starts on the first typed command; observed first
+`echo` response was about 200 ms including the harness poll.
 
 ### Earlier parked audit
 

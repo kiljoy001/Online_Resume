@@ -498,14 +498,10 @@ li {
 .inspector-strip {
     margin: 0;
     padding: 0.55rem;
-    border: 2px solid var(--window-border-active);
+    border: 3px solid color-mix(in srgb, var(--window-border-active) 55%, white);
     border-radius: 0;
     background: var(--surface);
     box-shadow: none;
-}
-
-.inspector-strip {
-    border-color: color-mix(in srgb, var(--window-border-active) 55%, white);
 }
 
 .terminal-panel {
@@ -518,7 +514,6 @@ li {
 .tree-panel:focus-within,
 .terminal-panel:focus-within,
 .inspector-strip[open] {
-    border-width: 4px;
     border-color: var(--window-border-active);
 }
 
@@ -528,6 +523,7 @@ li {
 
 .inspector-strip summary {
     padding: 0.3rem 0.5rem;
+    border-bottom: 1px solid transparent;
     cursor: pointer;
     font-weight: 600;
     background: var(--w-patch-1);
@@ -535,7 +531,7 @@ li {
 }
 
 .inspector-strip[open] summary {
-    border-bottom: 1px solid var(--rule);
+    border-bottom-color: var(--rule);
 }
 
 .inspector-strip .ninep-inspector {
@@ -854,8 +850,7 @@ li {
 .crumb-up:focus-visible,
 .graph-directory:focus-visible,
 .graph-file:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
+    outline-color: var(--accent);
 }
 
 .ninep-graph [data-graph-row] {
@@ -865,6 +860,8 @@ li {
     width: 100%;
     min-height: clamp(2rem, 0.6vw + 1.8rem, 2.5rem);
     border: 0;
+    outline: 2px solid transparent;
+    outline-offset: 1px;
     background: none;
     color: var(--text);
     font: inherit;

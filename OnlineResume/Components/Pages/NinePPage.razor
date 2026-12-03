@@ -4,11 +4,14 @@
 
 <PageTitle>9P playground — @Snapshot.Resume.FirstName @Snapshot.Resume.LastName</PageTitle>
 
-<h1>9P playground</h1>
-<p>
-    The resume is exposed as a read-only 9P tree. The interactive file tree,
-    terminal, and inspector load as a Blazor WebAssembly island and need
-    WebAssembly; without JavaScript this page is only this explanation.
-</p>
+<div class="playground-page">
+    <h1>9P playground</h1>
+    <p class="playground-intro">
+        A read-only 9P tree of @Snapshot.Tree.Nodes.Count nodes: browse and read
+        only; no writes exist in the protocol session (any Twrite returns
+        Rerror), and the interactive tree, terminal, and inspector need
+        WebAssembly.
+    </p>
 
-<NinePPlayground @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" />
+    <NinePPlayground @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" />
+</div>

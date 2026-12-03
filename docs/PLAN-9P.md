@@ -258,7 +258,22 @@ Ship in the first island:
 
 All four ship in the first interactive release.
 
-### 4.3 Projects and components
+### 4.3 Playground presentation
+
+- The page has one `h1` and one explanation line. The tree is the hero, the
+  terminal sits beside it on desktop, and the inspector is a closed
+  `<details>` strip beneath both.
+- Directories display a human label from the record (`project name`, company,
+  school, certification, or skill) while the breadcrumb keeps the numeric path.
+- `/resume` and `/resume/projects` start expanded; the first project (data
+  order) is selected. Numeric collections start collapsed.
+- On load the client performs a real 9P read of the selected project's tagline,
+  so the output and inspector show Tversion/Tattach/Twalk/Topen/Tread before
+  any click.
+- The read output is inside the rc window; the tree and terminal share one
+  current path and breadcrumb.
+
+### 4.4 Projects and components
 
 ```text
 OnlineResume.NineP/OnlineResume.NineP.csproj      shared net10.0
@@ -575,8 +590,14 @@ best-possible foreground. The default is **Wada 122**.
   - light preference: choose from light-background themes,
   - dark preference: choose from dark-background themes.
   It is never a fixed palette.
+- `/9p` is pinned to **Wada 122** on load (strong dark/light separation and
+  resolved on-colours); the rest of the site still randomises. The reroll
+  control remains, and on `/9p` it starts a random walk again until reload.
+- `/9p` is pinned to **Wada 122** on load (strong separation and resolved
+  on-colours); the rest of the site still randomises. The reroll control
+  remains, and on `/9p` it starts a random walk again until reload.
 - A small status line shows `Wada 188` (example) and a keyboard-accessible
-  “reroll” control. The choice is remembered for the tab session, not forever.
+  “reroll” control.
 - Reduced motion disables any color/row transitions; the theme still changes.
 - The theme label and reroll control are visible on `/9p`; a compact version
   can appear in the footer of static pages without loading WASM.

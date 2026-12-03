@@ -33,6 +33,7 @@ public sealed class NinePTreeTests
         {
             var path = $"/resume/skills/{index + 1}";
             Assert.Equal(resume.Skills[index].SkillName, Text(tree, path + "/name"));
+            Assert.Equal(resume.Skills[index].SkillName, tree.Find(path)?.Label);
             Assert.Equal(string.Join("\n", resume.Skills[index].Details), Text(tree, path + "/items"));
         }
 
@@ -42,6 +43,7 @@ public sealed class NinePTreeTests
             var path = $"/resume/experience/{index + 1}";
             Assert.Equal(block.Title, Text(tree, path + "/title"));
             Assert.Equal(block.Subtitle, Text(tree, path + "/org"));
+            Assert.Equal(string.IsNullOrWhiteSpace(block.Subtitle) ? block.Title : block.Subtitle, tree.Find(path)?.Label);
             Assert.Contains(block.StartDate, Text(tree, path + "/dates"));
             Assert.Contains(block.EndDate, Text(tree, path + "/dates"));
             foreach (var highlight in block.Highlights)
@@ -56,6 +58,7 @@ public sealed class NinePTreeTests
             var path = $"/resume/education/{index + 1}";
             Assert.Equal(block.Title, Text(tree, path + "/institution"));
             Assert.Equal(block.Subtitle, Text(tree, path + "/credential"));
+            Assert.Equal(block.Title, tree.Find(path)?.Label);
         }
 
         for (var index = 0; index < resume.Certifications.Count; index++)
@@ -63,6 +66,7 @@ public sealed class NinePTreeTests
             var cert = resume.Certifications[index];
             var path = $"/resume/certifications/{index + 1}";
             Assert.Equal(cert.Name, Text(tree, path + "/name"));
+            Assert.Equal(cert.Name, tree.Find(path)?.Label);
             Assert.Equal(cert.CredentialId, Text(tree, path + "/id"));
         }
     }
@@ -77,6 +81,7 @@ public sealed class NinePTreeTests
         {
             var path = $"/resume/projects/{project.Slug}";
             Assert.Equal(project.Name, Text(tree, path + "/name"));
+            Assert.Equal(project.Name, tree.Find(path)?.Label);
             Assert.Equal(project.Tagline, Text(tree, path + "/tagline"));
             Assert.Equal(project.RepositoryUrl, Text(tree, path + "/repo"));
             Assert.Equal(string.Join("\n\n", project.Paragraphs), Text(tree, path + "/paragraph"));

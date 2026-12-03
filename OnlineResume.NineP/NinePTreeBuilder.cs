@@ -86,7 +86,7 @@ public static class NinePTreeBuilder
         {
             var skill = resume.Skills[index];
             var path = $"/resume/skills/{index + 1}";
-            builder.AddDirectory(path);
+            builder.AddDirectory(path, skill.SkillName, index + 1);
             builder.AddFile(path + "/name", skill.SkillName, ResumeDate);
             builder.AddFile(path + "/items", string.Join("\n", skill.Details), ResumeDate);
         }
@@ -98,7 +98,7 @@ public static class NinePTreeBuilder
         {
             var block = resume.Experience[index];
             var path = $"/resume/experience/{index + 1}";
-            builder.AddDirectory(path);
+            builder.AddDirectory(path, string.IsNullOrWhiteSpace(block.Subtitle) ? block.Title : block.Subtitle, index + 1);
             builder.AddFile(path + "/title", block.Title, ResumeDate);
             builder.AddFile(path + "/org", block.Subtitle, ResumeDate);
             builder.AddFile(path + "/location", block.Location, ResumeDate);
@@ -117,7 +117,7 @@ public static class NinePTreeBuilder
         {
             var block = resume.Education[index];
             var path = $"/resume/education/{index + 1}";
-            builder.AddDirectory(path);
+            builder.AddDirectory(path, block.Title, index + 1);
             builder.AddFile(path + "/institution", block.Title, ResumeDate);
             builder.AddFile(path + "/credential", block.Subtitle, ResumeDate);
             builder.AddFile(path + "/location", block.Location, ResumeDate);
@@ -136,7 +136,7 @@ public static class NinePTreeBuilder
         {
             var cert = resume.Certifications[index];
             var path = $"/resume/certifications/{index + 1}";
-            builder.AddDirectory(path);
+            builder.AddDirectory(path, cert.Name, index + 1);
             builder.AddFile(path + "/name", cert.Name, ResumeDate);
             builder.AddFile(path + "/issuer", cert.Issuer ?? "", ResumeDate);
             builder.AddFile(path + "/id", cert.CredentialId ?? "", ResumeDate);
@@ -150,7 +150,7 @@ public static class NinePTreeBuilder
         {
             var project = resume.Projects[projectIndex];
             var path = $"/resume/projects/{project.Slug}";
-            builder.AddDirectory(path);
+            builder.AddDirectory(path, project.Name, projectIndex + 1);
             builder.AddFile(path + "/order", (projectIndex + 1).ToString(CultureInfo.InvariantCulture), ResumeDate);
             builder.AddFile(path + "/name", project.Name, ResumeDate);
             builder.AddFile(path + "/tagline", project.Tagline, ResumeDate);
@@ -284,7 +284,7 @@ public static class NinePTreeBuilder
         private readonly Dictionary<string, NinePNode> nodes = new(StringComparer.Ordinal);
         private NinePNode? root;
 
-        public void AddDirectory(string path)
+        public void AddDirectory(string path, string? label = null, int? order = null)
         {
             path = NinePPath.Normalize(path);
             if (nodes.ContainsKey(path))
@@ -294,14 +294,14 @@ public static class NinePTreeBuilder
 
             if (root is null)
             {
-                root = Create(path, isDirectory: true);
+                root = Create(path, isDirectory: true, label, order);
                 nodes[path] = root;
                 return;
             }
 
             var parentPath = Parent(path);
             var parent = EnsureDirectory(parentPath);
-            var node = Create(path, isDirectory: true);
+            var node = Create(path, isDirectory: true, label, order);
             nodes[path] = node;
             parent.Children.Add(node);
         }
@@ -354,7 +354,7 @@ public static class NinePTreeBuilder
             return nodes[path];
         }
 
-        private NinePNode Create(string path, bool isDirectory)
+        private NinePNode Create(string path, bool isDirectory, string? label = null, int? order = null)
         {
             var name = path.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "resume";
             return new NinePNode
@@ -362,6 +362,8 @@ public static class NinePTreeBuilder
                 Path = path,
                 Name = name,
                 IsDirectory = isDirectory,
+                Label = string.IsNullOrWhiteSpace(label) ? null : label,
+                Order = order,
                 Mode = isDirectory ? DirectoryMode : FileMode,
                 QidPath = NinePNode.PathHash(path),
                 QidType = isDirectory ? (byte)0x80 : (byte)0,
@@ -377,7 +379,19 @@ public static class NinePTreeBuilder
 
         private static void Sort(NinePNode node)
         {
-            node.Children.Sort((left, right) => string.CompareOrdinal(left.Name, right.Name));
+            node.Children.Sort((left, right) =>
+            {
+                if (left.Order is not null || right.Order is not null)
+                {
+                    var order = (left.Order ?? int.MaxValue).CompareTo(right.Order ?? int.MaxValue);
+                    if (order != 0)
+                    {
+                        return order;
+                    }
+                }
+
+                return string.CompareOrdinal(left.Name, right.Name);
+            });
             foreach (var child in node.Children)
             {
                 Sort(child);

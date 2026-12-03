@@ -102,6 +102,10 @@ a:focus-visible {
     border-bottom-color: var(--accent);
 }
 
+main h1:focus {
+    outline: none;
+}
+
 main {
     display: block;
     max-width: 72ch;
@@ -384,16 +388,101 @@ li {
 }
 
 
-.tree-panel {
+.playground-page h1 {
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+}
+
+.playground-intro {
+    max-width: 72ch;
+    color: var(--muted);
+}
+
+.playground {
+    width: min(1200px, calc(100vw - 2rem));
+    margin-left: calc(50% - min(600px, 50vw - 1rem));
+    margin-right: 0;
+}
+
+.playground-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+    gap: 1rem;
+    align-items: stretch;
     margin: 1rem 0;
 }
 
-.playground-lower {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: 1rem;
-    align-items: start;
+.tree-panel {
+    margin: 0;
+    padding: 0.6rem;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+}
+
+.terminal-panel {
+    min-width: 0;
+}
+
+.rc-read {
+    margin-top: 0.6rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--term-border, var(--rule));
+}
+
+.rc-read .ninep-breadcrumb {
+    margin: 0.2rem 0 0.5rem;
+    font-size: 0.76rem;
+    color: var(--term-muted, var(--muted));
+}
+
+.rc-read .crumb {
+    color: var(--term-accent, var(--accent));
+    text-decoration-color: var(--term-accent, var(--accent));
+}
+
+.rc-read .crumb-up {
+    color: var(--term-fg, var(--text));
+    border-color: var(--term-border, var(--rule));
+}
+
+.rc-read .crumb.current {
+    background: var(--term-title-bg, var(--accent));
+    color: var(--term-title-fg, var(--accent-fg));
+    border-color: var(--term-title-bg, var(--accent));
+}
+
+.rc-read pre {
+    max-height: 18rem;
+    overflow: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--term-fg, var(--text));
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.84rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.inspector-strip {
     margin: 1rem 0;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+}
+
+.inspector-strip summary {
+    padding: 0.5rem 0.7rem;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.inspector-strip[open] summary {
+    border-bottom: 1px solid var(--rule);
+}
+
+.inspector-strip .ninep-inspector {
+    border: 0;
+    max-height: 22rem;
 }
 
 .ninep-tree,
@@ -620,7 +709,7 @@ li {
 }
 
 @media (max-width: 52rem) {
-    .playground-lower {
+    .playground-layout {
         grid-template-columns: 1fr;
     }
 
@@ -779,16 +868,13 @@ li {
     text-underline-offset: 0.18em;
 }
 
-.output-heading {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.output-heading h3 {
-    margin-bottom: 0.25rem;
+.read-only-badge {
+    border: 1px solid currentColor;
+    padding: 0.05rem 0.3rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--term-title-fg, var(--accent-fg));
 }
 
 .wada-theme {

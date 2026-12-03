@@ -2,10 +2,7 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<section class="playground" aria-labelledby="playground-title">
-    <h2 id="playground-title">/9p playground</h2>
-    <p class="meta read-only-note">Browsing only; no writes exist in the protocol session (any Twrite would Rerror).</p>
-
+<section class="playground" aria-label="9P playground">
     @if (error is not null)
     {
         <p class="error">@error</p>
@@ -16,26 +13,19 @@
     }
     else
     {
-        <p class="meta">
-            @tree.Nodes.Count nodes. Every view below is a walk/open/read against the in-memory server.
-        </p>
+        <div class="playground-layout">
+            <section class="tree-panel" aria-label="9P file tree">
+                <div @ref="graphRef" class="ninep-graph-host"></div>
+            </section>
 
-        <section class="tree-panel" aria-labelledby="graph-title">
-            <h3 id="graph-title">File tree</h3>
-            <p class="meta">Read-only 9P namespace. Folders expand; files walk and read.</p>
-            <div @ref="graphRef" class="ninep-graph-host" aria-label="9P namespace file tree"></div>
-        </section>
-
-        <div class="playground-lower">
-            <section class="terminal-panel" aria-labelledby="terminal-title">
+            <section class="terminal-panel" aria-label="rc terminal">
                 <div class="rc-window">
                     <div class="rc-titlebar">
                         <span class="rc-title">rc — @currentPath</span>
+                        <span class="read-only-badge">read-only</span>
                         <span class="rc-chrome" aria-hidden="true">□</span>
                     </div>
                     <div class="rc-body">
-                        <h3 id="terminal-title" class="sr-only">rc terminal</h3>
-                        <p class="meta rc-meta">Commands: ls, cat, cd, walk, stat, pwd, help.</p>
                         <pre class="terminal-output" aria-live="polite">@output</pre>
                         <label class="sr-only" for="ninep-command">9P command</label>
                         <div class="terminal-line">
@@ -43,25 +33,19 @@
                             <span class="block-cursor" aria-hidden="true"></span>
                             <input @ref="terminalRef" id="ninep-command" autocomplete="off" spellcheck="false" />
                         </div>
+                        <div @ref="outputRef" class="rc-read" aria-live="polite" aria-label="@($"Read output ({outputKind})")">
+                            <NinePBreadcrumb CurrentPath="@currentPath" Navigate="@NavigateAsync" />
+                            <pre>@selectedText</pre>
+                        </div>
                     </div>
                 </div>
-
-                <section @ref="outputRef" aria-labelledby="output-title" class="ninep-output">
-                    <div class="output-heading">
-                        <h3 id="output-title">Read output (read-only — this tree is served, not edited)</h3>
-                    </div>
-                    <NinePBreadcrumb CurrentPath="@currentPath" Navigate="@NavigateAsync" />
-                    <p class="meta">@outputKind</p>
-                    <pre>@selectedText</pre>
-                </section>
-            </section>
-
-            <section class="inspector-panel" aria-labelledby="inspector-title">
-                <h3 id="inspector-title">9P inspector</h3>
-                <p class="meta">T/R messages, newest last; byte-level hex and decoded fields.</p>
-                <div @ref="inspectorRef" class="ninep-inspector" role="log" aria-live="polite"></div>
             </section>
         </div>
+
+        <details class="inspector-strip">
+            <summary>9P inspector</summary>
+            <div @ref="inspectorRef" class="ninep-inspector" role="log" aria-live="polite"></div>
+        </details>
     }
 </section>
 
@@ -92,6 +76,7 @@
             session.Message += OnMessage;
             await session.StartAsync();
             tree = session.Tree;
+            await SelectInitialAsync();
         }
         catch (Exception exception)
         {
@@ -116,6 +101,38 @@
         {
             await PushMessageAsync(message);
         }
+    }
+
+    private async Task SelectInitialAsync()
+    {
+        if (session is null || tree is null)
+        {
+            return;
+        }
+
+        var project = tree.Nodes.Values
+            .Where(node => node.IsDirectory
+                && node.Path.StartsWith("/resume/projects/", StringComparison.Ordinal)
+                && node.Path.Count(character => character == '/') == 3)
+            .OrderBy(node => node.Order ?? int.MaxValue)
+            .ThenBy(node => node.Name, StringComparer.Ordinal)
+            .FirstOrDefault();
+
+        if (project is not null)
+        {
+            currentPath = project.Path;
+            selectedText = await session.ReadFileAsync(project.Path + "/tagline");
+            if (string.IsNullOrWhiteSpace(selectedText))
+            {
+                selectedText = await session.ReadFileAsync(project.Path + "/name");
+            }
+            outputKind = "file";
+            return;
+        }
+
+        currentPath = "/resume/name";
+        selectedText = await session.ReadFileAsync(currentPath);
+        outputKind = "file";
     }
 
     private void OnMessage(NinePMessageEvent message)
@@ -169,6 +186,8 @@
             {
                 path = node.Path,
                 name = node.Name,
+                label = node.Label ?? node.Name,
+                order = node.Order ?? 0,
                 directory = node.IsDirectory,
                 depth = Math.Max(0, node.Path.Count(character => character == '/') - 1)
             })

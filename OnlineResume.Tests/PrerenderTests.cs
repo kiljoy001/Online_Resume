@@ -56,7 +56,7 @@ public sealed class PrerenderTests
             Assert.Contains("Not found", await File.ReadAllTextAsync(Path.Combine(output, "404.html"), cancellationToken));
             Assert.Contains("GitHub activity", await File.ReadAllTextAsync(Path.Combine(output, "github/index.html"), cancellationToken));
             var nineP = await File.ReadAllTextAsync(Path.Combine(output, "9p/index.html"), cancellationToken);
-            Assert.Contains("interactive file tree", nineP, StringComparison.Ordinal);
+            Assert.Contains("interactive tree", nineP, StringComparison.Ordinal);
             Assert.Contains("WebAssembly", nineP, StringComparison.Ordinal);
             Assert.DoesNotContain("ninep-static-tree", nineP, StringComparison.Ordinal);
             Assert.DoesNotContain("/resume/certifications/1/date", nineP, StringComparison.Ordinal);

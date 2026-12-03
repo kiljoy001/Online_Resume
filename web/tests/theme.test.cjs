@@ -20,7 +20,7 @@ const manifest = {
   ]
 };
 
-function runTheme({ prefersDark, fails = false }) {
+function runTheme({ prefersDark, fails = false, pathname = "/" }) {
   const root = { dataset: { wada: "122" } };
   const name = { textContent: "Wada 122" };
   let clickHandler = null;
@@ -34,6 +34,7 @@ function runTheme({ prefersDark, fails = false }) {
       return { json: async () => manifest };
     },
     window: { matchMedia: () => ({ matches: prefersDark }) },
+    location: { pathname },
     document: {
       documentElement: root,
       querySelector: (selector) => selector === "[data-wada-name]" ? name : button
@@ -66,6 +67,13 @@ test("reroll chooses a different passing theme", async () => {
   const first = page.root.dataset.wada;
   page.click();
   assert.notEqual(page.root.dataset.wada, first);
+});
+
+test("pins Wada 122 on the 9P playground", async () => {
+  const page = runTheme({ prefersDark: true, pathname: "/9p/" });
+  await settle();
+  assert.equal(page.root.dataset.wada, "122");
+  assert.equal(page.name.textContent, "Wada 122");
 });
 
 test("keeps the prerendered Wada 122 when the manifest cannot load", async () => {

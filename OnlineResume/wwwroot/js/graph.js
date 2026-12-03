@@ -21,17 +21,15 @@ function buildTree(nodes) {
             if (left.directory !== right.directory) {
                 return left.directory ? -1 : 1;
             }
+            if (left.order !== right.order) {
+                return left.order - right.order;
+            }
             return left.name.localeCompare(right.name);
         });
         entries.forEach((entry) => sort(entry.children));
     };
     sort(roots);
     return roots;
-}
-function initialExpanded(nodes) {
-    return new Set(nodes
-        .filter((node) => node.directory && node.depth < 2)
-        .map((node) => node.path));
 }
 function ancestors(path) {
     const result = [];
@@ -65,9 +63,10 @@ function render(state) {
             row.setAttribute("aria-current", item.path === state.currentPath ? "page" : "false");
             if (item.directory) {
                 row.className = "graph-directory";
-                row.textContent = item.name + "/";
+                row.textContent = (item.label || item.name) + "/";
+                row.title = item.path;
                 row.setAttribute("aria-expanded", state.expanded.has(item.path) ? "true" : "false");
-                row.setAttribute("aria-label", `${item.name} directory`);
+                row.setAttribute("aria-label", `${item.label || item.name} directory, ${item.path}`);
                 row.addEventListener("click", () => {
                     if (state.expanded.has(item.path)) {
                         state.expanded.delete(item.path);
@@ -103,7 +102,9 @@ function render(state) {
 }
 export function createGraph(root, nodes, dotNet, currentPath) {
     root.classList.add("ts-graph");
-    const expanded = initialExpanded(nodes);
+    const expanded = new Set(nodes
+        .filter((node) => node.directory && (node.path === "/resume" || node.path === "/resume/projects"))
+        .map((node) => node.path));
     for (const ancestor of ancestors(currentPath)) {
         expanded.add(ancestor);
     }

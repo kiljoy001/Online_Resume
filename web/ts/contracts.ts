@@ -9,6 +9,8 @@ export interface WireMessage {
 export interface TreeNodeDto {
   path: string;
   name: string;
+  label: string;
+  order: number;
   directory: boolean;
   depth: number;
 }

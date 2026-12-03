@@ -87,7 +87,6 @@ public sealed class FogTerminalSession : IAsyncDisposable
 
     public async Task SendAsync(string line)
     {
-        line = line.Replace("/resume", "/tmp/resume", StringComparison.Ordinal);
         foreach (byte value in Encoding.UTF8.GetBytes(line + "\n"))
         {
             await input.Writer.WriteAsync(value);
@@ -199,8 +198,7 @@ public sealed class FogTerminalSession : IAsyncDisposable
         public override void Write(ReadOnlySpan<byte> data) =>
             output(Encoding.UTF8.GetString(data)
                 .Replace("% ", string.Empty)
-                .Replace("\t", string.Empty)
-                .Replace("/tmp/resume", "/resume"));
+                .Replace("\t", string.Empty));
 
         public override void SetTerm(bool raw)
         {

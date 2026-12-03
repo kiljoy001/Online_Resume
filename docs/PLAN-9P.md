@@ -887,11 +887,23 @@ at `/resume`:
   `/root/rc/lib`) work.
 
 Phase 2 is integrated with a long-lived kernel + rc process and a real 9P
-mount. The rc child binds `/root` into `/` with `After` and creates the mount
-target; `/` itself still forbids creation, and `/mnt` is not writable, so the
-mount is placed at `/tmp/resume`, rc starts with `cd /tmp/resume`, and the
-terminal maps that path to `/resume` for display/input. Reads are real 9P
-through the existing server, not a RamFs copy.
+mount. The kernel path is `/tmp/resume`; rc starts there with `cd`, and the
+breadcrumb/tree continue to show the 9P session's `/resume` path. The terminal
+does **not** claim `/resume` inside the kernel.
+
+Mount attempts recorded:
+
+- Recipe A `MountAsync(mountFd, -1, "/tmp/resume", Replace | Create, "")` failed
+  here with `file does not exist: '/tmp/resume'`; creating the directory first
+  with `CreateAsync("/tmp/resume", DMDIR|0755)` and mounting with `Replace`
+  works.
+- Recipe B (`BindAsync("/root", "/", After|Create)` then
+  `CreateAsync("/resume", DMDIR|0755)`) failed at
+  `mounted directory forbids creation: '/resume'`; that is the union-create
+  routing limitation.
+- `/mnt` was not writable (`permission denied: '/mnt/resume'`).
+
+Reads are real 9P through the existing server, not a RamFs copy.
 
 Verified headless:
 
@@ -899,10 +911,10 @@ Verified headless:
 echo hello              -> hello
 x=world; echo $x        -> world
 echo one | cat          -> one
-ls /resume/projects     -> ... fog ... ninepsharp ...
-cat /resume/name        -> Scott J. Guyton
-cd /resume/projects; pwd-> /resume/projects
-echo x > /resume/name   -> echo: write error: read-only tree
+ls /tmp/resume/projects     -> ... fog ... ninepsharp ...
+cat /tmp/resume/name        -> Scott J. Guyton
+cd /tmp/resume/projects; pwd-> /tmp/resume/projects
+echo x > /tmp/resume/name   -> echo: write error: read-only tree
 frobnicate              -> /fd/0:9: frobnicate: file does not exist
 ```
 

@@ -1,5 +1,6 @@
 @inject HttpClient Http
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 @implements IAsyncDisposable
 
 <section class="playground" aria-label="9P playground">
@@ -65,11 +66,13 @@
     private bool graphCreated;
     private bool bootStarted;
     private bool bootCanceled;
+    private bool fogRequested;
     private bool disposed;
 
     protected override async Task OnInitializedAsync()
     {
         callbacks = DotNetObjectReference.Create(new NinePCallbacks(this));
+        fogRequested = Navigation.Uri.Contains("fog=1", StringComparison.OrdinalIgnoreCase);
         try
         {
             session = new ClientNinePSession(Http);
@@ -103,6 +106,22 @@
         }
 
         await PlayBootAsync();
+
+        if (fogRequested)
+        {
+            try
+            {
+                output += "\n[fog] kernel+rc spike\n";
+                output += await FogRcSpike.RunAsync("echo hello; x=world; echo $x; echo one | cat; echo /bin/*");
+            }
+            catch (Exception exception)
+            {
+                output += "\n[fog error] " + exception + "\n";
+            }
+
+            await ScrollTerminalAsync();
+            StateHasChanged();
+        }
     }
 
     private async Task SelectInitialAsync()

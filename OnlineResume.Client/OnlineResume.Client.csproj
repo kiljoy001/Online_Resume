@@ -16,4 +16,9 @@
     <ProjectReference Include="..\OnlineResume.NineP\OnlineResume.NineP.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../../Fog/NinePSharp.Fog.Kernel/NinePSharp.Fog.Kernel.csproj" />
+    <ProjectReference Include="../../Fog/NinePSharp.Fog.Rc/NinePSharp.Fog.Rc.csproj" />
+    <ProjectReference Include="../../Fog/NinePSharp.Fog.Commands/NinePSharp.Fog.Commands.csproj" />
+  </ItemGroup>
 </Project>

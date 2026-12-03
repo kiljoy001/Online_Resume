@@ -842,30 +842,46 @@ slice, then the full suite at the end.
 
 No open decisions block the implementation slices.
 
-## 13. Fog spike gate (paused 2026-12-02)
+## 13. Fog rc (unparked 2026-12-02)
 
-The optional Fog kernel spike is **not started**. It is parked here so the
-compatibility work is not lost.
+Scott explicitly unparked the Fog spike and directed that the fake terminal
+command switch be replaced by the real Fog rc.
 
-Gate:
+### Phase 1 gate: passed
 
-- Audit `NinePSharp.Fog.Kernel` and `NinePSharp.Fog.Rc` for a browser
-  WebAssembly host before writing any spike code.
-- Boot only the kernel and an rc `echo` program with a RamFs and the resume
-  tree; expose only `cons`, `proc`, and `pipe`.
-- Do not bring in Orleans, Tendermint, Gefs, networking, `Fog.Wasm`, or the
-  full `Commands` set.
-- If a real WASM publish fails, stop and report. If it runs, report size and
-  performance and wait for an explicit go-ahead before integrating anything.
+- Cross-repo references: `NinePSharp.Fog.Kernel`, `NinePSharp.Fog.Rc`, and
+  `NinePSharp.Fog.Commands` as project references. This keeps Fog as the live
+  source of truth rather than copying it into this repository.
+- `Commands.All` supplies native `echo`, `cat`, and `ls`; `RcProgram.MainAsync`
+  supplies `rc`. No Fog.Wasm/WASI guest is needed.
+- Browser profile: an in-repo `HostConsole` buffer and a `HostNetwork` stub
+  with no interfaces. `HostNetwork.System`/`HostConsole.System` are never used.
+- No runtime blocker found on the tested path. `FogKernel.InMemory` +
+  `BootAsync` + `/bin/rc -c` runs in a published Blazor WASM app.
+- Gate script and headless scrollback:
 
-Audit notes so far:
+```text
+echo hello; x=world; echo $x; echo one | cat; echo /bin/*
 
-- `NinePSharp.Fog.Kernel` targets `net10.0`; its package references are
-  `NinePSharp.Namespaces` and `Plan9.Utf`.
-- `NinePSharp.Fog.Rc` targets `net10.0` and references only the kernel.
-- `NinePSharp.Fog.Wasm` is a WASI guest runtime, not a browser host; the
-  browser host would still need to be written.
-- The existing Fog tests exercise the kernel through desktop processes and
-  sockets, so passing them does not establish browser compatibility.
+hello
+world
+one
+/bin/cat /bin/echo /bin/ls /bin/rc
+```
 
-Resume the spike only after the three queued user-facing items are committed.
+- No console errors or exceptions. The 20s kernel/rc bounds were not hit.
+
+### Phase 2 plan
+
+Use the kernel's namespace, with the resume tree mounted through the existing
+in-memory 9P session where the kernel supports it. The terminal pane becomes
+the rc console; WDA/9P views stay unchanged. The fake verb switch is removed.
+
+### Earlier parked audit
+
+- `NinePSharp.Fog.Kernel` and `NinePSharp.Fog.Rc` target `net10.0`; Rc depends
+  only on the kernel.
+- `NinePSharp.Fog.Wasm` is a WASI guest runtime, not a browser host.
+- Hostile defaults to replace: `HostConsole.System` (Console/Task.Run),
+  `HostNetwork.System` and `IpDevice` (sockets), boot network mounts.
+

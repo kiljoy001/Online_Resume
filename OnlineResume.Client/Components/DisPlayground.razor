@@ -10,13 +10,14 @@
         <div class="dis-controls">
             <label>
                 Mode
-                <select @bind="wordSize">
-                    <option value="64">64-bit: drawtest (Draw canvas)</option>
-                    <option value="32">32-bit: echo (console)</option>
+                <select @bind="mode">
+                    <option value="32-draw">32-bit: drawtest (Draw canvas)</option>
+                    <option value="64-draw">64-bit: drawtest (Draw canvas)</option>
+                    <option value="32-echo">32-bit: echo (console)</option>
                 </select>
             </label>
             <button type="button" @onclick="RunAsync">Run / Restart</button>
-            <span class="meta">.dis files are compiled per word size, so each mode runs its own applet.</span>
+            <span class="meta">The same Limbo source is compiled per word size; the two Draw builds must match.</span>
         </div>
         <div class="dis-canvas-frame">
             <DisDisplay @ref="displayHost" Width="64" Height="48" />
@@ -28,13 +29,15 @@
 
 @code {
     private DisVM.Blazor.DisDisplay? displayHost;
-    private int wordSize = 64;
+    private string mode = "32-draw";
     private string status = "Ready. Run the applet.";
     private string log = "";
     private byte[]? image;
+    private byte[]? image32;
     private string? fontText;
     private byte[]? fontData;
     private DrawNative? _draw;
+    private DisImage? _pendingPresent;
 
     private async Task RunAsync()
     {
@@ -48,21 +51,26 @@
         try
         {
             await LoadAssetsAsync();
-            var size = wordSize == 32 ? WordSize.Bits32 : WordSize.Bits64;
+            var size = mode.StartsWith("32", StringComparison.Ordinal) ? WordSize.Bits32 : WordSize.Bits64;
             using var writer = new StringWriter();
             var vm = new DisVm(size, writer);
             vm.RegisterNativeModule(SysNative.Create(writer, "/tmp"));
             DisModule module;
-            if (size == WordSize.Bits64)
+            _draw = null;
+            if (mode.EndsWith("draw", StringComparison.Ordinal))
             {
-                var draw = DrawNative.Create(vm, displayHost);
+                var draw = DrawNative.Create(vm, new CanvasHost(displayHost));
                 draw.Width = 64;
                 draw.Height = 48;
                 draw.FontPath = "ascii.6x10.font";
                 draw.FontText = fontText;
                 draw.FontBytes = path => Path.GetFileName(path) == "ascii.6x10" ? fontData : null;
                 vm.RegisterNativeModule(draw.Module);
-                module = DisModule.Load(image!, size, "drawtest.dis");
+                await LoadAssetsAsync();
+                module = DisModule.Load(
+                    size == WordSize.Bits32 ? image32! : image!,
+                    size,
+                    size == WordSize.Bits32 ? "drawtest32.dis" : "drawtest.dis");
                 _draw = draw;
             }
             else
@@ -70,25 +78,12 @@
                 var echo = await Http.GetByteArrayAsync("/dis/echo.dis");
                 module = DisModule.Load(echo, size, "echo.dis");
             }
-            var result = size == WordSize.Bits32
+            var result = mode == "32-echo"
                 ? vm.Run(module, 1_000_000, ["echo", "hello from 32-bit DisVM"])
                 : vm.Run(module, 1_000_000);
             status = $"{module.Name} · {size} · exit {result.ExitCode}";
             log = writer.ToString();
-            if (_draw?.LastPresented is { } presented)
-            {
-                var pixels = presented.ToRgbaArray();
-                var bytes = new int[pixels.Length * 4];
-                for (var index = 0; index < pixels.Length; index++)
-                {
-                    var color = pixels[index];
-                    bytes[index * 4] = (int)((color >> 16) & 0xff);
-                    bytes[index * 4 + 1] = (int)((color >> 8) & 0xff);
-                    bytes[index * 4 + 2] = (int)(color & 0xff);
-                    bytes[index * 4 + 3] = (int)((color >> 24) & 0xff);
-                }
-                await JS.InvokeVoidAsync("disvm.present", displayHost.Canvas, bytes, presented.Width, presented.Height);
-            }
+            _pendingPresent = _draw?.LastPresented;
         }
         catch (Exception error)
         {
@@ -99,9 +94,36 @@
         StateHasChanged();
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_pendingPresent is { } presented && displayHost is not null)
+        {
+            _pendingPresent = null;
+            var pixels = presented.ToRgbaArray();
+            var bytes = new int[pixels.Length * 4];
+            for (var index = 0; index < pixels.Length; index++)
+            {
+                var color = pixels[index];
+                bytes[index * 4] = (int)((color >> 16) & 0xff);
+                bytes[index * 4 + 1] = (int)((color >> 8) & 0xff);
+                bytes[index * 4 + 2] = (int)(color & 0xff);
+                bytes[index * 4 + 3] = (int)((color >> 24) & 0xff);
+            }
+            await JS.InvokeVoidAsync("disvm.presentCurrent", bytes, presented.Width, presented.Height);
+        }
+    }
+
+    private sealed class CanvasHost(DisVM.Blazor.DisDisplay canvas) : IDisplayHost
+    {
+        public void Open(DisVM.Draw.DisDisplay display, string title) => canvas.Open(display, title);
+        public void Present(DisVM.Draw.DisDisplay display) { }
+        public void Close() => canvas.Close();
+    }
+
     private async Task LoadAssetsAsync()
     {
         image ??= await Http.GetByteArrayAsync("/dis/drawtest.dis");
+        image32 ??= await Http.GetByteArrayAsync("/dis/drawtest32.dis");
         fontText ??= await Http.GetStringAsync("/dis/ascii.6x10.font");
         fontData ??= await Http.GetByteArrayAsync("/dis/ascii.6x10");
     }

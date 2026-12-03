@@ -7,9 +7,9 @@
     <h1>Dis</h1>
     <p class="dis-intro">
         Real Limbo applets running in the browser on the DisVM interpreter.
-        The 64-bit mode runs the Draw applet; the 32-bit mode runs a console
-        applet because .dis files are compiled per word size. Tk is not
-        included. This page needs WebAssembly.
+        `drawtest.b` is compiled twice, for 32-bit and 64-bit Dis, and both
+        builds draw the same picture. A 32-bit console applet is also
+        available. Tk is not included. This page needs WebAssembly.
     </p>
 
     <DisPlayground @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" />

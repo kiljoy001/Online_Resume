@@ -43,5 +43,9 @@ public sealed class NinePClientAssetTests
 
         var wada = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "wwwroot", "css", "wada-themes.css"));
         Assert.Contains("--term-bg:", wada, StringComparison.Ordinal);
+        Assert.Contains("--on-accent:", wada, StringComparison.Ordinal);
+        Assert.Contains("--on-tile:", wada, StringComparison.Ordinal);
+        Assert.Contains("--accent-text:", wada, StringComparison.Ordinal);
+        Assert.Contains("--mark:", wada, StringComparison.Ordinal);
     }
 }

@@ -537,20 +537,40 @@ CSS shape:
   --w-patch-2: #fdbf68;
   --w-patch-3: #00978d;
   --w-tile-fg: #ffffff;
+  --on-accent: #111314;
+  --on-tile: #111314;
+  --accent-text: #fdbf68;
+  --mark: #fdbf68;
 }
 ```
 
-The JSON manifest lists only themes that pass contrast, with their id,
-background luminance, and a light/dark flag. The build warns and skips any
-theme that fails WCAG AA for `fg` against `bg`; `accent-fg` against `accent` is
-also checked because the source pairs them. The default is **Wada 122**.
+Text colours are resolved with the **hellatablet text-display rules**, not by
+assuming `fg`, `tile-fg`, or `accent-fg` is readable:
+
+- `fg_on(bg)` tries `tile-fg`, `accent-fg`, then `fg`; the first at 4.5:1 wins.
+  If none passes, it keeps the best of those three and then compares pure white
+  and near-black `111314`, returning the highest-contrast choice.
+- `accent_text(bg)` returns the accent when it reaches 3.0:1 against `bg`,
+  otherwise `fg_on(bg)`.
+- `mark_color()` scores patch colours by luminance distance and chroma, prefers
+  the accent, penalises colours within 55 luminance of `bg`, and falls back to
+  `fg` when the winner is within 45.
+- Text on **any** coloured surface uses `fg_on(surface)`; `accent_text` is used
+  for accent-coloured labels on the page background.
+
+The JSON manifest carries every parsed theme plus the wm9-style resolved
+contract (`bg fg accent tile[1] fg_on(accent) fg_on(tile[1]) rail`) under
+`colors`, the derived `text` tokens, and terminal tokens. Themes are no longer
+skipped for text contrast alone; the resolver guarantees a readable or
+best-possible foreground. The default is **Wada 122**.
 
 ### 7.3 Runtime selection
 
 - The prerendered HTML ships `data-wada="122"` and Wada 122 tokens, so no-JS
   and first paint look right.
-- On load, TypeScript picks one theme at random from the passing manifest,
-  sets `data-wada`, and applies the CSS custom properties.
+- On load, TypeScript picks one theme at random from the manifest (themes must
+  carry the resolved `colors` contract), sets `data-wada`, and applies the CSS
+  custom properties.
 - `prefers-color-scheme` is a **filter only**:
   - light preference: choose from light-background themes,
   - dark preference: choose from dark-background themes.
@@ -755,9 +775,10 @@ slice, then the full suite at the end.
    `/home/scott/Repo/hellatablet/theme/wada.conf` as the source (read-only; do
    not modify it), copy it to `data/wada.conf` with a source note, and convert
    it at build time into CSS custom-property sets.
-   - Each visit picks one passing theme at random.
+   - Each visit picks one theme at random from the parsed manifest.
    - The prerendered HTML ships default **Wada 122** for no-JS and first paint.
-   - Verify `fg` against `bg` at WCAG AA; skip failing themes.
+   - Resolve text with hellatablet's `fg_on`, `accent_text`, and `mark_color`;
+     do not skip a theme merely because its raw `fg` pair is weak.
    - Show the theme name (“Wada 188” etc.) and a reroll control.
    - `prefers-color-scheme` filters to light-bg or dark-bg themes only; it is not
      a fixed palette.

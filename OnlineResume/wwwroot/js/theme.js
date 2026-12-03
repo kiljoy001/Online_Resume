@@ -4,9 +4,10 @@ const nameElement = document.querySelector("[data-wada-name]");
 const rerollButton = document.querySelector("[data-wada-reroll]");
 let manifest = null;
 function filterThemes(themes) {
+    const usable = themes.filter((theme) => theme.colors?.onAccent && theme.colors?.onTile);
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const filtered = themes.filter((theme) => theme.dark === prefersDark);
-    return filtered.length > 0 ? filtered : themes;
+    const filtered = usable.filter((theme) => theme.dark === prefersDark);
+    return filtered.length > 0 ? filtered : usable;
 }
 function applyTheme(theme) {
     root.dataset.wada = theme.id;

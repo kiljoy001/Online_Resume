@@ -6,13 +6,17 @@ const vm = require("node:vm");
 
 const source = readFileSync(join(__dirname, "..", "..", "OnlineResume", "wwwroot", "js", "theme.js"), "utf8");
 
+function colors(bg) {
+  return { bg, fg: "#ffffff", accent: "#fdbf68", tile1: "#cc1236", onAccent: "#111314", onTile: "#ffffff", rail: "#cc1236" };
+}
+
 const manifest = {
   defaultId: "122",
   skipped: 68,
   themes: [
-    { id: "122", name: "Wada 122", dark: true, bg: "#5c0818" },
-    { id: "133", name: "Wada 133", dark: true, bg: "#3a100e" },
-    { id: "153", name: "Wada 153", dark: false, bg: "#f8ecf1" }
+    { id: "122", name: "Wada 122", dark: true, bg: "#5c0818", colors: colors("#5c0818") },
+    { id: "133", name: "Wada 133", dark: true, bg: "#3a100e", colors: colors("#3a100e") },
+    { id: "153", name: "Wada 153", dark: false, bg: "#f8ecf1", colors: colors("#f8ecf1") }
   ]
 };
 

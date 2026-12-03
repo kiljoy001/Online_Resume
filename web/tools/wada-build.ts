@@ -1,15 +1,18 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import {
+  accentText,
+  fgOn,
+  isDark,
+  mixHex,
+  normalize,
+  relativeLuminance,
+  resolveText,
+  type ThemeColors
+} from "./wada-rules.js";
 
-interface Theme {
+interface Theme extends ThemeColors {
   id: string;
-  bg: string;
-  fg: string;
-  accent: string;
-  accentFg: string;
-  tile: string[];
-  patch: string[];
-  tileFg: string;
 }
 
 const source = readFileSync(join(process.cwd(), "..", "data", "wada.conf"), "utf8");
@@ -41,59 +44,25 @@ for (const line of source.split(/\r?\n/)) {
 }
 if (current?.id) themes.push(current as Theme);
 
-function channel(hex: string): number[] {
-  const value = hex.replace(/^#/, "");
-  return [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255);
-}
-
-function luminance(hex: string): number {
-  const [r, g, b] = channel(hex).map((value) =>
-    value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4)
-  );
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function contrast(a: string, b: string): number {
-  const left = luminance(a);
-  const right = luminance(b);
-  return (Math.max(left, right) + 0.05) / (Math.min(left, right) + 0.05);
-}
-
-function mix(a: string, b: string, amount: number): string {
-  const left = channel(a);
-  const right = channel(b);
-  const values = left.map((value, index) => Math.round((value * (1 - amount) + right[index] * amount) * 255));
-  return "#" + values.map((value) => value.toString(16).padStart(2, "0")).join("");
-}
-
 function terminalPalette(theme: Theme) {
-  const bg = mix(theme.bg, "000000", 0.72);
-  const fgCandidate = "#" + theme.fg.toLowerCase();
-  const fg = contrast(fgCandidate, bg) >= 4.5
-    ? fgCandidate
-    : contrast("#ffffff", bg) >= 4.5
-      ? "#ffffff"
-      : mix(theme.bg, theme.fg, 0.92);
-  const accentCandidate = "#" + theme.accent.toLowerCase();
+  const bg = mixHex(theme.bg, "000000", 0.72);
+  const fg = fgOn(bg, theme);
   return {
     bg,
     fg,
-    accent: contrast(accentCandidate, bg) >= 4.5 ? accentCandidate : fg,
-    border: mix(bg, theme.accent, 0.45),
-    titleBg: accentCandidate,
-    titleFg: "#" + theme.accentFg.toLowerCase(),
-    muted: mix(bg, fg, 0.55)
+    accent: accentText(bg, theme),
+    border: mixHex(bg, theme.accent, 0.45),
+    titleBg: normalize(theme.accent),
+    titleFg: fgOn(theme.accent, theme),
+    muted: mixHex(bg, fg, 0.55)
   };
 }
 
 const passing: Theme[] = [];
 const skipped: string[] = [];
 for (const theme of themes) {
-  if (!theme.bg || !theme.fg || !theme.accent || !theme.accentFg) {
-    skipped.push(theme.id);
-    continue;
-  }
-  if (contrast(theme.fg, theme.bg) < 4.5 || contrast(theme.accentFg, theme.accent) < 4.5) {
+  if (!theme.bg || !theme.fg || !theme.accent || !theme.accentFg || !theme.tileFg
+    || theme.tile.length === 0 || theme.patch.length === 0) {
     skipped.push(theme.id);
     continue;
   }
@@ -106,28 +75,37 @@ const lines: string[] = [
 ];
 
 for (const theme of passing) {
-  const bg = "#" + theme.bg.toLowerCase();
-  const fg = "#" + theme.fg.toLowerCase();
-  const accent = "#" + theme.accent.toLowerCase();
-  const accentFg = "#" + theme.accentFg.toLowerCase();
-  const dark = luminance(theme.bg) < 0.35;
+  const bg = normalize(theme.bg);
+  const fg = normalize(theme.fg);
+  const accent = normalize(theme.accent);
+  const accentFg = normalize(theme.accentFg);
+  const text = resolveText(theme);
   const term = terminalPalette(theme);
   lines.push(`html[data-wada="${theme.id}"] {`);
-  lines.push(`  color-scheme: ${dark ? "dark" : "light"};`);
+  lines.push(`  color-scheme: ${isDark(theme.bg) ? "dark" : "light"};`);
   lines.push(`  --w-bg: ${bg};`);
   lines.push(`  --w-fg: ${fg};`);
   lines.push(`  --w-accent: ${accent};`);
   lines.push(`  --w-accent-fg: ${accentFg};`);
-  theme.tile.forEach((color, index) => lines.push(`  --w-tile-${index + 1}: #${color.toLowerCase()};`));
-  theme.patch.forEach((color, index) => lines.push(`  --w-patch-${index + 1}: #${color.toLowerCase()};`));
-  lines.push(`  --w-tile-fg: #${theme.tileFg.toLowerCase()};`);
+  theme.tile.forEach((color, index) => lines.push(`  --w-tile-${index + 1}: ${normalize(color)};`));
+  theme.patch.forEach((color, index) => lines.push(`  --w-patch-${index + 1}: ${normalize(color)};`));
+  lines.push(`  --w-tile-fg: ${normalize(theme.tileFg)};`);
+  lines.push(`  --w-on-accent: ${text.onAccent};`);
+  lines.push(`  --w-on-tile: ${text.onTile};`);
   lines.push(`  --bg: ${bg};`);
-  lines.push(`  --text: ${fg};`);
-  lines.push(`  --surface: ${mix(theme.bg, theme.fg, dark ? 0.10 : 0.04)};`);
-  lines.push(`  --muted: ${mix(theme.bg, theme.fg, 0.55)};`);
-  lines.push(`  --rule: ${mix(theme.bg, theme.fg, 0.20)};`);
+  lines.push(`  --text: ${text.onBg};`);
+  lines.push(`  --on-bg: ${text.onBg};`);
+  lines.push(`  --surface: ${mixHex(theme.bg, text.onBg, 0.10)};`);
+  lines.push(`  --muted: ${mixHex(theme.bg, text.onBg, 0.55)};`);
+  lines.push(`  --rule: ${mixHex(theme.bg, text.onBg, 0.20)};`);
   lines.push(`  --accent: ${accent};`);
-  lines.push(`  --accent-soft: ${mix(theme.bg, theme.accent, 0.18)};`);
+  lines.push(`  --accent-soft: ${mixHex(theme.bg, theme.accent, 0.18)};`);
+  lines.push(`  --accent-text: ${text.accentText};`);
+  lines.push(`  --on-accent: ${text.onAccent};`);
+  lines.push(`  --on-accent-soft: ${text.onAccentSoft};`);
+  lines.push(`  --on-tile: ${text.onTile};`);
+  text.onTiles.forEach((value, index) => lines.push(`  --on-tile-${index + 1}: ${value};`));
+  lines.push(`  --mark: ${text.mark};`);
   lines.push(`  --term-bg: ${term.bg};`);
   lines.push(`  --term-fg: ${term.fg};`);
   lines.push(`  --term-accent: ${term.accent};`);
@@ -148,27 +126,53 @@ const defaultId = passing.some((theme) => theme.id === "122")
   : passing[0]?.id;
 
 if (!defaultId) {
-  throw new Error("No Wada theme passed contrast");
+  throw new Error("No Wada theme was parsed");
 }
 
 const manifest = {
   defaultId,
   skipped: skipped.length,
-  themes: passing.map((theme) => ({
-    id: theme.id,
-    name: `Wada ${theme.id}`,
-    dark: luminance(theme.bg) < 0.35,
-    bg: "#" + theme.bg.toLowerCase(),
-    fg: "#" + theme.fg.toLowerCase(),
-    accent: "#" + theme.accent.toLowerCase(),
-    accentFg: "#" + theme.accentFg.toLowerCase(),
-    terminal: terminalPalette(theme)
-  }))
+  themes: passing.map((theme) => {
+    const text = resolveText(theme);
+    const tile1 = normalize(theme.tile[1] ?? theme.tile[0] ?? theme.bg);
+    return {
+      id: theme.id,
+      name: `Wada ${theme.id}`,
+      dark: isDark(theme.bg),
+      bg: normalize(theme.bg),
+      fg: normalize(theme.fg),
+      accent: normalize(theme.accent),
+      accentFg: normalize(theme.accentFg),
+      tileFg: normalize(theme.tileFg),
+      tile: theme.tile.map(normalize),
+      patch: theme.patch.map(normalize),
+      colors: {
+        bg: normalize(theme.bg),
+        fg: normalize(theme.fg),
+        accent: normalize(theme.accent),
+        tile1,
+        onAccent: fgOn(theme.accent, theme),
+        onTile: fgOn(tile1, theme),
+        rail: normalize(theme.patch[0] ?? tile1)
+      },
+      text: {
+        onBg: text.onBg,
+        onAccent: text.onAccent,
+        onTile: text.onTile,
+        accentText: text.accentText,
+        mark: text.mark,
+        onAccentSoft: text.onAccentSoft
+      },
+      terminal: terminalPalette(theme)
+    };
+  })
 };
 
 const manifestPath = join(process.cwd(), "..", "OnlineResume", "wwwroot", "data", "wada-themes.json");
 mkdirSync(dirname(manifestPath), { recursive: true });
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 
-console.log(`wada: ${passing.length} passing, ${skipped.length} skipped`);
-console.log(`wada: default ${defaultId}`);
+const darkest = Math.min(...passing.map((theme) => relativeLuminance(theme.bg)));
+const lightest = Math.max(...passing.map((theme) => relativeLuminance(theme.bg)));
+console.log(`wada: ${passing.length} parsed, ${skipped.length} skipped`);
+console.log(`wada: default ${defaultId}; bg luminance ${darkest.toFixed(3)}..${lightest.toFixed(3)}`);

@@ -40,35 +40,36 @@ public sealed class WadaThemeTests
     }
 
     [Fact]
-    public void EveryGeneratedThemePassesAaContrast()
+    public void GeneratedThemesExposeResolvedTextTokens()
     {
         var manifest = JsonDocument.Parse(File.ReadAllText(
             Path.Combine(RepoRoot, "OnlineResume", "wwwroot", "data", "wada-themes.json")));
         var themes = manifest.RootElement.GetProperty("themes").EnumerateArray().ToArray();
 
-        Assert.True(themes.Length > 0);
-        Assert.True(manifest.RootElement.GetProperty("skipped").GetInt32() > 0);
+        Assert.True(themes.Length > 200);
 
         foreach (var theme in themes)
         {
             var id = theme.GetProperty("id").GetString();
-            Assert.True(Contrast(theme.GetProperty("fg").GetString()!, theme.GetProperty("bg").GetString()!) >= 4.5,
-                $"Wada {id} text contrast is below AA");
-            Assert.True(
-                Contrast(theme.GetProperty("accentFg").GetString()!, theme.GetProperty("accent").GetString()!) >= 4.5,
-                $"Wada {id} accent contrast is below AA");
+            var colors = theme.GetProperty("colors");
+            var text = theme.GetProperty("text");
+
+            Assert.Equal(colors.GetProperty("onAccent").GetString(), text.GetProperty("onAccent").GetString());
+            Assert.Equal(colors.GetProperty("onTile").GetString(), text.GetProperty("onTile").GetString());
+            Assert.False(string.IsNullOrWhiteSpace(text.GetProperty("accentText").GetString()));
+            Assert.False(string.IsNullOrWhiteSpace(text.GetProperty("mark").GetString()));
 
             var terminal = theme.GetProperty("terminal");
             Assert.True(
                 Contrast(terminal.GetProperty("fg").GetString()!, terminal.GetProperty("bg").GetString()!) >= 4.5,
                 $"Wada {id} terminal text contrast is below AA");
-            Assert.True(
-                Contrast(terminal.GetProperty("accent").GetString()!, terminal.GetProperty("bg").GetString()!) >= 4.5,
-                $"Wada {id} terminal accent contrast is below AA");
-            Assert.True(
-                Contrast(terminal.GetProperty("titleFg").GetString()!, terminal.GetProperty("titleBg").GetString()!) >= 4.5,
-                $"Wada {id} terminal title contrast is below AA");
         }
+
+        var css = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "wwwroot", "css", "wada-themes.css"));
+        Assert.Contains("--on-accent:", css, StringComparison.Ordinal);
+        Assert.Contains("--on-tile:", css, StringComparison.Ordinal);
+        Assert.Contains("--accent-text:", css, StringComparison.Ordinal);
+        Assert.Contains("--mark:", css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -93,7 +94,7 @@ public sealed class WadaThemeTests
         hex = hex.TrimStart('#');
         var values = new[] { 0, 2, 4 }
             .Select(index => int.Parse(hex.AsSpan(index, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture) / 255.0)
-            .Select(value => value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4))
+            .Select(value => value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4))
             .ToArray();
         return 0.2126 * values[0] + 0.7152 * values[1] + 0.0722 * values[2];
     }

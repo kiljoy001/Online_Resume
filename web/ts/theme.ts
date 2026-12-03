@@ -1,8 +1,19 @@
+interface ThemeColors {
+  bg: string;
+  fg: string;
+  accent: string;
+  tile1: string;
+  onAccent: string;
+  onTile: string;
+  rail: string;
+}
+
 interface ThemeEntry {
   id: string;
   name: string;
   dark: boolean;
   bg: string;
+  colors: ThemeColors;
 }
 
 interface ThemeManifest {
@@ -17,9 +28,10 @@ const rerollButton = document.querySelector<HTMLButtonElement>("[data-wada-rerol
 let manifest: ThemeManifest | null = null;
 
 function filterThemes(themes: ThemeEntry[]): ThemeEntry[] {
+  const usable = themes.filter((theme) => theme.colors?.onAccent && theme.colors?.onTile);
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const filtered = themes.filter((theme) => theme.dark === prefersDark);
-  return filtered.length > 0 ? filtered : themes;
+  const filtered = usable.filter((theme) => theme.dark === prefersDark);
+  return filtered.length > 0 ? filtered : usable;
 }
 
 function applyTheme(theme: ThemeEntry): void {

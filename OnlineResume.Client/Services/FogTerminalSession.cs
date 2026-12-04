@@ -47,7 +47,7 @@ public sealed class FogTerminalSession : IAsyncDisposable
         Process init = await kernel.BootAsync();
         var session = new FogTerminalSession(init, input);
 
-        await WriteAsync(init, "/root/rc/lib/rcmain", RcProgram.Rcmain + "\ncd /tmp/resume\n");
+        await WriteAsync(init, "/root/rc/lib/rcmain", RcProgram.Rcmain + "\ncd /resume\n");
 
         (int mountFd, int serverFd) = await init.PipeAsync();
         var server = new InMemoryNinePServer(
@@ -63,8 +63,8 @@ public sealed class FogTerminalSession : IAsyncDisposable
                 string? error = null;
                 try
                 {
-                    await child.CreateAsync("/tmp/resume", NinePConstants.OREAD, 0x800001ED);
-                    await child.MountAsync(mountFd, -1, "/tmp/resume", MountFlags.Replace, string.Empty);
+                    await child.CreateAsync("/resume", NinePConstants.OREAD, 0x800001ED);
+                    await child.MountAsync(mountFd, -1, "/resume", MountFlags.Replace, string.Empty);
                 }
                 catch (Exception failure)
                 {

@@ -871,56 +871,79 @@ one
 
 - No console errors or exceptions. The 20s kernel/rc bounds were not hit.
 
-### Phase 2 status: blocked on the namespace seed
+### Phase 2 status: resolved — literal `/resume`
 
-The browser host boots Fog and runs rc, but the resume tree could not be placed
-at `/resume`:
+Fog commit `32e9ecc` (branch `wasm-exec`) mounts the writable store on the
+root with `After | Create`, so a directory or file created at `/` lands in the
+store and can be a bind target. `/dis` and `/9p` now reference
+`Fog-wt/wasm-exec` for Kernel, Rc, and Commands.
 
-- `init.CreateAsync("/resume", ...)` returns `SyscallException: mounted
-  directory forbids creation: '/resume'` because `/` is the store mount.
-- Seeding into a writable path (`/tmp/resume`) succeeds, but
-  `init.BindAsync("/tmp/resume", "/resume", Replace | Create)` returns
-  `SyscallException: file does not exist: '/resume'`; the bind does not create
-  the missing target.
-- A writable `/root/resume` seed is also unavailable (`file does not exist:
-  '/root/resume'`), while the kernel's own writable store paths (for example
-  `/root/rc/lib`) work.
-
-Phase 2 is integrated with a long-lived kernel + rc process and a real 9P
-mount. The kernel path is `/tmp/resume`; rc starts there with `cd`, and the
-breadcrumb/tree continue to show the 9P session's `/resume` path. The terminal
-does **not** claim `/resume` inside the kernel.
-
-Mount attempts recorded:
-
-- Recipe A `MountAsync(mountFd, -1, "/tmp/resume", Replace | Create, "")` failed
-  here with `file does not exist: '/tmp/resume'`; creating the directory first
-  with `CreateAsync("/tmp/resume", DMDIR|0755)` and mounting with `Replace`
-  works.
-- Recipe B (`BindAsync("/root", "/", After|Create)` then
-  `CreateAsync("/resume", DMDIR|0755)`) failed at
-  `mounted directory forbids creation: '/resume'`; that is the union-create
-  routing limitation.
-- `/mnt` was not writable (`permission denied: '/mnt/resume'`).
-
-Reads are real 9P through the existing server, not a RamFs copy.
-
-Verified headless:
+The terminal session now creates `/resume` at the root and mounts the 9P
+server there directly:
 
 ```text
-echo hello              -> hello
-x=world; echo $x        -> world
-echo one | cat          -> one
-ls /tmp/resume/projects     -> ... fog ... ninepsharp ...
-cat /tmp/resume/name        -> Scott J. Guyton
-cd /tmp/resume/projects; pwd-> /tmp/resume/projects
-echo x > /tmp/resume/name   -> echo: write error: read-only tree
-frobnicate              -> /fd/0:9: frobnicate: file does not exist
+await child.CreateAsync("/resume", DMDIR|0755);
+await child.MountAsync(mountFd, -1, "/resume", Replace, "");
 ```
 
-The inspector count grows during terminal reads (14 -> 106+), proving the
-terminal's `Twalk`/`Tread` traffic reaches the same tap. The fake verb switch
-is deleted.
+rc starts with `cd /resume`; the kernel path, breadcrumb, and tree all name the
+same `/resume`.
+
+#### Historical pre-fix mount attempts
+
+Before `32e9ecc`, these failed and are kept as record only:
+
+- `init.CreateAsync("/resume", ...)` → `mounted directory forbids creation:
+  '/resume'`.
+- `init.BindAsync("/tmp/resume", "/resume", Replace | Create)` → `file does not
+  exist: '/resume'`.
+- `/mnt/resume` → `permission denied: '/mnt/resume'`.
+- The temporary workaround mounted at `/tmp/resume` and mapped paths in the
+  terminal; that workaround is removed.
+
+#### Headless verification after the fix
+
+```text
+attached /resume (read-only)
+type help, or cat a file
+
+Plan 9 on a resilient cluster
+
+% echo hello
+hello
+% x=world; echo $x
+world
+% echo one | cat
+one
+% ls /resume/projects
+/resume/projects/9mint
+/resume/projects/bonsai-sycl
+/resume/projects/dp9ik-net
+/resume/projects/factotum-dp9ik
+/resume/projects/fog
+/resume/projects/go-dp9ik
+/resume/projects/harvey-borneo
+/resume/projects/harvey-goyave
+/resume/projects/harvey-opi3b
+/resume/projects/libtab
+/resume/projects/ninepsharp
+/resume/projects/objective-9c
+/resume/projects/rcpud
+/resume/projects/vtfs
+% cat /resume/name
+Scott J. Guyton
+% cd /resume/projects; pwd
+/resume/projects
+% echo x > /resume/name
+echo: write error: read-only tree
+% cat /resume/name
+Scott J. Guyton
+% frobnicate
+/fd/0:9: frobnicate: file does not exist: './frobnicate'
+```
+
+The write failed and the subsequent read was unchanged. No console errors or
+exceptions; the fake verb switch remains deleted.
 
 Boot is lazy: the kernel starts on the first typed command; observed first
 `echo` response was about 200 ms including the harness poll.

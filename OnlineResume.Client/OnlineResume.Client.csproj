@@ -17,9 +17,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../Fog/NinePSharp.Fog.Kernel/NinePSharp.Fog.Kernel.csproj" />
-    <ProjectReference Include="../../Fog/NinePSharp.Fog.Rc/NinePSharp.Fog.Rc.csproj" />
-    <ProjectReference Include="../../Fog/NinePSharp.Fog.Commands/NinePSharp.Fog.Commands.csproj" />
+    <ProjectReference Include="../../Fog-wt/wasm-exec/NinePSharp.Fog.Kernel/NinePSharp.Fog.Kernel.csproj" />
+    <ProjectReference Include="../../Fog-wt/wasm-exec/NinePSharp.Fog.Rc/NinePSharp.Fog.Rc.csproj" />
+    <ProjectReference Include="../../Fog-wt/wasm-exec/NinePSharp.Fog.Commands/NinePSharp.Fog.Commands.csproj" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../disvm-sharp/DisVM/DisVM.csproj" />

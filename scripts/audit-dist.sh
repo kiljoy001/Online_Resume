@@ -31,8 +31,8 @@ for path in "${required[@]}"; do
 done
 
 while IFS= read -r file; do
-    if grep -q 'mailto:' "$file"; then
-        echo "audit: possible email found in $file" >&2
+    if grep -oE 'mailto:[^"<>[:space:]]+' "$file"         | grep -vqx 'mailto:scott@rentonsoftworks.com'; then
+        echo "audit: unexpected email found in $file" >&2
         exit 1
     fi
 

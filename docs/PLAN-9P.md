@@ -98,9 +98,10 @@ Notes:
 - Repeated values are newline-separated text files:
   `paragraph`, `highlight`, `limitation`, `callout`, `items`, `text`,
   `readme`, and `commit/<n>`.
-- `contact` contains only region, GitHub, and LinkedIn. It contains no email,
-  street address, or phone number; the existing sensitive-content guard still
-  runs before the tree is built.
+- `contact` contains region, the public email
+  `scott@rentonsoftworks.com`, GitHub, LinkedIn, and the website when present.
+  Street addresses and phone numbers remain forbidden; the sensitive-content
+  guard still runs before the tree is built.
 - Project links are `label|https://url`, one per `link/<n>` file.
 - Package IDs, project slugs, and repo names are validated before being used as
   path segments. No `/`, `..`, or control characters can enter a path.

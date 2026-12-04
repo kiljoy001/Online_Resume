@@ -18,6 +18,7 @@ public sealed class NinePTreeTests
         Assert.Equal("Scott", Text(tree, "/resume/profile/first_name"));
         Assert.Equal(string.Join("\n\n", resume.Paragraphs), Text(tree, "/resume/summary"));
         Assert.Contains("Renton, Washington", Text(tree, "/resume/contact"));
+        Assert.Contains("scott@rentonsoftworks.com", Text(tree, "/resume/contact"));
         Assert.Contains("https://github.com/kiljoy001", Text(tree, "/resume/contact"));
         Assert.Contains("https://www.linkedin.com/in/scottjguyton/", Text(tree, "/resume/contact"));
         TestAssertions.AssertNoSensitiveContent(Text(tree, "/resume/contact"));

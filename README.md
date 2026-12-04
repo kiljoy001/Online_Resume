@@ -16,8 +16,8 @@ files. It has no database, authentication, uploads, or runtime writes.
 These files use a Plan 9 `ndb`-style `type=` / indented `key=value` format.
 `resume.tab` is the only file the LaTeX resume repository needs to share.
 
-The site never contains a street address or phone number. Email is supported by
-the format but is intentionally unset.
+The site never contains a street address or phone number. The contact email is
+`scott@rentonsoftworks.com`.
 
 ## Build and test
 

@@ -10,7 +10,11 @@ public static partial class TestAssertions
         Assert.DoesNotMatch(SeparatedPhonePattern(), text);
         Assert.DoesNotMatch(ShortPhonePattern(), text);
         Assert.DoesNotMatch(StreetPattern(), text);
-        Assert.DoesNotContain("mailto:", text, StringComparison.OrdinalIgnoreCase);
+        var withoutAllowedEmail = text.Replace(
+            "mailto:scott@rentonsoftworks.com",
+            "",
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("mailto:", withoutAllowedEmail, StringComparison.OrdinalIgnoreCase);
     }
 
     [GeneratedRegex(@"(?<!\d)(?:\+?1[\s.-]?)?\(\d{3}\)[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)", RegexOptions.CultureInvariant)]

@@ -62,6 +62,11 @@ public static class NinePTreeBuilder
     private static string Contact(IResume resume)
     {
         var lines = new List<string> { resume.Region };
+        if (!string.IsNullOrWhiteSpace(resume.Email))
+        {
+            lines.Add(resume.Email);
+        }
+
         if (!string.IsNullOrWhiteSpace(resume.GitHub))
         {
             lines.Add(resume.GitHub);

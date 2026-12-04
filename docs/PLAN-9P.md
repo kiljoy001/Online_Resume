@@ -1027,3 +1027,52 @@ opening and event Tread instead of blocking on monitors. `/dis` mode
 `domcount32.dis`, and the rendered button click completes the pending event.
 Headless check: label 0 → 1 → 2 after two real clicks, status remains
 `running — waiting for clicks`, no console errors.
+
+## 17. Fog-hosted Dis experiment (2026-12-03)
+
+`/dis` mode `32-bit: domcount (Fog-hosted Dis)` starts a separate Fog kernel,
+mounts the DOM 9P server at `/dom`, registers a `dis` ProgramMain, and forks
+`/bin/dis`. The Dis VM runs inside that Fog process; it does not use
+`DisVm.Mount9P`/P9Mount.
+
+### Sys bridge
+
+domcount calls only `load Sys`, `open`, `read`, `write`, and `sprint`.
+
+| Limbo Sys call | Fog mapping |
+| --- | --- |
+| `open` | `Process.OpenAsync` through `DisVm.BlockCurrentOn` |
+| `read` | `Process.ReadAsync` through `DisVm.BlockCurrentOn` (event read awaits the DOM click) |
+| `write` | `Process.WriteAsync` through `DisVm.BlockCurrentOn` |
+| `close` | `Process.CloseAsync` through `DisVm.BlockCurrentOn` |
+| `sprint` | local formatter for `%d`; other formats pass through |
+| `print` | `TextWriter` output (not used by domcount) |
+| `millisec` | returns 0 (not used by domcount) |
+| `sleep` | not exported; domcount never calls it |
+
+The Dis fd handle carries the Fog process fd; the Fog process owns the fd
+table and namespace.
+
+### Namespace seen by the Dis process
+
+- Fog boot namespace and cwd, inherited by the `/bin/dis` child.
+- `/dom` is the DOM 9P server mounted in the Fog namespace.
+- `/resume` is **not** mounted in this isolated experiment; the Fog terminal
+  host has it, but the Fog-Dis host currently mounts only `/dom`.
+- No Draw binding is used in this mode; Draw stays in the direct `/dis` modes.
+
+### Process-model notes
+
+- The Dis scheduler lives inside one Fog process. Fog file operations are
+  awaited with `BlockCurrentOn`, so the Fog process task and Blazor event loop
+  stay live; no monitor blocking.
+- The direct `Mount9PAsync` domcount mode remains unchanged and uses the Dis
+  VM mount.
+
+Headless verification:
+
+```text
+label 0 → 1 → 2 after two real button clicks
+status: DomCount · Bits32 · running — waiting for clicks
+console errors: none
+```

@@ -17,6 +17,7 @@
                     <option value="64-draw">64-bit: drawtest (Draw canvas)</option>
                     <option value="32-echo">32-bit: echo (console)</option>
                     <option value="32-dom">32-bit: domcount (9P DOM)</option>
+                    <option value="32-fog-dom">32-bit: domcount (Fog-hosted Dis)</option>
                 </select>
             </label>
             <button type="button" @onclick="RunAsync">Run / Restart</button>
@@ -42,6 +43,7 @@
     private byte[]? fontData;
     private DrawNative? _draw;
     private DisImage? _pendingPresent;
+    private FogDisSession? _fogDis;
 
     protected override void OnInitialized()
     {
@@ -58,6 +60,12 @@
         if (mode == "32-dom")
         {
             await RunDomCountAsync();
+            return;
+        }
+
+        if (mode == "32-fog-dom")
+        {
+            await RunFogDomAsync();
             return;
         }
 
@@ -99,6 +107,36 @@
             status = $"{module.Name} · {size} · exit {result.ExitCode}";
             log = writer.ToString();
             _pendingPresent = _draw?.LastPresented;
+        }
+        catch (Exception error)
+        {
+            status = "fault: " + error.GetType().Name + ": " + error.Message;
+            log = error.ToString();
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task RunFogDomAsync()
+    {
+        if (domSession is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var bytes = await Http.GetByteArrayAsync("/dis/domcount32.dis");
+            _fogDis = await FogDisSession.StartAsync(
+                domSession.Document,
+                bytes,
+                new StringWriter(),
+                text => _ = InvokeAsync(() =>
+                {
+                    status = text;
+                    StateHasChanged();
+                }));
+            status = "DomCount · Bits32 · Fog-hosted Dis · running — waiting for clicks";
         }
         catch (Exception error)
         {
@@ -168,6 +206,11 @@
 
     public async ValueTask DisposeAsync()
     {
+        if (_fogDis is not null)
+        {
+            await _fogDis.DisposeAsync();
+        }
+
         if (domSession is not null)
         {
             await domSession.DisposeAsync();

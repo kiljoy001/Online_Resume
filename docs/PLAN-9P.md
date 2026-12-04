@@ -1076,3 +1076,53 @@ label 0 → 1 → 2 after two real button clicks
 status: DomCount · Bits32 · running — waiting for clicks
 console errors: none
 ```
+
+## 18. libtab-file persistence experiment
+
+The site experiment uses the libtab-file shape: an application reads and writes
+ordinary Plan 9 files; it never calls a browser storage API. The chosen host is
+the **Fog terminal rc**, because it exercises the same Fog create/write/read
+path without adding a second Dis Sys bridge or a per-browser-API server.
+
+Demonstrated in the Fog terminal:
+
+```text
+echo 'name=resume' > /tmp/notes.tab
+echo 'count=1' >> /tmp/notes.tab
+cat /tmp/notes.tab
+```
+
+```text
+name=resume
+count=1
+```
+
+The tab file is created, written, and read back through the Fog namespace. rc's
+redirection performs create/write; `cat` performs open/read.
+
+### Host shim decision
+
+No cross-reload host-blob backend is implemented in this step. The Fog kernel
+store is a fresh RamFs per page boot, so the file survives the boot but not a
+reload. If a shim is added later, it should persist one file blob keyed by path
+through the minimal Blazor host storage available, capability-detected, with
+same-boot behavior as the fallback. It must not introduce a 9P server per
+browser storage API.
+
+### Rejected alternative
+
+Hiding each browser API (`localStorage`, IndexedDB, CacheStorage, …) behind its
+own 9P server was rejected: it multiplies protocol surfaces and makes the
+application depend on host-specific files instead of a plain libtab file.
+
+### Fog backport
+
+The application creates a `.tab` file and writes records through the ordinary
+file interface. On Fog, durability is the store/`IBlockDevice` sync underneath;
+the browser host only has to persist the final file contents, not interpret
+libtab.
+
+### Verification gap
+
+The headless sequence above is a same-boot write → sync/close → readback.
+Cross-reload persistence is **not yet demonstrated** and is not claimed.

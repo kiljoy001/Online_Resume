@@ -51,7 +51,7 @@ public sealed class FogFactotumSession : IAsyncDisposable
         var input = Channel.CreateUnbounded<byte>();
         var console = new BrowserConsole(output, input);
         var programs = new Dictionary<string, ProgramMain>(
-            Commands.All.Where(entry => entry.Key is "echo" or "cat" or "ls" or "pwd" or "mntgen"))
+            Commands.All.Where(entry => entry.Key is "echo" or "cat" or "ls" or "pwd"))
         {
             ["rc"] = RcProgram.MainAsync,
         };
@@ -74,7 +74,7 @@ public sealed class FogFactotumSession : IAsyncDisposable
             denyPrivate);
         session.work.Add(server.RunAsync(session.stopping.Token));
 
-        // bootrc's mntgen makes /mnt a namespace where /mnt/factotum is created when walked to.
+        await EnsureDirectoryAsync(init, mountPoint);
         await init.MountAsync(mountFd, -1, mountPoint, MountFlags.Replace, string.Empty);
 
         // RforkFlags.Nameg copies the mount into the shell's namespace.
@@ -154,14 +154,19 @@ public sealed class FogFactotumSession : IAsyncDisposable
 
     private static async Task EnsureDirectoryAsync(Process init, string path)
     {
-        try
+        var current = "";
+        foreach (var part in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
-            int directory = await init.CreateAsync(path, NinePConstants.OREAD, 0x800001ED);
-            await init.CloseAsync(directory);
-        }
-        catch (Exception)
-        {
-            // Already present.
+            current += "/" + part;
+            try
+            {
+                int directory = await init.CreateAsync(current, NinePConstants.OREAD, 0x800001ED);
+                await init.CloseAsync(directory);
+            }
+            catch (Exception)
+            {
+                // Already present.
+            }
         }
     }
 

@@ -23,7 +23,7 @@ type=skill
 
 type=skill
 	category=AI/ML Development
-	item=GPU acceleration (SYCL / Intel GPUs, CUDA)
+	item=GPU acceleration (SYCL / Intel GPUs, WebGPU)
 	item=Neural networks, reinforcement learning
 	item=CoqGym and model training
 

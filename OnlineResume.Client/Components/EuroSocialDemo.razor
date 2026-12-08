@@ -6,6 +6,7 @@
 @using EuroFactotum.Core.Crypto
 @using EuroFactotum.Core.Did
 @using EuroFactotum.Core.Factotum
+@inject HttpClient Http
 @implements IAsyncDisposable
 
 <section class="euro-demo" aria-label="EuroFactotum interactive playground">
@@ -144,7 +145,50 @@
                 {
                     <span class="euro-badge is-idle">signed @_didSignedAt.Value.ToString("HH:mm:ss'Z'", CultureInfo.InvariantCulture)</span>
                 }
+                @if (_chainStatus is not null)
+                {
+                    <span class="euro-badge is-ok">
+                        @_chainStatus.ChainId · height @_chainStatus.Height · @_chainStatus.Validators validators
+                    </span>
+                }
             </div>
+
+            <div class="euro-actions">
+                <button type="button" class="euro-button" @onclick="SettleOnNineMintAsync"
+                        disabled="@(_settling || _didDirty)">
+                    @(_settling ? "Settling on 9mint…" : "Settle on live 9mint BFT")
+                </button>
+                <button type="button" class="euro-button euro-button-secondary" @onclick="ResolveFromNineMintAsync"
+                        disabled="@_resolving">
+                    @(_resolving ? "Resolving…" : "Resolve from 9mint")
+                </button>
+            </div>
+
+            @if (_settleError is not null)
+            {
+                <p class="euro-error" role="alert">9mint: @_settleError</p>
+            }
+
+            @if (_settleResult is not null && _settleResult.Ok)
+            {
+                <div class="euro-badges">
+                    <span class="euro-badge is-ok">
+                        Committed on 9mint · block @_settleResult.Height · rev @_settledRevision
+                    </span>
+                    @if (!string.IsNullOrEmpty(_settleResult.Hash))
+                    {
+                        <span class="euro-badge is-idle">tx @(_settleResult.Hash[..Math.Min(12, _settleResult.Hash.Length)])…</span>
+                    }
+                </div>
+            }
+
+            @if (_resolvedDidJson is not null)
+            {
+                <div class="euro-code-head">
+                    <span>Resolved from live 9mint ABCI (@(_resolvedHeight is null ? "latest" : "height " + _resolvedHeight))</span>
+                </div>
+                <pre class="euro-json" aria-label="Resolved DID document from 9mint">@_resolvedDidJson</pre>
+            }
 
             @if (_didError is not null)
             {
@@ -651,6 +695,16 @@
     private CancellationTokenSource? _signDebounce;
     private bool _disposed;
 
+    private NineMintClient? _nineMint;
+    private NineMintStatus? _chainStatus;
+    private bool _settling;
+    private bool _resolving;
+    private uint _settledRevision;
+    private string? _settleError;
+    private NineMintSettleResult? _settleResult;
+    private string? _resolvedDidJson;
+    private string? _resolvedHeight;
+
     private bool _presenting;
     private bool _presentationStale;
     private string? _presentError;
@@ -717,6 +771,11 @@
         _signedDidJson = null;
         _did = null;
         _didError = null;
+        _settledRevision = 0;
+        _settleError = null;
+        _settleResult = null;
+        _resolvedDidJson = null;
+        _resolvedHeight = null;
         _factotumError = null;
         _selectedFactotumName = null;
         _selectedFactotumInfo = null;
@@ -754,6 +813,7 @@
             RebuildDidDocument();
             EnsureAgent();
             await EnsureFactotumStartedAsync();
+            _ = RefreshChainStatusAsync();
         }
         catch (Exception ex)
         {
@@ -1326,6 +1386,125 @@
         finally
         {
             _readingTrace = false;
+        }
+    }
+
+    private NineMintClient NineMint => _nineMint ??= new NineMintClient(Http);
+
+    private async Task RefreshChainStatusAsync()
+    {
+        var status = await NineMint.GetStatusAsync();
+        if (_disposed)
+        {
+            return;
+        }
+
+        _chainStatus = status;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SettleOnNineMintAsync()
+    {
+        if (_settling || _identity is null)
+        {
+            return;
+        }
+
+        _settling = true;
+        _settleError = null;
+        StateHasChanged();
+        await Task.Yield();
+
+        try
+        {
+            var nextRevision = _settledRevision + 1;
+            var handles = new List<string>();
+            if (!string.IsNullOrWhiteSpace(_activityPub))
+            {
+                var ap = _activityPub.Trim();
+                handles.Add(ap.StartsWith("acct:", StringComparison.Ordinal) ? ap : "acct:" + ap);
+            }
+            if (!string.IsNullOrWhiteSpace(_eurosky))
+            {
+                handles.Add(_eurosky.Trim());
+            }
+            if (!string.IsNullOrWhiteSpace(_matrix))
+            {
+                handles.Add(_matrix.Trim());
+            }
+
+            var yggHost = _yggdrasil.Trim().Trim('[', ']');
+            if (string.IsNullOrWhiteSpace(yggHost))
+            {
+                yggHost = "200:ab5a:efcf:14eb:70fb:a6a0:198d:b95a";
+            }
+
+            var httpsEndpoint = "https://scottjguyton.dev/did/9mint/" + _identity.PublicKey.Fingerprint;
+            var yggEndpoint = $"https://[{yggHost}]/";
+
+            var result = await NineMint.SettleDidAsync(
+                _identity,
+                handles,
+                httpsEndpoint,
+                yggEndpoint,
+                epoch: 1,
+                revision: nextRevision);
+
+            if (result.Ok)
+            {
+                _settledRevision = nextRevision;
+                _settleResult = result;
+                await RefreshChainStatusAsync();
+            }
+            else
+            {
+                _settleError = result.Error ?? "9mint rejected transaction";
+            }
+        }
+        catch (Exception ex)
+        {
+            _settleError = ex.Message;
+        }
+        finally
+        {
+            _settling = false;
+        }
+    }
+
+    private async Task ResolveFromNineMintAsync()
+    {
+        if (_resolving || _identity is null)
+        {
+            return;
+        }
+
+        _resolving = true;
+        _settleError = null;
+        StateHasChanged();
+        await Task.Yield();
+
+        try
+        {
+            var resolved = await NineMint.ResolveDidAsync(_identity.PublicKey.Fingerprint);
+            if (resolved.Found && !string.IsNullOrWhiteSpace(resolved.DocumentJson))
+            {
+                _resolvedDidJson = Pretty(resolved.DocumentJson);
+                _resolvedHeight = resolved.Height;
+                await RefreshChainStatusAsync();
+            }
+            else
+            {
+                _resolvedDidJson = null;
+                _settleError = "Not settled yet on 9mint (" + (resolved.Error ?? "not found") + ")";
+            }
+        }
+        catch (Exception ex)
+        {
+            _settleError = ex.Message;
+        }
+        finally
+        {
+            _resolving = false;
         }
     }
 

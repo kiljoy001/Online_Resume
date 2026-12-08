@@ -6,7 +6,9 @@
 @using EuroFactotum.Core.Crypto
 @using EuroFactotum.Core.Did
 @using EuroFactotum.Core.Factotum
+@using Microsoft.AspNetCore.Components.Forms
 @inject HttpClient Http
+@inject IJSRuntime JS
 @implements IAsyncDisposable
 
 <section class="euro-demo" aria-label="EuroFactotum interactive playground">
@@ -93,6 +95,41 @@
                 }
             </div>
         }
+
+        <details class="euro-details">
+            <summary>Save / Load Encrypted Keyfile (euro-factotum-key-v1 · compatible with didctl)</summary>
+            <p class="euro-small euro-muted">
+                Encrypts your Ed25519 + ML-DSA-65 seeds locally in WebAssembly with PBKDF2-SHA256
+                (200,000 iterations) + AES-256-GCM. The same <code>.key.json</code> file works in
+                this browser tab and in the <code>didctl</code> CLI.
+            </p>
+            <div class="euro-actions">
+                <label class="euro-field">
+                    <span>Keyfile passphrase</span>
+                    <input type="password" @bind="_keyPassphrase" @bind:event="oninput"
+                           placeholder="Enter a strong passphrase" autocomplete="new-password" />
+                </label>
+            </div>
+            <div class="euro-actions">
+                <button type="button" class="euro-button euro-button-secondary"
+                        @onclick="DownloadEncryptedKeyfileAsync"
+                        disabled="@(_identity is null || string.IsNullOrEmpty(_keyPassphrase) || _keyBusy)">
+                    Download Encrypted Keyfile
+                </button>
+                <label class="euro-button euro-button-secondary" style="cursor: pointer;">
+                    Load Encrypted Keyfile
+                    <InputFile OnChange="LoadEncryptedKeyfileAsync" accept=".json,application/json" style="display: none;" />
+                </label>
+            </div>
+            @if (_keyStatus is not null)
+            {
+                <p class="euro-status" aria-live="polite">@_keyStatus</p>
+            }
+            @if (_keyError is not null)
+            {
+                <p class="euro-error" role="alert">@_keyError</p>
+            }
+        </details>
     </article>
 
     <article class="euro-step" aria-labelledby="euro-bindings">
@@ -704,6 +741,11 @@
     private NineMintSettleResult? _settleResult;
     private string? _resolvedDidJson;
     private string? _resolvedHeight;
+    private string _keyPassphrase = string.Empty;
+    private bool _keyBusy;
+    private string? _keyStatus;
+    private string? _keyError;
+    private IJSObjectReference? _interopModule;
 
     private bool _presenting;
     private bool _presentationStale;
@@ -1508,11 +1550,139 @@
         }
     }
 
+    private async Task DownloadEncryptedKeyfileAsync()
+    {
+        if (_identity is null || string.IsNullOrEmpty(_keyPassphrase) || _keyBusy)
+        {
+            return;
+        }
+
+        _keyBusy = true;
+        _keyError = null;
+        _keyStatus = "Encrypting keyfile (PBKDF2-SHA256 + AES-256-GCM)…";
+        StateHasChanged();
+        await Task.Yield();
+
+        try
+        {
+            var json = EncryptedKeyfile.Encrypt(_identity, _keyPassphrase);
+            var shortId = _identity.PublicKey.Fingerprint[..Math.Min(12, _identity.PublicKey.Fingerprint.Length)];
+            _interopModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "/js/interop.js");
+            await _interopModule.InvokeVoidAsync("downloadTextFile", $"did-9mint-{shortId}.key.json", json);
+            _keyStatus = $"Downloaded encrypted keyfile for did:9mint:{shortId}…";
+        }
+        catch (Exception ex)
+        {
+            _keyError = ex.Message;
+            _keyStatus = null;
+        }
+        finally
+        {
+            _keyBusy = false;
+        }
+    }
+
+    private async Task LoadEncryptedKeyfileAsync(InputFileChangeEventArgs args)
+    {
+        if (_keyBusy)
+        {
+            return;
+        }
+
+        _keyError = null;
+        if (string.IsNullOrEmpty(_keyPassphrase))
+        {
+            _keyError = "Enter the keyfile passphrase before selecting a file.";
+            return;
+        }
+
+        _keyBusy = true;
+        _keyStatus = "Decrypting keyfile…";
+        StateHasChanged();
+        await Task.Yield();
+
+        try
+        {
+            using var reader = new StreamReader(args.File.OpenReadStream(maxAllowedSize: 64 * 1024));
+            var json = await reader.ReadToEndAsync();
+            var identity = EncryptedKeyfile.Decrypt(json, _keyPassphrase);
+            await ActivateIdentityAsync(identity);
+            _keyStatus = $"Loaded {SubjectDid} from {args.File.Name}";
+        }
+        catch (Exception ex)
+        {
+            _keyError = ex.Message;
+            _keyStatus = null;
+        }
+        finally
+        {
+            _keyBusy = false;
+        }
+    }
+
+    private async Task ActivateIdentityAsync(HybridIdentity identity)
+    {
+        _presentation = null;
+        _presentationResult = null;
+        _presentationStale = false;
+        _verifiedClaims = null;
+        _absenceChecks = new List<AbsenceCheck>();
+        _inspection = null;
+        _signedPostJson = null;
+        _signedPostVerified = false;
+        _forbiddenCode = null;
+        _forbiddenMessage = null;
+        _traceJson = null;
+        _agent = null;
+        _signedDidJson = null;
+        _did = null;
+        _didError = null;
+        _settledRevision = 0;
+        _settleError = null;
+        _settleResult = null;
+        _resolvedDidJson = null;
+        _resolvedHeight = null;
+        _selectedFactotumName = null;
+        _selectedFactotumInfo = null;
+        _selectedFactotumContent = null;
+        _selectedFactotumError = null;
+        _rcTerminal.Reset(ShellBanner);
+
+        var kem = HybridKemKeyPair.Generate();
+        var issuer = HybridIdentity.Generate();
+        var issuerDid = DidDocument.ForNineMint(issuer.PublicKey.Fingerprint)
+            .WithHybridKeys(issuer.PublicKey)
+            .Build();
+        var subjectDid = DidDocument.ForNineMint(identity.PublicKey.Fingerprint)
+            .WithHybridKeys(identity.PublicKey)
+            .Build();
+        var claims = ClaimCatalog.Select(claim => SdJwtClaim.Disclosed(claim.Name, claim.Value)).ToArray();
+        var credential = SdJwtWallet.Issue(issuer, issuerDid.Id, subjectDid.Id, claims);
+
+        _identity = identity;
+        _kem = kem;
+        _issuer = issuer;
+        _issuerDid = issuerDid;
+        _subjectDid = subjectDid;
+        _credential = credential;
+
+        RunSelfTests();
+        RebuildDidDocument();
+        EnsureAgent();
+        await EnsureFactotumStartedAsync();
+        _ = RefreshChainStatusAsync();
+    }
+
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
         _signDebounce?.Cancel();
         _signDebounce?.Dispose();
+
+        if (_interopModule is not null)
+        {
+            await _interopModule.DisposeAsync();
+        }
 
         if (_fog is not null)
         {

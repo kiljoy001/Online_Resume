@@ -2,6 +2,7 @@ import { NedoClothSystem } from "./nedo-cloth.js?v=6";
 import { createNesBgm } from "./nes-bgm.js?v=1";
 import { createSpellClothPipeline, triggerSpellCloth, BellNoteSystem } from "./spell-vfx.js?v=2";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
+import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=2";
 
 let canvas = null;
 let statsEl = null;
@@ -720,7 +721,7 @@ fn fs(v: SkyOut) -> @location(0) vec4f {
 }
 `;
 
-const SCENE_WGSL = GLOBALS_WGSL + NOISE_WGSL + `
+const SCENE_WGSL = GLOBALS_WGSL + NOISE_WGSL + PROCEDURAL_MATERIALS_WGSL + `
 @group(0) @binding(1) var shadowTex: texture_depth_2d;
 @group(0) @binding(2) var shadowSamp: sampler_comparison;
 
@@ -1278,6 +1279,12 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     let matId = i32(v.mat.x + 0.5);
     let time = g.camPos.w;
     let mode = i32(g.camUp.w + 0.5);
+    let viewDir = normalize(g.camPos.xyz - v.world);
+
+    // Triplanar POM + screen-space normal mapping (evaluated in uniform control flow for dpdx/dpdy)
+    let pmPomPos = pmPomOffset(v.world, baseN, viewDir, matId, 0.035);
+    let pmHeight = pmTriplanarHeight(pmPomPos, baseN, matId);
+    let pmNormal = pmPerturbNormal(v.world, baseN, pmHeight, 0.55);
 
     let ms = evalMaterial(matId, v.uv, v.world, baseN, v.color.rgb, v.mat.y, v.mat.z, time);
     if ((matId == 12 || matId == 13 || matId == 16) && ms.rough < 0.32) {
@@ -1288,9 +1295,37 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     let upRef = select(vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0), abs(baseN.y) > 0.85);
     let T = normalize(cross(upRef, baseN));
     let B = cross(baseN, T);
-    let n = normalize(baseN + T * ms.bump.x * 0.42 + B * ms.bump.y * 0.42);
+    var n = normalize(baseN + T * ms.bump.x * 0.42 + B * ms.bump.y * 0.42);
+    var albedo = ms.albedo;
+    var rough = ms.rough;
+    var metal = ms.metal;
+    var emissive = ms.emissive;
 
-    let viewDir = normalize(g.camPos.xyz - v.world);
+    // Enhance architectural stone, flagstones, planks, iron, and ashlar trim with triplanar POM + bump
+    let usePm = (matId == 0 || matId == 1 || matId == 3 || matId == 6 || matId == 14);
+    if (usePm) {
+        n = normalize(mix(n, pmNormal, 0.58));
+        albedo *= mix(0.84, 1.04, pmHeight);
+        rough = clamp(rough + (0.5 - pmHeight) * 0.16, 0.08, 0.98);
+    }
+
+    // Animated MAT_WATER (ID 17): dual-octave ripples, Schlick Fresnel, caustics
+    if (matId == 17) {
+        let ws = pmEvalWater(v.world, viewDir, time, v.color.rgb);
+        n = ws.normal;
+        albedo = ws.albedo;
+        rough = ws.roughness;
+        metal = 0.05;
+        emissive += ws.albedo * ws.caustic * 0.22;
+    }
+
+    // Cistern splash-zone waterline wetness (darkened damp stone + low roughness sheen near floor)
+    let isCistern = (mode == 0) && (g.fogColor.b > g.fogColor.r * 1.15);
+    let wet = pmWaterlineWetness(v.world.y, isCistern);
+    if (wet > 0.001 && (matId == 0 || matId == 1 || matId == 14)) {
+        albedo *= mix(1.0, 0.70, wet);
+        rough = mix(rough, 0.14, wet);
+    }
 
     // Contact ambient occlusion near floor (y=0) and dungeon ceiling (y=3)
     var ao = clamp(v.color.a, 0.25, 1.0);
@@ -1307,9 +1342,9 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     var lit = hemi * ao;
     var specTotal = vec3f(0.0, 0.0, 0.0);
 
-    let shininess = mix(96.0, 8.0, ms.rough * ms.rough);
-    let specScale = mix(0.04, 0.92, ms.metal) * (1.0 - ms.rough * 0.72);
-    let specTint = mix(vec3f(1.0, 1.0, 1.0), ms.albedo, ms.metal);
+    let shininess = mix(96.0, 8.0, rough * rough);
+    let specScale = mix(0.04, 0.92, metal) * (1.0 - rough * 0.72);
+    let specTint = mix(vec3f(1.0, 1.0, 1.0), albedo, metal);
 
     // Directional sunlight (outdoor town & trail) with 3x3 PCF soft shadow map
     let sunShadow = sampleShadow(v.world, baseN);
@@ -1352,7 +1387,7 @@ fn fs(v: VSOut) -> @location(0) vec4f {
         }
     }
 
-    var color = ms.albedo * (1.0 - ms.metal * 0.65) * lit + specTotal + ms.emissive;
+    var color = albedo * (1.0 - metal * 0.65) * lit + specTotal + emissive;
 
     // Distance + subtle height atmospheric fog
     let dist = length(g.camPos.xyz - v.world);

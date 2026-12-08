@@ -2,19 +2,17 @@
 // - Triplanar world-space mapping (zero UV seams on modular Blender blocks)
 // - Procedural Normal / Bump Mapping via screen-space derivatives (dpdx/dpdy)
 // - Parallax Occlusion Mapping (POM) for recessed stone/brick mortar joints
-// - Animated MAT_WATER (ID 16) ripples + Schlick Fresnel + Cistern wet-stone waterline
+// - Animated MAT_WATER (ID 17) ripples + Schlick Fresnel + Cistern wet-stone waterline
 
 export const MAT_IDS = Object.freeze({
     STONE: 0,
     FLAGSTONE: 1,
     PLANK: 3,
     METAL: 6,
-    BRASS: 7,
-    OBSIDIAN: 11,
-    MOSS: 12,
-    CLOTH: 14,
+    TRIM: 14,
     ORGANIC: 15,
-    WATER: 16,
+    LEAF_CARD: 16,
+    WATER: 17,
 });
 
 /**
@@ -98,7 +96,7 @@ fn pmTriplanarHeight(worldPos: vec3f, n: vec3f, matId: i32) -> f32 {
         hx = pmPlankHeight2D(worldPos.zy);
         hy = pmPlankHeight2D(worldPos.xz);
         hz = pmPlankHeight2D(worldPos.xy);
-    } else if (matId == 6 || matId == 7 || matId == 11) {
+    } else if (matId == 6) {
         hx = pmMetalHeight2D(worldPos.zy);
         hy = pmMetalHeight2D(worldPos.xz);
         hz = pmMetalHeight2D(worldPos.xy);
@@ -142,7 +140,7 @@ fn pmPerturbNormal(worldPos: vec3f, n: vec3f, height: f32, strength: f32) -> vec
     return normalize(abs(det) * n - strength * surfGrad);
 }
 
-// Animated MAT_WATER (ID 16): dual-octave ripples, Schlick Fresnel, underwater caustics
+// Animated MAT_WATER (ID 17): dual-octave ripples, Schlick Fresnel, underwater caustics
 struct WaterSurface {
     normal: vec3f,
     albedo: vec3f,

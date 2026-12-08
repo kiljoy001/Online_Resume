@@ -31,7 +31,8 @@ const BLOCKS_DIR = path.resolve(
 );
 
 test("procedural-materials: WGSL library exposes triplanar, bump/normal, POM, water, and waterline", () => {
-    assert.equal(MAT_IDS.WATER, 16);
+    assert.equal(MAT_IDS.WATER, 17);
+    assert.equal(MAT_IDS.LEAF_CARD, 16);
     assert.match(PROCEDURAL_MATERIALS_WGSL, /fn pmTriplanarWeights/);
     assert.match(PROCEDURAL_MATERIALS_WGSL, /fn pmPerturbNormal/);
     assert.match(PROCEDURAL_MATERIALS_WGSL, /fn pmPomOffset/);
@@ -72,31 +73,40 @@ test("dungeon-blocks: socket rotation is 4-fold cyclic", () => {
     assert.equal(rotateMask(socketsToMask("NSW"), 4), socketsToMask("NSW"));
 });
 
-test("dungeon-blocks: parseBlocksTab + matchBlock covers all 15 non-empty N/S/E/W topologies", () => {
-    const tabPath = path.join(BLOCKS_DIR, "blocks.tab");
-    const blocks = parseBlocksTab(fs.readFileSync(tabPath, "utf8"));
-    assert.ok(blocks.length >= 8, `expected at least 8 blocks, got ${blocks.length}`);
+test("dungeon-blocks: parseBlocksTab + matchBlock covers all 15 non-empty N/S/E/W topologies across all 3 biomes", () => {
+    for (const subdir of ["", "cistern", "ash-vault"]) {
+        const dir = subdir ? path.join(BLOCKS_DIR, subdir) : BLOCKS_DIR;
+        const tabPath = path.join(dir, "blocks.tab");
+        const blocks = parseBlocksTab(fs.readFileSync(tabPath, "utf8"));
+        assert.equal(blocks.length, 16, `expected 16 blocks in ${subdir || "upper-stair"}, got ${blocks.length}`);
 
-    for (let mask = 1; mask <= 15; mask++) {
-        const hit = matchBlock(blocks, mask, mask * 17);
-        assert.ok(hit, `expected exact match for mask ${mask}`);
-        assert.equal(rotateMask(hit.block.socketMask, hit.rotation), mask);
+        for (let mask = 1; mask <= 15; mask++) {
+            const hit = matchBlock(blocks, mask, mask * 17);
+            assert.ok(hit, `expected exact match for mask ${mask} in ${subdir || "upper-stair"}`);
+            assert.equal(rotateMask(hit.block.socketMask, hit.rotation), mask);
+        }
     }
 });
 
-test("dungeon-blocks: parseVmsh validates all exported .bin blocks on disk", () => {
-    const tabPath = path.join(BLOCKS_DIR, "blocks.tab");
-    const blocks = parseBlocksTab(fs.readFileSync(tabPath, "utf8"));
-    for (const block of blocks) {
-        const binPath = path.join(BLOCKS_DIR, `${block.slug}.bin`);
-        const raw = fs.readFileSync(binPath);
-        const ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
-        const parsed = parseVmsh(ab);
-        assert.equal(parsed.version, 1);
-        assert.ok(parsed.vcount > 0);
-        assert.equal(parsed.icount % 3, 0);
-        assert.equal(parsed.icount / 3, block.tris, `${block.slug} tri count matches blocks.tab`);
+test("dungeon-blocks: parseVmsh validates all 48 exported .bin blocks on disk", () => {
+    let totalBlocks = 0;
+    for (const subdir of ["", "cistern", "ash-vault"]) {
+        const dir = subdir ? path.join(BLOCKS_DIR, subdir) : BLOCKS_DIR;
+        const tabPath = path.join(dir, "blocks.tab");
+        const blocks = parseBlocksTab(fs.readFileSync(tabPath, "utf8"));
+        for (const block of blocks) {
+            const binPath = path.join(dir, `${block.slug}.bin`);
+            const raw = fs.readFileSync(binPath);
+            const ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+            const parsed = parseVmsh(ab);
+            assert.equal(parsed.version, 1);
+            assert.ok(parsed.vcount > 0);
+            assert.equal(parsed.icount % 3, 0);
+            assert.equal(parsed.icount / 3, block.tris, `${subdir}/${block.slug} tri count matches blocks.tab`);
+            totalBlocks++;
+        }
     }
+    assert.equal(totalBlocks, 48, "expected 48 validated blocks across 3 biomes");
 });
 
 test("spell-vfx: triggerSpellCloth uses distinct non-banner NeDO shapes per spell type", () => {

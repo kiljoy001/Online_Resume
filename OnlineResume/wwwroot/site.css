@@ -33,9 +33,13 @@
 
 html {
     background: var(--bg);
+    direction: rtl;
+    scrollbar-width: thin;
+    scrollbar-color: var(--window-border-active) var(--surface);
 }
 
 body {
+    direction: ltr;
     margin: 0;
     background: var(--bg);
     color: var(--text);
@@ -711,10 +715,17 @@ li {
 
 .ninep-inspector {
     max-height: 28rem;
+    direction: rtl;
     overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--window-border-active) var(--surface);
     border: 1px solid var(--rule);
     background: var(--surface);
     padding: 0.5rem;
+}
+
+.ninep-inspector > * {
+    direction: ltr;
 }
 
 .ninep-message {
@@ -1166,10 +1177,15 @@ li {
 .dis-log {
     margin: 0;
     max-height: 12rem;
+    direction: rtl;
+    text-align: left;
+    unicode-bidi: plaintext;
     overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--window-border-active) var(--surface);
     padding: 0.5rem;
     border-top: 1px solid var(--rule);
-    background: #fff;
+    background: var(--surface);
     color: #111314;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     font-size: 0.8rem;
@@ -1548,7 +1564,12 @@ li {
     margin: 0;
     padding: 0.65rem 0.75rem;
     max-height: 22rem;
+    direction: rtl;
+    text-align: left;
+    unicode-bidi: plaintext;
     overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--window-border-active) var(--surface);
     border: 1px solid var(--rule);
     background: var(--surface);
     color: var(--text);
@@ -1647,6 +1668,8 @@ li {
     max-height: 16rem;
     overflow: auto;
     direction: rtl;
+    scrollbar-width: thin;
+    scrollbar-color: var(--window-border-active) var(--surface);
     border: 1px solid var(--rule);
 }
 
@@ -1908,6 +1931,9 @@ li {
     max-height: 22rem;
     margin: 0;
     padding: 0.6rem 0.75rem;
+    direction: rtl;
+    text-align: left;
+    unicode-bidi: plaintext;
     overflow: auto;
     border: 0;
     border-bottom: 1px solid var(--rule);
@@ -1919,6 +1945,7 @@ li {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     scrollbar-width: thin;
+    scrollbar-color: var(--window-border-active) var(--term-bg);
 }
 
 .euro-9p-input-row {

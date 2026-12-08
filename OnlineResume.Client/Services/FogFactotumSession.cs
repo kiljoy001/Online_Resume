@@ -40,12 +40,12 @@ public sealed class FogFactotumSession : IAsyncDisposable
     public static async Task<FogFactotumSession> StartAsync(
         string mountPoint,
         Func<NinePTree> snapshot,
-        Func<string> denyPrivate,
+        Func<string, string> denyWalk,
         Action<string> output)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(mountPoint);
         ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentNullException.ThrowIfNull(denyPrivate);
+        ArgumentNullException.ThrowIfNull(denyWalk);
         ArgumentNullException.ThrowIfNull(output);
 
         var input = Channel.CreateUnbounded<byte>();
@@ -71,7 +71,7 @@ public sealed class FogFactotumSession : IAsyncDisposable
         var server = new FactotumNinePServer(
             new KernelFdStream(init, serverFd),
             () => session.snapshot(),
-            denyPrivate);
+            denyWalk);
         session.work.Add(server.RunAsync(session.stopping.Token));
 
         await EnsureDirectoryAsync(init, mountPoint);
@@ -274,15 +274,16 @@ public sealed class FogFactotumSession : IAsyncDisposable
 }
 
 /// <summary>
-/// A read-only 9P2000 server over the live Factotum snapshot. The
-/// <c>private</c> file is stat-able but its open asks the agent to audit the
-/// forbidden read and then answers with the Factotum error as a 9P Rerror.
+/// A read-only 9P2000 server over the live Factotum snapshot. Private key
+/// material is not in the tree at all; any <c>Twalk</c> to a missing name
+/// (such as <c>private</c>) is audited by the Factotum agent and answered
+/// with a 9P <c>Rerror</c>.
 /// </summary>
 file sealed class FactotumNinePServer
 {
     private readonly Stream stream;
     private readonly Func<NinePTree> snapshot;
-    private readonly Func<string> denyPrivate;
+    private readonly Func<string, string> denyWalk;
     private readonly Dictionary<uint, FidState> fids = [];
     private readonly uint maximumMessageSize;
     private uint messageSize = 8192;
@@ -291,12 +292,12 @@ file sealed class FactotumNinePServer
     public FactotumNinePServer(
         Stream stream,
         Func<NinePTree> snapshot,
-        Func<string> denyPrivate,
+        Func<string, string> denyWalk,
         uint maximumMessageSize = 65536)
     {
         this.stream = stream;
         this.snapshot = snapshot;
-        this.denyPrivate = denyPrivate;
+        this.denyWalk = denyWalk;
         this.maximumMessageSize = maximumMessageSize;
     }
 
@@ -372,6 +373,12 @@ file sealed class FactotumNinePServer
                     var child = current.Children.FirstOrDefault(node => node.Name == name);
                     if (child is null)
                     {
+                        if (qids.Count == 0)
+                        {
+                            await ErrorAsync(tag, denyWalk(name), cancellationToken);
+                            return;
+                        }
+
                         break;
                     }
 
@@ -405,13 +412,6 @@ file sealed class FactotumNinePServer
                 }
 
                 var node = Resolve(fid);
-                if (string.Equals(node.Name, FactotumNamespace.PrivateName, StringComparison.Ordinal)
-                    && !node.IsDirectory)
-                {
-                    await ErrorAsync(tag, denyPrivate(), cancellationToken);
-                    return;
-                }
-
                 if (node.IsDirectory && request.Mode != 0)
                 {
                     await ErrorAsync(tag, "read-only directories", cancellationToken);

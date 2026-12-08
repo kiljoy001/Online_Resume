@@ -27,7 +27,8 @@ public static class FactotumNamespace
 
     /// <summary>
     /// Builds the 9P tree: <c>did</c>, <c>handles</c>, <c>sign</c>, <c>present</c>,
-    /// <c>trace</c> and the locked <c>private</c> file whose open is denied by the server.
+    /// and <c>trace</c>. Private key material is intentionally absent from the
+    /// namespace so it can never be listed, walked, or opened.
     /// </summary>
     public static NinePTree Build(
         string did,
@@ -56,7 +57,6 @@ public static class FactotumNamespace
         Add(root, "sign", Placeholder(sign, SignHint), NinePTreeBuilder.FileMode, mtime, "last hybrid signature");
         Add(root, "present", Placeholder(present, PresentHint), NinePTreeBuilder.FileMode, mtime, "last SD-JWT presentation");
         Add(root, "trace", trace, NinePTreeBuilder.FileMode, mtime, "live capability audit");
-        Add(root, PrivateName, string.Empty, 0, mtime, "private key material (denied)");
 
         return new NinePTree(root, nodes);
 

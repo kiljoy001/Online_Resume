@@ -475,9 +475,10 @@
                     The Factotum capability files are mounted read-only at
                     <code>/factotum</code> inside a real Fog kernel. Browse the 9P tree
                     on the left, or run Plan 9 <code>rc</code> commands against the same mount
-                    on the right. A click reads through the kernel's 9P namespace and reports
-                    the file's Qid and length; the locked <code>private</code> entry returns a
-                    live 9P error and is audited in <code>/trace</code>.
+                    on the right. Only the 5 capability files exist in the namespace — private
+                    key material is absent from <code>ls -l /factotum</code>, and attempting
+                    <code>cat /factotum/private</code> fails at 9P <code>Twalk</code> and is
+                    audited in <code>/trace</code>.
                 </p>
             </div>
         </header>
@@ -604,7 +605,6 @@
         new("sign", "last hybrid signature", false),
         new("present", "last SD-JWT presentation", false),
         new("trace", "live capability audit", false),
-        new("private", "private key material", true),
     ];
 
     private static readonly string[] Recipes =
@@ -1049,10 +1049,11 @@
             FactotumNamespace.FormatTrace(_agent.Trace));
     }
 
-    private string DenyFactotumPrivate()
+    private string DenyFactotumPrivate(string name)
     {
+        var path = "/" + name.TrimStart('/');
         var code = FactotumError.NotFound;
-        var message = "'/private' does not exist; private key material is never exported.";
+        var message = $"'{path}' does not exist; private key material is never exported.";
         var agent = _agent;
 
         if (agent is null)
@@ -1064,7 +1065,7 @@
         {
             try
             {
-                agent.Read("/private", NamespaceCaller);
+                agent.Read(path, NamespaceCaller);
                 code = "unexpected_allow";
                 message = "The Factotum agent returned private key material, which should be impossible.";
             }
@@ -1085,7 +1086,7 @@
         RefreshFactotumSnapshot();
         _ = InvokeAsync(() => StateHasChanged());
 
-        return $"permission denied: {code}: {message}";
+        return $"file does not exist: {code}: {message}";
     }
 
     private async Task OpenFactotumFileAsync(string name)

@@ -1,6 +1,6 @@
-import { NedoClothSystem } from "./nedo-cloth.js?v=5";
+import { NedoClothSystem } from "./nedo-cloth.js?v=6";
 import { createNesBgm } from "./nes-bgm.js?v=1";
-import { createSpellClothPipeline, triggerSpellCloth, BellNoteSystem } from "./spell-vfx.js?v=1";
+import { createSpellClothPipeline, triggerSpellCloth, BellNoteSystem } from "./spell-vfx.js?v=2";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 
 let canvas = null;

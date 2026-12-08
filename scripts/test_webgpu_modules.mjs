@@ -1,0 +1,118 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+import {
+    MAT_IDS,
+    PROCEDURAL_MATERIALS_WGSL,
+    triplanarWeights,
+    fresnelSchlick,
+    waterlineWetness,
+} from "../OnlineResume/wwwroot/webgpu/procedural-materials.js";
+
+import {
+    SOCKET_N,
+    SOCKET_E,
+    SOCKET_S,
+    SOCKET_W,
+    socketsToMask,
+    rotateMask,
+    parseBlocksTab,
+    matchBlock,
+    parseVmsh,
+} from "../OnlineResume/wwwroot/webgpu/dungeon-blocks.js";
+
+import { triggerSpellCloth } from "../OnlineResume/wwwroot/webgpu/spell-vfx.js";
+
+const BLOCKS_DIR = path.resolve(
+    import.meta.dirname,
+    "../OnlineResume/wwwroot/webgpu/models/blocks"
+);
+
+test("procedural-materials: WGSL library exposes triplanar, bump/normal, POM, water, and waterline", () => {
+    assert.equal(MAT_IDS.WATER, 16);
+    assert.match(PROCEDURAL_MATERIALS_WGSL, /fn pmTriplanarWeights/);
+    assert.match(PROCEDURAL_MATERIALS_WGSL, /fn pmPerturbNormal/);
+    assert.match(PROCEDURAL_MATERIALS_WGSL, /fn pmPomOffset/);
+    assert.match(PROCEDURAL_MATERIALS_WGSL, /fn pmEvalWater/);
+    assert.match(PROCEDURAL_MATERIALS_WGSL, /fn pmWaterlineWetness/);
+
+    // Balanced braces sanity check
+    const opens = (PROCEDURAL_MATERIALS_WGSL.match(/\{/g) || []).length;
+    const closes = (PROCEDURAL_MATERIALS_WGSL.match(/\}/g) || []).length;
+    assert.equal(opens, closes, "WGSL braces must be balanced");
+});
+
+test("procedural-materials: triplanarWeights normalize to 1 and favor dominant axis", () => {
+    const [wx, wy, wz] = triplanarWeights(0.0, 1.0, 0.0);
+    assert.ok(Math.abs(wx + wy + wz - 1.0) < 1e-6);
+    assert.ok(wy > 0.99);
+
+    const [dx, dy, dz] = triplanarWeights(0.577, 0.577, 0.577);
+    assert.ok(Math.abs(dx + dy + dz - 1.0) < 1e-6);
+    assert.ok(Math.abs(dx - dy) < 1e-6 && Math.abs(dy - dz) < 1e-6);
+});
+
+test("procedural-materials: Fresnel & cistern waterline wetness bounds", () => {
+    assert.ok(Math.abs(fresnelSchlick(1.0) - 0.04) < 1e-6);
+    assert.ok(Math.abs(fresnelSchlick(0.0) - 1.0) < 1e-6);
+    assert.equal(waterlineWetness(0.0, false), 0);
+    assert.equal(waterlineWetness(-0.1, true), 1);
+    assert.equal(waterlineWetness(0.5, true), 0);
+    const mid = waterlineWetness(0.15, true);
+    assert.ok(mid > 0.4 && mid < 0.6);
+});
+
+test("dungeon-blocks: socket rotation is 4-fold cyclic", () => {
+    assert.equal(rotateMask(SOCKET_N, 1), SOCKET_E);
+    assert.equal(rotateMask(SOCKET_N, 2), SOCKET_S);
+    assert.equal(rotateMask(SOCKET_N, 3), SOCKET_W);
+    assert.equal(rotateMask(SOCKET_N | SOCKET_E, 1), SOCKET_E | SOCKET_S);
+    assert.equal(rotateMask(socketsToMask("NSW"), 4), socketsToMask("NSW"));
+});
+
+test("dungeon-blocks: parseBlocksTab + matchBlock covers all 15 non-empty N/S/E/W topologies", () => {
+    const tabPath = path.join(BLOCKS_DIR, "blocks.tab");
+    const blocks = parseBlocksTab(fs.readFileSync(tabPath, "utf8"));
+    assert.ok(blocks.length >= 8, `expected at least 8 blocks, got ${blocks.length}`);
+
+    for (let mask = 1; mask <= 15; mask++) {
+        const hit = matchBlock(blocks, mask, mask * 17);
+        assert.ok(hit, `expected exact match for mask ${mask}`);
+        assert.equal(rotateMask(hit.block.socketMask, hit.rotation), mask);
+    }
+});
+
+test("dungeon-blocks: parseVmsh validates all exported .bin blocks on disk", () => {
+    const tabPath = path.join(BLOCKS_DIR, "blocks.tab");
+    const blocks = parseBlocksTab(fs.readFileSync(tabPath, "utf8"));
+    for (const block of blocks) {
+        const binPath = path.join(BLOCKS_DIR, `${block.slug}.bin`);
+        const raw = fs.readFileSync(binPath);
+        const ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+        const parsed = parseVmsh(ab);
+        assert.equal(parsed.version, 1);
+        assert.ok(parsed.vcount > 0);
+        assert.equal(parsed.icount % 3, 0);
+        assert.equal(parsed.icount / 3, block.tris, `${block.slug} tri count matches blocks.tab`);
+    }
+});
+
+test("spell-vfx: triggerSpellCloth uses distinct non-banner NeDO shapes per spell type", () => {
+    const shapesSeen = new Set();
+    for (const ftype of [1, 2, 3, 4, 8]) {
+        let captured = null;
+        const mockNedo = { setClothPieces(pieces) { captured = pieces; } };
+        const cfg = triggerSpellCloth(mockNedo, ftype, 0.0, 10.0);
+        assert.ok(cfg && cfg.expireAt > 10.0, `ftype ${ftype} returned valid config`);
+        assert.ok(Array.isArray(captured) && captured.length > 0, `ftype ${ftype} spawned cloth`);
+        for (const pc of captured) {
+            assert.notEqual(pc.shape, "banner", `ftype ${ftype} should not look like a vertical banner`);
+            shapesSeen.add(pc.shape);
+        }
+    }
+    for (const expected of ["vortex", "ring", "whip", "canopy"]) {
+        assert.ok(shapesSeen.has(expected), `expected shape ${expected} to be used`);
+    }
+});

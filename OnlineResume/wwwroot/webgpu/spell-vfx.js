@@ -111,41 +111,78 @@ export function createSpellClothPipeline(device, sceneBindGroupLayout) {
 export function triggerSpellCloth(nedoSpell, ftype, targetX, time) {
     if (!nedoSpell) return null;
     if (ftype === 8) {
-        // Bellringer: twin golden & luminous violet harmonic silk banners billowing across the arena
+        // Bellringer: rising golden harmonic canopy + swirling violet resonance vortex
         nedoSpell.setClothPieces([
-            { x: targetX - 0.55, y: 2.35, z: -1.10, w: 0.92, h: 1.55, yaw: 0.32, color: [1.0, 0.84, 0.28], cols: 6, rows: 8, seed: 1.4 },
-            { x: targetX + 0.55, y: 2.25, z: -1.22, w: 0.92, h: 1.55, yaw: -0.32, color: [0.74, 0.42, 1.0], cols: 6, rows: 8, seed: 2.7 },
+            {
+                shape: "canopy", pinMode: "none",
+                x: targetX, y: 0.75, z: -1.15, w: 2.1, h: 2.1, arc: 0.65, liftSpeed: 2.2,
+                color: [1.0, 0.84, 0.28], cols: 7, rows: 7, seed: 1.4, mass: 0.06,
+            },
+            {
+                shape: "vortex", pinMode: "inner",
+                x: targetX, y: 0.35, z: -1.15, w: 0.42, h: 1.85,
+                innerRadius: 0.48, outerRadius: 1.18, turns: 1.75, swirlSpeed: 6.4,
+                color: [0.74, 0.42, 1.0], cols: 10, rows: 4, seed: 2.7, mass: 0.06,
+            },
         ]);
         return { expireAt: time + 1.55, impulse: { cx: targetX, cy: 1.4, cz: -1.15, strength: 13.0, radius: 4.5 } };
     }
     if (ftype === 2) {
-        // Emberwright Magic: twin incandescent crimson-gold flame silk ribbons
+        // Emberwright Fire: swirling flame cyclone + expanding horizontal ground fire ring
         nedoSpell.setClothPieces([
-            { x: targetX - 0.38, y: 2.25, z: -1.05, w: 0.96, h: 1.50, yaw: 0.22, color: [1.0, 0.44, 0.12], cols: 6, rows: 8, seed: 3.1 },
-            { x: targetX + 0.38, y: 2.15, z: -1.25, w: 0.96, h: 1.50, yaw: -0.22, color: [1.0, 0.80, 0.24], cols: 6, rows: 8, seed: 4.2 },
+            {
+                shape: "vortex", pinMode: "none",
+                x: targetX, y: 0.25, z: -1.15, w: 0.48, h: 1.95,
+                innerRadius: 0.38, outerRadius: 1.12, turns: 1.85, swirlSpeed: 7.5,
+                color: [1.0, 0.44, 0.12], cols: 10, rows: 4, seed: 3.1, mass: 0.05,
+            },
+            {
+                shape: "ring", pinMode: "none",
+                x: targetX, y: 0.42, z: -1.15,
+                innerRadius: 0.32, outerRadius: 1.45, arc: 0.28, radialSpeed: 3.8, swirlSpeed: 4.2,
+                color: [1.0, 0.80, 0.24], cols: 10, rows: 4, seed: 4.2, mass: 0.05,
+            },
         ]);
-        return { expireAt: time + 1.35, impulse: { cx: targetX, cy: 1.35, cz: -1.15, strength: 15.0, radius: 4.2 } };
+        return { expireAt: time + 1.35, impulse: { cx: targetX, cy: 1.35, cz: -1.15, strength: 18.0, radius: 4.2 } };
     }
     if (ftype === 3) {
-        // Wayfarer/Warden Psycho: twin cyan-violet astral silk ribbons
+        // Wayfarer/Warden Arcane: twin counter-sweeping horizontal/diagonal plasma whips
         nedoSpell.setClothPieces([
-            { x: targetX - 0.45, y: 2.25, z: -1.08, w: 0.88, h: 1.45, yaw: 0.38, color: [0.68, 0.28, 1.0], cols: 6, rows: 8, seed: 5.0 },
-            { x: targetX + 0.45, y: 2.20, z: -1.18, w: 0.88, h: 1.45, yaw: -0.38, color: [0.28, 0.86, 1.0], cols: 6, rows: 8, seed: 6.1 },
+            {
+                shape: "whip", pinMode: "leading",
+                x: targetX - 0.65, y: 1.55, z: -1.10, w: 2.15, h: 0.48,
+                yaw: 0.25, pitch: 1.15, roll: 0.42, vel: [5.5, 0.8, 0.4],
+                color: [0.68, 0.28, 1.0], cols: 8, rows: 4, seed: 5.0, mass: 0.06,
+            },
+            {
+                shape: "whip", pinMode: "leading",
+                x: targetX + 0.65, y: 1.25, z: -1.20, w: 2.15, h: 0.48,
+                yaw: Math.PI - 0.25, pitch: 1.15, roll: -0.42, vel: [-5.5, 1.1, -0.4],
+                color: [0.28, 0.86, 1.0], cols: 8, rows: 4, seed: 6.1, mass: 0.06,
+            },
         ]);
-        return { expireAt: time + 1.35, impulse: { cx: targetX, cy: 1.4, cz: -1.15, strength: 14.0, radius: 4.2 } };
+        return { expireAt: time + 1.35, impulse: { cx: targetX, cy: 1.4, cz: -1.15, strength: 15.0, radius: 4.2 } };
     }
     if (ftype === 4) {
-        // Heal / Sanctuary: twin emerald-gold translucent sanctuary veils
+        // Heal / Sanctuary: horizontal emerald-gold aurora canopy billowing gently upward
         nedoSpell.setClothPieces([
-            { x: -0.75, y: 2.15, z: -0.35, w: 0.82, h: 1.40, yaw: 0.42, color: [0.30, 0.98, 0.62], cols: 6, rows: 8, seed: 7.0 },
-            { x: 0.75, y: 2.15, z: -0.35, w: 0.82, h: 1.40, yaw: -0.42, color: [1.0, 0.90, 0.44], cols: 6, rows: 8, seed: 8.3 },
+            {
+                shape: "canopy", pinMode: "none",
+                x: 0.0, y: 0.55, z: -0.35, w: 2.35, h: 1.95, arc: 0.68, liftSpeed: 2.8,
+                color: [0.30, 0.98, 0.62], cols: 7, rows: 7, seed: 7.0, mass: 0.05,
+            },
         ]);
-        return { expireAt: time + 1.45, impulse: { cx: 0.0, cy: 1.3, cz: -0.35, strength: 9.0, radius: 3.5 } };
+        return { expireAt: time + 1.45, impulse: { cx: 0.0, cy: 1.3, cz: -0.35, strength: 10.0, radius: 3.8 } };
     }
     if (ftype === 1) {
-        // Physical attack: single crisp silver-gold kinetic shock-veil
+        // Physical attack: crisp horizontal shockwave ring bursting outward from impact
         nedoSpell.setClothPieces([
-            { x: targetX, y: 2.05, z: -1.08, w: 0.85, h: 1.25, yaw: 0.15, color: [1.0, 0.92, 0.72], cols: 5, rows: 7, seed: 9.2 },
+            {
+                shape: "ring", pinMode: "none",
+                x: targetX, y: 1.15, z: -1.08,
+                innerRadius: 0.22, outerRadius: 1.15, arc: 0.16, radialSpeed: 4.8, swirlSpeed: 1.6,
+                color: [1.0, 0.92, 0.72], cols: 8, rows: 4, seed: 9.2, mass: 0.05,
+            },
         ]);
         return { expireAt: time + 0.95, impulse: { cx: targetX, cy: 1.2, cz: -1.10, strength: 16.0, radius: 3.5 } };
     }

@@ -593,20 +593,84 @@ export class NedoClothSystem {
             const base = vStates.length / 36;
             const cy = Math.cos(pc.yaw || 0);
             const sy = Math.sin(pc.yaw || 0);
+            const cp = Math.cos(pc.pitch || 0);
+            const sp = Math.sin(pc.pitch || 0);
+            const crl = Math.cos(pc.roll || 0);
+            const srl = Math.sin(pc.roll || 0);
+            const shape = pc.shape || "banner";
+            const pinMode = pc.pinMode || (shape === "ring" || shape === "canopy" ? "corners" : "top");
             const col = pc.color || [0.72, 0.18, 0.16];
             const seed = pc.seed || 0.25;
+            const baseVel = pc.vel || [0, 0, 0];
 
             for (let r = 0; r < rows; r++) {
-                const vf = r / (rows - 1);
+                const vf = rows > 1 ? r / (rows - 1) : 0;
                 for (let c = 0; c < cols; c++) {
-                    const uf = c / (cols - 1);
-                    const lx = (uf - 0.5) * pc.w;
-                    const ly = -vf * pc.h;
-                    const lz = 0.0;
-                    const wx = pc.x + lx * cy + lz * sy;
-                    const wy = pc.y + ly;
-                    const wz = pc.z - lx * sy + lz * cy;
-                    const pinned = (r === 0) ? 1.0 : 0.0;
+                    const uf = cols > 1 ? c / (cols - 1) : 0;
+                    let wx, wy, wz;
+                    let ivx = baseVel[0], ivy = baseVel[1], ivz = baseVel[2];
+
+                    if (shape === "vortex") {
+                        // Helical swirling ribbon rising around (pc.x, pc.y, pc.z)
+                        const turns = pc.turns || 1.65;
+                        const ang = (pc.yaw || 0) + uf * Math.PI * 2 * turns;
+                        const rad0 = pc.innerRadius !== undefined ? pc.innerRadius : 0.42;
+                        const rad1 = pc.outerRadius !== undefined ? pc.outerRadius : 1.15;
+                        const rad = rad0 + (rad1 - rad0) * uf + vf * (pc.w || 0.45);
+                        const rise = uf * (pc.h || 1.65);
+                        wx = pc.x + Math.cos(ang) * rad;
+                        wy = pc.y + rise + (vf - 0.5) * 0.35;
+                        wz = pc.z + Math.sin(ang) * rad;
+                        const swirl = pc.swirlSpeed !== undefined ? pc.swirlSpeed : 5.5;
+                        ivx += -Math.sin(ang) * swirl;
+                        ivy += 1.6;
+                        ivz += Math.cos(ang) * swirl;
+                    } else if (shape === "ring") {
+                        // Horizontal expanding flame/shockwave annulus in XZ plane
+                        const ang = (pc.yaw || 0) + uf * Math.PI * 2;
+                        const rad0 = pc.innerRadius !== undefined ? pc.innerRadius : 0.35;
+                        const rad1 = pc.outerRadius !== undefined ? pc.outerRadius : 1.45;
+                        const rad = rad0 + (rad1 - rad0) * vf;
+                        wx = pc.x + Math.cos(ang) * rad;
+                        wy = pc.y + Math.sin(vf * Math.PI) * (pc.arc || 0.22);
+                        wz = pc.z + Math.sin(ang) * rad;
+                        const radial = pc.radialSpeed !== undefined ? pc.radialSpeed : 3.2;
+                        const swirl = pc.swirlSpeed !== undefined ? pc.swirlSpeed : 2.8;
+                        ivx += Math.cos(ang) * radial - Math.sin(ang) * swirl;
+                        ivy += 0.9;
+                        ivz += Math.sin(ang) * radial + Math.cos(ang) * swirl;
+                    } else if (shape === "canopy") {
+                        // Horizontal domed aurora / healing canopy billowing upward
+                        const lx = (uf - 0.5) * (pc.w || 2.0);
+                        const lz = (vf - 0.5) * (pc.h || 2.0);
+                        const dist = Math.hypot(uf - 0.5, vf - 0.5);
+                        const dome = Math.max(0, 1.0 - dist * 1.6) * (pc.arc || 0.55);
+                        wx = pc.x + lx * cy + lz * sy;
+                        wy = pc.y + dome;
+                        wz = pc.z - lx * sy + lz * cy;
+                        ivy += pc.liftSpeed !== undefined ? pc.liftSpeed : 2.4;
+                    } else {
+                        // "banner" or pitched/rolled "whip" ribbon
+                        const lx0 = (uf - 0.5) * pc.w;
+                        const ly0 = -vf * pc.h;
+                        const lz0 = 0.0;
+                        // Roll (Z), then Pitch (X), then Yaw (Y)
+                        const lx1 = lx0 * crl - ly0 * srl;
+                        const ly1 = lx0 * srl + ly0 * crl;
+                        const ly2 = ly1 * cp - lz0 * sp;
+                        const lz2 = ly1 * sp + lz0 * cp;
+                        wx = pc.x + lx1 * cy + lz2 * sy;
+                        wy = pc.y + ly2;
+                        wz = pc.z - lx1 * sy + lz2 * cy;
+                    }
+
+                    let pinned = 0.0;
+                    if (pinMode === "top") pinned = (r === 0) ? 1.0 : 0.0;
+                    else if (pinMode === "leading") pinned = (c === 0) ? 1.0 : 0.0;
+                    else if (pinMode === "corners") pinned = ((r === 0 || r === rows - 1) && (c === 0 || c === cols - 1)) ? 1.0 : 0.0;
+                    else if (pinMode === "inner") pinned = (r === 0 && (c % 2 === 0)) ? 1.0 : 0.0;
+                    // pinMode === "none" leaves the entire cloth free-flowing!
+
                     const shade = 1.0 - vf * 0.18;
                     const isBorder = (c === 0 || c === cols - 1 || r === rows - 1);
                     const cr = isBorder ? Math.min(1.0, col[0] * 0.65 + 0.35) : col[0] * shade;
@@ -621,7 +685,7 @@ export class NedoClothSystem {
                     vStates.push(
                         wx, wy, wz, pinned,
                         wx, wy, wz, pc.mass || 0.08,
-                        0, 0, 0, wnx,
+                        ivx, ivy, ivz, wnx,
                         wx, wy, wz, emissive,
                         0, 0, 0, wnz,
                         0, 0, 0, wdist,

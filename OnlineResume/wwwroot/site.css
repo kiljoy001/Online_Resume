@@ -1744,8 +1744,247 @@ li {
     margin-top: 1rem;
 }
 
+/* Step 05 — Fog 9P namespace and rc shell */
+.euro-9p-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 0.9rem;
+    align-items: stretch;
+    margin: 0.9rem 0;
+}
+
+.euro-9p-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+}
+
+.euro-9p-pane .euro-code-head {
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.euro-9p-tree {
+    margin: 0;
+    padding: 0.55rem 0.7rem;
+    border-bottom: 1px solid var(--rule);
+    list-style: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.84rem;
+}
+
+.euro-9p-tree ul {
+    margin: 0.15rem 0 0;
+    padding-left: 1.15rem;
+    border-left: 1px dotted var(--rule);
+    list-style: none;
+}
+
+.euro-9p-dirname {
+    display: inline-flex;
+    gap: 0.35rem;
+    padding: 0.15rem 0.3rem;
+    color: var(--text);
+    font-weight: 600;
+}
+
+.euro-9p-node {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    width: 100%;
+    padding: 0.18rem 0.35rem;
+    border: 0;
+    border-left: 3px solid transparent;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.euro-9p-node:hover {
+    background: var(--accent-soft);
+    color: var(--text);
+}
+
+.euro-9p-node:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: -1px;
+}
+
+.euro-9p-node.is-selected {
+    border-left-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+}
+
+.euro-9p-kind {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.euro-9p-tag {
+    margin-left: auto;
+    padding: 0 0.3rem;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--accent-text);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.euro-9p-title {
+    display: block;
+    margin-left: 1.25rem;
+    color: var(--muted);
+    font-size: 0.72rem;
+}
+
+.euro-9p-meta {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.15rem 0.7rem;
+    margin: 0;
+    padding: 0.5rem 0.7rem;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.76rem;
+}
+
+.euro-9p-meta dt {
+    color: var(--muted);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.euro-9p-meta dd {
+    margin: 0;
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    overflow-wrap: anywhere;
+}
+
+.euro-9p-content {
+    flex: 1 1 auto;
+    min-height: 7rem;
+    max-height: 20rem;
+    margin: 0;
+    border: 0;
+}
+
+.euro-9p-hint {
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--rule);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+.euro-9p-error {
+    margin: 0;
+    padding: 0.65rem 0.75rem;
+    border-left: 4px solid #c53030;
+    background: color-mix(in srgb, #c53030 10%, var(--surface));
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.euro-9p-shell {
+    flex: 1 1 auto;
+    min-height: 12rem;
+    max-height: 22rem;
+    margin: 0;
+    padding: 0.6rem 0.75rem;
+    overflow: auto;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    background: var(--term-bg);
+    color: var(--term-fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    scrollbar-width: thin;
+}
+
+.euro-9p-input-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface);
+}
+
+.euro-9p-prompt {
+    color: var(--accent-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-weight: 700;
+}
+
+.euro-9p-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--border-idle);
+    background: var(--surface);
+    color: var(--text);
+    font: 0.8rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+.euro-9p-input:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.euro-9p-run {
+    padding: 0.35rem 0.7rem;
+    font-size: 0.82rem;
+}
+
+.euro-9p-recipes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0.5rem 0.6rem;
+}
+
+.euro-9p-recipe {
+    padding: 0.2rem 0.45rem;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--text);
+    font: 0.72rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    text-align: left;
+    cursor: pointer;
+}
+
+.euro-9p-recipe:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+}
+
+.euro-9p-recipe:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 1px;
+}
+
 @media (max-width: 44rem) {
     .euro-post {
+        grid-template-columns: 1fr;
+    }
+
+    .euro-9p-layout {
         grid-template-columns: 1fr;
     }
 }

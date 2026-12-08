@@ -6,7 +6,7 @@
 @using EuroFactotum.Core.Crypto
 @using EuroFactotum.Core.Did
 @using EuroFactotum.Core.Factotum
-@implements IDisposable
+@implements IAsyncDisposable
 
 <section class="euro-demo" aria-label="EuroFactotum interactive playground">
     <article class="euro-step" aria-labelledby="euro-identity">
@@ -465,12 +465,156 @@
             </section>
         }
     </article>
+
+    <article class="euro-step" aria-labelledby="euro-fog">
+        <header class="euro-step-head">
+            <span class="euro-step-number" aria-hidden="true">05</span>
+            <div>
+                <h2 id="euro-fog">Fog 9P Namespace &amp; <code>rc</code> Shell</h2>
+                <p class="euro-step-intro">
+                    The Factotum capability files are mounted read-only at
+                    <code>/mnt/factotum</code> inside a real Fog kernel. Browse the 9P tree
+                    on the left, or run Plan 9 <code>rc</code> commands against the same mount
+                    on the right. A click reads through the kernel's 9P namespace and reports
+                    the file's Qid and length; the locked <code>private</code> entry returns a
+                    live 9P error and is audited in <code>/trace</code>.
+                </p>
+            </div>
+        </header>
+
+        @if (_identity is null)
+        {
+            <p class="euro-empty">Mint an identity in step 1 to mount the Factotum namespace.</p>
+        }
+        else if (_factotumError is not null)
+        {
+            <p class="euro-error" role="alert">Fog 9P mount failed: @_factotumError</p>
+            <div class="euro-actions">
+                <button type="button" class="euro-button euro-button-secondary"
+                        @onclick="EnsureFactotumStartedAsync">Retry mount</button>
+            </div>
+        }
+        else if (_fog is null || _factotumTree is null)
+        {
+            <p class="euro-status" aria-live="polite">
+                Booting the Fog kernel and mounting /mnt/factotum…
+            </p>
+        }
+        else
+        {
+            <div class="euro-badges">
+                <span class="euro-badge is-ok">9P2000 mounted at /mnt/factotum</span>
+                <span class="euro-badge is-idle">read-only</span>
+                <span class="euro-badge is-idle">@FactotumEntries.Length entries</span>
+            </div>
+
+            <div class="euro-9p-layout">
+                <section class="euro-9p-pane" aria-label="Fog 9P file tree">
+                    <div class="euro-code-head"><span>/mnt/factotum</span><span>9P tree</span></div>
+                    <ul class="euro-9p-tree">
+                        <li class="euro-9p-dir">
+                            <span class="euro-9p-dirname"><span class="euro-9p-kind">d</span> /mnt/factotum</span>
+                            <ul>
+                                @foreach (var entry in FactotumEntries)
+                                {
+                                    <li>
+                                        <button type="button"
+                                                class="euro-9p-node @(IsFactotumSelected(entry.Name) ? "is-selected" : "")"
+                                                @onclick="() => OpenFactotumFileAsync(entry.Name)">
+                                            <span class="euro-9p-kind">-</span>
+                                            <span>@entry.Name</span>
+                                            @if (entry.Denied)
+                                            {
+                                                <span class="euro-9p-tag">[denied]</span>
+                                            }
+                                        </button>
+                                        <span class="euro-9p-title">@entry.Title</span>
+                                    </li>
+                                }
+                            </ul>
+                        </li>
+                    </ul>
+
+                    @if (_selectedFactotumInfo is not null)
+                    {
+                        <dl class="euro-9p-meta">
+                            <dt>Path</dt>
+                            <dd>@(FactotumNamespace.MountPoint + "/" + _selectedFactotumName)</dd>
+                            <dt>Qid</dt>
+                            <dd>0x@(_selectedFactotumInfo.QidPath.ToString("x16", CultureInfo.InvariantCulture)) · type 0x@(_selectedFactotumInfo.QidType.ToString("x2", CultureInfo.InvariantCulture))</dd>
+                            <dt>Length</dt>
+                            <dd>@_selectedFactotumInfo.Length bytes</dd>
+                            <dt>Mode</dt>
+                            <dd>0@Convert.ToString((long)(_selectedFactotumInfo.Mode & 0x1FFu), 8).PadLeft(3, '0')</dd>
+                        </dl>
+                    }
+
+                    @if (_selectedFactotumError is not null)
+                    {
+                        <p class="euro-9p-error" role="alert">@_selectedFactotumError</p>
+                    }
+                    else if (_selectedFactotumContent is not null)
+                    {
+                        <pre class="euro-json euro-9p-content" aria-label="9P file contents">@_selectedFactotumContent</pre>
+                    }
+                    else
+                    {
+                        <p class="euro-empty euro-9p-hint">Select a file to read it over 9P.</p>
+                    }
+                </section>
+
+                <section class="euro-9p-pane" aria-label="Fog rc shell">
+                    <div class="euro-code-head"><span>rc -i · Fog kernel</span><span>%</span></div>
+                    <pre class="euro-9p-shell" aria-live="polite">@_shellOutput</pre>
+                    <div class="euro-9p-input-row">
+                        <span class="euro-9p-prompt" aria-hidden="true">%</span>
+                        <input class="euro-9p-input" aria-label="rc command"
+                               @bind="_shellInput" @bind:event="oninput"
+                               @onkeydown="OnShellKeyAsync"
+                               placeholder="ls -l /mnt/factotum"
+                               autocomplete="off" spellcheck="false" />
+                        <button type="button" class="euro-button euro-9p-run"
+                                @onclick="RunShellAsync">Run</button>
+                    </div>
+                    <div class="euro-9p-recipes">
+                        @foreach (var recipe in Recipes)
+                        {
+                            <button type="button" class="euro-9p-recipe"
+                                    @onclick="() => RunRecipeAsync(recipe)">@recipe</button>
+                        }
+                    </div>
+                </section>
+            </div>
+        }
+    </article>
 </section>
 
 @code {
     private const string AgentName = "alice-hybrid-pq";
     private const string Caller = "euro-social-sandbox";
+    private const string NamespaceCaller = "factotum-9p";
+    private const string ShellBanner =
+        "Fog kernel booted · rc -i\nmounted /mnt/factotum (read-only 9P2000)\n\n";
     private static readonly JsonSerializerOptions PrettyJson = new() { WriteIndented = true };
+
+    private static readonly FactotumEntryView[] FactotumEntries =
+    [
+        new("did", "signed DID document", false),
+        new("handles", "bound social handles", false),
+        new("sign", "last hybrid signature", false),
+        new("present", "last SD-JWT presentation", false),
+        new("trace", "live capability audit", false),
+        new("private", "private key material", true),
+    ];
+
+    private static readonly string[] Recipes =
+    [
+        "ls -l /mnt/factotum",
+        "cat /mnt/factotum/did",
+        "cat /mnt/factotum/handles",
+        "cat /mnt/factotum/trace",
+        "cat /mnt/factotum/private",
+    ];
 
     private static readonly (string Name, string Label, object Value)[] ClaimCatalog =
     {
@@ -535,6 +679,17 @@
     private string? _forbiddenMessage;
     private string? _traceJson;
 
+    private FogFactotumSession? _fog;
+    private NinePTree? _factotumTree;
+    private bool _factotumStarting;
+    private string? _factotumError;
+    private string? _selectedFactotumName;
+    private FactotumFileInfo? _selectedFactotumInfo;
+    private string? _selectedFactotumContent;
+    private string? _selectedFactotumError;
+    private string _shellInput = "";
+    private string _shellOutput = ShellBanner;
+
     private string SubjectDid => _subjectDid?.Id ?? string.Empty;
 
     private string IssuerDid => _issuerDid?.Id ?? string.Empty;
@@ -570,6 +725,13 @@
         _signedDidJson = null;
         _did = null;
         _didError = null;
+        _factotumError = null;
+        _selectedFactotumName = null;
+        _selectedFactotumInfo = null;
+        _selectedFactotumContent = null;
+        _selectedFactotumError = null;
+        _shellInput = "";
+        _shellOutput = ShellBanner;
         StateHasChanged();
 
         // Yield so the browser can paint the busy state before key generation blocks the tab.
@@ -599,6 +761,8 @@
 
             RunSelfTests();
             RebuildDidDocument();
+            EnsureAgent();
+            await EnsureFactotumStartedAsync();
         }
         catch (Exception ex)
         {
@@ -695,6 +859,7 @@
         }
 
         RebuildDidDocument();
+        RefreshFactotumSnapshot();
         await InvokeAsync(StateHasChanged);
     }
 
@@ -817,6 +982,195 @@
         return _agent;
     }
 
+    private async Task EnsureFactotumStartedAsync()
+    {
+        if (_disposed || _agent is null || _factotumStarting)
+        {
+            return;
+        }
+
+        if (_fog is not null)
+        {
+            RefreshFactotumSnapshot();
+            StateHasChanged();
+            return;
+        }
+
+        _factotumStarting = true;
+        _factotumError = null;
+        StateHasChanged();
+        await Task.Yield();
+
+        try
+        {
+            RefreshFactotumSnapshot();
+            _fog = await FogFactotumSession.StartAsync(
+                FactotumNamespace.MountPoint,
+                () => _factotumTree ?? FactotumNamespace.Empty(),
+                DenyFactotumPrivate,
+                AppendShell);
+        }
+        catch (Exception ex)
+        {
+            _factotumError = ex.Message;
+        }
+        finally
+        {
+            _factotumStarting = false;
+            StateHasChanged();
+        }
+    }
+
+    private void RefreshFactotumSnapshot()
+    {
+        if (_agent is null)
+        {
+            return;
+        }
+
+        // Syncing the mount is itself a capability read, attributed to the namespace.
+        var didThroughAgent = _agent.Read("/did", NamespaceCaller).Content ?? string.Empty;
+        var handles = _agent.Read("/handles", NamespaceCaller).Content ?? string.Empty;
+        var did = string.IsNullOrWhiteSpace(_signedDidJson) ? didThroughAgent : _signedDidJson;
+
+        _factotumTree = FactotumNamespace.Build(
+            did,
+            handles,
+            _signedPostJson,
+            _presentation,
+            FactotumNamespace.FormatTrace(_agent.Trace));
+    }
+
+    private string DenyFactotumPrivate()
+    {
+        var code = FactotumError.NotFound;
+        var message = "'/private' does not exist; private key material is never exported.";
+        var agent = _agent;
+
+        if (agent is null)
+        {
+            code = "no_agent";
+            message = "Mint an identity first.";
+        }
+        else
+        {
+            try
+            {
+                agent.Read("/private", NamespaceCaller);
+                code = "unexpected_allow";
+                message = "The Factotum agent returned private key material, which should be impossible.";
+            }
+            catch (FactotumException ex)
+            {
+                code = ex.Code;
+                message = ex.Message;
+            }
+            catch (Exception ex)
+            {
+                code = "error";
+                message = ex.Message;
+            }
+        }
+
+        _forbiddenCode = code;
+        _forbiddenMessage = message;
+        RefreshFactotumSnapshot();
+        _ = InvokeAsync(() => StateHasChanged());
+
+        return $"permission denied: {code}: {message}";
+    }
+
+    private async Task OpenFactotumFileAsync(string name)
+    {
+        if (_fog is null)
+        {
+            return;
+        }
+
+        _selectedFactotumName = name;
+        _selectedFactotumInfo = null;
+        _selectedFactotumContent = null;
+        _selectedFactotumError = null;
+        var path = FactotumNamespace.MountPoint + "/" + name;
+
+        try
+        {
+            _selectedFactotumInfo = await _fog.InspectAsync(path);
+            _selectedFactotumContent = await _fog.ReadTextAsync(path);
+        }
+        catch (Exception ex)
+        {
+            _selectedFactotumContent = null;
+            _selectedFactotumError = ex.Message;
+        }
+
+        StateHasChanged();
+    }
+
+    private bool IsFactotumSelected(string name) =>
+        string.Equals(_selectedFactotumName, name, StringComparison.Ordinal);
+
+    private async Task RunShellAsync()
+    {
+        if (_fog is null)
+        {
+            return;
+        }
+
+        var line = _shellInput.Trim();
+        if (line.Length == 0)
+        {
+            return;
+        }
+
+        _shellInput = "";
+        _shellOutput += "% " + line + "\n";
+        StateHasChanged();
+
+        try
+        {
+            await _fog.SendAsync(line);
+        }
+        catch (Exception ex)
+        {
+            _shellOutput += "error: " + ex.Message + "\n";
+            StateHasChanged();
+        }
+    }
+
+    private async Task RunRecipeAsync(string command)
+    {
+        _shellInput = command;
+        await RunShellAsync();
+    }
+
+    private async Task OnShellKeyAsync(KeyboardEventArgs args)
+    {
+        if (args.Key is "Enter" or "NumpadEnter")
+        {
+            await RunShellAsync();
+        }
+    }
+
+    private void AppendShell(string text)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(() =>
+        {
+            _shellOutput += text;
+            if (_shellOutput.Length > 200_000)
+            {
+                _shellOutput = _shellOutput[^64_000..];
+            }
+
+            StateHasChanged();
+        });
+    }
+
     private async Task CreatePresentationAsync()
     {
         if (_presenting)
@@ -865,6 +1219,7 @@
         finally
         {
             _presenting = false;
+            RefreshFactotumSnapshot();
         }
     }
 
@@ -977,6 +1332,7 @@
         finally
         {
             _signingPost = false;
+            RefreshFactotumSnapshot();
         }
     }
 
@@ -1018,6 +1374,7 @@
         finally
         {
             _forbiddenBusy = false;
+            RefreshFactotumSnapshot();
         }
     }
 
@@ -1046,15 +1403,26 @@
         finally
         {
             _readingTrace = false;
+            RefreshFactotumSnapshot();
         }
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         _disposed = true;
         _signDebounce?.Cancel();
         _signDebounce?.Dispose();
+
+        if (_fog is not null)
+        {
+            await _fog.DisposeAsync();
+        }
     }
+
+    private sealed record FactotumEntryView(
+        string Name,
+        string Title,
+        bool Denied);
 
     private sealed record PresentationInspection(
         string PayloadJson,

@@ -1567,7 +1567,7 @@
         {
             var json = EncryptedKeyfile.Encrypt(_identity, _keyPassphrase);
             var shortId = _identity.PublicKey.Fingerprint[..Math.Min(12, _identity.PublicKey.Fingerprint.Length)];
-            _interopModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "/js/interop.js");
+            _interopModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "/js/interop.js?v=2");
             await _interopModule.InvokeVoidAsync("downloadTextFile", $"did-9mint-{shortId}.key.json", json);
             _keyStatus = $"Downloaded encrypted keyfile for did:9mint:{shortId}…";
         }

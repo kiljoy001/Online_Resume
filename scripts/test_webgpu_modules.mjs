@@ -21,6 +21,12 @@ import {
     parseBlocksTab,
     matchBlock,
     parseVmsh,
+    biomeFromKind,
+    computeCellMask,
+    planDungeonBlocks,
+    pickBattleBlock,
+    appendBlockToMesh,
+    appendBlockLights,
 } from "../OnlineResume/wwwroot/webgpu/dungeon-blocks.js";
 
 import { triggerSpellCloth } from "../OnlineResume/wwwroot/webgpu/spell-vfx.js";
@@ -125,4 +131,71 @@ test("spell-vfx: triggerSpellCloth uses distinct non-banner NeDO shapes per spel
     for (const expected of ["vortex", "ring", "whip", "canopy"]) {
         assert.ok(shapesSeen.has(expected), `expected shape ${expected} to be used`);
     }
+});
+
+test("dungeon-blocks: biomeFromKind, planDungeonBlocks, and pickBattleBlock cover all 3 biomes", () => {
+    assert.equal(biomeFromKind("dungeon"), "upper-stair");
+    assert.equal(biomeFromKind("battle-dungeon"), "upper-stair");
+    assert.equal(biomeFromKind("cistern"), "cistern");
+    assert.equal(biomeFromKind("battle-cistern"), "cistern");
+    assert.equal(biomeFromKind("vault"), "ash-vault");
+    assert.equal(biomeFromKind("battle-vault"), "ash-vault");
+    assert.equal(biomeFromKind("town"), null);
+    assert.equal(biomeFromKind("trail"), null);
+
+    const rows = [
+        "#######",
+        "#E...##",
+        "#.##.##",
+        "#....>#",
+        "#######",
+    ];
+    const isOpen = (x, y) =>
+        y >= 0 && y < rows.length && x >= 0 && x < rows[y].length && rows[y][x] !== "#";
+
+    for (const subdir of ["", "cistern", "ash-vault"]) {
+        const dir = subdir ? path.join(BLOCKS_DIR, subdir) : BLOCKS_DIR;
+        const blocks = parseBlocksTab(fs.readFileSync(path.join(dir, "blocks.tab"), "utf8"));
+        const plan = planDungeonBlocks(rows, isOpen, blocks, 101);
+        assert.equal(plan.size, 11);
+        for (const p of plan.values()) {
+            const expectedMask = computeCellMask(isOpen, p.x, p.y);
+            assert.equal(rotateMask(p.block.socketMask, p.rotation), expectedMask);
+        }
+        const hero = pickBattleBlock(blocks);
+        assert.ok(hero && hero.height >= 6.0, `expected vaulted hero block for ${subdir || "upper-stair"}`);
+    }
+});
+
+test("dungeon-blocks: appendBlockToMesh rotates N->E clockwise, scales normals, and upgrades cistern water to MAT_WATER", () => {
+    // Single-vertex synthetic mesh: point at North (0, -0.5, -1), normal up (0, 1, 0), matId = 1 (flagstone)
+    const verts = new Float32Array([
+        0, -0.5, -1,   0, 1, 0,   0.5, 0.5,
+        0.2, 0.4, 0.5, 1.0,   1, 0, 0, 0,
+    ]);
+    const indices = new Uint32Array([0, 0, 0]);
+    const outV = [];
+    const outI = [];
+
+    appendBlockToMesh({ verts, indices, vcount: 1, icount: 3 }, outV, outI, {
+        cx: 10, cy: 0, cz: 20,
+        yaw: Math.PI * 0.5, // 90 deg clockwise: N(0,-1) -> E(+1,0)
+        scaleX: 0.5, scaleY: 1.0, scaleZ: 0.5,
+        upgradeWater: true,
+    });
+
+    assert.equal(outV.length, 16);
+    assert.ok(Math.abs(outV[0] - 10.5) < 1e-5, `expected X=10.5, got ${outV[0]}`);
+    assert.ok(Math.abs(outV[1] - (-0.5)) < 1e-5);
+    assert.ok(Math.abs(outV[2] - 20.0) < 1e-5, `expected Z=20.0, got ${outV[2]}`);
+    assert.equal(outV[12], MAT_IDS.WATER, "submerged flat cistern flagstone should upgrade to MAT_WATER (17)");
+
+    const torches = [];
+    const lanterns = [];
+    appendBlockLights({ markers: [{ type: "torch", x: 0, y: 2, z: -1 }, { type: "light", x: 1, y: 3, z: 0 }] }, torches, lanterns, {
+        cx: 10, cy: 0, cz: 20, yaw: Math.PI * 0.5, scaleX: 1, scaleY: 1, scaleZ: 1, maxPerBlock: 2,
+    });
+    assert.equal(torches.length, 1);
+    assert.equal(lanterns.length, 1);
+    assert.ok(Math.abs(torches[0][0] - 11) < 1e-5 && Math.abs(torches[0][2] - 20) < 1e-5);
 });

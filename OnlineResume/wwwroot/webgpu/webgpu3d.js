@@ -3,6 +3,14 @@ import { createNesBgm } from "./nes-bgm.js?v=1";
 import { createSpellClothPipeline, triggerSpellCloth, BellNoteSystem } from "./spell-vfx.js?v=2";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=2";
+import {
+    DungeonBlockCache,
+    biomeFromKind,
+    planDungeonBlocks,
+    pickBattleBlock,
+    appendBlockToMesh,
+    appendBlockLights,
+} from "./dungeon-blocks.js?v=2";
 
 let canvas = null;
 let statsEl = null;
@@ -334,6 +342,7 @@ const MAT_PORTAL = 13;
 const MAT_TRIM = 14;
 const MAT_ORGANIC = 15;
 const MAT_LEAF_CARD = 16;
+const MAT_WATER = 17;
 
 // Preloaded Blender 3D monster meshes (.bin)
 const MONSTER_MAP = {
@@ -352,6 +361,15 @@ const monsterCache = Object.create(null);
 const NPC_MODELS = ["npc_guard", "npc_merchant", "npc_townsfolk", "npc_keeper"];
 let pendingBattleGrid = null;
 let pendingTownGrid = null;
+let pendingDungeonGrid = null;
+const dungeonBlocks = new DungeonBlockCache((biome) => {
+    if (!state.device) return;
+    if (pendingBattleGrid && biomeFromKind(state.kind) === biome && state.kind.startsWith("battle")) {
+        setMesh(meshBuilder(pendingBattleGrid));
+    } else if (pendingDungeonGrid && biomeFromKind(state.kind) === biome && !state.kind.startsWith("battle")) {
+        setMesh(meshBuilder(pendingDungeonGrid));
+    }
+});
 
 async function loadMonsterMesh(name) {
     if (monsterCache[name]) return monsterCache[name];
@@ -1797,6 +1815,37 @@ function meshBuilder(grid) {
         const torches = [];
         const lanterns = [];
 
+        let battleBlockUsed = false;
+        if (!isTrail) {
+            const battleBiome = biomeFromKind(grid.kind);
+            if (battleBiome) {
+                const manifest = dungeonBlocks.getManifest(battleBiome);
+                if (!manifest) {
+                    dungeonBlocks.requestBiome(battleBiome);
+                } else {
+                    const hero = pickBattleBlock(manifest);
+                    if (hero) {
+                        const heroMesh = dungeonBlocks.getMesh(battleBiome, hero.slug);
+                        if (heroMesh) {
+                            appendBlockToMesh(heroMesh, vertices, indices, {
+                                cx: 0, cy: 0, cz: -0.4, yaw: 0,
+                                scaleX: 1.28, scaleY: 1.0, scaleZ: 1.28,
+                                upgradeWater: isCistern,
+                            });
+                            appendBlockLights(hero, torches, lanterns, {
+                                cx: 0, cy: 0, cz: -0.4, yaw: 0,
+                                scaleX: 1.28, scaleY: 1.0, scaleZ: 1.28,
+                                maxPerBlock: 4,
+                            });
+                            battleBlockUsed = true;
+                        } else {
+                            dungeonBlocks.requestBiome(battleBiome, [hero.slug]);
+                        }
+                    }
+                }
+            }
+        }
+
         if (isTrail) {
             // Sun-dappled forest clearing battle arena
             addQuad([-10, 0, 6], [-10, 0, -10], [10, 0, -10], [10, 0, 6],
@@ -1816,15 +1865,17 @@ function meshBuilder(grid) {
                 else
                     addDetailedBirch(tx, tz, 3.8, -0.15, 0.1, [0.22, 0.40, 0.10], [0.36, 0.52, 0.14], seed, seed + 0.5);
             }
+        } else if (battleBlockUsed) {
+            // Sculpted 3D Blender battle chamber already appended above
         } else if (isCistern) {
             // Flooded subterranean aqueduct: weathered timber walkway over shimmering cistern water
             const W = 5.6, H = 4.2, Z0 = 5.2, Z1 = -5.6;
             addQuad([-3.2, 0.02, Z0], [3.2, 0.02, Z0], [3.2, 0.02, Z1], [-3.2, 0.02, Z1],
                 [0, 1, 0], 0.45, [0.34, 0.27, 0.19], MAT_WOOD, 0, 0.92, 0.15);
             addQuad([-W, -0.06, Z0], [-3.2, -0.06, Z0], [-3.2, -0.06, Z1], [-W, -0.06, Z1],
-                [0, 1, 0], 0.5, [0.08, 0.24, 0.28], MAT_PORTAL, 0.35, 0.85, 0.2);
+                [0, 1, 0], 0.5, [0.16, 0.44, 0.52], MAT_WATER, 0.0, 0.85, 0.2);
             addQuad([3.2, -0.06, Z0], [W, -0.06, Z0], [W, -0.06, Z1], [3.2, -0.06, Z1],
-                [0, 1, 0], 0.5, [0.08, 0.24, 0.28], MAT_PORTAL, 0.35, 0.85, 0.6);
+                [0, 1, 0], 0.5, [0.16, 0.44, 0.52], MAT_WATER, 0.0, 0.85, 0.6);
             addQuad([-W, H, Z0], [-W, H, Z1], [W, H, Z1], [W, H, Z0],
                 [0, -1, 0], 0.45, [0.16, 0.22, 0.22], MAT_STONE, 0, 0.78, 0.2);
             addQuad([-W, 0, Z0], [-W, 0, Z1], [-W, H, Z1], [-W, H, Z0],
@@ -1986,6 +2037,28 @@ function meshBuilder(grid) {
         const isWall = (x, y) => at(x, y) === '#' || at(x, y) === '~' || at(x, y) === 'D';
         const isOpen = (x, y) => !isWall(x, y);
         const hb = (a, b) => (((a * 73856093) ^ (b * 19349663)) >>> 0) & 255;
+
+        // Modular Blender dungeon blocks enhance (never replace) procedural dungeon geometry
+        const dungeonBiome = !outdoor ? biomeFromKind(grid.kind) : null;
+        let blockPlan = null;
+        if (dungeonBiome) {
+            pendingDungeonGrid = grid;
+            const manifest = dungeonBlocks.getManifest(dungeonBiome);
+            if (!manifest) {
+                dungeonBlocks.requestBiome(dungeonBiome);
+            } else {
+                const biomeSeed = cistern ? 202 : vault ? 303 : 101;
+                blockPlan = planDungeonBlocks(rows, isOpen, manifest, biomeSeed);
+                const needed = new Set();
+                for (const p of blockPlan.values()) needed.add(p.block.slug);
+                dungeonBlocks.requestBiome(dungeonBiome, Array.from(needed));
+            }
+        }
+        const blockCovered = (x, y) => {
+            if (!blockPlan || !dungeonBiome) return false;
+            const p = blockPlan.get(`${x},${y}`);
+            return !!(p && dungeonBlocks.getMesh(dungeonBiome, p.block.slug));
+        };
 
         // Place a box in local (u, v, depth) coordinates on the interior face of wall-adjacent cell (x,y)
         // dir: 0=North wall (z=y), 1=East wall (x=x+1), 2=South wall (z=y+1), 3=West wall (x=x)
@@ -2520,7 +2593,9 @@ function meshBuilder(grid) {
                         const ny = d === 0 ? y - 1 : d === 2 ? y + 1 : y;
                         if (isOpen(nx, ny)) {
                             anyOpen = true;
-                            wallFace(x, y, d);
+                            if (!blockCovered(nx, ny)) {
+                                wallFace(x, y, d);
+                            }
                         }
                     }
                     if (town && anyOpen) {
@@ -2624,50 +2699,52 @@ function meshBuilder(grid) {
                         if (isOpen(x + 1, y)) placeForestEdge(x + 1, y + 0.5, 1, 0, 4);
                     }
                 } else {
-                    // Floor
-                    const floorMat = town ? MAT_COBBLE
-                        : trail ? MAT_DIRT
-                        : vault ? MAT_IRON
-                        : MAT_FLAGSTONE;
-                    const floorCol = town ? [0.42, 0.40, 0.37]
-                        : trail ? [0.27, 0.20, 0.12]
-                        : cistern ? [0.16, 0.28, 0.36]
-                        : vault ? [0.20, 0.16, 0.16]
-                        : [0.36, 0.33, 0.30];
-                    addQuad([x, 0, y], [x, 0, y + 1],
-                        [x + 1, 0, y + 1], [x + 1, 0, y], [0, 1, 0],
-                        0.5, floorCol, floorMat, 0, 1.0, seed);
+                    if (!blockCovered(x, y)) {
+                        // Floor
+                        const floorMat = town ? MAT_COBBLE
+                            : trail ? MAT_DIRT
+                            : vault ? MAT_IRON
+                            : MAT_FLAGSTONE;
+                        const floorCol = town ? [0.42, 0.40, 0.37]
+                            : trail ? [0.27, 0.20, 0.12]
+                            : cistern ? [0.16, 0.28, 0.36]
+                            : vault ? [0.20, 0.16, 0.16]
+                            : [0.36, 0.33, 0.30];
+                        addQuad([x, 0, y], [x, 0, y + 1],
+                            [x + 1, 0, y + 1], [x + 1, 0, y], [0, 1, 0],
+                            0.5, floorCol, floorMat, 0, 1.0, seed);
 
-                    if (!outdoor) {
-                        // Biome-styled ceiling + vaulted overhead ribs
-                        const ceilCol = cistern ? [0.14, 0.22, 0.28]
-                            : vault ? [0.16, 0.12, 0.12]
-                            : [0.24, 0.23, 0.24];
-                        const ribCol = cistern ? [0.20, 0.30, 0.36]
-                            : vault ? [0.32, 0.18, 0.16]
-                            : [0.34, 0.32, 0.30];
-                        addQuad([x, H, y], [x + 1, H, y],
-                            [x + 1, H, y + 1], [x, H, y + 1],
-                            [0, -1, 0], 0.5, ceilCol, vault ? MAT_IRON : MAT_STONE, 0, 0.80, seed);
-                        if ((x + y) % 2 === 0) {
-                            const alongX = isWall(x, y - 1) || isWall(x, y + 1);
-                            if (alongX) {
-                                addBox(x + 0.5, H - 0.14, y + 0.5, 0.18, 0.24, 1.0,
-                                    ribCol, MAT_TRIM, 0, 0.84, seed);
-                            } else {
-                                addBox(x + 0.5, H - 0.14, y + 0.5, 1.0, 0.24, 0.18,
-                                    ribCol, MAT_TRIM, 0, 0.84, seed);
+                        if (!outdoor) {
+                            // Biome-styled ceiling + vaulted overhead ribs
+                            const ceilCol = cistern ? [0.14, 0.22, 0.28]
+                                : vault ? [0.16, 0.12, 0.12]
+                                : [0.24, 0.23, 0.24];
+                            const ribCol = cistern ? [0.20, 0.30, 0.36]
+                                : vault ? [0.32, 0.18, 0.16]
+                                : [0.34, 0.32, 0.30];
+                            addQuad([x, H, y], [x + 1, H, y],
+                                [x + 1, H, y + 1], [x, H, y + 1],
+                                [0, -1, 0], 0.5, ceilCol, vault ? MAT_IRON : MAT_STONE, 0, 0.80, seed);
+                            if ((x + y) % 2 === 0) {
+                                const alongX = isWall(x, y - 1) || isWall(x, y + 1);
+                                if (alongX) {
+                                    addBox(x + 0.5, H - 0.14, y + 0.5, 0.18, 0.24, 1.0,
+                                        ribCol, MAT_TRIM, 0, 0.84, seed);
+                                } else {
+                                    addBox(x + 0.5, H - 0.14, y + 0.5, 1.0, 0.24, 0.18,
+                                        ribCol, MAT_TRIM, 0, 0.84, seed);
+                                }
                             }
                         }
-                    }
 
-                    // Dead-end recessed alcove door in dungeon
-                    if (!outdoor && c !== '>' && c !== 'X' && openCount(x, y) === 1) {
-                        const dd = wallDir(x, y);
-                        faceQuad(x, y, dd, 0.32, 0.68, 0, 2.22, [0.05, 0.04, 0.035], 0.02, MAT_WOOD, 0, 0.45, seed);
-                        faceBox(x, y, dd, 0.26, 0.33, 0, 2.30, 0, 0.08, [0.48, 0.43, 0.38], MAT_TRIM, 0, 0.9, seed);
-                        faceBox(x, y, dd, 0.67, 0.74, 0, 2.30, 0, 0.08, [0.48, 0.43, 0.38], MAT_TRIM, 0, 0.9, seed);
-                        faceBox(x, y, dd, 0.25, 0.75, 2.22, 2.36, 0, 0.09, [0.52, 0.47, 0.41], MAT_TRIM, 0, 0.95, seed);
+                        // Dead-end recessed alcove door in dungeon
+                        if (!outdoor && c !== '>' && c !== 'X' && openCount(x, y) === 1) {
+                            const dd = wallDir(x, y);
+                            faceQuad(x, y, dd, 0.32, 0.68, 0, 2.22, [0.05, 0.04, 0.035], 0.02, MAT_WOOD, 0, 0.45, seed);
+                            faceBox(x, y, dd, 0.26, 0.33, 0, 2.30, 0, 0.08, [0.48, 0.43, 0.38], MAT_TRIM, 0, 0.9, seed);
+                            faceBox(x, y, dd, 0.67, 0.74, 0, 2.30, 0, 0.08, [0.48, 0.43, 0.38], MAT_TRIM, 0, 0.9, seed);
+                            faceBox(x, y, dd, 0.25, 0.75, 2.22, 2.36, 0, 0.09, [0.52, 0.47, 0.41], MAT_TRIM, 0, 0.95, seed);
+                        }
                     }
 
                     feature(x, y, c);
@@ -2687,6 +2764,28 @@ function meshBuilder(grid) {
         for (const l of lanterns) {
             l[0] *= CELL;
             l[2] *= CELL;
+        }
+
+        // Stamp loaded modular 3D Blender dungeon blocks in world meters
+        if (blockPlan && dungeonBiome) {
+            const scaleXZ = CELL / 8.4;
+            const scaleY = H / 4.2;
+            for (const p of blockPlan.values()) {
+                const mesh = dungeonBlocks.getMesh(dungeonBiome, p.block.slug);
+                if (!mesh) continue;
+                const cx = (p.x + 0.5) * CELL;
+                const cz = (p.y + 0.5) * CELL;
+                appendBlockToMesh(mesh, vertices, indices, {
+                    cx, cy: 0, cz, yaw: p.yaw,
+                    scaleX: scaleXZ, scaleY, scaleZ: scaleXZ,
+                    upgradeWater: cistern,
+                });
+                appendBlockLights(p.block, torches, lanterns, {
+                    cx, cy: 0, cz, yaw: p.yaw,
+                    scaleX: scaleXZ, scaleY, scaleZ: scaleXZ,
+                    maxPerBlock: 1,
+                });
+            }
         }
 
         // Place sculpted Blender 3D NPCs around Threshold town (human 1:1 meter scale)

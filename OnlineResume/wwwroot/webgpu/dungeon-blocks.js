@@ -157,7 +157,228 @@ export function parseVmsh(buffer) {
     };
 }
 
-/** Async WebGPU cache for modular biome dungeon blocks. */
+/** Maps a Vaultfall scene `grid.kind` to a modular block biome name, or null for outdoor scenes. */
+export function biomeFromKind(kind) {
+    if (typeof kind !== "string") return null;
+    if (kind === "cistern" || kind.startsWith("battle-cistern")) return "cistern";
+    if (kind === "vault" || kind.startsWith("battle-vault")) return "ash-vault";
+    if (kind === "dungeon" || kind.startsWith("battle-dungeon") || kind === "battle") return "upper-stair";
+    return null;
+}
+
+/** Computes the 4-bit N/E/S/W open-neighbor socket mask for dungeon cell (x, y). */
+export function computeCellMask(isOpen, x, y) {
+    let mask = 0;
+    if (isOpen(x, y - 1)) mask |= SOCKET_N;
+    if (isOpen(x + 1, y)) mask |= SOCKET_E;
+    if (isOpen(x, y + 1)) mask |= SOCKET_S;
+    if (isOpen(x - 1, y)) mask |= SOCKET_W;
+    return mask;
+}
+
+/**
+ * Plans deterministic `(block, rotation, yaw)` placements for all open cells
+ * in a dungeon grid. Returns a Map keyed by `"x,y"`.
+ */
+export function planDungeonBlocks(rows, isOpen, blocks, biomeSeed = 101) {
+    const placements = new Map();
+    if (!rows || !rows.length || !blocks || !blocks.length) return placements;
+    const gh = rows.length;
+    const gw = Math.max(...rows.map((r) => r.length));
+    for (let y = 0; y < gh; y++) {
+        for (let x = 0; x < gw; x++) {
+            if (!isOpen(x, y)) continue;
+            const mask = computeCellMask(isOpen, x, y);
+            const seed = ((x * 73856093) ^ (y * 19349663) ^ (biomeSeed * 83492791)) >>> 0;
+            const hit = matchBlock(blocks, mask || SOCKET_S, seed);
+            if (hit) {
+                placements.set(`${x},${y}`, {
+                    x,
+                    y,
+                    mask,
+                    block: hit.block,
+                    rotation: hit.rotation,
+                    yaw: hit.yaw,
+                });
+            }
+        }
+    }
+    return placements;
+}
+
+/** Picks a grand vaulted hero block (rotunda / nave / boss / 4-way) for a biome battle arena. */
+export function pickBattleBlock(blocks) {
+    if (!blocks || blocks.length === 0) return null;
+    const preferred = blocks.find((b) => /rotunda|nave|boss/.test(b.slug) && b.height >= 6.0);
+    if (preferred) return preferred;
+    const fourWay = blocks.find((b) => b.socketMask === 0x0f);
+    return fourWay || blocks[0];
+}
+
+/**
+ * Appends a parsed VMSH v1 block mesh into interleaved `vertices` (16 floats/vert)
+ * and `indices` arrays with translation `(cx, cy, cz)`, clockwise Y-rotation `yaw`,
+ * and optional non-uniform scaling `(scaleX, scaleY, scaleZ)`.
+ *
+ * When `upgradeWater` is true (Cistern biome), flat upward-facing flagstone quads
+ * submerged below `y < -0.15` are upgraded to `MAT_WATER` (17) so they receive
+ * animated ripples, Fresnel reflection, and caustics.
+ */
+export function appendBlockToMesh(mesh, vertices, indices, opts = {}) {
+    if (!mesh || !mesh.verts || !mesh.indices) return 0;
+    const {
+        cx = 0,
+        cy = 0,
+        cz = 0,
+        yaw = 0,
+        scaleX = 1,
+        scaleY = 1,
+        scaleZ = 1,
+        upgradeWater = false,
+        waterMatId = 17,
+    } = opts;
+
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    const invSX = 1 / (scaleX || 1);
+    const invSY = 1 / (scaleY || 1);
+    const invSZ = 1 / (scaleZ || 1);
+    const base = vertices.length / 16;
+    const mv = mesh.verts;
+    const mi = mesh.indices;
+
+    for (let k = 0; k < mv.length; k += 16) {
+        const lx = mv[k + 0];
+        const ly = mv[k + 1];
+        const lz = mv[k + 2];
+        // Clockwise Y-up rotation: N(0,-1) -> E(+1,0) -> S(0,+1) -> W(-1,0)
+        const rx = (lx * c - lz * s) * scaleX + cx;
+        const ry = ly * scaleY + cy;
+        const rz = (lx * s + lz * c) * scaleZ + cz;
+
+        const onx = mv[k + 3];
+        const ony = mv[k + 4];
+        const onz = mv[k + 5];
+        const rnx = (onx * c - onz * s) * invSX;
+        const rny = ony * invSY;
+        const rnz = (onx * s + onz * c) * invSZ;
+        const nLen = Math.hypot(rnx, rny, rnz) || 1;
+
+        let matId = mv[k + 12];
+        if (upgradeWater && Math.round(matId) === 1 && ly < -0.15 && ony > 0.92) {
+            matId = waterMatId;
+        }
+
+        vertices.push(
+            rx, ry, rz,
+            rnx / nLen, rny / nLen, rnz / nLen,
+            mv[k + 6], mv[k + 7],
+            mv[k + 8], mv[k + 9], mv[k + 10], mv[k + 11],
+            matId, mv[k + 13], mv[k + 14], mv[k + 15]
+        );
+    }
+
+    for (let k = 0; k < mi.length; k++) {
+        indices.push(base + mi[k]);
+    }
+    return mesh.vcount;
+}
+
+/** Transforms block `torch` and `light` markers from `blocks.tab` into world-space lights. */
+export function appendBlockLights(block, torches, lanterns, opts = {}) {
+    if (!block || !block.markers || block.markers.length === 0) return;
+    const { cx = 0, cy = 0, cz = 0, yaw = 0, scaleX = 1, scaleY = 1, scaleZ = 1, maxPerBlock = 2 } = opts;
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    let added = 0;
+    for (const m of block.markers) {
+        if (added >= maxPerBlock) break;
+        if (m.type !== "torch" && m.type !== "light") continue;
+        const wx = (m.x * c - m.z * s) * scaleX + cx;
+        const wy = m.y * scaleY + cy;
+        const wz = (m.x * s + m.z * c) * scaleZ + cz;
+        if (m.type === "torch" && torches) {
+            torches.push([wx, wy, wz]);
+            added++;
+        } else if (m.type === "light" && lanterns) {
+            lanterns.push([wx, wy, wz]);
+            added++;
+        }
+    }
+}
+
+/**
+ * Async CPU-side cache for modular biome dungeon blocks (parsed VMSH v1).
+ * Downloads `blocks.tab` and lazily fetches only the `.bin` meshes needed for
+ * the active floor, invoking `onReady(biome)` once a batch completes so the
+ * WebGPU scene can seamlessly upgrade from procedural fallback to sculpted blocks.
+ */
+export class DungeonBlockCache {
+    constructor(onReady = null, fetchFn = globalThis.fetch) {
+        this.onReady = onReady;
+        this.fetchFn = fetchFn;
+        this.manifests = new Map();
+        this.meshes = new Map();
+        this.pending = new Set();
+    }
+
+    getManifest(biome) {
+        return this.manifests.get(biome) || null;
+    }
+
+    getMesh(biome, slug) {
+        return this.meshes.get(`${biome}/${slug}`) || null;
+    }
+
+    requestBiome(biome, slugs = null) {
+        if (!biome || !BIOME_PATHS[biome]) return;
+        const base = BIOME_PATHS[biome];
+        const manifestKey = `manifest:${biome}`;
+        if (!this.manifests.has(biome)) {
+            if (this.pending.has(manifestKey)) return;
+            this.pending.add(manifestKey);
+            this.fetchFn(`${base}/blocks.tab`)
+                .then((r) => (r.ok ? r.text() : ""))
+                .then((txt) => {
+                    const blocks = parseBlocksTab(txt);
+                    this.manifests.set(biome, blocks);
+                    this.pending.delete(manifestKey);
+                    if (blocks.length > 0 && this.onReady) this.onReady(biome);
+                })
+                .catch(() => {
+                    this.pending.delete(manifestKey);
+                });
+            return;
+        }
+        if (!slugs || slugs.length === 0) return;
+        const missing = [];
+        for (const slug of slugs) {
+            const key = `${biome}/${slug}`;
+            if (!this.meshes.has(key) && !this.pending.has(key)) {
+                this.pending.add(key);
+                missing.push({ slug, key });
+            }
+        }
+        if (missing.length === 0) return;
+        Promise.all(
+            missing.map(({ slug, key }) =>
+                this.fetchFn(`${base}/${slug}.bin`)
+                    .then((r) => (r.ok ? r.arrayBuffer() : null))
+                    .then((ab) => {
+                        if (ab) this.meshes.set(key, parseVmsh(ab));
+                    })
+                    .catch(() => {})
+                    .finally(() => {
+                        this.pending.delete(key);
+                    })
+            )
+        ).then(() => {
+            if (this.onReady) this.onReady(biome);
+        });
+    }
+}
+
+/** Async WebGPU GPU-buffer cache for standalone instanced block rendering. */
 export class DungeonBlockLibrary {
     constructor(device, fetchFn = globalThis.fetch) {
         this.device = device;

@@ -131,7 +131,22 @@ type=project
 	highlight=About 15,800 lines of Limbo across 23 modules, with 24 test files.
 	highlight=Rules, battle, exploration and saves are headless and deterministic; only the view module draws.
 	highlight=Content is data: enemies, items, abilities, floors and materials live in 15 text tables, and walls and props are generated from parameters rather than shipped as art.
-	link=Play it in the browser|https://scottjguyton.dev/dis/
+	link=Play it in the browser|https://scottjguyton.dev/vault/
+
+type=project
+	slug=railway-ai-ethics
+	name=AI Ethics Under Pressure
+	tagline=Canvas-ready multiplayer AI governance crisis simulation
+	kind=software
+	language=Python / FastAPI
+	status=Active
+	repo=https://github.com/kiljoy001/railway-ai-ethics
+	featured=true
+	paragraph=AI Ethics Under Pressure is a browser-based, Canvas LMS-ready multiplayer simulation for teaching AI governance. Teams navigate escalating ethical crises under timed 2-minute countdowns using live open-source models (Llama, DeepSeek, Yi).
+	paragraph=An instructor control panel injects 40+ crisis scenarios, controls the 12-month AI progress news ticker, and logs team decisions in real time.
+	highlight=Zero-install browser dashboards for Team USA, Team China, and Team Neutral, embeddable directly in Canvas iframes.
+	highlight=Dynamic Vast.ai GPU endpoint integration with an optional headless demo mode for instant classroom previews.
+	link=Launch live simulation|https://earnest-appreciation-production.up.railway.app/
 
 type=project
 	slug=disvm-sharp

@@ -1,0 +1,34 @@
+@page "/euro-social"
+@using Microsoft.AspNetCore.Components.Web
+
+<PageTitle>EuroFactotum — Hybrid post-quantum sovereign identity</PageTitle>
+
+<div class="euro-page">
+    <h1>EuroFactotum</h1>
+    <p class="euro-intro">
+        A zero-install demonstration of a European sovereign identity stack built around
+        <strong>BSI TR-02102 hybrid post-quantum cryptography</strong>: Ed25519 + ML-DSA-65
+        signatures and X25519 + ML-KEM-768 key encapsulation, generated and verified entirely
+        in this browser tab. Identities are tokenless <code>did:9mint</code> identifiers derived
+        from the hybrid public key, designed to settle on a 9mint BFT ledger and to be reachable
+        both over HTTPS and the <strong>Yggdrasil</strong> <code>200::/7</code> mesh.
+    </p>
+    <p class="euro-intro">
+        The same key binds ActivityPub, ATProto/Eurosky, Matrix and Yggdrasil in one signed W3C
+        DID document. Credentials use <strong>eIDAS 2.0</strong>-style SD-JWT selective
+        disclosure, so a verifier can check a claim without receiving the rest of the holder's
+        PII. A Plan 9 <strong>Factotum</strong> capability agent performs the signing and
+        presentation behind a tiny read-only-by-default namespace: private key material is never
+        a path the sandbox can open.
+    </p>
+    <p class="euro-intro euro-note">
+        Everything below runs locally in WebAssembly. No key, credential or post is uploaded.
+        Source: <a href="https://github.com/kiljoy001/euro-factotum" target="_blank" rel="noopener noreferrer">github.com/kiljoy001/euro-factotum</a>.
+    </p>
+
+    <EuroSocialDemo @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" />
+
+    <noscript>
+        <p class="meta">The EuroFactotum playground needs WebAssembly and JavaScript.</p>
+    </noscript>
+</div>

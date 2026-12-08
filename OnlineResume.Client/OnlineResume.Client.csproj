@@ -9,11 +9,13 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.13" />
+    <TrimmerRootAssembly Include="OnlineResume.Client" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\OnlineResume.Core\OnlineResume.Core.csproj" />
     <ProjectReference Include="..\OnlineResume.NineP\OnlineResume.NineP.csproj" />
+    <ProjectReference Include="../../euro-factotum/src/EuroFactotum.Core/EuroFactotum.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

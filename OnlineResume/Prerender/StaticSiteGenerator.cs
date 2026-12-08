@@ -306,6 +306,7 @@ public static class StaticSiteGenerator
             ("/dis", "dis/index.html"),
             ("/vault", "vault/index.html"),
             ("/webgpu-scene", "webgpu-scene/index.html"),
+            ("/euro-social", "euro-social/index.html"),
             ("/not-found", "404.html"),
             ("/api/resume.json", "api/resume.json")
         };

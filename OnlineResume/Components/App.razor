@@ -24,7 +24,7 @@
             // The prerendered Wada 122 remains the fallback.
         }
     </script>
-    <link rel="stylesheet" href="/site.css?v=5" />
+    <link rel="stylesheet" href="/site.css?v=6" />
     <link rel="stylesheet" href="/css/wada-themes.css" />
     <HeadOutlet />
 </head>
@@ -61,7 +61,8 @@
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/9p") == true
         || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/dis") == true
         || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/vault") == true
-        || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/webgpu-scene") == true)
+        || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/webgpu-scene") == true
+        || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/euro-social") == true)
     {
         <script src="_framework/blazor.web.js"></script>
     }

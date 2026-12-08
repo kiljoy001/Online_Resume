@@ -121,7 +121,8 @@ main {
 /* Wide application pages: the page owns its grid, not the reading column. */
 main:has(.resume-page),
 main:has(.playground-page),
-main:has(.dis-page) {
+main:has(.dis-page),
+main:has(.euro-page) {
     max-width: 72rem;
 }
 
@@ -1253,5 +1254,501 @@ li {
     a {
         color: inherit;
         text-decoration: none;
+    }
+}
+
+/* EuroFactotum playground */
+.euro-page {
+    width: 100%;
+    margin: 0;
+}
+
+.euro-intro {
+    max-width: 82ch;
+    color: var(--muted);
+}
+
+.euro-note {
+    font-size: 0.92rem;
+}
+
+.euro-demo {
+    display: grid;
+    gap: 1.25rem;
+    margin: 1.5rem 0 0;
+}
+
+.euro-step {
+    padding: 1.1rem 1.2rem 1.25rem;
+    background: var(--surface);
+    border: 1px solid var(--border-idle);
+    border-top: 3px solid var(--window-border-active);
+    min-width: 0;
+}
+
+.euro-step-head {
+    display: flex;
+    gap: 0.9rem;
+    align-items: flex-start;
+    margin-bottom: 0.9rem;
+}
+
+.euro-step-number {
+    flex: none;
+    padding: 0.15rem 0.45rem;
+    border: 1px solid var(--accent);
+    color: var(--accent-text);
+    font: 700 0.85rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    letter-spacing: 0.06em;
+}
+
+.euro-step-head h2 {
+    margin: 0 0 0.35rem;
+    padding: 0;
+    border: 0;
+    font-size: 1.18rem;
+}
+
+.euro-step-intro {
+    max-width: 78ch;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+}
+
+.euro-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.7rem;
+    margin: 0.8rem 0;
+}
+
+.euro-button {
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.euro-button:hover:not(:disabled) {
+    background: var(--surface);
+    color: var(--accent-text);
+}
+
+.euro-button:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+.euro-button-secondary {
+    background: var(--surface);
+    color: var(--accent-text);
+}
+
+.euro-button-secondary:hover:not(:disabled) {
+    background: var(--accent-soft);
+    color: var(--text);
+}
+
+.euro-button-danger {
+    background: #8a1c1c;
+    border-color: #8a1c1c;
+    color: #fff;
+}
+
+.euro-button-danger:hover:not(:disabled) {
+    background: #fff;
+    color: #8a1c1c;
+}
+
+.euro-status {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.euro-error {
+    margin: 0.7rem 0;
+    padding: 0.55rem 0.7rem;
+    border-left: 4px solid #a11;
+    background: #fbecec;
+    color: #6f1515;
+    font-size: 0.92rem;
+    overflow-wrap: anywhere;
+}
+
+.euro-empty {
+    margin: 0.6rem 0;
+    padding: 0.7rem;
+    border: 1px dashed var(--rule);
+    color: var(--muted);
+    font-size: 0.92rem;
+}
+
+.euro-small {
+    font-size: 0.85rem;
+}
+
+.euro-muted {
+    color: var(--muted);
+}
+
+.euro-result {
+    margin-top: 0.8rem;
+}
+
+.euro-did {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-bottom: 0.8rem;
+}
+
+.euro-label {
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.euro-code,
+.euro-did-value,
+.euro-json,
+.euro-token,
+.euro-trace-table,
+.euro-value {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+.euro-did-value {
+    display: block;
+    padding: 0.4rem 0.55rem;
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+}
+
+.euro-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 0.5rem 1rem;
+    margin: 0.8rem 0;
+}
+
+.euro-metrics div {
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--rule);
+}
+
+.euro-metrics dt {
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.euro-metrics dd {
+    margin: 0.2rem 0 0;
+    font-size: 0.92rem;
+}
+
+.euro-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+}
+
+.euro-badge {
+    display: inline-block;
+    padding: 0.12rem 0.5rem;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.euro-badge.is-ok {
+    border-color: #2d7a4a;
+    background: #e7f4ec;
+    color: #185c35;
+}
+
+.euro-badge.is-bad {
+    border-color: #a11;
+    background: #fbecec;
+    color: #6f1515;
+}
+
+.euro-badge.is-idle {
+    border-color: var(--rule);
+    background: #f5f6f6;
+    color: var(--muted);
+}
+
+.euro-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 0.75rem;
+    margin: 0.8rem 0;
+}
+
+.euro-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.euro-field input,
+.euro-field select,
+.euro-field textarea {
+    width: 100%;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--border-idle);
+    background: var(--surface);
+    color: var(--text);
+    font: 0.92rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+.euro-field input:focus-visible,
+.euro-field select:focus-visible,
+.euro-field textarea:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.euro-code-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin: 0.9rem 0 0.25rem;
+    padding: 0.3rem 0.5rem;
+    background: var(--accent-soft);
+    border: 1px solid var(--rule);
+    border-bottom: 0;
+    color: var(--accent-text);
+    font: 700 0.78rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.euro-json,
+.euro-token {
+    margin: 0;
+    padding: 0.65rem 0.75rem;
+    max-height: 22rem;
+    overflow: auto;
+    border: 1px solid var(--rule);
+    background: #f7f8f8;
+    color: var(--text);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.euro-token {
+    max-height: 12rem;
+}
+
+.euro-claims {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.4rem 0.9rem;
+    margin: 0.8rem 0;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--rule);
+}
+
+.euro-claims legend {
+    padding: 0 0.35rem;
+    color: var(--accent-text);
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.euro-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.euro-check input {
+    margin-top: 0.25rem;
+    accent-color: var(--accent);
+}
+
+.euro-check span {
+    display: flex;
+    flex-direction: column;
+}
+
+.euro-check code {
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+.euro-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 0.9rem;
+    margin: 0.9rem 0;
+}
+
+.euro-panel {
+    min-width: 0;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+}
+
+.euro-panel h3 {
+    margin: 0 0 0.55rem;
+    font-size: 1rem;
+}
+
+.euro-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+}
+
+.euro-table th,
+.euro-table td {
+    padding: 0.35rem 0.45rem;
+    border-bottom: 1px solid var(--rule);
+    text-align: left;
+    vertical-align: top;
+}
+
+.euro-table th {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.euro-table-scroll {
+    overflow-x: auto;
+}
+
+.euro-trace-table {
+    font-size: 0.76rem;
+    white-space: nowrap;
+}
+
+.euro-trace-table tr.is-denied td {
+    background: #fdf3f3;
+}
+
+.euro-detail {
+    max-width: 24rem;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.euro-value {
+    overflow-wrap: anywhere;
+}
+
+.euro-hidden-list {
+    margin: 0.4rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.euro-hidden-list li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.86rem;
+}
+
+.euro-hidden-list li > span:first-child {
+    display: flex;
+    flex-direction: column;
+}
+
+.euro-disclosure-list {
+    margin: 0.4rem 0;
+    padding-left: 1.1rem;
+    font-size: 0.84rem;
+}
+
+.euro-details {
+    margin: 0.8rem 0 0;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--rule);
+    background: #fbfbfb;
+}
+
+.euro-details summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.88rem;
+}
+
+.euro-denial {
+    margin: 0.8rem 0;
+    padding: 0.7rem 0.9rem;
+    border: 2px solid #8a1c1c;
+    background: #fdf3f3;
+}
+
+.euro-denial strong {
+    color: #8a1c1c;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+.euro-denial p {
+    margin: 0.35rem 0 0;
+    font-size: 0.9rem;
+}
+
+.euro-post {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem);
+    gap: 0.9rem;
+    align-items: end;
+    margin: 0.8rem 0;
+}
+
+.euro-post-side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.euro-trace-panel {
+    margin-top: 1rem;
+}
+
+@media (max-width: 44rem) {
+    .euro-post {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media print {
+    .euro-demo {
+        display: none;
     }
 }

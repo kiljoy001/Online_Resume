@@ -35,6 +35,7 @@ public sealed class PrerenderTests
             Assert.Contains("github/index.html", written);
             Assert.Contains("9p/index.html", written);
             Assert.Contains("dis/index.html", written);
+            Assert.Contains("euro-social/index.html", written);
             Assert.Contains("404.html", written);
             Assert.Contains("api/resume.json", written);
             Assert.Contains("site.css", written);
@@ -170,6 +171,7 @@ public sealed class PrerenderTests
         if (!normalized.EndsWith("9p/index.html", StringComparison.Ordinal)
             && !normalized.EndsWith("dis/index.html", StringComparison.Ordinal)
             && !normalized.EndsWith("vault/index.html", StringComparison.Ordinal)
+            && !normalized.EndsWith("euro-social/index.html", StringComparison.Ordinal)
             && !normalized.EndsWith("webgpu-scene/index.html", StringComparison.Ordinal))
         {
             Assert.DoesNotContain("blazor.web.js", html, StringComparison.Ordinal);

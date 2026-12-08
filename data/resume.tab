@@ -12,7 +12,7 @@ type=profile
 	linkedin=https://www.linkedin.com/in/scottjguyton/
 	email=scott@rentonsoftworks.com
 	paragraph=Builds systems software with AI coding agents, Claude Code first, and makes the output trustworthy: specs before code, then property-based and mutation testing, and Coq proofs where they fit, with 400+ Coq theorems compiled so far.
-	paragraph=The results are public and checkable: 5 PRs merged into PrismML's llama.cpp after upstream review, a 9P toolkit and a 9front authentication library published on NuGet, Harvey OS booting on discarded tablets and phones, and Vaultfall, an original dungeon crawler in Limbo that you can play in the browser on a Dis VM written in C#.
+	paragraph=The results are public and checkable: built the upstream SYCL (Intel GPU) backend and SIMD kernels for PrismML's Bonsai ternary LLMs (5 merged PRs into PrismML's llama.cpp, shipping in Ternary Bonsai 2.5 27B), a 9P toolkit and 9front authentication library published on NuGet, Harvey OS booting on discarded tablets and phones, and Vaultfall, an original dungeon crawler in Limbo playable in the browser on a Dis VM written in C#.
 	paragraph=Also builds tools for agents: vtfs gives an agent a persistent Plan 9 terminal exposed as 9P files, driven through an MCP server.
 
 type=skill
@@ -23,7 +23,7 @@ type=skill
 
 type=skill
 	category=AI/ML Development
-	item=GPU acceleration (CUDA)
+	item=GPU acceleration (SYCL / Intel GPUs, CUDA)
 	item=Neural networks, reinforcement learning
 	item=CoqGym and model training
 
@@ -56,7 +56,7 @@ type=experience
 	end=Present
 	bullet=Direct AI coding agents on systems projects in C, C#, F#, and Go: 9P servers, 9front authentication, blockchain, and Harvey OS hardware bring-up.
 	bullet=Build the gates agent output must pass: BDD specs, property-based tests, Stryker mutation testing, and Coq proofs (400+ theorems compiled).
-	bullet=Got 5 PRs merged into PrismML's llama.cpp through upstream review.
+	bullet=Built the upstream SYCL (Intel GPU) backend plus x86 SSE2/SSSE3 and ARM NEON kernels for PrismML's Bonsai ternary LLMs (5 merged PRs into PrismML's llama.cpp; shipped as an official backend in Ternary Bonsai 2.5 27B).
 	bullet=Built vtfs, a persistent 9P terminal for AI agents with an MCP server, and use agents to analyze codebases of 5,000+ files.
 
 type=experience

@@ -270,17 +270,19 @@ public sealed class VaultfallSession : IAsyncDisposable
         }
     }
 
+    private const string AssetVersion = "2";
+
     private async Task LoadModulesAsync(HttpClient http, CancellationToken cancellationToken)
     {
         foreach (string name in Modules)
         {
-            var bytes = await http.GetByteArrayAsync($"dis/lib/vault/{name}.dis",
+            var bytes = await http.GetByteArrayAsync($"dis/lib/vault/{name}.dis?v={AssetVersion}",
                 cancellationToken).ConfigureAwait(false);
             _vm.RegisterModule($"/dis/lib/vault/{name}.dis",
                 DisModule.Load(bytes, WordSize.Bits64, name + ".dis"));
         }
 
-        var vault = await http.GetByteArrayAsync("dis/vault/vaultfall.dis",
+        var vault = await http.GetByteArrayAsync($"dis/vault/vaultfall.dis?v={AssetVersion}",
             cancellationToken).ConfigureAwait(false);
         _vm.RegisterModule(DisModule.Load(vault, WordSize.Bits64, "vaultfall.dis"));
     }

@@ -829,9 +829,9 @@ li {
     display: inline-block;
     flex: 0 0 auto;
     width: 0.62em;
-    height: 1.05em;
+    height: 1.1em;
     margin: 0 0 0 1px;
-    align-self: baseline;
+    align-self: center;
     background: var(--term-accent);
     animation: rc-blink 1.1s steps(1, end) infinite;
 }

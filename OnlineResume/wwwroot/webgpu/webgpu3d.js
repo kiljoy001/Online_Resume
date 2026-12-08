@@ -2,7 +2,7 @@ import { NedoClothSystem } from "./nedo-cloth.js?v=7";
 import { createNesBgm } from "./nes-bgm.js?v=1";
 import { createSpellClothPipeline, triggerSpellCloth, BellNoteSystem } from "./spell-vfx.js?v=2";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
-import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=3";
+import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=4";
 import {
     DungeonBlockCache,
     biomeFromKind,
@@ -1301,15 +1301,23 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     let camDist = length(camDelta);
     let viewDir = camDelta / max(camDist, 0.0001);
 
-    // Gate triplanar POM + height behind architectural materials & close range (< 14m)
-    // while keeping pmPerturbNormal (dpdx/dpdy) in uniform control flow
-    let usePm = (matId == 0 || matId == 1 || matId == 3 || matId == 6 || matId == 14) && (camDist < 14.0);
-    var pmHeight = 0.5;
-    if (usePm) {
-        let pmPomPos = pmPomOffset(v.world, baseN, viewDir, matId, 0.035);
-        pmHeight = pmTriplanarHeight(pmPomPos, baseN, matId);
+    // Unified triplanar POM + PBR material for architectural surfaces (0, 1, 3, 6, 14)
+    // so stone/plank coloring and mortar/grout bump height align 1:1 with zero UV seams.
+    let isPmMat = (matId == 0 || matId == 1 || matId == 3 || matId == 6 || matId == 14);
+    var pmSurf: PmSurface;
+    pmSurf.albedo = v.color.rgb;
+    pmSurf.height = 0.5;
+    pmSurf.rough = 0.7;
+    pmSurf.metal = 0.0;
+    if (isPmMat) {
+        var pmPos = v.world;
+        if (camDist < 14.0) {
+            pmPos = pmPomOffset(v.world, baseN, viewDir, matId, 0.035);
+        }
+        pmSurf = pmEvalTriplanar(pmPos, baseN, matId, v.color.rgb, v.mat.z);
     }
-    let pmNormal = pmPerturbNormal(v.world, baseN, pmHeight, 0.55);
+    // Keep dpdx/dpdy in uniform control flow
+    let pmNormal = pmPerturbNormal(v.world, baseN, pmSurf.height, 0.62);
 
     let ms = evalMaterial(matId, v.uv, v.world, baseN, v.color.rgb, v.mat.y, v.mat.z, time);
     if ((matId == 12 || matId == 13 || matId == 16) && ms.rough < 0.32) {
@@ -1326,12 +1334,24 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     var metal = ms.metal;
     var emissive = ms.emissive;
 
-    // Enhance architectural stone, flagstones, planks, iron, and ashlar trim with triplanar POM + bump
-    if (usePm) {
-        let pmFade = clamp(1.0 - (camDist - 9.0) / 5.0, 0.0, 1.0);
-        n = normalize(mix(n, pmNormal, 0.58 * pmFade));
-        albedo *= mix(1.0, mix(0.84, 1.04, pmHeight), pmFade);
-        rough = clamp(rough + (0.5 - pmHeight) * 0.16 * pmFade, 0.08, 0.98);
+    // Apply unified triplanar stone/flagstone/plank/iron/trim albedo + aligned POM normal map
+    if (isPmMat) {
+        let pmFade = clamp(1.0 - (camDist - 10.0) / 6.0, 0.0, 1.0);
+        n = normalize(mix(baseN, pmNormal, 0.85 * pmFade));
+        albedo = pmSurf.albedo;
+        rough = pmSurf.rough;
+        metal = pmSurf.metal;
+        // Preserve damp floor moss on dungeon stone (matId == 0) & specular puddles on flagstone (matId == 1)
+        if (matId == 0 && mode == 0) {
+            let damp = smoothstep(0.85, 0.0, v.world.y) * smoothstep(0.35, 0.72, fbm3(v.world.xz * 1.8 + vec2f(v.world.y * 2.0)));
+            albedo = mix(albedo, albedo * vec3f(0.58, 0.68, 0.52), damp * 0.55);
+            rough = mix(rough, 0.28, damp * 0.7);
+        } else if (matId == 1) {
+            let puddle = smoothstep(0.58, 0.76, fbm3(v.world.xz * 0.85 + vec2f(3.1, 7.4)));
+            albedo *= mix(1.0, 0.72, puddle);
+            rough = mix(rough, 0.16, puddle);
+            n = normalize(mix(n, baseN, puddle * 0.75));
+        }
     }
 
     // Animated MAT_WATER (ID 17): dual-octave ripples, Schlick Fresnel, caustics

@@ -59,15 +59,26 @@ fn pmTriplanarWeights(n: vec3f) -> vec3f {
     return w / max(w.x + w.y + w.z, 1e-4);
 }
 
+// Unified masonry block sample: returns vec2f(height, cellHash) so grout & block color match 100%
+fn pmStoneCell2D(uv: vec2f, scale: vec2f) -> vec2f {
+    let p = uv * scale;
+    let row = floor(p.y);
+    let xOff = fract(row * 0.5) * 0.5;
+    let q = vec2f(p.x + xOff, p.y);
+    let cell = floor(q);
+    let f = fract(q);
+    let edgeX = smoothstep(0.0, 0.055, f.x) * smoothstep(1.0, 0.945, f.x);
+    let edgeY = smoothstep(0.0, 0.085, f.y) * smoothstep(1.0, 0.915, f.y);
+    let mask = edgeX * edgeY;
+    let id = pmHash21(cell);
+    return vec2f(mask, id);
+}
+
 // Procedural masonry block height (0 = deep mortar groove, 1 = raised stone face)
 fn pmStoneHeight2D(uv: vec2f) -> f32 {
-    let row = floor(uv.y * 2.2);
-    let xOff = fract(row * 0.5) * 0.5;
-    let cell = fract(vec2f(uv.x * 1.1 + xOff, uv.y * 2.2));
-    let edgeX = smoothstep(0.0, 0.06, cell.x) * smoothstep(1.0, 0.94, cell.x);
-    let edgeY = smoothstep(0.0, 0.09, cell.y) * smoothstep(1.0, 0.91, cell.y);
-    let grain = pmFbm2(uv * 5.5) * 0.35;
-    return clamp(edgeX * edgeY * (0.72 + grain), 0.0, 1.0);
+    let c = pmStoneCell2D(uv, vec2f(1.1, 2.2));
+    let grain = pmFbm2(uv * 5.5) * 0.30;
+    return clamp(c.x * (0.74 + grain), 0.0, 1.0);
 }
 
 // Procedural timber plank height (long grain + plank seams)
@@ -84,6 +95,90 @@ fn pmMetalHeight2D(uv: vec2f) -> f32 {
     let g = fract(uv * 2.0) - vec2f(0.5);
     let rivet = smoothstep(0.14, 0.06, length(g));
     return clamp(0.45 + dimple * 0.35 + rivet * 0.25, 0.0, 1.0);
+}
+
+// Unified triplanar PBR material (albedo + grout + height + roughness) so coloring & mortar align 1:1
+struct PmSurface {
+    albedo: vec3f,
+    height: f32,
+    rough: f32,
+    metal: f32,
+};
+
+fn pmSamplePlane(uv: vec2f, matId: i32, tint: vec3f, seed: f32) -> PmSurface {
+    var s: PmSurface;
+    s.metal = 0.0;
+    if (matId == 3) {
+        // Timber planks: seams + longitudinal wood grain + per-plank tint
+        let pRow = floor(uv.y * 3.5);
+        let pId = pmHash21(vec2f(pRow, seed * 7.0));
+        let plank = fract(uv.y * 3.5);
+        let seam = smoothstep(0.0, 0.05, plank) * smoothstep(1.0, 0.95, plank);
+        let grain = pmFbm2(vec2f(uv.x * 1.8, uv.y * 14.0));
+        let woodCol = tint * (0.72 + pId * 0.24 + (grain - 0.5) * 0.22);
+        s.albedo = mix(tint * 0.26, woodCol, seam);
+        s.height = clamp(seam * (0.65 + grain * 0.35), 0.0, 1.0);
+        s.rough = mix(0.88, 0.58, seam);
+        return s;
+    }
+    if (matId == 6) {
+        // Hammered dark forged iron with rivets
+        let dimple = pmFbm2(uv * 9.0);
+        let g = fract(uv * 2.0) - vec2f(0.5);
+        let rivet = smoothstep(0.14, 0.06, length(g));
+        s.albedo = tint * (0.78 + (dimple - 0.5) * 0.26 + rivet * 0.16);
+        s.height = clamp(0.45 + dimple * 0.35 + rivet * 0.25, 0.0, 1.0);
+        s.rough = clamp(0.36 - rivet * 0.10, 0.18, 0.55);
+        s.metal = 0.82;
+        return s;
+    }
+    // Stone (0), Flagstone (1), and Ashlar Trim (14) — shared cell grid for color & grout!
+    let scale = select(
+        select(vec2f(1.1, 2.2), vec2f(1.15, 1.15), matId == 1),
+        vec2f(0.85, 1.4),
+        matId == 14
+    );
+    let c = pmStoneCell2D(uv, scale);
+    let grain = pmFbm2(uv * 5.5);
+    let warmCool = mix(vec3f(0.94, 0.96, 1.04), vec3f(1.06, 1.00, 0.92), pmHash21(vec2f(c.y * 71.0, seed)));
+    let shade = 0.76 + c.y * 0.30 + (grain - 0.5) * 0.22;
+    let stoneCol = tint * shade * warmCool;
+    let mortarCol = tint * vec3f(0.24, 0.22, 0.20);
+    s.albedo = mix(mortarCol, stoneCol, c.x);
+    s.height = clamp(c.x * (0.74 + grain * 0.26), 0.0, 1.0);
+    s.rough = mix(0.92, select(0.58, 0.66, matId == 1), c.x);
+    return s;
+}
+
+fn pmEvalTriplanar(worldPos: vec3f, n: vec3f, matId: i32, tint: vec3f, seed: f32) -> PmSurface {
+    let w = pmTriplanarWeights(n);
+    var out: PmSurface;
+    out.albedo = vec3f(0.0);
+    out.height = 0.0;
+    out.rough = 0.0;
+    out.metal = 0.0;
+    if (w.x > 0.01) {
+        let sx = pmSamplePlane(worldPos.zy, matId, tint, seed);
+        out.albedo += sx.albedo * w.x;
+        out.height += sx.height * w.x;
+        out.rough += sx.rough * w.x;
+        out.metal += sx.metal * w.x;
+    }
+    if (w.y > 0.01) {
+        let sy = pmSamplePlane(worldPos.xz, matId, tint, seed);
+        out.albedo += sy.albedo * w.y;
+        out.height += sy.height * w.y;
+        out.rough += sy.rough * w.y;
+        out.metal += sy.metal * w.y;
+    }
+    if (w.z > 0.01) {
+        let sz = pmSamplePlane(worldPos.xy, matId, tint, seed);
+        out.albedo += sz.albedo * w.z;
+        out.height += sz.height * w.z;
+        out.rough += sz.rough * w.z;
+        out.metal += sz.metal * w.z;
+    }
+    return out;
 }
 
 // Triplanar height sample for any material ID
@@ -117,12 +212,12 @@ fn pmFastHeight2D(uv: vec2f, matId: i32) -> f32 {
         let g = fract(uv * 2.0) - vec2f(0.5);
         return 0.55 + smoothstep(0.14, 0.06, length(g)) * 0.35;
     }
-    let row = floor(uv.y * 2.2);
-    let xOff = fract(row * 0.5) * 0.5;
-    let cell = fract(vec2f(uv.x * 1.1 + xOff, uv.y * 2.2));
-    let edgeX = smoothstep(0.0, 0.06, cell.x) * smoothstep(1.0, 0.94, cell.x);
-    let edgeY = smoothstep(0.0, 0.09, cell.y) * smoothstep(1.0, 0.91, cell.y);
-    return edgeX * edgeY;
+    let scale = select(
+        select(vec2f(1.1, 2.2), vec2f(1.15, 1.15), matId == 1),
+        vec2f(0.85, 1.4),
+        matId == 14
+    );
+    return pmStoneCell2D(uv, scale).x;
 }
 
 // Fast triplanar height for POM raymarching (avoids 3-octave fbm inside the 4-step loop)

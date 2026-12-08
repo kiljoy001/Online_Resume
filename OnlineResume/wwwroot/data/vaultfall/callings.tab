@@ -1,0 +1,57 @@
+schema=calling
+	col=id
+	col=name
+	col=physical
+	col=agility
+	col=willpower
+	col=charisma
+	col=intelligence
+	col=ability
+	col=kit
+	col=text
+
+id=warden
+	name=Warden
+	physical=30
+	agility=16
+	willpower=20
+	charisma=14
+	intelligence=14
+	ability=cleave
+	kit=iron-shard salve
+	text="Holds the line.  Heavy physical strikes, highest health, best guard."
+
+id=wayfarer
+	name=Wayfarer
+	physical=18
+	agility=26
+	willpower=18
+	charisma=20
+	intelligence=12
+	ability=slipstep
+	kit=salve ash-tonic
+	text="Fast, sharp-eyed, and uncanny.  Strikes quick and rattles nerves."
+
+id=emberwright
+	name=Emberwright
+	physical=12
+	agility=16
+	willpower=20
+	charisma=22
+	intelligence=26
+	ability=ember-lance
+	kit=ash-tonic salve
+	text="Fire and dread in equal measure.  Burns foes and breaks their will."
+
+id=bellringer
+	name=Bellringer
+	physical=12
+	agility=18
+	willpower=22
+	charisma=30
+	intelligence=14
+	ability=dread-note
+	kit=cracked-bell salve
+	text="Fights with presence and dread; the deepest psycho pool."
+
+# end

@@ -14,16 +14,14 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents().AddInteractiveWebAssemblyComponents();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddSingleton(_ =>
-{
-    var dataPath = ResumeDataPath.Resolve(builder.Environment.ContentRootPath);
-    var dataDirectory = Path.GetDirectoryName(dataPath)
-        ?? throw new InvalidOperationException($"No data directory for {dataPath}.");
-    return NinePSnapshot.LoadFromFiles(dataDirectory);
-});
-builder.Services.AddSingleton<IResume>(services => services.GetRequiredService<NinePSnapshot>().Resume);
-builder.Services.AddSingleton(services => services.GetRequiredService<NinePSnapshot>().GitHub);
-builder.Services.AddSingleton(services => services.GetRequiredService<NinePSnapshot>().NuGet);
+var startupDataPath = ResumeDataPath.Resolve(builder.Environment.ContentRootPath);
+var startupDataDirectory = Path.GetDirectoryName(startupDataPath)
+    ?? throw new InvalidOperationException($"No data directory for {startupDataPath}.");
+var startupSnapshot = await NinePSnapshot.LoadAsync(NinePTreeBuilder.BuildFromFiles(startupDataDirectory));
+builder.Services.AddSingleton(startupSnapshot);
+builder.Services.AddSingleton<IResume>(startupSnapshot.Resume);
+builder.Services.AddSingleton(startupSnapshot.GitHub);
+builder.Services.AddSingleton(startupSnapshot.NuGet);
 
 var app = builder.Build();
 
@@ -34,6 +32,73 @@ app.MapRazorComponents<App>()
     .AddInteractiveWebAssemblyRenderMode()
     .AddAdditionalAssemblies(typeof(OnlineResume.Client._Imports).Assembly);
 app.MapGet("/api/resume.json", (IResume resume) => Results.Json(resume));
+app.MapGet("/api/vault/llm-manifest", async (CancellationToken ct) =>
+{
+    var rpcBase = (Environment.GetEnvironmentVariable("VAULT_9MINT_RPC")
+        ?? "http://127.0.0.1:26657").TrimEnd('/');
+    var defaultManifest = new
+    {
+        source = "default",
+        height = 0L,
+        modelId = "HuggingFaceTB/SmolLM2-135M-Instruct",
+        dtypeWebGpu = "q4f16",
+        dtypeWasm = "q4",
+        transformersUrl = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1",
+        webTorrentUrl = "https://esm.sh/webtorrent@2.5.10/dist/webtorrent.min.js",
+        magnetUri = Environment.GetEnvironmentVariable("VAULT_LLM_MAGNET") ?? "",
+        trackers = new[]
+        {
+            "wss://tracker.openwebtorrent.com",
+            "wss://tracker.webtorrent.dev",
+            "wss://tracker.btorrent.xyz"
+        },
+        webSeeds = new[]
+        {
+            "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/main/"
+        },
+        sha256 = new Dictionary<string, string>()
+    };
+
+    try
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromMilliseconds(500) };
+        var url = $"{rpcBase}/abci_query?path=%22/vault/llm-manifest%22";
+        using var resp = await http.GetAsync(url, ct);
+        if (resp.IsSuccessStatusCode)
+        {
+            var body = await resp.Content.ReadAsStringAsync(ct);
+            using var doc = System.Text.Json.JsonDocument.Parse(body);
+            if (doc.RootElement.TryGetProperty("result", out var res)
+                && res.TryGetProperty("response", out var abci)
+                && abci.TryGetProperty("value", out var valEl)
+                && valEl.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                var b64 = valEl.GetString();
+                if (!string.IsNullOrWhiteSpace(b64))
+                {
+                    var raw = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(b64));
+                    var parsed = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(raw);
+                    if (parsed is not null)
+                    {
+                        parsed["source"] = "9mint";
+                        if (abci.TryGetProperty("height", out var hEl)
+                            && long.TryParse(hEl.GetString(), out var h))
+                        {
+                            parsed["height"] = h;
+                        }
+                        return Results.Json(parsed);
+                    }
+                }
+            }
+        }
+    }
+    catch
+    {
+        // 9mint node not reachable locally; fall back to default manifest.
+    }
+
+    return Results.Json(defaultManifest);
+});
 
 if (args.Contains("--refresh-github", StringComparer.Ordinal))
 {

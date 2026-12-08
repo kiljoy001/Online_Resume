@@ -1,0 +1,262 @@
+@implements IAsyncDisposable
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<div class="vault-game">
+    <div class="vault-frame">
+        <div class="vault-3d"><canvas id="gpu"></canvas></div>
+        <canvas @ref="canvas"
+                class="vault-canvas"
+                width="@Width" height="@Height"
+                tabindex="0"
+                @onpointerdown="OnPointerDown"
+                @onpointerup="OnPointerUp"
+                @onpointerleave="OnPointerUp"
+                @onpointercancel="OnPointerUp"
+                @onpointermove="OnPointerMove"
+                @onkeydown="OnKey"></canvas>
+    </div>
+    <div class="vault-hud">
+        <span>@status</span>
+        <span class="vault-help">WASD/Arrows move · E/Space interact · B Bag · P Party · L Log · M Mute</span>
+        <button type="button" @onclick="StartAsync">Restart</button>
+    </div>
+</div>
+
+@code {
+    private const int Width = 1024;
+    private const int Height = 600;
+
+    private ElementReference canvas;
+    private VaultfallSession? session;
+    private bool started;
+    private bool presenting;
+    private string status = "Vaultfall — loading…";
+    private string lastSceneMapKey = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !started)
+        {
+            started = true;
+            await StartAsync();
+        }
+    }
+
+    private async Task StartAsync()
+    {
+        try
+        {
+            if (session is not null)
+            {
+                await session.DisposeAsync();
+                session = null;
+            }
+            await JS.InvokeVoidAsync("draw9gpu.dispose");
+            lastSceneMapKey = "";
+
+            session = await VaultfallSession.StartAsync(Http, new StringWriter(),
+                Width, Height, use3d: true,
+                npcGenerator: (world, persona, prompt, ct) =>
+                    JS.InvokeAsync<string>("vaultNpcLlm.generate", ct, world, persona, prompt).AsTask());
+            session.FrameReady += s => _ = InvokeAsync(() => PresentAsync(s));
+            session.SceneChanged += OnScene;
+
+            var gpu = await JS.InvokeAsync<bool>("draw9gpu.init", canvas,
+                Width, Height, true);
+            await JS.InvokeVoidAsync("disvm.focus", canvas);
+            for (int i = 0; i < 100; i++)
+            {
+                try
+                {
+                    await JS.InvokeVoidAsync("webgpuScene.lock");
+                    break;
+                }
+                catch
+                {
+                    await Task.Delay(50);
+                }
+            }
+            session.Run();
+            _ = MonitorAsync(session);
+            _ = DeferredStartNpcLlmAsync(session);
+            status = gpu
+                ? "Vaultfall · 1024×600 · WebGPU"
+                : "Vaultfall · 1024×600 · CPU fallback";
+        }
+        catch (Exception error)
+        {
+            status = "fault: " + error.GetType().Name + ": " + error.Message;
+        }
+        StateHasChanged();
+    }
+
+    private async Task DeferredStartNpcLlmAsync(VaultfallSession current)
+    {
+        await Task.Delay(1500);
+        if (!ReferenceEquals(session, current) || !current.Running) return;
+        try
+        {
+            await JS.InvokeVoidAsync("vaultNpcLlm.init");
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task MonitorAsync(VaultfallSession current)
+    {
+        while (ReferenceEquals(session, current) && current.Running)
+        {
+            await Task.Delay(1000);
+            var llmStatus = "";
+            try
+            {
+                current.NpcLlmReady = await JS.InvokeAsync<bool>("vaultNpcLlm.isReady");
+                llmStatus = await JS.InvokeAsync<string>("vaultNpcLlm.status") ?? "";
+            }
+            catch
+            {
+                current.NpcLlmReady = false;
+            }
+            var text = current.Diagnostics;
+            var suffix = string.IsNullOrEmpty(llmStatus) ? "" : " · " + llmStatus;
+            await InvokeAsync(() =>
+            {
+                if (!ReferenceEquals(session, current)) return;
+                status = "Vaultfall · 1024×600 · " + text + suffix;
+                StateHasChanged();
+            });
+        }
+        if (ReferenceEquals(session, current))
+        {
+            await InvokeAsync(() =>
+            {
+                status = "Vaultfall · exited" +
+                    (string.IsNullOrEmpty(current.ExitMessage) ? "" : ": " + current.ExitMessage);
+                StateHasChanged();
+            });
+        }
+    }
+
+    private void OnScene(Draw9.NineP.Draw9Scene scene)
+    {
+        var mapKey = scene.MapRows is { Length: > 0 }
+            ? (scene.Kind ?? "") + "|" + string.Join("|", scene.MapRows)
+            : "";
+        var sendMap = !string.IsNullOrEmpty(mapKey) && mapKey != lastSceneMapKey;
+        if (sendMap) lastSceneMapKey = mapKey;
+
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("webgpuScene.setScene", new
+                {
+                    kind = scene.Kind,
+                    map = sendMap ? scene.MapRows : null,
+                    mapW = scene.MapW,
+                    mapH = scene.MapH,
+                    camera = new[] { scene.X, scene.Y, scene.Z,
+                        scene.Yaw, scene.Pitch },
+                    light = new[]
+                    {
+                        scene.LightX, scene.LightY, scene.LightZ,
+                        scene.LightR, scene.LightG, scene.LightB,
+                        scene.LightIntensity,
+                    },
+                });
+            }
+            catch
+            {
+            }
+        });
+    }
+
+    private async Task PresentAsync(Draw9.Draw9Session frameSession)
+    {
+        if (presenting) return;
+        presenting = true;
+        try
+        {
+            if (frameSession.Target is Draw9.Draw9WebGpuTarget gpu)
+            {
+                var frame = gpu.Drain();
+                if (frame.Uploads.Count > 0 || frame.Draws.Count > 0 ||
+                    frame.ScreenFallback || frame.Visible)
+                    await JS.InvokeVoidAsync("draw9gpu.frame", frame);
+                return;
+            }
+
+            var pixels = frameSession.Snapshot(out int w, out int h);
+            if (pixels is null) return;
+            var payload = new int[pixels.Length * 4];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                uint color = pixels[i];
+                payload[i * 4] = (int)((color >> 24) & 0xff);
+                payload[i * 4 + 1] = (int)((color >> 16) & 0xff);
+                payload[i * 4 + 2] = (int)((color >> 8) & 0xff);
+                payload[i * 4 + 3] = (int)(color & 0xff);
+            }
+            await JS.InvokeVoidAsync("disvm.present", canvas, payload, w, h);
+        }
+        finally
+        {
+            presenting = false;
+        }
+    }
+
+    private async Task OnPointerDown(PointerEventArgs e)
+    {
+        await JS.InvokeVoidAsync("disvm.focus", canvas);
+        var point = await MapPoint(e);
+        if (point is not null) session?.PostDown(point[0], point[1]);
+    }
+
+    private async Task OnPointerUp(PointerEventArgs e)
+    {
+        var point = await MapPoint(e);
+        if (point is not null) session?.PostUp(point[0], point[1]);
+    }
+
+    private Task OnPointerMove(PointerEventArgs e) => Task.CompletedTask;
+
+    private async Task<int[]?> MapPoint(PointerEventArgs e)
+    {
+        var point = await JS.InvokeAsync<int[]>("draw9.point", canvas,
+            (int)e.OffsetX, (int)e.OffsetY);
+        return point is { Length: 2 } ? point : null;
+    }
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (session is null) return;
+        string? key = e.Key switch
+        {
+            "ArrowUp" or "w" or "W" => "up",
+            "ArrowDown" or "s" or "S" => "down",
+            "ArrowLeft" or "a" or "A" => "left",
+            "ArrowRight" or "d" or "D" => "right",
+            "e" or "E" or " " or "Enter" => "interact",
+            "b" or "B" or "i" or "I" => "bag",
+            "p" or "P" => "party",
+            "l" or "L" => "log",
+            "r" or "R" => "recall",
+            "Backspace" => "back",
+            "Escape" => "menu",
+            _ => null,
+        };
+        if (key is not null) session.PostKey(key);
+        await Task.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (session is not null)
+        {
+            await session.DisposeAsync();
+            session = null;
+        }
+    }
+}

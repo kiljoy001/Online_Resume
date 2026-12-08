@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>WebGPU 3D corridor</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050506; overflow: hidden; }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  .hud {
+    position: fixed; left: 16px; top: 14px; z-index: 2;
+    color: #d8d0c2; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    text-shadow: 0 1px 2px #000; pointer-events: none; user-select: none;
+  }
+  .hud b { color: #e8a040; font-weight: 600; }
+  .hud .dim { color: #8a8175; }
+  .hud .err { color: #ff6b5e; }
+  .crosshair {
+    position: fixed; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+    z-index: 1; pointer-events: none; opacity: .55;
+  }
+  .crosshair:before, .crosshair:after {
+    content: ""; position: absolute; background: #e8dcc8;
+  }
+  .crosshair:before { left: 4px; top: 0; width: 2px; height: 10px; }
+  .crosshair:after { left: 0; top: 4px; width: 10px; height: 2px; }
+  .message {
+    position: fixed; inset: 0; display: grid; place-items: center; z-index: 3;
+    color: #d8d0c2; font: 14px/1.6 ui-monospace, monospace; text-align: center;
+    padding: 24px; background: #050506;
+  }
+  .message[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="gpu"></canvas></div>
+<div class="hud">
+  <div><b>WebGPU 3D corridor</b> <span class="dim">draw9 prototype</span></div>
+  <div class="dim">WASD move &middot; mouse drag look &middot; Shift run &middot; R reset</div>
+  <div id="stats" class="dim">starting…</div>
+</div>
+<div class="crosshair"></div>
+<div id="message" class="message" hidden></div>
+<script type="module" src="./webgpu3d.js?v=4"></script>
+</body>
+</html>

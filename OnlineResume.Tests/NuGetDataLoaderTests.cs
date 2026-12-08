@@ -19,10 +19,10 @@ public sealed class NuGetDataLoaderTests
 
         Assert.Equal("kiljoy001", data.User);
         Assert.Equal(27, data.ProfilePackages);
-        Assert.Equal(17386, data.ProfileDownloads);
+        Assert.Equal(17547, data.ProfileDownloads);
         Assert.Equal(18, data.SearchPackages);
-        Assert.Equal(16347, data.SearchDownloads);
-        Assert.Equal("2026-12-01", data.AsOf);
+        Assert.Equal(16389, data.SearchDownloads);
+        Assert.Equal("2026-12-05", data.AsOf);
         Assert.Equal(5, data.Groups.Count);
         Assert.Equal(20, data.Groups.Sum(group => group.Packages.Count));
 

@@ -1,0 +1,18 @@
+schema=dialog
+	col=id
+	col=text
+	col=next
+	col=choices
+
+id=stair-warning
+	text="The stair breathes cold air. Something below is awake."
+	choices=listen:stair-listen leave:stair-leave
+
+id=stair-listen
+	text="Under the wind there is a slow, wet tapping."
+	next=stair-leave
+
+id=stair-leave
+	text="You leave the stair to its counting."
+
+# end

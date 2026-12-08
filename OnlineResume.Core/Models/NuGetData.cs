@@ -27,6 +27,12 @@ public sealed class NuGetData
             return rounded.ToString("N0", CultureInfo.InvariantCulture) + "+";
         }
     }
+
+    public int HeadlinePackages => SearchPackages > 0 ? SearchPackages : ProfilePackages;
+
+    public string SearchHeadlineDownloads =>
+        (SearchDownloads > 0 ? SearchDownloads : ProfileDownloads)
+            .ToString("N0", CultureInfo.InvariantCulture);
 }
 
 public sealed class NuGetGroup

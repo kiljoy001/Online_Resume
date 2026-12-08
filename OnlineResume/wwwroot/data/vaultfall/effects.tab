@@ -1,0 +1,52 @@
+schema=effect
+	col=id
+	col=name
+	col=kind
+	col=stat
+	col=delta
+	col=magnitude
+	col=turns
+	col=chance
+	col=text
+
+id=sear
+	name=Searing
+	kind=dot
+	stat=
+	delta=0
+	magnitude=3
+	turns=3
+	chance=35
+	text="Takes damage at the start of each turn."
+
+id=fear
+	name=Fear
+	kind=stat
+	stat=physical
+	delta=-4
+	magnitude=0
+	turns=3
+	chance=40
+	text="Physical power is reduced."
+
+id=warded
+	name=Warded
+	kind=ward
+	stat=
+	delta=0
+	magnitude=35
+	turns=2
+	chance=100
+	text="Incoming damage is reduced by a third."
+
+id=dazed
+	name=Dazed
+	kind=skip
+	stat=
+	delta=0
+	magnitude=0
+	turns=1
+	chance=35
+	text="Loses the next turn."
+
+# end

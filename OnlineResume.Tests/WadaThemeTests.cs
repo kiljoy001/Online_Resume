@@ -33,7 +33,8 @@ public sealed class WadaThemeTests
         Assert.Contains("--window-border-active:", css, StringComparison.Ordinal);
 
         var app = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "Components", "App.razor"));
-        Assert.Contains("data-wada=\"122\"", app, StringComparison.Ordinal);
+        Assert.Contains("data-wada=\"@wadaTheme\"", app, StringComparison.Ordinal);
+        Assert.Contains("Request.Cookies[\"wada_theme\"]", app, StringComparison.Ordinal);
         Assert.Contains("/css/wada-themes.css", app, StringComparison.Ordinal);
         Assert.Contains("/js/theme.js", app, StringComparison.Ordinal);
     }
@@ -77,6 +78,9 @@ public sealed class WadaThemeTests
         var runtime = File.ReadAllText(Path.Combine(RepoRoot, "OnlineResume", "wwwroot", "js", "theme.js"));
         Assert.Contains("prefers-color-scheme", runtime, StringComparison.Ordinal);
         Assert.Contains("data-wada-reroll", runtime, StringComparison.Ordinal);
+        Assert.Contains("data-wada-lock", runtime, StringComparison.Ordinal);
+        Assert.Contains("wada_theme", runtime, StringComparison.Ordinal);
+        Assert.Contains("Max-Age=${COOKIE_MAX_AGE}", runtime, StringComparison.Ordinal);
         Assert.Contains("/data/wada-themes.json", runtime, StringComparison.Ordinal);
         Assert.Contains("data-wada", runtime, StringComparison.Ordinal);
     }

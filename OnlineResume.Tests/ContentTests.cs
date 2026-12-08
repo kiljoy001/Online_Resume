@@ -101,6 +101,68 @@ public sealed class ContentTests
     }
 
     [Fact]
+    public void RealResumeDataNamesASearchableRole()
+    {
+        var resume = ResumeDataLoader.Load(DataPath);
+
+        Assert.Equal("Applied AI Engineer", resume.Headline);
+        Assert.Equal("Applied AI Engineer", resume.Experience[0].Title);
+    }
+
+    [Fact]
+    public void RealResumeSummaryBacksEveryClaimWithEvidence()
+    {
+        var resume = ResumeDataLoader.Load(DataPath);
+        var summary = string.Join(" ", resume.Paragraphs);
+
+        Assert.DoesNotContain("10x", summary, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Proven ability", summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("mutation testing", summary, StringComparison.Ordinal);
+        Assert.Contains("400+ Coq theorems", summary, StringComparison.Ordinal);
+        Assert.Contains("5 PRs merged", summary, StringComparison.Ordinal);
+        Assert.Contains("vtfs", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain(resume.Skills.SelectMany(skill => skill.Details),
+            item => item.Contains("Expert prompt engineering", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void RealResumeDataShowsVaultfallAndTheVmItRunsOn()
+    {
+        var resume = ResumeDataLoader.Load(DataPath);
+        var software = resume.Projects.Where(project => project.Kind == ProjectKind.Software).Select(project => project.Slug).ToList();
+
+        Assert.Equal(new[] { "vtfs", "vaultfall", "disvm-sharp" }, software.Take(3));
+        var vaultfall = resume.Projects.Single(project => project.Slug == "vaultfall");
+        Assert.Equal("https://github.com/kiljoy001/dungeon_crawler", vaultfall.RepositoryUrl);
+        Assert.Contains(vaultfall.Links, link => link.Url == "https://scottjguyton.dev/dis/");
+        Assert.Equal("https://github.com/kiljoy001/disvm-sharp",
+            resume.Projects.Single(project => project.Slug == "disvm-sharp").RepositoryUrl);
+        Assert.Contains("Vaultfall", string.Join(" ", resume.Paragraphs), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RealResumeDataOmitsThe2023ContractRole()
+    {
+        var resume = ResumeDataLoader.Load(DataPath);
+        var text = File.ReadAllText(DataPath);
+
+        Assert.DoesNotContain(resume.Experience, role => role.Subtitle == "Global Systems Integration LLC");
+        Assert.DoesNotContain("Chief Technical Officer", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("ethical concerns", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RealResumeDataLeadsWithAgentTooling()
+    {
+        var resume = ResumeDataLoader.Load(DataPath);
+        var software = resume.Projects.Where(project => project.Kind == ProjectKind.Software).ToArray();
+
+        Assert.Equal("vtfs", software[0].Slug);
+        Assert.Equal("AI Orchestration", resume.Skills[0].SkillName);
+        Assert.Contains(resume.Skills[0].Details, item => item.Contains("MCP", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void LoaderRejectsUnknownKeys()
     {
         var error = Assert.Throws<TabFormatException>(() => ResumeDataLoader.LoadFromText("""

@@ -22,3 +22,10 @@ argument text through Sys->print.
 `domcount32.dis` is copied from `disvm-sharp/DisVM.Tests/fixtures/ninep/`.
 It loops on the DOM button event and writes the incremented count to the DOM
 label through the same 9P tree.
+
+`vault/vaultfall.dis` and `lib/vault/*.dis` are copied unchanged from
+`dungeon_crawler/build/root/dis/` (64-bit Limbo, built by its Makefile).
+The game's `data/*.tab` tables are copied to `wwwroot/data/vaultfall/`.
+Vaultfall runs against the Draw9 9P device: `/dev/draw/new` for geometry,
+`/dev/draw/<id>/data` for draw9 batches, `/dev/mouse` for input, and `/data`
+for the tables.

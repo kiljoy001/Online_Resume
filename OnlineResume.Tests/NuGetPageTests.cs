@@ -31,10 +31,12 @@ public sealed class NuGetPageTests : BunitContext
         text = Regex.Replace(text, @"\s+", " ").Trim();
 
         Assert.Contains("Published packages", cut.Markup);
-        Assert.Contains("27 NuGet packages", cut.Markup);
-        Assert.Contains("17,000+ downloads", text);
-        Assert.Contains("as of 2026-12-01", text);
-        Assert.Contains("NuGet search currently lists 18 packages with 16,347 downloads", text);
+        Assert.Contains("18 NuGet packages", text);
+        Assert.Contains("16,389 downloads", text);
+        Assert.Contains("as of 2026-12-05", text);
+        Assert.Contains("NuGet profile lists 27 packages with 17,547 downloads", text);
+        Assert.Contains("data-nuget-packages", cut.Markup);
+        Assert.Contains("data-nuget-downloads", cut.Markup);
         Assert.Contains("NinePSharp family", cut.Markup);
         Assert.Contains("Dp9ik", cut.Markup);
         Assert.Contains("Plan9.Utf", cut.Markup);

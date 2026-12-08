@@ -4,10 +4,10 @@
 type=nuget_profile
 	user=kiljoy001
 	profile_packages=27
-	profile_downloads=17386
+	profile_downloads=17547
 	search_packages=18
-	search_downloads=16347
-	as_of=2026-12-01
+	search_downloads=16389
+	as_of=2026-12-05
 
 type=nuget_group
 	name=NinePSharp family

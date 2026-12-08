@@ -1,0 +1,204 @@
+schema=item
+	col=id
+	col=name
+	col=slot
+	col=power
+	col=scale
+	col=stat
+	col=defense
+	col=use
+	col=stackable
+	col=price
+	col=tier
+	col=text
+
+id=iron-shard
+	name=Iron shard
+	slot=weapon
+	power=5
+	scale=50
+	stat=physical
+	stackable=0
+	price=12
+	text="A chipped blade, still straight enough."
+
+id=salve
+	name=Salve
+	slot=
+	use=heal:18
+	stackable=1
+	price=10
+	text="A sharp-smelling paste.  Closes a wound."
+
+id=ash-tonic
+	name=Ash tonic
+	slot=
+	use=restore-psycho:12
+	stackable=1
+	price=18
+	text="Bitter.  Restores the psycho pool."
+
+id=cracked-bell
+	name=Cracked bell
+	slot=charm
+	charisma=3
+	stackable=0
+	price=35
+	text="It still rings, just not at the right pitch."
+
+id=ward-plate
+	name=Ward plate
+	slot=armor
+	defense=3
+	willpower=2
+	stackable=0
+	price=40
+	text="Layered plate with a warding mark."
+
+id=waystone
+	name=Waystone
+	slot=
+	use=recall
+	stackable=1
+	price=60
+	text="Warm in the hand.  It remembers the town road."
+
+
+id=rust-blade
+	name=Rust blade
+	slot=weapon
+	power=3
+	scale=40
+	stat=physical
+	stackable=0
+	price=10
+	tier=1
+	text="Pitted, but still a blade."
+
+id=iron-sword
+	name=Iron sword
+	slot=weapon
+	power=5
+	scale=50
+	stat=physical
+	stackable=0
+	price=22
+	tier=1
+	text="A straight soldier's sword."
+
+id=war-axe
+	name=War axe
+	slot=weapon
+	power=7
+	scale=55
+	stat=physical
+	stackable=0
+	price=45
+	tier=2
+	text="Heavy enough to split a shield."
+
+id=ash-blade
+	name=Ash blade
+	slot=weapon
+	power=9
+	scale=60
+	stat=physical
+	stackable=0
+	price=80
+	tier=3
+	text="The edge holds a dull red heat."
+
+id=leather-jerkin
+	name=Leather jerkin
+	slot=armor
+	defense=1
+	stackable=0
+	price=12
+	tier=1
+	text="Boiled leather over a wool shirt."
+
+id=chain-hauberk
+	name=Chain hauberk
+	slot=armor
+	defense=3
+	stackable=0
+	price=40
+	tier=2
+	text="Rings sewn onto a heavy coat."
+
+id=ember-charm
+	name=Ember charm
+	slot=charm
+	intelligence=3
+	stackable=0
+	price=35
+	tier=2
+	text="A coal that never quite cools."
+
+id=ward-charm
+	name=Ward charm
+	slot=charm
+	willpower=3
+	stackable=0
+	price=35
+	tier=2
+	text="A knot of iron and prayer."
+
+id=dread-charm
+	name=Dread charm
+	slot=charm
+	charisma=3
+	stackable=0
+	price=35
+	tier=2
+	text="It makes the wearer harder to ignore."
+
+id=iron-helm
+	name=Iron helm
+	slot=helm
+	defense=1
+	willpower=1
+	stackable=0
+	price=16
+	tier=1
+	text="A dented kettle helm lined with felt."
+
+id=trail-boots
+	name=Trail boots
+	slot=boots
+	agility=2
+	stackable=0
+	price=18
+	tier=1
+	text="Soft-soled boots for quiet, quick steps."
+
+id=leather-gloves
+	name=Leather gloves
+	slot=gloves
+	physical=1
+	agility=1
+	stackable=0
+	price=15
+	tier=1
+	text="Reinforced palms for a steadier grip."
+
+id=brass-ring
+	name=Brass ring
+	slot=ring
+	intelligence=2
+	stackable=0
+	price=28
+	tier=2
+	text="Etched with a fine, warm sigil."
+
+id=ash-amulet
+	name=Ash amulet
+	slot=amulet
+	willpower=2
+	charisma=2
+	stackable=0
+	price=32
+	tier=2
+	text="A vial of vault ash on a silver chain."
+
+# end

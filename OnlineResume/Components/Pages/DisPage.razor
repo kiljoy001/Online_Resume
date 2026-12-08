@@ -8,8 +8,10 @@
     <p class="dis-intro">
         Real Limbo applets running in the browser on the DisVM interpreter.
         `drawtest.b` is compiled twice, for 32-bit and 64-bit Dis, and both
-        builds draw the same picture. A 32-bit console applet is also
-        available. Tk is not included. This page needs WebAssembly.
+        builds draw the same picture. Vaultfall is the full 64-bit dungeon
+        crawler, unchanged, drawing through a 9P <code>/dev/draw</code>
+        device and reading its tables from a 9P <code>/data</code> mount.
+        Tk is not included. This page needs WebAssembly.
     </p>
 
     <DisPlayground @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" />

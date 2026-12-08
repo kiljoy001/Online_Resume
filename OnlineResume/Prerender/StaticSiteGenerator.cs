@@ -122,13 +122,17 @@ public static class StaticSiteGenerator
                 foreach (var source in Directory.EnumerateFiles(assetRoot, "*", SearchOption.AllDirectories))
                 {
                     var relative = Path.GetRelativePath(assetRoot, source).Replace(Path.DirectorySeparatorChar, '/');
+                    // The project's wwwroot is authoritative.  Older build/publish
+                    // trees are fallbacks for assets it does not contain; they must
+                    // not overwrite the files just copied from wwwroot.
+                    if (written.Contains(relative))
+                    {
+                        continue;
+                    }
                     var target = Path.Combine(outputDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     File.Copy(source, target, overwrite: true);
-                    if (!written.Contains(relative))
-                    {
-                        written.Add(relative);
-                    }
+                    written.Add(relative);
                 }
             }
 
@@ -300,6 +304,8 @@ public static class StaticSiteGenerator
             ("/github", "github/index.html"),
             ("/9p", "9p/index.html"),
             ("/dis", "dis/index.html"),
+            ("/vault", "vault/index.html"),
+            ("/webgpu-scene", "webgpu-scene/index.html"),
             ("/not-found", "404.html"),
             ("/api/resume.json", "api/resume.json")
         };

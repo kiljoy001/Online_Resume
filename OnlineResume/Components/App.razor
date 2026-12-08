@@ -1,29 +1,67 @@
 @inject IHttpContextAccessor HttpContextAccessor
+@{
+    var wadaCookie = HttpContextAccessor.HttpContext?.Request.Cookies["wada_theme"];
+    var wadaTheme = !string.IsNullOrWhiteSpace(wadaCookie) && int.TryParse(wadaCookie, out _)
+        ? wadaCookie
+        : "122";
+}
 
 <!DOCTYPE html>
-<html lang="en" data-wada="122">
+<html lang="en" data-wada="@wadaTheme">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="stylesheet" href="/site.css" />
+    <script>
+        try {
+            const themeCookie = document.cookie.match(/(?:^|;\s*)wada_theme=([^;]+)/);
+            if (themeCookie) {
+                document.documentElement.dataset.wada = decodeURIComponent(themeCookie[1]);
+            }
+        }
+        catch {
+            // The prerendered Wada 122 remains the fallback.
+        }
+    </script>
+    <link rel="stylesheet" href="/site.css?v=4" />
     <link rel="stylesheet" href="/css/wada-themes.css" />
     <HeadOutlet />
 </head>
 <body>
     <Routes />
-    <script src="/js/theme.js" defer></script>
-    @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/dis") == true)
+    <script src="/js/theme.js?v=4" defer></script>
+    <script src="/js/nuget-live.js?v=2" defer></script>
+    @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/dis") == true
+        || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/vault") == true)
     {
         <script src="_content/DisVM.Blazor/disvm.js"></script>
+        <script src="/js/draw9-webgpu.js?v=3"></script>
+        <script src="/js/vault-npc-llm.js?v=2"></script>
+    }
+    @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/vault") == true)
+    {
+        <script type="module" src="/webgpu/webgpu3d.js?v=5"></script>
     }
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/github") == true)
     {
         <script type="module" src="/js/github-live.js"></script>
     }
+    @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/webgpu-scene") == true)
+    {
+        <script>
+            window.webgpuScene = window.webgpuScene || {
+                pending: null,
+                ready: () => false,
+                setScene: function (scene) { this.pending = scene; }
+            };
+        </script>
+        <script type="module" src="/webgpu/webgpu3d.js?v=6"></script>
+    }
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/9p") == true
-        || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/dis") == true)
+        || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/dis") == true
+        || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/vault") == true
+        || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/webgpu-scene") == true)
     {
         <script src="_framework/blazor.web.js"></script>
     }

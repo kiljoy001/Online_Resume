@@ -1,0 +1,803 @@
+// Real-time WebGPU Compute implementation of NVIDIA/DUT's
+// Neural Deformable Optimizer (NeDO — 113,574 pretrained parameters from zhojyu/nedo).
+// Uses only 6 storage buffers (strictly <= WebGPU's guaranteed maxStorageBuffersPerShaderStage=8)
+// and validates with pushErrorScope so it can never poison the main 3D render pass.
+
+const NEDO_WGSL = /* wgsl */ `
+struct SimParams {
+    numVerts: u32,
+    numEdges: u32,
+    dt: f32,
+    time: f32,
+    windX: f32,
+    windY: f32,
+    windZ: f32,
+    stiffness: f32,
+    blastX: f32,
+    blastY: f32,
+    blastZ: f32,
+    blastStrength: f32,
+    iterIndex: u32,
+    numIters: u32,
+    damping: f32,
+    gravity: f32,
+};
+
+struct VertexState {
+    pos: vec4f,      // xyz = current pos, w = pinned (1.0 = pinned, 0.0 = free)
+    prevPos: vec4f,  // xyz = pos at start of frame, w = mass
+    vel: vec4f,      // xyz = velocity, w = spare
+    inert: vec4f,    // xyz = inertial target x_tilde, w = spare
+    grad: vec4f,     // xyz = current analytical gradient, w = spare
+    lastGrad: vec4f, // xyz = previous iter gradient, w = spare
+    lastUpd: vec4f,  // xyz = previous iter update, w = spare
+    color: vec4f,    // rgba tint for rendering
+    uvMeta: vec4f,   // xy = uv, z = matId, w = seed
+};
+
+struct Edge {
+    other: u32,
+    restLen: f32,
+    stiffScale: f32,
+    pad: f32,
+};
+
+// Exact tensor offsets into nedo_weights.bin (113,574 float32s)
+const OFF_ENC0_W: u32 = 0u;
+const OFF_ENC0_B: u32 = 864u;
+const OFF_ENC2_W: u32 = 960u;
+const OFF_ENC2_B: u32 = 10176u;
+const OFF_N1_W: u32   = 10272u;
+const OFF_N1_B: u32   = 10368u;
+const OFF_PROJ_W: u32 = 10464u;
+const OFF_PROJ_B: u32 = 19680u;
+const OFF_N2_W: u32   = 19776u;
+const OFF_N2_B: u32   = 19872u;
+const OFF_MLP0_W: u32 = 19968u;
+const OFF_MLP0_B: u32 = 56832u;
+const OFF_MLP2_W: u32 = 57216u;
+const OFF_MLP2_B: u32 = 94080u;
+const OFF_ON_W: u32   = 94176u;
+const OFF_ON_B: u32   = 94272u;
+const OFF_DIR0_W: u32 = 94368u;
+const OFF_DIR0_B: u32 = 103584u;
+const OFF_DIR2_W: u32 = 103680u;
+const OFF_DIR2_B: u32 = 103968u;
+const OFF_SCL0_W: u32 = 103971u;
+const OFF_SCL0_B: u32 = 113187u;
+const OFF_SCL2_W: u32 = 113283u;
+const OFF_SCL2_B: u32 = 113571u;
+
+// Only 6 storage buffers total (safe on every WebGPU adapter!)
+// scratch layout:
+//   [0..3]: gradRms, logScaleX, logScaleY, logScaleZ
+//   [4 .. 4 + N*96): h0
+//   [4 + N*96 .. 4 + 2*N*96): hNorm1
+//   [4 + 2*N*96 .. 4 + 3*N*96): hOut
+//   [4 + 3*N*96 .. 4 + 3*N*96 + N*3): dirs
+@group(0) @binding(0) var<uniform> p: SimParams;
+@group(0) @binding(1) var<storage, read> W: array<f32>;
+@group(0) @binding(2) var<storage, read_write> verts: array<VertexState>;
+@group(0) @binding(3) var<storage, read> rowPtr: array<u32>;
+@group(0) @binding(4) var<storage, read> edges: array<Edge>;
+@group(0) @binding(5) var<storage, read_write> scratch: array<f32>;
+@group(0) @binding(6) var<storage, read_write> renderVerts: array<f32>;
+
+fn offH0(i: u32) -> u32 { return 4u + i * 96u; }
+fn offHN1(i: u32) -> u32 { return 4u + p.numVerts * 96u + i * 96u; }
+fn offHOut(i: u32) -> u32 { return 4u + p.numVerts * 192u + i * 96u; }
+fn offDir(i: u32) -> u32 { return 4u + p.numVerts * 288u + i * 3u; }
+
+fn silu(x: f32) -> f32 {
+    return x / (1.0 + exp(-clamp(x, -20.0, 20.0)));
+}
+
+fn gelu(x: f32) -> f32 {
+    let c = clamp(x, -10.0, 10.0);
+    return 0.5 * c * (1.0 + tanh(0.7978845608 * (c + 0.044715 * c * c * c)));
+}
+
+fn softClip(v: vec3f) -> vec3f {
+    return 10.0 * tanh(clamp(v / 10.0, vec3f(-8.0), vec3f(8.0)));
+}
+
+@compute @workgroup_size(64)
+fn predict(@builtin(global_invocation_id) gid: vec3u) {
+    let i = gid.x;
+    if (i >= p.numVerts) { return; }
+    var v = verts[i];
+    v.prevPos = vec4f(v.pos.xyz, v.prevPos.w);
+    if (v.pos.w < 0.5) {
+        let inert = v.pos.xyz + (p.dt * p.damping) * v.vel.xyz;
+        v.inert = vec4f(inert, v.inert.w);
+        var np = vec3f(inert.x, max(0.08, inert.y - p.gravity * p.dt * p.dt), inert.z);
+        let wn = vec2f(v.vel.w, v.grad.w);
+        if (dot(wn, wn) > 0.5) {
+            let d = np.x * wn.x + np.z * wn.y - v.lastGrad.w;
+            if (d < 0.0) {
+                np.x -= d * wn.x;
+                np.z -= d * wn.y;
+            }
+        }
+        v.pos = vec4f(np, 0.0);
+    } else {
+        v.inert = vec4f(v.pos.xyz, v.inert.w);
+    }
+    v.lastGrad = vec4f(0.0, 0.0, 0.0, v.lastGrad.w);
+    v.lastUpd = vec4f(0.0);
+    verts[i] = v;
+    if (i == 0u) {
+        scratch[0] = 1.0;
+        scratch[1] = -4.2;
+        scratch[2] = -4.2;
+        scratch[3] = -4.2;
+    }
+}
+
+@compute @workgroup_size(64)
+fn computeGrad(@builtin(global_invocation_id) gid: vec3u) {
+    let i = gid.x;
+    if (i >= p.numVerts) { return; }
+    var v = verts[i];
+    if (v.pos.w > 0.5) {
+        v.grad = vec4f(0.0, 0.0, 0.0, v.grad.w);
+        verts[i] = v;
+        return;
+    }
+
+    let pos = v.pos.xyz;
+    let mass = max(0.01, v.prevPos.w);
+    let invDt2 = 1.0 / max(1e-5, p.dt * p.dt);
+
+    var g = (mass * invDt2) * (pos - v.inert.xyz);
+    g.y += mass * p.gravity;
+
+    let phase = v.uvMeta.w * 6.28318;
+    let gust = 0.60
+        + 0.50 * sin(p.time * 1.45 + pos.x * 0.35 + phase)
+        + 0.35 * sin(p.time * 3.10 - pos.y * 2.1 + pos.z * 0.45 + phase);
+    let ripple = sin(p.time * 6.2 - pos.y * 3.8 + pos.x * 1.6 + phase) * 3.2;
+    let lift = (0.35 + 0.35 * sin(p.time * 2.4 + pos.x * 0.8 + phase)) * abs(p.windX + p.windZ) * 0.14;
+    let wind = vec3f(
+        p.windX * gust + ripple * 0.75,
+        p.windY + lift,
+        p.windZ * gust + ripple
+    );
+    g -= mass * wind;
+
+    if (p.blastStrength > 0.01) {
+        let d = pos - vec3f(p.blastX, p.blastY, p.blastZ);
+        let dist2 = dot(d, d) + 0.35;
+        let dir = d * inverseSqrt(dist2);
+        let f = p.blastStrength / dist2;
+        g -= dir * (mass * f);
+    } else if (p.blastStrength < -0.01) {
+        // Swirling Windspirit / Healing Vortex (tangential cyclone + gentle upward lift!)
+        let d = pos - vec3f(p.blastX, p.blastY, p.blastZ);
+        let r2 = d.x * d.x + d.z * d.z + 0.25;
+        let invR = inverseSqrt(r2);
+        let tang = vec3f(-d.z * invR, 0.38, d.x * invR);
+        let swirl = abs(p.blastStrength) * invR;
+        g -= tang * (mass * swirl);
+    }
+
+    let e0 = rowPtr[i];
+    let e1 = rowPtr[i + 1u];
+    for (var e = e0; e < e1; e++) {
+        let ed = edges[e];
+        let diff = pos - verts[ed.other].pos.xyz;
+        let len = length(diff);
+        if (len > 1e-5) {
+            let k = p.stiffness * ed.stiffScale;
+            g += (k * (len - ed.restLen) / len) * diff;
+        }
+    }
+
+    v.grad = vec4f(g, v.grad.w);
+    verts[i] = v;
+}
+
+@compute @workgroup_size(1)
+fn computeRms() {
+    var sumSq: f32 = 0.0;
+    var count: f32 = 0.0;
+    for (var i = 0u; i < p.numVerts; i++) {
+        let v = verts[i];
+        if (v.pos.w < 0.5) {
+            sumSq += dot(v.grad.xyz, v.grad.xyz);
+            count += 3.0;
+        }
+    }
+    scratch[0] = sqrt(max(1e-12, sumSq / max(1.0, count)));
+}
+
+@compute @workgroup_size(64)
+fn encodePass(@builtin(global_invocation_id) gid: vec3u) {
+    let i = gid.x;
+    if (i >= p.numVerts) { return; }
+    let v = verts[i];
+    let gRms = max(1e-8, scratch[0]);
+    let uScale = vec3f(
+        max(1e-9, exp(scratch[1])),
+        max(1e-9, exp(scratch[2])),
+        max(1e-9, exp(scratch[3]))
+    );
+    var f0 = vec3f(0.0);
+    var f1 = vec3f(0.0);
+    var f2 = vec3f(0.0);
+    if (v.pos.w < 0.5) {
+        f0 = softClip(v.grad.xyz / gRms);
+        f1 = softClip(v.lastGrad.xyz / gRms);
+        f2 = softClip(v.lastUpd.xyz / uScale);
+    }
+    let inp = array<f32, 9>(f0.x, f0.y, f0.z, f1.x, f1.y, f1.z, f2.x, f2.y, f2.z);
+
+    var a0: array<f32, 96>;
+    for (var r = 0u; r < 96u; r++) {
+        var acc = W[OFF_ENC0_B + r];
+        let wOff = OFF_ENC0_W + r * 9u;
+        for (var c = 0u; c < 9u; c++) {
+            acc += W[wOff + c] * inp[c];
+        }
+        a0[r] = silu(acc);
+    }
+
+    var a1: array<f32, 96>;
+    var mean: f32 = 0.0;
+    for (var r = 0u; r < 96u; r++) {
+        var acc = W[OFF_ENC2_B + r];
+        let wOff = OFF_ENC2_W + r * 96u;
+        for (var c = 0u; c < 96u; c++) {
+            acc += W[wOff + c] * a0[c];
+        }
+        a1[r] = acc;
+        mean += acc;
+    }
+    mean /= 96.0;
+    var vari: f32 = 0.0;
+    for (var r = 0u; r < 96u; r++) {
+        let d = a1[r] - mean;
+        vari += d * d;
+    }
+    let invStd = inverseSqrt(vari / 96.0 + 1e-5);
+    let b0 = offH0(i);
+    let b1 = offHN1(i);
+    for (var r = 0u; r < 96u; r++) {
+        scratch[b0 + r] = a1[r];
+        scratch[b1 + r] = ((a1[r] - mean) * invStd) * W[OFF_N1_W + r] + W[OFF_N1_B + r];
+    }
+}
+
+@compute @workgroup_size(64)
+fn blockPass(@builtin(global_invocation_id) gid: vec3u) {
+    let i = gid.x;
+    if (i >= p.numVerts) { return; }
+    let b0 = offH0(i);
+    let b1 = offHN1(i);
+
+    var nbMean: array<f32, 96>;
+    for (var r = 0u; r < 96u; r++) {
+        nbMean[r] = scratch[b1 + r];
+    }
+    let e0 = rowPtr[i];
+    let e1 = rowPtr[i + 1u];
+    let deg = f32(e1 - e0 + 1u);
+    for (var e = e0; e < e1; e++) {
+        let nbBase = offHN1(edges[e].other);
+        for (var r = 0u; r < 96u; r++) {
+            nbMean[r] += scratch[nbBase + r];
+        }
+    }
+    let invDeg = 1.0 / deg;
+    for (var r = 0u; r < 96u; r++) {
+        nbMean[r] *= invDeg;
+    }
+
+    var x: array<f32, 96>;
+    var mean2: f32 = 0.0;
+    for (var r = 0u; r < 96u; r++) {
+        var acc = W[OFF_PROJ_B + r];
+        let wOff = OFF_PROJ_W + r * 96u;
+        for (var c = 0u; c < 96u; c++) {
+            acc += W[wOff + c] * nbMean[c];
+        }
+        let val = scratch[b0 + r] + acc;
+        x[r] = val;
+        mean2 += val;
+    }
+    mean2 /= 96.0;
+    var var2: f32 = 0.0;
+    for (var r = 0u; r < 96u; r++) {
+        let d = x[r] - mean2;
+        var2 += d * d;
+    }
+    let invStd2 = inverseSqrt(var2 / 96.0 + 1e-5);
+    var xn2: array<f32, 96>;
+    for (var r = 0u; r < 96u; r++) {
+        xn2[r] = ((x[r] - mean2) * invStd2) * W[OFF_N2_W + r] + W[OFF_N2_B + r];
+    }
+
+    var mid: array<f32, 384>;
+    for (var r = 0u; r < 384u; r++) {
+        var acc = W[OFF_MLP0_B + r];
+        let wOff = OFF_MLP0_W + r * 96u;
+        for (var c = 0u; c < 96u; c++) {
+            acc += W[wOff + c] * xn2[c];
+        }
+        mid[r] = gelu(acc);
+    }
+    var mean3: f32 = 0.0;
+    for (var r = 0u; r < 96u; r++) {
+        var acc = W[OFF_MLP2_B + r];
+        let wOff = OFF_MLP2_W + r * 384u;
+        for (var c = 0u; c < 384u; c++) {
+            acc += W[wOff + c] * mid[c];
+        }
+        let val = x[r] + acc;
+        x[r] = val;
+        mean3 += val;
+    }
+
+    mean3 /= 96.0;
+    var var3: f32 = 0.0;
+    for (var r = 0u; r < 96u; r++) {
+        let d = x[r] - mean3;
+        var3 += d * d;
+    }
+    let invStd3 = inverseSqrt(var3 / 96.0 + 1e-5);
+    let bOut = offHOut(i);
+    var normOut: array<f32, 96>;
+    for (var r = 0u; r < 96u; r++) {
+        let val = ((x[r] - mean3) * invStd3) * W[OFF_ON_W + r] + W[OFF_ON_B + r];
+        normOut[r] = val;
+        scratch[bOut + r] = val;
+    }
+
+    var dh: array<f32, 96>;
+    for (var r = 0u; r < 96u; r++) {
+        var acc = W[OFF_DIR0_B + r];
+        let wOff = OFF_DIR0_W + r * 96u;
+        for (var c = 0u; c < 96u; c++) {
+            acc += W[wOff + c] * normOut[c];
+        }
+        dh[r] = silu(acc);
+    }
+    let bDir = offDir(i);
+    for (var r = 0u; r < 3u; r++) {
+        var acc = W[OFF_DIR2_B + r];
+        let wOff = OFF_DIR2_W + r * 96u;
+        for (var c = 0u; c < 96u; c++) {
+            acc += W[wOff + c] * dh[c];
+        }
+        scratch[bDir + r] = tanh(clamp(acc, -10.0, 10.0));
+    }
+}
+
+@compute @workgroup_size(1)
+fn scaleAndStep() {
+    var avgH: array<f32, 96>;
+    for (var r = 0u; r < 96u; r++) { avgH[r] = 0.0; }
+    let invN = 1.0 / max(1.0, f32(p.numVerts));
+    for (var i = 0u; i < p.numVerts; i++) {
+        let bOut = offHOut(i);
+        for (var r = 0u; r < 96u; r++) {
+            avgH[r] += scratch[bOut + r];
+        }
+    }
+    for (var r = 0u; r < 96u; r++) { avgH[r] *= invN; }
+
+    var sh: array<f32, 96>;
+    for (var r = 0u; r < 96u; r++) {
+        var acc = W[OFF_SCL0_B + r];
+        let wOff = OFF_SCL0_W + r * 96u;
+        for (var c = 0u; c < 96u; c++) {
+            acc += W[wOff + c] * avgH[c];
+        }
+        sh[r] = silu(acc);
+    }
+    var ctrl = vec3f(0.0);
+    for (var r = 0u; r < 3u; r++) {
+        var acc = W[OFF_SCL2_B + r];
+        let wOff = OFF_SCL2_W + r * 96u;
+        for (var c = 0u; c < 96u; c++) {
+            acc += W[wOff + c] * sh[c];
+        }
+        ctrl[r] = 2.0 * tanh(clamp(acc * 0.5, -10.0, 10.0)) - 1.0;
+    }
+
+    scratch[1] = clamp(scratch[1] + ctrl.x, -12.0, -1.6);
+    scratch[2] = clamp(scratch[2] + ctrl.y, -12.0, -1.6);
+    scratch[3] = clamp(scratch[3] + ctrl.z, -12.0, -1.6);
+    let sc = vec3f(exp(scratch[1]), exp(scratch[2]), exp(scratch[3]));
+
+    for (var i = 0u; i < p.numVerts; i++) {
+        var v = verts[i];
+        if (v.pos.w < 0.5) {
+            let bDir = offDir(i);
+            let d3 = vec3f(scratch[bDir], scratch[bDir + 1u], scratch[bDir + 2u]);
+            let upd = clamp(sc * d3, vec3f(-0.18), vec3f(0.18));
+            var np = v.pos.xyz + upd;
+            np.y = max(0.08, np.y);
+            let wn = vec2f(v.vel.w, v.grad.w);
+            if (dot(wn, wn) > 0.5) {
+                let d = np.x * wn.x + np.z * wn.y - v.lastGrad.w;
+                if (d < 0.0) {
+                    np.x -= d * wn.x;
+                    np.z -= d * wn.y;
+                }
+            }
+            v.pos = vec4f(np, 0.0);
+            v.lastGrad = vec4f(v.grad.xyz, v.lastGrad.w);
+            v.lastUpd = vec4f(upd, 0.0);
+            verts[i] = v;
+        }
+    }
+}
+
+@compute @workgroup_size(64)
+fn finalizeVel(@builtin(global_invocation_id) gid: vec3u) {
+    let i = gid.x;
+    if (i >= p.numVerts) { return; }
+    var v = verts[i];
+    if (v.pos.w < 0.5) {
+        let invDt = 1.0 / max(1e-4, p.dt);
+        let vel = clamp((v.pos.xyz - v.prevPos.xyz) * invDt, vec3f(-8.0), vec3f(8.0));
+        v.vel = vec4f(vel, v.vel.w);
+        verts[i] = v;
+    }
+}
+
+@compute @workgroup_size(64)
+fn writeRenderVerts(@builtin(global_invocation_id) gid: vec3u) {
+    let i = gid.x;
+    if (i >= p.numVerts) { return; }
+    let v = verts[i];
+    let pos = v.pos.xyz;
+
+    var nrm = vec3f(0.0, 0.0, 0.0);
+    let e0 = rowPtr[i];
+    let e1 = rowPtr[i + 1u];
+    let cnt = e1 - e0;
+    if (cnt >= 2u) {
+        let d0 = verts[edges[e0].other].pos.xyz - pos;
+        let d1 = verts[edges[e0 + 1u].other].pos.xyz - pos;
+        let c = cross(d0, d1);
+        if (dot(c, c) > 1e-8) { nrm += normalize(c); }
+        if (cnt >= 4u) {
+            let d2 = verts[edges[e0 + 2u].other].pos.xyz - pos;
+            let d3 = verts[edges[e0 + 3u].other].pos.xyz - pos;
+            let c2 = cross(d2, d3);
+            if (dot(c2, c2) > 1e-8) { nrm += normalize(c2); }
+        }
+    }
+    if (dot(nrm, nrm) < 1e-6) {
+        nrm = vec3f(0.0, 0.0, 1.0);
+    } else {
+        nrm = normalize(nrm);
+    }
+
+    let o = i * 16u;
+    renderVerts[o + 0u] = pos.x;
+    renderVerts[o + 1u] = pos.y;
+    renderVerts[o + 2u] = pos.z;
+    renderVerts[o + 3u] = nrm.x;
+    renderVerts[o + 4u] = nrm.y;
+    renderVerts[o + 5u] = nrm.z;
+    renderVerts[o + 6u] = v.uvMeta.x;
+    renderVerts[o + 7u] = v.uvMeta.y;
+    renderVerts[o + 8u] = v.color.x;
+    renderVerts[o + 9u] = v.color.y;
+    renderVerts[o + 10u] = v.color.z;
+    renderVerts[o + 11u] = v.color.w;
+    renderVerts[o + 12u] = v.uvMeta.z;
+    renderVerts[o + 13u] = v.inert.w;
+    renderVerts[o + 14u] = v.uvMeta.w;
+    renderVerts[o + 15u] = 0.0;
+}
+`;
+
+export class NedoClothSystem {
+    constructor(device) {
+        this.device = device;
+        this.ready = false;
+        this.weightsBuffer = null;
+        this.pipelines = null;
+        this.bgl = null;
+        this.scene = null;
+        this._initPromise = this._init();
+    }
+
+    async _init() {
+        try {
+            const url = new URL("./nedo_weights.bin", import.meta.url);
+            const resp = await fetch(url);
+            if (!resp.ok) return;
+            const buf = await resp.arrayBuffer();
+            if (buf.byteLength < 113574 * 4) return;
+
+            this.device.pushErrorScope("validation");
+            this.weightsBuffer = this.device.createBuffer({
+                size: buf.byteLength,
+                usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+            });
+            this.device.queue.writeBuffer(this.weightsBuffer, 0, buf);
+
+            const mod = this.device.createShaderModule({ code: NEDO_WGSL });
+            this.bgl = this.device.createBindGroupLayout({
+                entries: [
+                    { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: "uniform" } },
+                    { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+                    { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: "storage" } },
+                    { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+                    { binding: 4, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
+                    { binding: 5, visibility: GPUShaderStage.COMPUTE, buffer: { type: "storage" } },
+                    { binding: 6, visibility: GPUShaderStage.COMPUTE, buffer: { type: "storage" } },
+                ],
+            });
+            const layout = this.device.createPipelineLayout({ bindGroupLayouts: [this.bgl] });
+            const mk = (entryPoint) => this.device.createComputePipeline({
+                layout,
+                compute: { module: mod, entryPoint },
+            });
+            const pipelines = {
+                predict: mk("predict"),
+                computeGrad: mk("computeGrad"),
+                computeRms: mk("computeRms"),
+                encodePass: mk("encodePass"),
+                blockPass: mk("blockPass"),
+                scaleAndStep: mk("scaleAndStep"),
+                finalizeVel: mk("finalizeVel"),
+                writeRenderVerts: mk("writeRenderVerts"),
+            };
+            const err = await this.device.popErrorScope();
+            if (err) {
+                console.warn("NedoClothSystem: WebGPU validation error, disabling cloth:", err.message);
+                return;
+            }
+            this.pipelines = pipelines;
+            this.ready = true;
+            if (this._pendingBanners) {
+                const b = this._pendingBanners;
+                this._pendingBanners = null;
+                this.setClothPieces(b);
+            }
+        } catch (err) {
+            console.warn("NedoClothSystem: WebGPU init skipped:", err);
+        }
+    }
+
+    destroyScene() {
+        if (!this.scene) return;
+        const s = this.scene;
+        for (const k of ["paramBuf", "vertBuf", "rowPtrBuf", "edgeBuf", "scratchBuf", "renderVertBuf", "indexBuf"]) {
+            if (s[k]) s[k].destroy();
+        }
+        this.scene = null;
+    }
+
+    setClothPieces(pieces) {
+        if (!this.ready) {
+            this._pendingBanners = pieces;
+            return;
+        }
+        this.destroyScene();
+        if (!pieces || pieces.length === 0) return;
+
+        const vStates = [];
+        const adj = [];
+        const indices = [];
+
+        for (const pc of pieces) {
+            const cols = pc.cols || 5;
+            const rows = pc.rows || 7;
+            const base = vStates.length / 36;
+            const cy = Math.cos(pc.yaw || 0);
+            const sy = Math.sin(pc.yaw || 0);
+            const col = pc.color || [0.72, 0.18, 0.16];
+            const seed = pc.seed || 0.25;
+
+            for (let r = 0; r < rows; r++) {
+                const vf = r / (rows - 1);
+                for (let c = 0; c < cols; c++) {
+                    const uf = c / (cols - 1);
+                    const lx = (uf - 0.5) * pc.w;
+                    const ly = -vf * pc.h;
+                    const lz = 0.0;
+                    const wx = pc.x + lx * cy + lz * sy;
+                    const wy = pc.y + ly;
+                    const wz = pc.z - lx * sy + lz * cy;
+                    const pinned = (r === 0) ? 1.0 : 0.0;
+                    const shade = 1.0 - vf * 0.18;
+                    const isBorder = (c === 0 || c === cols - 1 || r === rows - 1);
+                    const cr = isBorder ? Math.min(1.0, col[0] * 0.65 + 0.35) : col[0] * shade;
+                    const cg = isBorder ? Math.min(1.0, col[1] * 0.65 + 0.28) : col[1] * shade;
+                    const cb = isBorder ? Math.min(1.0, col[2] * 0.55 + 0.08) : col[2] * shade;
+
+                    const matId = pc.matId !== undefined ? pc.matId : 5.0;
+                    const emissive = pc.emissive !== undefined ? pc.emissive : 0.0;
+                    const wnx = pc.wall ? pc.wall[0] : 0.0;
+                    const wnz = pc.wall ? pc.wall[1] : 0.0;
+                    const wdist = pc.wall ? pc.wall[2] : 0.0;
+                    vStates.push(
+                        wx, wy, wz, pinned,
+                        wx, wy, wz, pc.mass || 0.08,
+                        0, 0, 0, wnx,
+                        wx, wy, wz, emissive,
+                        0, 0, 0, wnz,
+                        0, 0, 0, wdist,
+                        0, 0, 0, 0,
+                        cr, cg, cb, 0.95,
+                        uf, vf, matId, seed
+                    );
+                    adj.push([]);
+                }
+            }
+
+            const addEdge = (a, b, stiffScale) => {
+                const ax = vStates[a * 36 + 0], ay = vStates[a * 36 + 1], az = vStates[a * 36 + 2];
+                const bx = vStates[b * 36 + 0], by = vStates[b * 36 + 1], bz = vStates[b * 36 + 2];
+                const len = Math.hypot(ax - bx, ay - by, az - bz);
+                adj[a].push({ other: b, restLen: len, stiffScale });
+                adj[b].push({ other: a, restLen: len, stiffScale });
+            };
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const id = base + r * cols + c;
+                    if (c + 1 < cols) addEdge(id, id + 1, 1.0);
+                    if (r + 1 < rows) addEdge(id, id + cols, 1.0);
+                    if (c + 1 < cols && r + 1 < rows) {
+                        addEdge(id, id + cols + 1, 0.55);
+                        addEdge(id + 1, id + cols, 0.55);
+                        const i00 = id, i10 = id + 1, i01 = id + cols, i11 = id + cols + 1;
+                        indices.push(i00, i01, i11, i00, i11, i10);
+                        indices.push(i00, i11, i01, i00, i10, i11);
+                    }
+                }
+            }
+        }
+
+        const numVerts = vStates.length / 36;
+        const rowPtr = new Uint32Array(numVerts + 1);
+        let totalEdges = 0;
+        for (let i = 0; i < numVerts; i++) {
+            rowPtr[i] = totalEdges;
+            totalEdges += adj[i].length;
+        }
+        rowPtr[numVerts] = totalEdges;
+
+        const edgeBufData = new ArrayBuffer(Math.max(16, totalEdges * 16));
+        const edgeU32 = new Uint32Array(edgeBufData);
+        const edgeF32 = new Float32Array(edgeBufData);
+        let eo = 0;
+        for (let i = 0; i < numVerts; i++) {
+            for (const e of adj[i]) {
+                edgeU32[eo + 0] = e.other;
+                edgeF32[eo + 1] = e.restLen;
+                edgeF32[eo + 2] = e.stiffScale;
+                edgeF32[eo + 3] = 0;
+                eo += 4;
+            }
+        }
+
+        const mkStorage = (byteSize, initData = null, extraUsage = 0) => {
+            const b = this.device.createBuffer({
+                size: Math.max(16, byteSize),
+                usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | extraUsage,
+            });
+            if (initData) this.device.queue.writeBuffer(b, 0, initData);
+            return b;
+        };
+
+        const paramBuf = this.device.createBuffer({
+            size: 64,
+            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        });
+        const vertBuf = mkStorage(vStates.length * 4, new Float32Array(vStates));
+        const rowPtrBuf = mkStorage(rowPtr.byteLength, rowPtr);
+        const edgeBuf = mkStorage(edgeBufData.byteLength, edgeBufData);
+        const scratchFloats = 4 + numVerts * (96 * 3 + 3);
+        const scratchBuf = mkStorage(scratchFloats * 4);
+        const renderVertBuf = mkStorage(numVerts * 16 * 4, null, GPUBufferUsage.VERTEX);
+        const idxArr = new Uint32Array(indices);
+        const indexBuf = this.device.createBuffer({
+            size: Math.max(16, idxArr.byteLength),
+            usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
+        });
+        this.device.queue.writeBuffer(indexBuf, 0, idxArr);
+
+        const bindGroup = this.device.createBindGroup({
+            layout: this.bgl,
+            entries: [
+                { binding: 0, resource: { buffer: paramBuf } },
+                { binding: 1, resource: { buffer: this.weightsBuffer } },
+                { binding: 2, resource: { buffer: vertBuf } },
+                { binding: 3, resource: { buffer: rowPtrBuf } },
+                { binding: 4, resource: { buffer: edgeBuf } },
+                { binding: 5, resource: { buffer: scratchBuf } },
+                { binding: 6, resource: { buffer: renderVertBuf } },
+            ],
+        });
+
+        this.scene = {
+            numVerts,
+            numEdges: totalEdges,
+            indexCount: idxArr.length,
+            paramBuf,
+            vertBuf,
+            rowPtrBuf,
+            edgeBuf,
+            scratchBuf,
+            renderVertBuf,
+            indexBuf,
+            bindGroup,
+        };
+    }
+
+    step(encoder, dt, time, wind = [2.4, 0.2, 1.4], blast = [0, 1.2, -1.2, 0]) {
+        if (!this.ready || !this.scene) return;
+        const s = this.scene;
+        const numIters = 4;
+        const wg = Math.ceil(s.numVerts / 64);
+
+        const ab = new ArrayBuffer(64);
+        const u32 = new Uint32Array(ab);
+        const f32 = new Float32Array(ab);
+        u32[0] = s.numVerts;
+        u32[1] = s.numEdges;
+        f32[2] = Math.min(0.022, Math.max(0.008, dt));
+        f32[3] = time;
+        f32[4] = wind[0];
+        f32[5] = wind[1];
+        f32[6] = wind[2];
+        f32[7] = 58.0;
+        f32[8] = blast[0];
+        f32[9] = blast[1];
+        f32[10] = blast[2];
+        f32[11] = blast[3];
+        u32[12] = 0;
+        u32[13] = numIters;
+        f32[14] = 0.985;
+        f32[15] = 9.2;
+        this.device.queue.writeBuffer(s.paramBuf, 0, ab);
+
+        {
+            const pass = encoder.beginComputePass();
+            pass.setBindGroup(0, s.bindGroup);
+            pass.setPipeline(this.pipelines.predict);
+            pass.dispatchWorkgroups(wg);
+            pass.end();
+        }
+
+        for (let it = 0; it < numIters; it++) {
+            const pass = encoder.beginComputePass();
+            pass.setBindGroup(0, s.bindGroup);
+
+            pass.setPipeline(this.pipelines.computeGrad);
+            pass.dispatchWorkgroups(wg);
+
+            pass.setPipeline(this.pipelines.computeRms);
+            pass.dispatchWorkgroups(1);
+
+            pass.setPipeline(this.pipelines.encodePass);
+            pass.dispatchWorkgroups(wg);
+
+            pass.setPipeline(this.pipelines.blockPass);
+            pass.dispatchWorkgroups(wg);
+
+            pass.setPipeline(this.pipelines.scaleAndStep);
+            pass.dispatchWorkgroups(1);
+            pass.end();
+        }
+
+        {
+            const pass = encoder.beginComputePass();
+            pass.setBindGroup(0, s.bindGroup);
+            pass.setPipeline(this.pipelines.finalizeVel);
+            pass.dispatchWorkgroups(wg);
+            pass.setPipeline(this.pipelines.writeRenderVerts);
+            pass.dispatchWorkgroups(wg);
+            pass.end();
+        }
+    }
+}

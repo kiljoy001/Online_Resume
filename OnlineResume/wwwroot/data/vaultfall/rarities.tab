@@ -1,0 +1,44 @@
+schema=rarity
+	col=id
+	col=weight
+	col=affixes
+	col=mult
+	col=color
+	col=text
+
+id=common
+	weight=55
+	affixes=0
+	mult=100
+	color=E0D8C8FF
+	text=Common
+
+id=uncommon
+	weight=25
+	affixes=1
+	mult=115
+	color=60C060FF
+	text=Uncommon
+
+id=rare
+	weight=12
+	affixes=2
+	mult=135
+	color=5090E0FF
+	text=Rare
+
+id=epic
+	weight=6
+	affixes=2
+	mult=165
+	color=B070D0FF
+	text=Epic
+
+id=legendary
+	weight=2
+	affixes=3
+	mult=200
+	color=E09040FF
+	text=Legendary
+
+# end

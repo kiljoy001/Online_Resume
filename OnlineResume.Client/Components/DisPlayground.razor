@@ -5,6 +5,7 @@
 @using DisVM.Blazor
 @inject HttpClient Http
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 
 <section class="dis-playground" aria-label="DisVM playground">
     <DomDemo Session="domSession!" />
@@ -18,13 +19,35 @@
                     <option value="32-echo">32-bit: echo (console)</option>
                     <option value="32-dom">32-bit: domcount (9P DOM)</option>
                     <option value="32-fog-dom">32-bit: domcount (Fog-hosted Dis)</option>
+                    <option value="64-vault">64-bit: Vaultfall (draw9 / 9P)</option>
                 </select>
+            </label>
+            <label>
+                <input type="checkbox" @bind="vaultGpu" />
+                WebGPU
             </label>
             <button type="button" @onclick="RunAsync">Run / Restart</button>
             <span class="meta">The same Limbo source is compiled per word size; the two Draw builds must match.</span>
         </div>
-        <div class="dis-canvas-frame">
+        <div class="dis-canvas-frame" style="@(ShowCanvas ? "" : "display:none")">
             <DisDisplay @ref="displayHost" Width="64" Height="48" />
+        </div>
+        @if (!ShowCanvas && mode != "64-vault")
+        {
+            <p class="meta dis-canvas-note">@CanvasNote</p>
+        }
+        <div class="dis-canvas-frame" style="@(mode == "64-vault" ? "" : "display:none")">
+            <canvas @ref="vaultCanvas"
+                    class="vault-display"
+                    width="640" height="480"
+                    tabindex="0"
+                    style="border:1px solid #444; image-rendering:pixelated; outline:none; max-width:100%; height:auto;"
+                    @onpointerdown="OnVaultPointerDown"
+                    @onpointerup="OnVaultPointerUp"
+                    @onpointerleave="OnVaultPointerUp"
+                    @onpointercancel="OnVaultPointerUp"
+                    @onpointermove="OnVaultPointerMove"
+                    @onkeydown="OnVaultKey"></canvas>
         </div>
         <p class="meta dis-status" aria-live="polite">@status</p>
         <pre class="dis-log" aria-live="polite">@log</pre>
@@ -34,6 +57,10 @@
 @code {
     private DisVM.Blazor.DisDisplay? displayHost;
     private DomNinePSession? domSession;
+    private ElementReference vaultCanvas;
+    private VaultfallSession? _vault;
+    private bool vaultGpu = true;
+    private bool _presentingVault;
     private string mode = "32-draw";
     private string status = "Ready. Run the applet.";
     private string log = "";
@@ -45,9 +72,19 @@
     private DisImage? _pendingPresent;
     private FogDisSession? _fogDis;
 
+    private bool ShowCanvas => mode.EndsWith("draw", StringComparison.Ordinal);
+
+    private string CanvasNote => mode.Contains("dom", StringComparison.Ordinal)
+        ? "domcount has no canvas output — the 9P DOM panel above is the applet's output."
+        : "This applet has no canvas output — see the log below.";
+
     protected override void OnInitialized()
     {
         domSession = DomNinePSession.Create();
+        // Safe mode for a browser or driver that cannot keep a WebGPU canvas
+        // alive across a resize: /dis/?cpu=1
+        if (Navigation.Uri.Contains("cpu=1", StringComparison.OrdinalIgnoreCase))
+            vaultGpu = false;
     }
 
     private async Task RunAsync()
@@ -67,6 +104,18 @@
         {
             await RunFogDomAsync();
             return;
+        }
+
+        if (mode == "64-vault")
+        {
+            await RunVaultfallAsync();
+            return;
+        }
+
+        if (mode != "64-vault" && _vault is not null)
+        {
+            await _vault.DisposeAsync();
+            _vault = null;
         }
 
         status = "Loading drawtest.dis…";
@@ -115,6 +164,139 @@
         }
 
         StateHasChanged();
+    }
+
+    private async Task RunVaultfallAsync()
+    {
+        status = "Loading Vaultfall modules and /data tables…";
+        StateHasChanged();
+        try
+        {
+            if (_vault is not null)
+            {
+                await _vault.DisposeAsync();
+                _vault = null;
+            }
+
+            await JS.InvokeVoidAsync("draw9gpu.dispose");
+            _vault = await VaultfallSession.StartAsync(Http, new StringWriter());
+            _vault.FrameReady += session => _ = InvokeAsync(() => PresentVaultAsync(session));
+            var initialized = await JS.InvokeAsync<bool>("draw9gpu.init", vaultCanvas,
+                VaultfallSession.Width, VaultfallSession.Height, vaultGpu);
+            await JS.InvokeVoidAsync("draw9.scrollIntoView", vaultCanvas);
+            _vault.Run();
+            _ = MonitorVaultAsync(_vault);
+            status = initialized
+                ? "Vaultfall · Bits64 · draw9 WebGPU — waiting for input"
+                : "Vaultfall · Bits64 · draw9 CPU fallback — waiting for input";
+            log = "";
+            StateHasChanged();
+        }
+        catch (Exception error)
+        {
+            status = "fault: " + error.GetType().Name + ": " + error.Message;
+            log = error.ToString();
+            StateHasChanged();
+        }
+    }
+
+    private async Task MonitorVaultAsync(VaultfallSession session)
+    {
+        for (int i = 0; i < 60; i++)
+        {
+            await Task.Delay(1000);
+            if (!ReferenceEquals(_vault, session)) return;
+            var diagnostics = session.Diagnostics;
+            var output = session.OutputText;
+            await InvokeAsync(() =>
+            {
+                if (!ReferenceEquals(_vault, session)) return;
+                status = "Vaultfall · Bits64 · " + diagnostics;
+                if (!string.IsNullOrWhiteSpace(output)) log = output;
+                StateHasChanged();
+            });
+            if (!session.Running) return;
+        }
+    }
+
+    private async Task PresentVaultAsync(Draw9.Draw9Session session)
+    {
+        if (_presentingVault) return;
+        _presentingVault = true;
+        try
+        {
+            if (session.Target is Draw9.Draw9WebGpuTarget gpu)
+            {
+                var frame = gpu.Drain();
+                if (frame.Uploads.Count > 0 || frame.Draws.Count > 0 || frame.ScreenFallback || frame.Visible)
+                    await JS.InvokeVoidAsync("draw9gpu.frame", frame);
+                return;
+            }
+
+            var pixels = session.Snapshot(out int width, out int height);
+            if (pixels is null) return;
+            var payload = new int[pixels.Length * 4];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                uint color = pixels[i];
+                payload[i * 4] = (int)((color >> 24) & 0xff);
+                payload[i * 4 + 1] = (int)((color >> 16) & 0xff);
+                payload[i * 4 + 2] = (int)((color >> 8) & 0xff);
+                payload[i * 4 + 3] = (int)(color & 0xff);
+            }
+            await JS.InvokeVoidAsync("disvm.present", vaultCanvas, payload, width, height);
+        }
+        catch (Exception error)
+        {
+            log = error.ToString();
+        }
+        finally
+        {
+            _presentingVault = false;
+        }
+    }
+
+    private async Task OnVaultPointerDown(PointerEventArgs e)
+    {
+        await JS.InvokeVoidAsync("disvm.focus", vaultCanvas);
+        var point = await MapVaultPoint(e);
+        if (point is null) return;
+        _vault?.PostDown(point[0], point[1]);
+    }
+
+    private async Task OnVaultPointerUp(PointerEventArgs e)
+    {
+        var point = await MapVaultPoint(e);
+        if (point is null) return;
+        _vault?.PostUp(point[0], point[1]);
+    }
+
+    // Vaultfall maps any move between down and up to a drag, which cancels a
+    // tap.  The browser fires a pointermove for ordinary mouse jitter, so send
+    // no move lines at all (the game ignores DRAG events anyway).
+    private Task OnVaultPointerMove(PointerEventArgs e) => Task.CompletedTask;
+
+    private async Task<int[]?> MapVaultPoint(PointerEventArgs e)
+    {
+        var point = await JS.InvokeAsync<int[]>("draw9.point", vaultCanvas,
+            (int)e.OffsetX, (int)e.OffsetY);
+        return point is { Length: 2 } ? point : null;
+    }
+
+    private async Task OnVaultKey(KeyboardEventArgs e)
+    {
+        if (_vault is null) return;
+        string? key = e.Key switch
+        {
+            "Backspace" => "back",
+            "Escape" => "menu",
+            _ => null,
+        };
+        if (key is not null)
+        {
+            _vault.PostKey(key);
+            await Task.CompletedTask;
+        }
     }
 
     private async Task RunFogDomAsync()
@@ -206,6 +388,12 @@
 
     public async ValueTask DisposeAsync()
     {
+        if (_vault is not null)
+        {
+            await _vault.DisposeAsync();
+            _vault = null;
+        }
+
         if (_fogDis is not null)
         {
             await _fogDis.DisposeAsync();

@@ -1,0 +1,415 @@
+// Modular WebGPU Spell VFX:
+// 1) Translucent additive NeDO magical silk cloth ribbons
+// 2) Instanced 3D Blender-sculpted musical notes (eighth, beamed, treble clef) for Bellringer spells
+
+const VERTEX_BUFFER_LAYOUT = [{
+    arrayStride: 64,
+    attributes: [
+        { shaderLocation: 0, offset: 0, format: "float32x3" },
+        { shaderLocation: 1, offset: 12, format: "float32x3" },
+        { shaderLocation: 2, offset: 24, format: "float32x2" },
+        { shaderLocation: 3, offset: 32, format: "float32x4" },
+        { shaderLocation: 4, offset: 48, format: "float32x4" },
+    ],
+}];
+
+// ---------------------------------------------------------------- Translucent NeDO Spell Cloth
+
+const SPELL_CLOTH_WGSL = /* wgsl */`
+struct Globals {
+    viewProj: mat4x4f,
+    lightViewProj: mat4x4f,
+    camPos: vec4f,
+    camForward: vec4f,
+    camRight: vec4f,
+    camUp: vec4f,
+    sunDir: vec4f,
+    sunColor: vec4f,
+    skyTop: vec4f,
+    skyHorizon: vec4f,
+    fogColor: vec4f,
+    lights: array<vec4f, 12>,
+    fx: vec4f,
+};
+@group(0) @binding(0) var<uniform> g: Globals;
+
+struct VSIn {
+    @location(0) pos: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) uv: vec2f,
+    @location(3) color: vec4f,
+    @location(4) mat: vec4f,
+};
+
+struct VSOut {
+    @builtin(position) clip: vec4f,
+    @location(0) world: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) uv: vec2f,
+    @location(3) color: vec4f,
+    @location(4) mat: vec4f,
+};
+
+@vertex
+fn vsSpell(i: VSIn) -> VSOut {
+    var o: VSOut;
+    o.world = i.pos;
+    o.normal = normalize(i.normal);
+    o.uv = i.uv;
+    o.color = i.color;
+    o.mat = i.mat;
+    o.clip = g.viewProj * vec4f(i.pos, 1.0);
+    return o;
+}
+
+@fragment
+fn fsSpell(v: VSOut) -> @location(0) vec4f {
+    let time = g.camPos.w;
+    let viewDir = normalize(g.camPos.xyz - v.world);
+    let n = normalize(v.normal);
+    let ndotv = abs(dot(n, viewDir));
+    let fresnel = pow(1.0 - ndotv, 2.0);
+
+    // Feathered silk edges so ribbons dissolve softly into air
+    let edgeU = smoothstep(0.0, 0.22, v.uv.x) * smoothstep(1.0, 0.78, v.uv.x);
+    let edgeV = smoothstep(0.0, 0.14, v.uv.y) * smoothstep(1.0, 0.68, v.uv.y);
+    let feather = edgeU * edgeV;
+
+    // Flowing harmonic energy ribbons + shimmering weave
+    let flow1 = 0.5 + 0.5 * sin(v.uv.y * 16.0 - time * 8.5 + v.uv.x * 5.0 + v.mat.z * 6.0);
+    let flow2 = 0.5 + 0.5 * sin(v.uv.x * 20.0 + time * 5.0 - v.uv.y * 9.0);
+    let shimmer = mix(0.65, 1.35, flow1 * 0.65 + flow2 * 0.35);
+
+    // High transparency core, luminous silk Fresnel rim
+    let alpha = clamp(feather * (0.16 + fresnel * 0.38 + flow1 * 0.14), 0.0, 0.62);
+    let glow = v.color.rgb * (1.25 + fresnel * 1.45) * shimmer;
+    return vec4f(glow, alpha);
+}
+`;
+
+export function createSpellClothPipeline(device, sceneBindGroupLayout) {
+    const module = device.createShaderModule({ code: SPELL_CLOTH_WGSL });
+    return device.createRenderPipeline({
+        layout: device.createPipelineLayout({ bindGroupLayouts: [sceneBindGroupLayout] }),
+        vertex: { module, entryPoint: "vsSpell", buffers: VERTEX_BUFFER_LAYOUT },
+        fragment: {
+            module,
+            entryPoint: "fsSpell",
+            targets: [{
+                format: "rgba16float",
+                blend: {
+                    color: { srcFactor: "src-alpha", dstFactor: "one", operation: "add" },
+                    alpha: { srcFactor: "one", dstFactor: "one", operation: "add" },
+                },
+            }],
+        },
+        primitive: { topology: "triangle-list", cullMode: "none" },
+        depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" },
+    });
+}
+
+export function triggerSpellCloth(nedoSpell, ftype, targetX, time) {
+    if (!nedoSpell) return null;
+    if (ftype === 8) {
+        // Bellringer: twin golden & luminous violet harmonic silk banners billowing across the arena
+        nedoSpell.setClothPieces([
+            { x: targetX - 0.55, y: 2.35, z: -1.10, w: 0.92, h: 1.55, yaw: 0.32, color: [1.0, 0.84, 0.28], cols: 6, rows: 8, seed: 1.4 },
+            { x: targetX + 0.55, y: 2.25, z: -1.22, w: 0.92, h: 1.55, yaw: -0.32, color: [0.74, 0.42, 1.0], cols: 6, rows: 8, seed: 2.7 },
+        ]);
+        return { expireAt: time + 1.55, impulse: { cx: targetX, cy: 1.4, cz: -1.15, strength: 13.0, radius: 4.5 } };
+    }
+    if (ftype === 2) {
+        // Emberwright Magic: twin incandescent crimson-gold flame silk ribbons
+        nedoSpell.setClothPieces([
+            { x: targetX - 0.38, y: 2.25, z: -1.05, w: 0.96, h: 1.50, yaw: 0.22, color: [1.0, 0.44, 0.12], cols: 6, rows: 8, seed: 3.1 },
+            { x: targetX + 0.38, y: 2.15, z: -1.25, w: 0.96, h: 1.50, yaw: -0.22, color: [1.0, 0.80, 0.24], cols: 6, rows: 8, seed: 4.2 },
+        ]);
+        return { expireAt: time + 1.35, impulse: { cx: targetX, cy: 1.35, cz: -1.15, strength: 15.0, radius: 4.2 } };
+    }
+    if (ftype === 3) {
+        // Wayfarer/Warden Psycho: twin cyan-violet astral silk ribbons
+        nedoSpell.setClothPieces([
+            { x: targetX - 0.45, y: 2.25, z: -1.08, w: 0.88, h: 1.45, yaw: 0.38, color: [0.68, 0.28, 1.0], cols: 6, rows: 8, seed: 5.0 },
+            { x: targetX + 0.45, y: 2.20, z: -1.18, w: 0.88, h: 1.45, yaw: -0.38, color: [0.28, 0.86, 1.0], cols: 6, rows: 8, seed: 6.1 },
+        ]);
+        return { expireAt: time + 1.35, impulse: { cx: targetX, cy: 1.4, cz: -1.15, strength: 14.0, radius: 4.2 } };
+    }
+    if (ftype === 4) {
+        // Heal / Sanctuary: twin emerald-gold translucent sanctuary veils
+        nedoSpell.setClothPieces([
+            { x: -0.75, y: 2.15, z: -0.35, w: 0.82, h: 1.40, yaw: 0.42, color: [0.30, 0.98, 0.62], cols: 6, rows: 8, seed: 7.0 },
+            { x: 0.75, y: 2.15, z: -0.35, w: 0.82, h: 1.40, yaw: -0.42, color: [1.0, 0.90, 0.44], cols: 6, rows: 8, seed: 8.3 },
+        ]);
+        return { expireAt: time + 1.45, impulse: { cx: 0.0, cy: 1.3, cz: -0.35, strength: 9.0, radius: 3.5 } };
+    }
+    if (ftype === 1) {
+        // Physical attack: single crisp silver-gold kinetic shock-veil
+        nedoSpell.setClothPieces([
+            { x: targetX, y: 2.05, z: -1.08, w: 0.85, h: 1.25, yaw: 0.15, color: [1.0, 0.92, 0.72], cols: 5, rows: 7, seed: 9.2 },
+        ]);
+        return { expireAt: time + 0.95, impulse: { cx: targetX, cy: 1.2, cz: -1.10, strength: 16.0, radius: 3.5 } };
+    }
+    return null;
+}
+
+// ---------------------------------------------------------------- Instanced 3D Blender Musical Notes
+
+const MAX_NOTES = 32;
+const NOTE_FILES = ["note_eighth", "note_beamed", "note_clef"];
+
+const NOTE_WGSL = /* wgsl */`
+struct Globals {
+    viewProj: mat4x4f,
+    lightViewProj: mat4x4f,
+    camPos: vec4f,
+    camForward: vec4f,
+    camRight: vec4f,
+    camUp: vec4f,
+    sunDir: vec4f,
+    sunColor: vec4f,
+    skyTop: vec4f,
+    skyHorizon: vec4f,
+    fogColor: vec4f,
+    lights: array<vec4f, 12>,
+    fx: vec4f,
+};
+@group(0) @binding(0) var<uniform> g: Globals;
+
+struct NoteInstance {
+    posScale: vec4f, // xyz = world pos, w = uniform scale
+    rotAlpha: vec4f, // x = yaw, y = pitch, z = roll, w = alpha
+    tint: vec4f,     // rgb = tint multiplier, w = pulse
+};
+@group(1) @binding(0) var<storage, read> instances: array<NoteInstance>;
+
+struct VSIn {
+    @location(0) pos: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) uv: vec2f,
+    @location(3) color: vec4f,
+    @location(4) mat: vec4f,
+};
+
+struct VSOut {
+    @builtin(position) clip: vec4f,
+    @location(0) world: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) color: vec3f,
+    @location(3) alpha: f32,
+    @location(4) emissive: f32,
+};
+
+fn rotY(p: vec3f, a: f32) -> vec3f {
+    let c = cos(a);
+    let s = sin(a);
+    return vec3f(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+}
+
+fn rotZ(p: vec3f, a: f32) -> vec3f {
+    let c = cos(a);
+    let s = sin(a);
+    return vec3f(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
+}
+
+@vertex
+fn vsNote(i: VSIn, @builtin(instance_index) idx: u32) -> VSOut {
+    let inst = instances[idx];
+    let sc = inst.posScale.w;
+    let p0 = rotY(rotZ(i.pos * sc, inst.rotAlpha.z), inst.rotAlpha.x);
+    let n0 = normalize(rotY(rotZ(i.normal, inst.rotAlpha.z), inst.rotAlpha.x));
+    let world = p0 + inst.posScale.xyz;
+
+    var o: VSOut;
+    o.world = world;
+    o.normal = n0;
+    o.color = i.color.rgb * inst.tint.rgb;
+    o.alpha = inst.rotAlpha.w;
+    o.emissive = i.mat.y * inst.tint.w;
+    o.clip = g.viewProj * vec4f(world, 1.0);
+    return o;
+}
+
+@fragment
+fn fsNote(v: VSOut) -> @location(0) vec4f {
+    let viewDir = normalize(g.camPos.xyz - v.world);
+    let n = normalize(v.normal);
+    let ndotv = abs(dot(n, viewDir));
+    let fresnel = pow(1.0 - ndotv, 1.8);
+    let keyLight = max(dot(n, normalize(vec3f(0.4, 0.8, 0.5))), 0.0);
+    let lit = v.color * (0.65 + keyLight * 0.75 + v.emissive * 0.55) + v.color * fresnel * 1.15;
+    return vec4f(lit, clamp(v.alpha, 0.0, 0.96));
+}
+`;
+
+export class BellNoteSystem {
+    constructor(device, sceneBindGroupLayout) {
+        this.device = device;
+        this.meshes = new Map();
+        this.notes = [];
+        this.instData = new Float32Array(MAX_NOTES * 12);
+
+        this.instLayout = device.createBindGroupLayout({
+            entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } }],
+        });
+        this.instBuf = device.createBuffer({
+            size: this.instData.byteLength,
+            usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        });
+        this.instBindGroup = device.createBindGroup({
+            layout: this.instLayout,
+            entries: [{ binding: 0, resource: { buffer: this.instBuf } }],
+        });
+
+        const module = device.createShaderModule({ code: NOTE_WGSL });
+        this.pipeline = device.createRenderPipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [sceneBindGroupLayout, this.instLayout] }),
+            vertex: { module, entryPoint: "vsNote", buffers: VERTEX_BUFFER_LAYOUT },
+            fragment: {
+                module,
+                entryPoint: "fsNote",
+                targets: [{
+                    format: "rgba16float",
+                    blend: {
+                        color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
+                        alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+                    },
+                }],
+            },
+            primitive: { topology: "triangle-list", cullMode: "none" },
+            depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" },
+        });
+
+        this._preload();
+    }
+
+    _preload() {
+        for (const name of NOTE_FILES) {
+            fetch(`/webgpu/models/${name}.bin?v=1`)
+                .then((r) => (r.ok ? r.arrayBuffer() : null))
+                .then((buf) => {
+                    if (!buf || buf.byteLength < 16) return;
+                    const dv = new DataView(buf);
+                    if (dv.getUint32(0, true) !== 0x48534d56) return; // "VMSH"
+                    const vcount = dv.getUint32(8, true);
+                    const icount = dv.getUint32(12, true);
+                    const vBytes = vcount * 16 * 4;
+                    const iBytes = icount * 4;
+                    if (16 + vBytes + iBytes > buf.byteLength) return;
+                    const vBuf = this.device.createBuffer({
+                        size: vBytes,
+                        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+                    });
+                    const iBuf = this.device.createBuffer({
+                        size: iBytes,
+                        usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
+                    });
+                    this.device.queue.writeBuffer(vBuf, 0, new Uint8Array(buf, 16, vBytes));
+                    this.device.queue.writeBuffer(iBuf, 0, new Uint8Array(buf, 16 + vBytes, iBytes));
+                    this.meshes.set(name, { vBuf, iBuf, icount });
+                })
+                .catch(() => {});
+        }
+    }
+
+    spawnBurst(targetX, targetZ, time) {
+        const count = 11;
+        for (let i = 0; i < count; i++) {
+            const angle = (i / count) * Math.PI * 2.0 + (Math.random() - 0.5) * 0.35;
+            const radius = 0.25 + (i % 3) * 0.38;
+            const meshName = i === 0 || i === 6 ? "note_clef" : (i % 2 === 0 ? "note_beamed" : "note_eighth");
+            const isGold = i % 2 === 0;
+            this.notes.push({
+                mesh: meshName,
+                startTime: time + i * 0.045,
+                life: 1.35 + (i % 3) * 0.18,
+                x0: targetX + Math.cos(angle) * radius * 0.85,
+                y0: 0.72 + (i % 4) * 0.22,
+                z0: targetZ + 0.25 + Math.sin(angle) * 0.35,
+                vx: Math.cos(angle) * (0.45 + (i % 3) * 0.22),
+                vy: 1.05 + (i % 3) * 0.28,
+                vz: 0.15 + Math.sin(angle) * 0.20,
+                swayAmp: 0.18 + (i % 2) * 0.10,
+                swayFreq: 4.5 + (i % 3) * 1.1,
+                phase: angle,
+                spin: (i % 2 === 0 ? 1 : -1) * (1.8 + (i % 3) * 0.5),
+                baseScale: meshName === "note_clef" ? 0.54 : 0.44 + (i % 3) * 0.06,
+                tint: isGold ? [1.15, 0.96, 0.55] : [0.92, 0.68, 1.25],
+            });
+        }
+        if (this.notes.length > MAX_NOTES) {
+            this.notes.splice(0, this.notes.length - MAX_NOTES);
+        }
+    }
+
+    draw(pass, sceneBindGroup, time) {
+        if (this.notes.length === 0 || this.meshes.size === 0) return;
+        // Prune expired notes
+        const alive = [];
+        for (const n of this.notes) {
+            const age = time - n.startTime;
+            if (age < n.life) alive.push(n);
+        }
+        this.notes = alive;
+        if (alive.length === 0) return;
+
+        // Bucket by mesh type so each Blender model renders in one instanced draw call
+        const buckets = new Map();
+        for (const n of alive) {
+            const age = time - n.startTime;
+            if (age < 0) continue;
+            const m = this.meshes.get(n.mesh);
+            if (!m) continue;
+            let list = buckets.get(n.mesh);
+            if (!list) { list = []; buckets.set(n.mesh, list); }
+            list.push({ n, age });
+        }
+        if (buckets.size === 0) return;
+
+        // Pack all visible instances into one contiguous storage buffer slice
+        let cursor = 0;
+        const draws = [];
+        for (const [meshName, items] of buckets.entries()) {
+            const first = cursor;
+            for (const { n, age } of items) {
+                if (cursor >= MAX_NOTES) break;
+                const u = age / n.life;
+                const popIn = Math.min(1.0, age / 0.14);
+                const easePop = 1.0 - Math.pow(1.0 - popIn, 3.0);
+                const fadeOut = u > 0.62 ? Math.max(0.0, 1.0 - (u - 0.62) / 0.38) : 1.0;
+                const sc = n.baseScale * (0.45 + 0.65 * easePop) * (1.0 - u * 0.15);
+
+                const x = n.x0 + n.vx * age + Math.sin(age * n.swayFreq + n.phase) * n.swayAmp;
+                const y = n.y0 + n.vy * age - 0.18 * age * age;
+                const z = n.z0 + n.vz * age;
+
+                const o = cursor * 12;
+                this.instData[o + 0] = x;
+                this.instData[o + 1] = y;
+                this.instData[o + 2] = z;
+                this.instData[o + 3] = sc;
+                this.instData[o + 4] = n.phase * 0.4 + age * n.spin;
+                this.instData[o + 5] = 0.0;
+                this.instData[o + 6] = Math.sin(age * 4.0 + n.phase) * 0.24;
+                this.instData[o + 7] = fadeOut * easePop * 0.94;
+                this.instData[o + 8] = n.tint[0];
+                this.instData[o + 9] = n.tint[1];
+                this.instData[o + 10] = n.tint[2];
+                this.instData[o + 11] = 1.15 + 0.35 * Math.sin(age * 11.0 + n.phase);
+                cursor++;
+            }
+            const count = cursor - first;
+            if (count > 0) draws.push({ mesh: this.meshes.get(meshName), first, count });
+        }
+        if (cursor === 0) return;
+
+        this.device.queue.writeBuffer(this.instBuf, 0, this.instData.subarray(0, cursor * 12));
+        pass.setPipeline(this.pipeline);
+        pass.setBindGroup(0, sceneBindGroup);
+        pass.setBindGroup(1, this.instBindGroup);
+        for (const d of draws) {
+            pass.setVertexBuffer(0, d.mesh.vBuf);
+            pass.setIndexBuffer(d.mesh.iBuf, "uint32");
+            pass.drawIndexed(d.mesh.icount, d.count, 0, 0, d.first);
+        }
+    }
+}

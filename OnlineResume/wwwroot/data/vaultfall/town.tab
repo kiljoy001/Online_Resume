@@ -1,0 +1,28 @@
+schema=town
+	col=id
+	col=name
+	col=map
+	col=rate
+	col=calm
+	col=material
+	col=lightcolor
+	col=lightpower
+	col=lightrange
+	col=ambient
+	col=fog
+	col=roomseed
+
+id=threshold
+	name=Threshold
+	map="###############&#10;#.....#G#.....#&#10;#.##.......##.#&#10;#.##.......##.#&#10;#.............#&#10;#S..###.###..R#&#10;#...#.....#...#&#10;#.............#&#10;#...#.....#...#&#10;#..###...###..#&#10;#.............#&#10;#.##..###..##.#&#10;#.##.......##.#&#10;#......E......#&#10;###############"
+	rate=10
+	calm=5
+	material=plaster
+	lightcolor=FFF0D0FF
+	lightpower=220
+	lightrange=8
+	ambient=190
+	fog=8
+	roomseed=404
+
+# end

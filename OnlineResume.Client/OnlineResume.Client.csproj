@@ -24,5 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="../../disvm-sharp/DisVM/DisVM.csproj" />
     <ProjectReference Include="../../disvm-sharp/DisVM.Blazor/DisVM.Blazor.csproj" />
+    <ProjectReference Include="../../disvm-sharp/Draw9/Draw9.csproj" />
+    <ProjectReference Include="../../disvm-sharp/Draw9.NineP/Draw9.NineP.csproj" />
   </ItemGroup>
 </Project>

@@ -33,6 +33,15 @@ public sealed class ProjectsPageTests : BunitContext
     }
 
     [Fact]
+    public void SaysHowTheProjectsWereBuiltAndChecked()
+    {
+        var cut = Render<Projects>();
+
+        Assert.Contains("built with AI coding agents", cut.Markup);
+        Assert.Contains("those are what checked the agents", cut.Markup);
+    }
+
+    [Fact]
     public void LinksToTheGitHubActivityPage()
     {
         var cut = Render<Projects>();

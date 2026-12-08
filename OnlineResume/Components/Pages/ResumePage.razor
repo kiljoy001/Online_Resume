@@ -42,6 +42,53 @@
     }
 </section>
 
+<section class="resume-showcase" aria-labelledby="live-demos">
+    <SectionHeading Title="Live interactive demos" Id="live-demos" />
+    <div class="showcase-grid">
+        <article class="showcase-card showcase-card-primary">
+            <p class="showcase-kicker">Playable in browser · WebGPU + Limbo DisVM</p>
+            <h3>Vaultfall — 3D Wizardry Megadungeon</h3>
+            <p>
+                A first-person RPG written in Plan 9/Inferno Limbo, running on a custom C# DisVM in Blazor WASM,
+                driving a WebGPU PBR renderer over a virtual scene file — with NVIDIA's 113K-param NeDO neural cloth
+                solver, rigged Blender models, 8-track NES chiptune, and local WebLLM NPC rumors.
+            </p>
+            <div class="showcase-actions">
+                <a class="showcase-cta" href="/vault/">Play Vaultfall live</a>
+                <a href="/dis/">DisVM Playground</a>
+            </div>
+        </article>
+
+        <article class="showcase-card">
+            <p class="showcase-kicker">Browser-native Plan 9 runtime · 9front + WebUSB</p>
+            <h3>Halatha — Plan 9 &amp; 9front in the Browser</h3>
+            <p>
+                Divergent Wanix fork booting real 9front and 9legacy guests in v86 with a native <code>virtio-9p</code>
+                host bridge, WebUSB through the guest USB stack, IPFS/Yggdrasil 9P filesystems, and same-origin WISP
+                TCP relay.
+            </p>
+            <div class="showcase-actions">
+                <a class="showcase-cta" href="https://halatha.rentonsoftworks.com" target="_blank" rel="noopener noreferrer">Launch Halatha</a>
+                <a href="https://github.com/kiljoy001/halatha" target="_blank" rel="noopener noreferrer">GitHub</a>
+            </div>
+        </article>
+
+        <article class="showcase-card">
+            <p class="showcase-kicker">Protocol &amp; VM · Zero install</p>
+            <h3>9P2000 &amp; Inferno Dis Sandboxes</h3>
+            <p>
+                Inspect live 9P2000 namespaces and execute compiled Inferno Dis bytecode directly inside the browser
+                using the same C#/.NET 10 runtime shared across Fog clusters and ESP32-S3 nodes.
+            </p>
+            <div class="showcase-actions">
+                <a href="/9p/">Open 9P Explorer</a>
+                <a href="/dis/">Open DisVM</a>
+                <a href="/projects/">All Projects</a>
+            </div>
+        </article>
+    </div>
+</section>
+
 <section class="resume-skills" aria-labelledby="skills">
     <SectionHeading Title="Skills" Id="skills" />
     <div class="skill-grid">
@@ -117,17 +164,14 @@
     <section class="resume-packages" aria-labelledby="packages">
         <SectionHeading Title="Published packages" Id="packages" />
         <p class="package-headline">
-            <strong>@NuGet.ProfilePackages NuGet packages, @NuGet.HeadlineDownloads downloads</strong>
-            <span class="meta">as of @NuGet.AsOf</span>
+            <strong><span data-nuget-packages>@NuGet.HeadlinePackages</span> NuGet packages,
+            <span data-nuget-downloads>@NuGet.SearchHeadlineDownloads</span> downloads</strong>
+            <span class="meta">as of <span data-nuget-asof>@NuGet.AsOf</span></span>
         </p>
-        @if (NuGet.SearchPackages > 0
-            && (NuGet.SearchPackages != NuGet.ProfilePackages || NuGet.SearchDownloads != NuGet.ProfileDownloads))
-        {
-            <p class="meta">
-                NuGet search currently lists @NuGet.SearchPackages packages with
-                @NuGet.SearchDownloads.ToString("N0") downloads; the profile total above is the fallback figure.
-            </p>
-        }
+        <p class="meta">
+            NuGet profile lists @NuGet.ProfilePackages packages with
+            @NuGet.ProfileDownloads.ToString("N0") downloads; search-listed counts refresh once a day.
+        </p>
 
         <div class="package-groups">
             @foreach (var group in NuGet.Groups)

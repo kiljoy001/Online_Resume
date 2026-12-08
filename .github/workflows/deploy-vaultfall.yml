@@ -1,0 +1,60 @@
+name: Deploy Vaultfall & OnlineResume to VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-online-resume
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Online_Resume
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax-check WebGPU & Vaultfall JS
+        run: |
+          node --check OnlineResume/wwwroot/webgpu/webgpu3d.js
+          node --check OnlineResume/wwwroot/webgpu/nedo-cloth.js
+          node --check OnlineResume/wwwroot/webgpu/nes-bgm.js
+          node --check OnlineResume/wwwroot/js/vault-npc-llm.js
+          node --check OnlineResume/wwwroot/js/vault-npc-worker.js
+
+      - name: Run OnlineResume.Tests
+        run: dotnet run --project OnlineResume.Tests/OnlineResume.Tests.csproj
+
+      - name: Publish Release & Prerender Static Site
+        run: |
+          dotnet publish OnlineResume/OnlineResume.csproj -c Release
+          dotnet OnlineResume/bin/Release/net10.0/publish/OnlineResume.dll --prerender dist
+
+      - name: Deploy dist/ to VPS via rsync over SSH
+        if: ${{ secrets.VPS_HOST != '' && secrets.VPS_SSH_KEY != '' && secrets.VPS_WEBROOT != '' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_USER: ${{ secrets.VPS_USER || 'scott' }}
+          VPS_WEBROOT: ${{ secrets.VPS_WEBROOT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          rsync -avz --delete --checksum \
+            -e "ssh -i ~/.ssh/deploy_key -p $VPS_PORT" \
+            dist/ "${VPS_USER}@${VPS_HOST}:${VPS_WEBROOT}/"

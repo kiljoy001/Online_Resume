@@ -1,0 +1,192 @@
+@using System.Text
+@using DisVM
+@using Draw9
+@using Draw9.NineP
+@using NinePSharp.Client
+@inject HttpClient Http
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="webgpu-scene">
+    <canvas id="gpu"></canvas>
+    <div class="hud">
+        <div><b>WebGPU 3D corridor</b> <span class="dim">DisVM scene</span></div>
+        <div class="dim">camera and light are written by /dis/scene/scenedrive.dis</div>
+        <div id="driver" class="dim">waiting for the DisVM scene…</div>
+        <div id="stats" class="dim">starting…</div>
+    </div>
+    <div class="crosshair"></div>
+    <div id="message" class="message" hidden></div>
+    <div class="scene-status">@status</div>
+</div>
+
+<style>
+    .webgpu-scene {
+        position: fixed; inset: 0; z-index: 1000; overflow: hidden;
+        background: #050506;
+    }
+    .webgpu-scene canvas {
+        display: block; width: 100%; height: 100%;
+        touch-action: none; cursor: default;
+    }
+    .webgpu-scene .hud {
+        position: fixed; left: 16px; top: 14px; z-index: 1002;
+        color: #d8d0c2; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+        text-shadow: 0 1px 2px #000; pointer-events: none; user-select: none;
+    }
+    .webgpu-scene .hud b { color: #e8a040; font-weight: 600; }
+    .webgpu-scene .hud .dim { color: #8a8175; }
+    .webgpu-scene .crosshair {
+        position: fixed; left: 50%; top: 50%; width: 10px; height: 10px;
+        margin: -5px 0 0 -5px; z-index: 1001; pointer-events: none; opacity: .55;
+    }
+    .webgpu-scene .crosshair:before,
+    .webgpu-scene .crosshair:after {
+        content: ""; position: absolute; background: #e8dcc8;
+    }
+    .webgpu-scene .crosshair:before { left: 4px; top: 0; width: 2px; height: 10px; }
+    .webgpu-scene .crosshair:after { left: 0; top: 4px; width: 10px; height: 2px; }
+    .webgpu-scene .message {
+        position: fixed; inset: 0; display: grid; place-items: center; z-index: 1003;
+        color: #d8d0c2; font: 14px/1.6 ui-monospace, monospace; text-align: center;
+        padding: 24px; background: #050506;
+    }
+    .webgpu-scene .message[hidden] { display: none; }
+    .webgpu-scene .scene-status {
+        position: fixed; left: 16px; bottom: 14px; z-index: 1002;
+        color: #8a8175; font: 12px/1.5 ui-monospace, monospace;
+        text-shadow: 0 1px 2px #000; pointer-events: none; user-select: none;
+    }
+</style>
+
+@code {
+    private bool _started;
+    private string status = "waiting for the DisVM scene…";
+    private CancellationTokenSource? _cts;
+    private NinePFileServer? _server;
+    private Task? _serverTask;
+    private Task? _run;
+    private DisVm? _vm;
+    private Draw9Device? _device;
+    private StringWriter? _output;
+    private int _sceneEvents;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _started) return;
+        _started = true;
+
+        for (int attempt = 0; attempt < 120; attempt++)
+        {
+            bool ready = false;
+            try { ready = await JS.InvokeAsync<bool>("webgpuScene.ready"); }
+            catch { }
+            if (ready)
+            {
+                await StartSceneAsync();
+                return;
+            }
+            await Task.Delay(100);
+        }
+
+        status = "WebGPU backend did not become ready";
+        StateHasChanged();
+    }
+
+    private async Task StartSceneAsync()
+    {
+        try
+        {
+            var bytes = await Http.GetByteArrayAsync("dis/scene/scenedrive.dis");
+            var module = DisModule.Load(bytes, WordSize.Bits64, "scenedrive.dis");
+
+            _output = new StringWriter();
+            _vm = new DisVm(WordSize.Bits64, _output);
+            _vm.RegisterNativeModule(SysNative.Create(_output, "/", new MemoryStream()));
+            _device = new Draw9Device(640, 480);
+            _device.SceneChanged += OnScene;
+
+            var (clientStream, serverStream) = Draw9.NineP.DuplexPipeStream.CreatePair();
+            _cts = new CancellationTokenSource();
+            _server = new NinePFileServer(serverStream, _device.Root);
+            _serverTask = _server.RunAsync(_cts.Token);
+
+            var client = new NinePClient(clientStream);
+            await _vm.Mount9PAsync("/dev", client);
+            _vm.RegisterModule(module);
+
+            _run = RunGuardedAsync(module);
+            status = "DisVM running /dis/scene/scenedrive.dis";
+            StateHasChanged();
+        }
+        catch (Exception error)
+        {
+            status = "scene fault: " + error.GetType().Name + ": " + error.Message;
+            StateHasChanged();
+        }
+    }
+
+    private async Task RunGuardedAsync(DisModule module)
+    {
+        try
+        {
+            var result = await _vm!.RunAsync(module, long.MaxValue, ["scenedrive"]);
+            status = $"scene driver exit {result.ExitCode}" +
+                (string.IsNullOrEmpty(result.ExitMessage) ? "" : ": " + result.ExitMessage);
+            if (!string.IsNullOrEmpty(_output?.ToString()))
+                status += " · " + _output;
+        }
+        catch (Exception error)
+        {
+            status = "scene fault: " + error.GetType().Name + ": " + error.Message;
+        }
+        finally
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void OnScene(Draw9Scene scene)
+    {
+        _sceneEvents++;
+        int n = _sceneEvents;
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("webgpuScene.setScene", new
+                {
+                    room = scene.Room,
+                    camera = new[] { scene.X, scene.Y, scene.Z, scene.Yaw, scene.Pitch },
+                    light = new[]
+                    {
+                        scene.LightX, scene.LightY, scene.LightZ,
+                        scene.LightR, scene.LightG, scene.LightB, scene.LightIntensity,
+                    },
+                });
+            }
+            catch (Exception error)
+            {
+                status = "scene bridge: " + error.Message;
+                StateHasChanged();
+                return;
+            }
+
+            if (n % 20 == 0 || n == 1)
+            {
+                status = $"scene {n}: room {scene.Room} yaw {scene.Yaw:0.00} " +
+                    $"light {scene.LightIntensity:0.00}";
+                StateHasChanged();
+            }
+        });
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_device is not null) _device.SceneChanged -= OnScene;
+        _cts?.Cancel();
+        if (_run is not null) await Task.WhenAny(_run, Task.Delay(1000));
+        if (_serverTask is not null) await Task.WhenAny(_serverTask, Task.Delay(1000));
+        _cts?.Dispose();
+    }
+}

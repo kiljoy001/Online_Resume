@@ -1,0 +1,106 @@
+schema=affix
+	col=id
+	col=kind
+	col=text
+	col=stat
+	col=delta
+	col=scale
+	col=weight
+
+id=vicious
+	kind=prefix
+	text=Vicious
+	stat=power
+	delta=2
+	scale=1
+	weight=20
+
+id=keen
+	kind=prefix
+	text=Keen
+	stat=agility
+	delta=2
+	scale=1
+	weight=20
+
+id=stout
+	kind=prefix
+	text=Stout
+	stat=physical
+	delta=2
+	scale=1
+	weight=15
+
+id=warding
+	kind=prefix
+	text=Warding
+	stat=defense
+	delta=1
+	scale=1
+	weight=15
+
+id=ember
+	kind=prefix
+	text=Ember
+	stat=intelligence
+	delta=2
+	scale=1
+	weight=15
+
+id=dread
+	kind=prefix
+	text=Dread
+	stat=charisma
+	delta=2
+	scale=1
+	weight=15
+
+id=of-the-warden
+	kind=suffix
+	text=of the Warden
+	stat=physical
+	delta=2
+	scale=1
+	weight=15
+
+id=of-the-wayfarer
+	kind=suffix
+	text=of the Wayfarer
+	stat=agility
+	delta=2
+	scale=1
+	weight=15
+
+id=of-the-cistern
+	kind=suffix
+	text=of the Cistern
+	stat=willpower
+	delta=2
+	scale=1
+	weight=15
+
+id=of-the-ember
+	kind=suffix
+	text=of the Ember
+	stat=intelligence
+	delta=2
+	scale=1
+	weight=15
+
+id=of-dread
+	kind=suffix
+	text=of Dread
+	stat=charisma
+	delta=2
+	scale=1
+	weight=15
+
+id=of-the-vault
+	kind=suffix
+	text=of the Vault
+	stat=defense
+	delta=1
+	scale=1
+	weight=10
+
+# end

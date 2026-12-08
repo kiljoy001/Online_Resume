@@ -1,0 +1,67 @@
+schema=rumor
+	col=id
+	col=kind
+	col=truth
+	col=text
+
+id=floor-true
+	kind=floor
+	truth=1
+	text="{name} is real.  I have walked its edge, and the way down runs through it."
+
+id=floor-false
+	kind=floor
+	truth=0
+	text="They say {name} hides a second stair.  I never found it, but I did not look long."
+
+id=feature-true
+	kind=feature
+	truth=1
+	text="There is something at {name}.  I saw the marks of it and left them alone."
+
+id=feature-false
+	kind=feature
+	truth=0
+	text="{name} is supposed to open for the right word.  I have never heard the word."
+
+id=item-true
+	kind=item
+	truth=1
+	text="A {name} is down there.  Someone carried one in and did not carry it out."
+
+id=item-false
+	kind=item
+	truth=0
+	text="They tell of a {name} below.  I think the teller wanted it to be true."
+
+id=enemy-true
+	kind=enemy
+	truth=1
+	text="A {name} keeps to the dark.  It is real enough to leave alone."
+
+id=enemy-false
+	kind=enemy
+	truth=0
+	text="A {name} is said to guard the lower stair.  I have only heard the saying."
+
+id=stair-true
+	kind=stair
+	truth=1
+	text="The stair at {name} goes down.  That much I know."
+
+id=stair-false
+	kind=stair
+	truth=0
+	text="The stair at {name} is said to loop back.  I would not swear to it."
+
+id=gold-true
+	kind=gold
+	truth=1
+	text="There is {name} in the vault.  Not a fortune, but enough to weigh a pack."
+
+id=gold-false
+	kind=gold
+	truth=0
+	text="They say {name} is cursed.  I have never seen a coin of it."
+
+# end

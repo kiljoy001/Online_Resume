@@ -15,7 +15,8 @@ public sealed class ResponsiveLayoutTests
         Assert.Contains("\"identity summary\"", css, StringComparison.Ordinal);
         Assert.Contains("\"projects projects\"", css, StringComparison.Ordinal);
         Assert.Contains("max-width: 767px", css, StringComparison.Ordinal);
-        Assert.Contains("grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);", css, StringComparison.Ordinal);
-        Assert.Contains("width: min(1400px, calc(100vw - 3rem));", css, StringComparison.Ordinal);
+        Assert.Contains("grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);", css, StringComparison.Ordinal);
+        Assert.Contains("main:has(.resume-page)", css, StringComparison.Ordinal);
+        Assert.Contains("width: 100%;", css, StringComparison.Ordinal);
     }
 }

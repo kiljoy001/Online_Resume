@@ -1,0 +1,12 @@
+@page "/webgpu-scene"
+@using Microsoft.AspNetCore.Components.Web
+
+<PageTitle>WebGPU scene — Scott Guyton</PageTitle>
+
+<h1 class="sr-only">WebGPU 3D scene</h1>
+
+<WebGpuScene @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" />
+
+<noscript>
+    <p class="meta">The WebGPU scene needs WebAssembly and JavaScript.</p>
+</noscript>

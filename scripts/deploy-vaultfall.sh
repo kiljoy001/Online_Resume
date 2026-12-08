@@ -11,7 +11,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DUNGEON_DIR="${DUNGEON_DIR:-$ROOT/../dungeon_crawler}"
-DEPLOY_HOST="${DEPLOY_HOST:-root@198.44.29.84}"
+DEPLOY_HOST="${DEPLOY_HOST:-}"
+DEPLOY_HOST_YGG="${DEPLOY_HOST_YGG:-scottjguyton-ygg}"
+DEPLOY_HOST_FALLBACK="${DEPLOY_HOST_FALLBACK:-root@198.44.29.84}"
 DEPLOY_DIR="${DEPLOY_DIR:-/var/www/online-resume}"
 DEPLOY_RELOAD="${DEPLOY_RELOAD:-}"
 LLM_BASE="${LLM_BASE:-}"
@@ -89,6 +91,14 @@ dotnet "$ROOT/OnlineResume/bin/Release/net10.0/publish/OnlineResume.dll" --prere
 if [ "$BUILD_ONLY" = "1" ]; then
     echo "==> Build-only complete. Static site is in $ROOT/dist"
     exit 0
+fi
+
+if [ -z "$DEPLOY_HOST" ]; then
+    if ssh -o BatchMode=yes -o ConnectTimeout=4 "$DEPLOY_HOST_YGG" true >/dev/null 2>&1; then
+        DEPLOY_HOST="$DEPLOY_HOST_YGG"
+    else
+        DEPLOY_HOST="$DEPLOY_HOST_FALLBACK"
+    fi
 fi
 
 echo "==> [6/6] Syncing $ROOT/dist/ -> $DEPLOY_HOST:$DEPLOY_DIR/"

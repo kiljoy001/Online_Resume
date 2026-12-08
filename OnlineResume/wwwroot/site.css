@@ -1490,7 +1490,7 @@ li {
 
 .euro-badge.is-idle {
     border-color: var(--rule);
-    background: #f5f6f6;
+    background: var(--surface);
     color: var(--muted);
 }
 
@@ -1550,7 +1550,7 @@ li {
     max-height: 22rem;
     overflow: auto;
     border: 1px solid var(--rule);
-    background: #f7f8f8;
+    background: var(--surface);
     color: var(--text);
     font-size: 0.8rem;
     line-height: 1.5;
@@ -1653,7 +1653,8 @@ li {
 }
 
 .euro-trace-table tr.is-denied td {
-    background: #fdf3f3;
+    background: rgba(185, 28, 28, 0.16);
+    color: var(--text);
 }
 
 .euro-detail {
@@ -1697,7 +1698,8 @@ li {
     margin: 0.8rem 0 0;
     padding: 0.5rem 0.65rem;
     border: 1px solid var(--rule);
-    background: #fbfbfb;
+    background: var(--surface);
+    color: var(--text);
 }
 
 .euro-details summary {
@@ -1709,12 +1711,13 @@ li {
 .euro-denial {
     margin: 0.8rem 0;
     padding: 0.7rem 0.9rem;
-    border: 2px solid #8a1c1c;
-    background: #fdf3f3;
+    border: 2px solid #c53030;
+    background: rgba(185, 28, 28, 0.14);
+    color: var(--text);
 }
 
 .euro-denial strong {
-    color: #8a1c1c;
+    color: #e53e3e;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 

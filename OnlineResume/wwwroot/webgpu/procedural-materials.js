@@ -108,13 +108,38 @@ fn pmTriplanarHeight(worldPos: vec3f, n: vec3f, matId: i32) -> f32 {
     return hx * w.x + hy * w.y + hz * w.z;
 }
 
+// Fast single-octave masonry/plank/metal height for the inner POM raymarch loop
+fn pmFastHeight2D(uv: vec2f, matId: i32) -> f32 {
+    if (matId == 3) {
+        let plank = fract(uv.y * 3.5);
+        return smoothstep(0.0, 0.05, plank) * smoothstep(1.0, 0.95, plank);
+    } else if (matId == 6) {
+        let g = fract(uv * 2.0) - vec2f(0.5);
+        return 0.55 + smoothstep(0.14, 0.06, length(g)) * 0.35;
+    }
+    let row = floor(uv.y * 2.2);
+    let xOff = fract(row * 0.5) * 0.5;
+    let cell = fract(vec2f(uv.x * 1.1 + xOff, uv.y * 2.2));
+    let edgeX = smoothstep(0.0, 0.06, cell.x) * smoothstep(1.0, 0.94, cell.x);
+    let edgeY = smoothstep(0.0, 0.09, cell.y) * smoothstep(1.0, 0.91, cell.y);
+    return edgeX * edgeY;
+}
+
+// Fast triplanar height for POM raymarching (avoids 3-octave fbm inside the 4-step loop)
+fn pmTriplanarHeightFast(worldPos: vec3f, n: vec3f, matId: i32) -> f32 {
+    let w = pmTriplanarWeights(n);
+    return pmFastHeight2D(worldPos.zy, matId) * w.x
+         + pmFastHeight2D(worldPos.xz, matId) * w.y
+         + pmFastHeight2D(worldPos.xy, matId) * w.z;
+}
+
 // Lightweight 4-step Parallax Occlusion Mapping (POM) offset along tangent view ray
 fn pmPomOffset(worldPos: vec3f, n: vec3f, viewDir: vec3f, matId: i32, depthScale: f32) -> vec3f {
     let tangentView = viewDir - n * dot(viewDir, n);
     var p = worldPos;
     let step = tangentView * (depthScale * 0.25);
     for (var i = 0; i < 4; i++) {
-        let h = pmTriplanarHeight(p, n, matId);
+        let h = pmTriplanarHeightFast(p, n, matId);
         let layer = 1.0 - f32(i + 1) * 0.25;
         if (h >= layer) {
             break;

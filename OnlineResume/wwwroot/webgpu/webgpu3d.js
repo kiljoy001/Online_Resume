@@ -1,8 +1,8 @@
-import { NedoClothSystem } from "./nedo-cloth.js?v=6";
+import { NedoClothSystem } from "./nedo-cloth.js?v=7";
 import { createNesBgm } from "./nes-bgm.js?v=1";
 import { createSpellClothPipeline, triggerSpellCloth, BellNoteSystem } from "./spell-vfx.js?v=2";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
-import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=2";
+import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=3";
 import {
     DungeonBlockCache,
     biomeFromKind,
@@ -1297,11 +1297,18 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     let matId = i32(v.mat.x + 0.5);
     let time = g.camPos.w;
     let mode = i32(g.camUp.w + 0.5);
-    let viewDir = normalize(g.camPos.xyz - v.world);
+    let camDelta = g.camPos.xyz - v.world;
+    let camDist = length(camDelta);
+    let viewDir = camDelta / max(camDist, 0.0001);
 
-    // Triplanar POM + screen-space normal mapping (evaluated in uniform control flow for dpdx/dpdy)
-    let pmPomPos = pmPomOffset(v.world, baseN, viewDir, matId, 0.035);
-    let pmHeight = pmTriplanarHeight(pmPomPos, baseN, matId);
+    // Gate triplanar POM + height behind architectural materials & close range (< 14m)
+    // while keeping pmPerturbNormal (dpdx/dpdy) in uniform control flow
+    let usePm = (matId == 0 || matId == 1 || matId == 3 || matId == 6 || matId == 14) && (camDist < 14.0);
+    var pmHeight = 0.5;
+    if (usePm) {
+        let pmPomPos = pmPomOffset(v.world, baseN, viewDir, matId, 0.035);
+        pmHeight = pmTriplanarHeight(pmPomPos, baseN, matId);
+    }
     let pmNormal = pmPerturbNormal(v.world, baseN, pmHeight, 0.55);
 
     let ms = evalMaterial(matId, v.uv, v.world, baseN, v.color.rgb, v.mat.y, v.mat.z, time);
@@ -1320,11 +1327,11 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     var emissive = ms.emissive;
 
     // Enhance architectural stone, flagstones, planks, iron, and ashlar trim with triplanar POM + bump
-    let usePm = (matId == 0 || matId == 1 || matId == 3 || matId == 6 || matId == 14);
     if (usePm) {
-        n = normalize(mix(n, pmNormal, 0.58));
-        albedo *= mix(0.84, 1.04, pmHeight);
-        rough = clamp(rough + (0.5 - pmHeight) * 0.16, 0.08, 0.98);
+        let pmFade = clamp(1.0 - (camDist - 9.0) / 5.0, 0.0, 1.0);
+        n = normalize(mix(n, pmNormal, 0.58 * pmFade));
+        albedo *= mix(1.0, mix(0.84, 1.04, pmHeight), pmFade);
+        rough = clamp(rough + (0.5 - pmHeight) * 0.16 * pmFade, 0.08, 0.98);
     }
 
     // Animated MAT_WATER (ID 17): dual-octave ripples, Schlick Fresnel, caustics
@@ -3878,17 +3885,22 @@ function frame(now) {
     const encoder = state.device.createCommandEncoder();
 
     // NeDO (113K-param Neural Deformable Optimizer) WebGPU Compute Cloth Step
+    // Throttle ambient town banners to 30Hz / 2 iters to eliminate single-thread GPU stalls in town
     if (state.nedo && state.nedo.scene) {
-        const fxAge = state.time - (state.fx ? state.fx.startTime : -10);
-        const fxBlast = (state.fx && state.fx.type > 0 && fxAge >= 0 && fxAge < 0.42)
-            ? 85.0 * Math.sin((fxAge / 0.42) * Math.PI)
-            : 0.0;
-        const gustSweep = 1.0 + 0.55 * Math.sin(state.time * 0.72);
-        const wind = state.kind === "town"
-            ? [9.2 * gustSweep, 0.85, 7.6 * gustSweep]
-            : [5.4 * gustSweep, 0.55, -7.8 * gustSweep];
-        const blast = [state.fx ? state.fx.tx : 0, 1.4, state.fx ? state.fx.tz : -1.2, fxBlast];
-        state.nedo.step(encoder, dt, state.time, wind, blast);
+        state.nedoTick = (state.nedoTick || 0) + 1;
+        const isTownBanners = state.kind === "town";
+        if (!isTownBanners || (state.nedoTick & 1) === 0) {
+            const fxAge = state.time - (state.fx ? state.fx.startTime : -10);
+            const fxBlast = (state.fx && state.fx.type > 0 && fxAge >= 0 && fxAge < 0.42)
+                ? 85.0 * Math.sin((fxAge / 0.42) * Math.PI)
+                : 0.0;
+            const gustSweep = 1.0 + 0.55 * Math.sin(state.time * 0.72);
+            const wind = isTownBanners
+                ? [9.2 * gustSweep, 0.85, 7.6 * gustSweep]
+                : [5.4 * gustSweep, 0.55, -7.8 * gustSweep];
+            const blast = [state.fx ? state.fx.tx : 0, 1.4, state.fx ? state.fx.tz : -1.2, fxBlast];
+            state.nedo.step(encoder, isTownBanners ? dt * 2 : dt, state.time, wind, blast, isTownBanners ? 2 : 4);
+        }
     }
 
     // NeDO Spell Cloth (Windspirit / Healing / Arcane Veil) Compute Step

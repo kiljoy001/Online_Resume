@@ -798,10 +798,10 @@ export class NedoClothSystem {
         };
     }
 
-    step(encoder, dt, time, wind = [2.4, 0.2, 1.4], blast = [0, 1.2, -1.2, 0]) {
+    step(encoder, dt, time, wind = [2.4, 0.2, 1.4], blast = [0, 1.2, -1.2, 0], numIters = 4) {
         if (!this.ready || !this.scene) return;
         const s = this.scene;
-        const numIters = 4;
+        const iters = Math.max(1, numIters | 0);
         const wg = Math.ceil(s.numVerts / 64);
 
         const ab = new ArrayBuffer(64);
@@ -820,7 +820,7 @@ export class NedoClothSystem {
         f32[10] = blast[2];
         f32[11] = blast[3];
         u32[12] = 0;
-        u32[13] = numIters;
+        u32[13] = iters;
         f32[14] = 0.985;
         f32[15] = 9.2;
         this.device.queue.writeBuffer(s.paramBuf, 0, ab);
@@ -833,7 +833,7 @@ export class NedoClothSystem {
             pass.end();
         }
 
-        for (let it = 0; it < numIters; it++) {
+        for (let it = 0; it < iters; it++) {
             const pass = encoder.beginComputePass();
             pass.setBindGroup(0, s.bindGroup);
 

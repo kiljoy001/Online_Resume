@@ -1644,10 +1644,15 @@ li {
 }
 
 .euro-table-scroll {
-    overflow-x: auto;
+    max-height: 16rem;
+    overflow: auto;
+    direction: rtl;
+    border: 1px solid var(--rule);
 }
 
 .euro-trace-table {
+    direction: ltr;
+    width: 100%;
     font-size: 0.76rem;
     white-space: nowrap;
 }

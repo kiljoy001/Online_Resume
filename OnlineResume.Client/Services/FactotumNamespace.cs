@@ -11,7 +11,7 @@ namespace OnlineResume.Client.Services;
 /// </summary>
 public static class FactotumNamespace
 {
-    public const string MountPoint = "/mnt/factotum";
+    public const string MountPoint = "/factotum";
 
     public const string PrivateName = "private";
 
@@ -80,11 +80,11 @@ public static class FactotumNamespace
         }
     }
 
-    /// <summary>Formats the agent audit trail as the text served by <c>/mnt/factotum/trace</c>.</summary>
+    /// <summary>Formats the agent audit trail as the text served by <c>/factotum/trace</c>.</summary>
     public static string FormatTrace(IReadOnlyList<FactotumTraceEntry> entries)
     {
         var text = new StringBuilder();
-        text.Append("# /mnt/factotum/trace — Factotum capability audit\n");
+        text.Append("# /factotum/trace — Factotum capability audit\n");
         text.Append("# privateKeysExposed: false\n");
         text.Append("# caller factotum-9p is the namespace itself syncing this mount\n");
 

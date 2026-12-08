@@ -473,7 +473,7 @@
                 <h2 id="euro-fog">Fog 9P Namespace &amp; <code>rc</code> Shell</h2>
                 <p class="euro-step-intro">
                     The Factotum capability files are mounted read-only at
-                    <code>/mnt/factotum</code> inside a real Fog kernel. Browse the 9P tree
+                    <code>/factotum</code> inside a real Fog kernel. Browse the 9P tree
                     on the left, or run Plan 9 <code>rc</code> commands against the same mount
                     on the right. A click reads through the kernel's 9P namespace and reports
                     the file's Qid and length; the locked <code>private</code> entry returns a
@@ -497,23 +497,23 @@
         else if (_fog is null || _factotumTree is null)
         {
             <p class="euro-status" aria-live="polite">
-                Booting the Fog kernel and mounting /mnt/factotum…
+                Booting the Fog kernel and mounting /factotum…
             </p>
         }
         else
         {
             <div class="euro-badges">
-                <span class="euro-badge is-ok">9P2000 mounted at /mnt/factotum</span>
+                <span class="euro-badge is-ok">9P2000 mounted at /factotum</span>
                 <span class="euro-badge is-idle">read-only</span>
                 <span class="euro-badge is-idle">@FactotumEntries.Length entries</span>
             </div>
 
             <div class="euro-9p-layout">
                 <section class="euro-9p-pane" aria-label="Fog 9P file tree">
-                    <div class="euro-code-head"><span>/mnt/factotum</span><span>9P tree</span></div>
+                    <div class="euro-code-head"><span>/factotum</span><span>9P tree</span></div>
                     <ul class="euro-9p-tree">
                         <li class="euro-9p-dir">
-                            <span class="euro-9p-dirname"><span class="euro-9p-kind">d</span> /mnt/factotum</span>
+                            <span class="euro-9p-dirname"><span class="euro-9p-kind">d</span> /factotum</span>
                             <ul>
                                 @foreach (var entry in FactotumEntries)
                                 {
@@ -571,7 +571,7 @@
                         <input class="euro-9p-input" aria-label="rc command"
                                @bind="_shellInput" @bind:event="oninput"
                                @onkeydown="OnShellKeyAsync"
-                               placeholder="ls -l /mnt/factotum"
+                               placeholder="ls -l /factotum"
                                autocomplete="off" spellcheck="false" />
                         <button type="button" class="euro-button euro-9p-run"
                                 @onclick="RunShellAsync">Run</button>
@@ -594,7 +594,7 @@
     private const string Caller = "euro-social-sandbox";
     private const string NamespaceCaller = "factotum-9p";
     private const string ShellBanner =
-        "Fog kernel booted · rc -i\nmounted /mnt/factotum (read-only 9P2000)\n\n";
+        "Fog kernel booted · rc -i\nmounted /factotum (read-only 9P2000)\n\n";
     private static readonly JsonSerializerOptions PrettyJson = new() { WriteIndented = true };
 
     private static readonly FactotumEntryView[] FactotumEntries =
@@ -609,11 +609,11 @@
 
     private static readonly string[] Recipes =
     [
-        "ls -l /mnt/factotum",
-        "cat /mnt/factotum/did",
-        "cat /mnt/factotum/handles",
-        "cat /mnt/factotum/trace",
-        "cat /mnt/factotum/private",
+        "ls -l /factotum",
+        "cat /factotum/did",
+        "cat /factotum/handles",
+        "cat /factotum/trace",
+        "cat /factotum/private",
     ];
 
     private static readonly (string Name, string Label, object Value)[] ClaimCatalog =
@@ -1021,6 +1021,10 @@
         }
     }
 
+    private string _cachedDidJson = string.Empty;
+    private string _cachedHandlesJson = string.Empty;
+    private FactotumAgent? _cachedForAgent;
+
     private void RefreshFactotumSnapshot()
     {
         if (_agent is null)
@@ -1028,14 +1032,18 @@
             return;
         }
 
-        // Syncing the mount is itself a capability read, attributed to the namespace.
-        var didThroughAgent = _agent.Read("/did", NamespaceCaller).Content ?? string.Empty;
-        var handles = _agent.Read("/handles", NamespaceCaller).Content ?? string.Empty;
-        var did = string.IsNullOrWhiteSpace(_signedDidJson) ? didThroughAgent : _signedDidJson;
+        if (!ReferenceEquals(_cachedForAgent, _agent))
+        {
+            _cachedDidJson = _agent.Read("/did", NamespaceCaller).Content ?? string.Empty;
+            _cachedHandlesJson = _agent.Read("/handles", NamespaceCaller).Content ?? string.Empty;
+            _cachedForAgent = _agent;
+        }
+
+        var did = string.IsNullOrWhiteSpace(_signedDidJson) ? _cachedDidJson : _signedDidJson;
 
         _factotumTree = FactotumNamespace.Build(
             did,
-            handles,
+            _cachedHandlesJson,
             _signedPostJson,
             _presentation,
             FactotumNamespace.FormatTrace(_agent.Trace));

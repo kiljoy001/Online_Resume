@@ -1925,27 +1925,23 @@ li {
     overflow-wrap: anywhere;
 }
 
-.euro-9p-shell {
+.rc-terminal-host {
+    display: flex;
+    flex-direction: column;
     flex: 1 1 auto;
-    min-height: 12rem;
+    min-height: 0;
+}
+
+.euro-9p-terminal {
+    height: 18rem;
     max-height: 22rem;
-    margin: 0;
-    padding: 0.6rem 0.75rem;
-    direction: rtl;
-    text-align: left;
-    unicode-bidi: plaintext;
-    overflow: auto;
-    border: 0;
+    overflow: hidden;
     border-bottom: 1px solid var(--rule);
-    background: var(--term-bg);
-    color: var(--term-fg);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-    font-size: 0.78rem;
-    line-height: 1.45;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    scrollbar-width: thin;
-    scrollbar-color: var(--window-border-active) var(--term-bg);
+}
+
+.euro-9p-terminal .terminal-pane {
+    padding: 0.6rem 0.75rem;
+    font-size: 0.8rem;
 }
 
 .euro-9p-input-row {

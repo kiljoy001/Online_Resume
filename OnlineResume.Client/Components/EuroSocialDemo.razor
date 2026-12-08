@@ -563,18 +563,13 @@
                 </section>
 
                 <section class="euro-9p-pane" aria-label="Fog rc shell">
-                    <div class="euro-code-head"><span>rc -i · Fog kernel</span><span>%</span></div>
-                    <pre class="euro-9p-shell" aria-live="polite">@_shellOutput</pre>
-                    <div class="euro-9p-input-row">
-                        <span class="euro-9p-prompt" aria-hidden="true">%</span>
-                        <input class="euro-9p-input" aria-label="rc command"
-                               @bind="_shellInput" @bind:event="oninput"
-                               @onkeydown="OnShellKeyAsync"
-                               placeholder="ls -l /factotum"
-                               autocomplete="off" spellcheck="false" />
-                        <button type="button" class="euro-button euro-9p-run"
-                                @onclick="RunShellAsync">Run</button>
-                    </div>
+                    <div class="euro-code-head"><span>rc -i · Fog kernel</span><span>click to type</span></div>
+                    <RcTerminal @ref="_rcTerminalView"
+                                Terminal="_rcTerminal"
+                                OnCommand="SendShellCommandAsync"
+                                InputId="euro-rc-command"
+                                AriaLabel="Factotum rc terminal"
+                                CssClass="euro-9p-terminal" />
                     <div class="euro-9p-recipes">
                         @foreach (var recipe in Recipes)
                         {
@@ -684,8 +679,8 @@
     private FactotumFileInfo? _selectedFactotumInfo;
     private string? _selectedFactotumContent;
     private string? _selectedFactotumError;
-    private string _shellInput = "";
-    private string _shellOutput = ShellBanner;
+    private readonly BrowserRcTerminal _rcTerminal = new(ShellBanner);
+    private RcTerminal? _rcTerminalView;
 
     private string SubjectDid => _subjectDid?.Id ?? string.Empty;
 
@@ -727,8 +722,7 @@
         _selectedFactotumInfo = null;
         _selectedFactotumContent = null;
         _selectedFactotumError = null;
-        _shellInput = "";
-        _shellOutput = ShellBanner;
+        _rcTerminal.Reset(ShellBanner);
         StateHasChanged();
 
         // Yield so the browser can paint the busy state before key generation blocks the tab.
@@ -1057,46 +1051,25 @@
     private bool IsFactotumSelected(string name) =>
         string.Equals(_selectedFactotumName, name, StringComparison.Ordinal);
 
-    private async Task RunShellAsync()
+    private async Task SendShellCommandAsync(string line)
     {
         if (_fog is null)
         {
             return;
         }
 
-        var line = _shellInput.Trim();
-        if (line.Length == 0)
-        {
-            return;
-        }
-
-        _shellInput = "";
-        _shellOutput += "% " + line + "\n";
-        StateHasChanged();
-
-        try
-        {
-            await _fog.SendAsync(line);
-        }
-        catch (Exception ex)
-        {
-            _shellOutput += "error: " + ex.Message + "\n";
-            StateHasChanged();
-        }
+        await _fog.SendAsync(line);
     }
 
     private async Task RunRecipeAsync(string command)
     {
-        _shellInput = command;
-        await RunShellAsync();
-    }
-
-    private async Task OnShellKeyAsync(KeyboardEventArgs args)
-    {
-        if (args.Key is "Enter" or "NumpadEnter")
+        if (_rcTerminalView is not null)
         {
-            await RunShellAsync();
+            await _rcTerminalView.ExecuteAsync(command);
+            return;
         }
+
+        await _rcTerminal.RunAsync(command, SendShellCommandAsync);
     }
 
     private void AppendShell(string text)
@@ -1106,16 +1079,7 @@
             return;
         }
 
-        _ = InvokeAsync(() =>
-        {
-            _shellOutput += text;
-            if (_shellOutput.Length > 200_000)
-            {
-                _shellOutput = _shellOutput[^64_000..];
-            }
-
-            StateHasChanged();
-        });
+        _rcTerminal.Append(text);
     }
 
     private async Task CreatePresentationAsync()

@@ -24,7 +24,7 @@
             // The prerendered Wada 122 remains the fallback.
         }
     </script>
-    <link rel="stylesheet" href="/site.css?v=4" />
+    <link rel="stylesheet" href="/site.css?v=5" />
     <link rel="stylesheet" href="/css/wada-themes.css" />
     <HeadOutlet />
 </head>
@@ -41,7 +41,7 @@
     }
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/vault") == true)
     {
-        <script type="module" src="/webgpu/webgpu3d.js?v=5"></script>
+        <script type="module" src="/webgpu/webgpu3d.js?v=6"></script>
     }
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/github") == true)
     {

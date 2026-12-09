@@ -270,7 +270,7 @@ public sealed class VaultfallSession : IAsyncDisposable
         }
     }
 
-    private const string AssetVersion = "2";
+    private const string AssetVersion = "3";
 
     private async Task LoadModulesAsync(HttpClient http, CancellationToken cancellationToken)
     {

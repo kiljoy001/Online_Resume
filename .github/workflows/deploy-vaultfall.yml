@@ -12,6 +12,8 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    env:
+      HAS_VPS: ${{ secrets.VPS_HOST != '' && secrets.VPS_SSH_KEY != '' && secrets.VPS_WEBROOT != '' }}
     steps:
       - name: Checkout Online_Resume
         uses: actions/checkout@v4
@@ -43,7 +45,7 @@ jobs:
           dotnet OnlineResume/bin/Release/net10.0/publish/OnlineResume.dll --prerender dist
 
       - name: Deploy dist/ to VPS via rsync over SSH
-        if: ${{ secrets.VPS_HOST != '' && secrets.VPS_SSH_KEY != '' && secrets.VPS_WEBROOT != '' }}
+        if: ${{ env.HAS_VPS == 'true' }}
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}

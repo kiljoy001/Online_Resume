@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using EuroFactotum.Core.Crypto;
 
@@ -44,7 +43,7 @@ public sealed class NineMintClient(HttpClient http)
     private static readonly JsonWriterOptions CompactWriter = new()
     {
         Indented = false,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Encoder = GoJsonEncoder.Instance,
     };
 
     public async Task<NineMintStatus?> GetStatusAsync(CancellationToken ct = default)

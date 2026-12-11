@@ -119,7 +119,7 @@ public sealed class ContentTests
         Assert.DoesNotContain("Proven ability", summary, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("mutation testing", summary, StringComparison.Ordinal);
         Assert.Contains("400+ Coq theorems", summary, StringComparison.Ordinal);
-        Assert.Contains("5 PRs merged", summary, StringComparison.Ordinal);
+        Assert.Contains("5 merged PRs", summary, StringComparison.Ordinal);
         Assert.Contains("vtfs", summary, StringComparison.Ordinal);
         Assert.DoesNotContain(resume.Skills.SelectMany(skill => skill.Details),
             item => item.Contains("Expert prompt engineering", StringComparison.Ordinal));
@@ -131,10 +131,10 @@ public sealed class ContentTests
         var resume = ResumeDataLoader.Load(DataPath);
         var software = resume.Projects.Where(project => project.Kind == ProjectKind.Software).Select(project => project.Slug).ToList();
 
-        Assert.Equal(new[] { "vtfs", "vaultfall", "disvm-sharp" }, software.Take(3));
+        Assert.Equal(new[] { "vtfs", "vaultfall", "railway-ai-ethics", "disvm-sharp" }, software.Take(4));
         var vaultfall = resume.Projects.Single(project => project.Slug == "vaultfall");
         Assert.Equal("https://github.com/kiljoy001/dungeon_crawler", vaultfall.RepositoryUrl);
-        Assert.Contains(vaultfall.Links, link => link.Url == "https://scottjguyton.dev/dis/");
+        Assert.Contains(vaultfall.Links, link => link.Url == "https://scottjguyton.dev/vault/");
         Assert.Equal("https://github.com/kiljoy001/disvm-sharp",
             resume.Projects.Single(project => project.Slug == "disvm-sharp").RepositoryUrl);
         Assert.Contains("Vaultfall", string.Join(" ", resume.Paragraphs), StringComparison.Ordinal);

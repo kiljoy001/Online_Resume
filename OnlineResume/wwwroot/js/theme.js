@@ -1,9 +1,32 @@
 "use strict";
+const COOKIE_NAME = "wada_theme";
+// One year: a locked theme should survive between visits.
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 const root = document.documentElement;
 const playground = location.pathname.replace(/\/+$/, "") === "/9p";
 const nameElement = document.querySelector("[data-wada-name]");
 const rerollButton = document.querySelector("[data-wada-reroll]");
+const lockButton = document.querySelector("[data-wada-lock]");
 let manifest = null;
+function readLockedTheme() {
+    const match = (document.cookie ?? "").match(/(?:^|;\s*)wada_theme=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : null;
+}
+function writeLockedTheme(id) {
+    // App.razor reads this cookie for first paint, so a locked theme is
+    // rendered before this script runs.
+    document.cookie = id === null
+        ? `${COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax`
+        : `${COOKIE_NAME}=${encodeURIComponent(id)}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax`;
+}
+function showLocked(locked) {
+    lockButton?.setAttribute("aria-pressed", locked ? "true" : "false");
+    lockButton?.setAttribute("title", locked ? "unlock" : "lock");
+    lockButton?.setAttribute("aria-label", locked ? "unlock" : "lock");
+}
+function isLocked() {
+    return lockButton?.getAttribute("aria-pressed") === "true";
+}
 function filterThemes(themes) {
     const eligible = playground ? themes.filter((theme) => theme.playgroundEligible !== false) : themes;
     const usable = eligible.filter((theme) => theme.colors?.onAccent && theme.colors?.onTile);
@@ -29,7 +52,19 @@ async function start() {
     try {
         const response = await fetch("/data/wada-themes.json", { cache: "no-store" });
         manifest = (await response.json());
-        // The prerender ships Wada 122 for first paint/no-JS; randomise on every load.
+        // A locked theme (the wada_theme cookie) wins; otherwise the prerendered
+        // Wada 122 is only for first paint/no-JS and every load is randomised.
+        const lockedId = readLockedTheme();
+        const locked = lockedId === null ? undefined : manifest.themes.find((theme) => theme.id === lockedId);
+        if (locked) {
+            applyTheme(locked);
+            showLocked(true);
+            return;
+        }
+        if (lockedId !== null) {
+            // The cookie names a theme that no longer exists; forget it.
+            writeLockedTheme(null);
+        }
         const theme = randomTheme();
         if (theme) {
             applyTheme(theme);
@@ -44,6 +79,15 @@ rerollButton?.addEventListener("click", () => {
     const theme = randomTheme(current);
     if (theme) {
         applyTheme(theme);
+        if (isLocked()) {
+            // Rerolling while locked keeps the lock on the new theme.
+            writeLockedTheme(theme.id);
+        }
     }
+});
+lockButton?.addEventListener("click", () => {
+    const locked = !isLocked();
+    writeLockedTheme(locked ? root.dataset.wada ?? null : null);
+    showLocked(locked);
 });
 void start();

@@ -2,7 +2,8 @@ name: Deploy Vaultfall & OnlineResume to VPS
 
 on:
   push:
-    branches: [main]
+    # modern is the branch the site is built from; there is no main branch.
+    branches: [modern]
   workflow_dispatch:
 
 concurrency:
@@ -14,9 +15,38 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HAS_VPS: ${{ secrets.VPS_HOST != '' && secrets.VPS_SSH_KEY != '' && secrets.VPS_WEBROOT != '' }}
+    # The .csproj files reference sibling repos as ../../<repo>, so each repo is
+    # checked out side by side in the workspace and every run step works from
+    # inside Online_Resume.
+    defaults:
+      run:
+        working-directory: Online_Resume
     steps:
       - name: Checkout Online_Resume
         uses: actions/checkout@v4
+        with:
+          path: Online_Resume
+
+      - name: Checkout euro-factotum (sibling project reference)
+        uses: actions/checkout@v4
+        with:
+          repository: kiljoy001/euro-factotum
+          ref: main
+          path: euro-factotum
+
+      - name: Checkout Fog wasm-exec (sibling project reference)
+        uses: actions/checkout@v4
+        with:
+          repository: kiljoy001/Fog
+          ref: wasm-exec
+          path: Fog-wt/wasm-exec
+
+      - name: Checkout disvm-sharp (sibling project reference)
+        uses: actions/checkout@v4
+        with:
+          repository: kiljoy001/disvm-sharp
+          ref: main
+          path: disvm-sharp
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
@@ -36,13 +66,19 @@ jobs:
           node --check OnlineResume/wwwroot/js/vault-npc-llm.js
           node --check OnlineResume/wwwroot/js/vault-npc-worker.js
 
+      - name: Run theme script tests
+        run: node --test web/tests/theme.test.cjs
+
+      # Publish before the tests: the prerender test copies the Blazor client
+      # assets (favicon, _framework) from the Release publish output.
+      - name: Publish Release
+        run: dotnet publish OnlineResume/OnlineResume.csproj -c Release
+
       - name: Run OnlineResume.Tests
         run: dotnet run --project OnlineResume.Tests/OnlineResume.Tests.csproj
 
-      - name: Publish Release & Prerender Static Site
-        run: |
-          dotnet publish OnlineResume/OnlineResume.csproj -c Release
-          dotnet OnlineResume/bin/Release/net10.0/publish/OnlineResume.dll --prerender dist
+      - name: Prerender Static Site
+        run: dotnet OnlineResume/bin/Release/net10.0/publish/OnlineResume.dll --prerender dist
 
       - name: Deploy dist/ to VPS via rsync over SSH
         if: ${{ env.HAS_VPS == 'true' }}

@@ -125,7 +125,7 @@ export function triggerSpellCloth(nedoSpell, ftype, targetX, time) {
                 color: [0.74, 0.42, 1.0], cols: 10, rows: 4, seed: 2.7, mass: 0.06,
             },
         ]);
-        return { expireAt: time + 1.55, impulse: { cx: targetX, cy: 1.4, cz: -1.15, strength: 13.0, radius: 4.5 } };
+        return { expireAt: time + 0.9, impulse: { cx: targetX, cy: 1.4, cz: -1.15, strength: 13.0, radius: 4.5 } };
     }
     if (ftype === 2) {
         // Emberwright Fire: swirling flame cyclone + expanding horizontal ground fire ring
@@ -143,7 +143,7 @@ export function triggerSpellCloth(nedoSpell, ftype, targetX, time) {
                 color: [1.0, 0.80, 0.24], cols: 10, rows: 4, seed: 4.2, mass: 0.05,
             },
         ]);
-        return { expireAt: time + 1.35, impulse: { cx: targetX, cy: 1.35, cz: -1.15, strength: 18.0, radius: 4.2 } };
+        return { expireAt: time + 0.85, impulse: { cx: targetX, cy: 1.35, cz: -1.15, strength: 18.0, radius: 4.2 } };
     }
     if (ftype === 3) {
         // Wayfarer/Warden Arcane: twin counter-sweeping horizontal/diagonal plasma whips
@@ -161,7 +161,7 @@ export function triggerSpellCloth(nedoSpell, ftype, targetX, time) {
                 color: [0.28, 0.86, 1.0], cols: 8, rows: 4, seed: 6.1, mass: 0.06,
             },
         ]);
-        return { expireAt: time + 1.35, impulse: { cx: targetX, cy: 1.4, cz: -1.15, strength: 15.0, radius: 4.2 } };
+        return { expireAt: time + 0.85, impulse: { cx: targetX, cy: 1.4, cz: -1.15, strength: 15.0, radius: 4.2 } };
     }
     if (ftype === 4) {
         // Heal / Sanctuary: horizontal emerald-gold aurora canopy billowing gently upward
@@ -172,7 +172,7 @@ export function triggerSpellCloth(nedoSpell, ftype, targetX, time) {
                 color: [0.30, 0.98, 0.62], cols: 7, rows: 7, seed: 7.0, mass: 0.05,
             },
         ]);
-        return { expireAt: time + 1.45, impulse: { cx: 0.0, cy: 1.3, cz: -0.35, strength: 10.0, radius: 3.8 } };
+        return { expireAt: time + 0.9, impulse: { cx: 0.0, cy: 1.3, cz: -0.35, strength: 10.0, radius: 3.8 } };
     }
     if (ftype === 1) {
         // Physical attack: crisp horizontal shockwave ring bursting outward from impact
@@ -184,7 +184,7 @@ export function triggerSpellCloth(nedoSpell, ftype, targetX, time) {
                 color: [1.0, 0.92, 0.72], cols: 8, rows: 4, seed: 9.2, mass: 0.05,
             },
         ]);
-        return { expireAt: time + 0.95, impulse: { cx: targetX, cy: 1.2, cz: -1.10, strength: 16.0, radius: 3.5 } };
+        return { expireAt: time + 0.65, impulse: { cx: targetX, cy: 1.2, cz: -1.10, strength: 16.0, radius: 3.5 } };
     }
     return null;
 }
@@ -357,18 +357,18 @@ export class BellNoteSystem {
             const isGold = i % 2 === 0;
             this.notes.push({
                 mesh: meshName,
-                startTime: time + i * 0.045,
-                life: 1.35 + (i % 3) * 0.18,
+                startTime: time + i * 0.028,
+                life: 0.8 + (i % 3) * 0.1,
                 x0: targetX + Math.cos(angle) * radius * 0.85,
                 y0: 0.72 + (i % 4) * 0.22,
                 z0: targetZ + 0.25 + Math.sin(angle) * 0.35,
-                vx: Math.cos(angle) * (0.45 + (i % 3) * 0.22),
-                vy: 1.05 + (i % 3) * 0.28,
+                vx: Math.cos(angle) * (0.85 + (i % 3) * 0.3),
+                vy: 1.9 + (i % 3) * 0.35,
                 vz: 0.15 + Math.sin(angle) * 0.20,
                 swayAmp: 0.18 + (i % 2) * 0.10,
                 swayFreq: 4.5 + (i % 3) * 1.1,
                 phase: angle,
-                spin: (i % 2 === 0 ? 1 : -1) * (1.8 + (i % 3) * 0.5),
+                spin: (i % 2 === 0 ? 1 : -1) * (3.2 + (i % 3) * 0.6),
                 baseScale: meshName === "note_clef" ? 0.54 : 0.44 + (i % 3) * 0.06,
                 tint: isGold ? [1.15, 0.96, 0.55] : [0.92, 0.68, 1.25],
             });
@@ -416,7 +416,7 @@ export class BellNoteSystem {
                 const sc = n.baseScale * (0.45 + 0.65 * easePop) * (1.0 - u * 0.15);
 
                 const x = n.x0 + n.vx * age + Math.sin(age * n.swayFreq + n.phase) * n.swayAmp;
-                const y = n.y0 + n.vy * age - 0.18 * age * age;
+                const y = n.y0 + n.vy * age - 0.45 * age * age;
                 const z = n.z0 + n.vz * age;
 
                 const o = cursor * 12;

@@ -383,7 +383,12 @@ async function loadMonsterMesh(name) {
         const icount = hdr.getUint32(12, true);
         const verts = new Float32Array(buf, 16, vcount * 16);
         const indices = new Uint32Array(buf, 16 + vcount * 16 * 4, icount);
-        monsterCache[name] = { verts, indices, vcount, icount };
+        let mnY = Infinity, mxY = -Infinity;
+        for (let k = 1; k < verts.length; k += 16) {
+            if (verts[k] < mnY) mnY = verts[k];
+            if (verts[k] > mxY) mxY = verts[k];
+        }
+        monsterCache[name] = { verts, indices, vcount, icount, height: Math.max(0.1, mxY - mnY) };
         if (pendingBattleGrid && state.device && state.kind.startsWith("battle")) {
             setMesh(meshBuilder(pendingBattleGrid));
         } else if (pendingTownGrid && state.device && state.kind === "town" && name.startsWith("npc_")) {
@@ -2002,13 +2007,18 @@ function meshBuilder(grid) {
             const mz = -1.15 - Math.abs(i - (n - 1) * 0.5) * 0.32;
             const mesh = monsterCache[e.name];
             if (mesh) {
+                // Normalize every sculpt to its target height so a
+                // 3.1m warden and a 0.9m rat keep their right sizes
+                // instead of one raw export scale for all.
+                const TARGET_H = { rat: 0.55, hound: 0.95, moth: 1.0, crow: 0.75, eel: 1.1, pilgrim: 1.75, sentinel: 1.95, warden: 2.45 };
+                const es = scale * ((TARGET_H[e.name] || 1.4) / mesh.height);
                 const base = vertices.length / VERTEX_FLOATS;
                 const mv = mesh.verts;
                 for (let k = 0; k < mv.length; k += 16) {
                     vertices.push(
-                        mv[k + 0] * scale + mx,
-                        mv[k + 1] * scale,
-                        mv[k + 2] * scale + mz,
+                        mv[k + 0] * es + mx,
+                        mv[k + 1] * es,
+                        mv[k + 2] * es + mz,
                         mv[k + 3], mv[k + 4], mv[k + 5],
                         mx, i * 1.73,
                         mv[k + 8], mv[k + 9], mv[k + 10], mv[k + 11],

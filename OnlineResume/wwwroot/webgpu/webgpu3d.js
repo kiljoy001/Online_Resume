@@ -3356,8 +3356,11 @@ async function init() {
     });
 
     const shadowLayout = device.createPipelineLayout({ bindGroupLayouts: [state.shadowBindGroupLayout] });
-    // BISECT: texture bind group removed from the layout as well.
     const sceneLayout = device.createPipelineLayout({ bindGroupLayouts: [state.sceneBindGroupLayout, state.boneBindGroupLayout] });
+    // Sky and particles use group 0 only.  Giving them the two-group
+    // scene layout makes every frame fail validation (no bind group
+    // set at group index 1) and the whole 3D view stays black.
+    const flatLayout = device.createPipelineLayout({ bindGroupLayouts: [state.sceneBindGroupLayout] });
 
     state.shadowPipeline = device.createRenderPipeline({
         layout: shadowLayout,
@@ -3382,7 +3385,7 @@ async function init() {
     });
 
     state.skyPipeline = device.createRenderPipeline({
-        layout: sceneLayout,
+        layout: flatLayout,
         vertex: { module: skyModule, entryPoint: "vs" },
         fragment: {
             module: skyModule,
@@ -3433,7 +3436,7 @@ async function init() {
     });
 
     state.particlePipeline = device.createRenderPipeline({
-        layout: sceneLayout,
+        layout: flatLayout,
         vertex: { module: particleModule, entryPoint: "vs" },
         fragment: {
             module: particleModule,

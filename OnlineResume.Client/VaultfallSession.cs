@@ -22,7 +22,7 @@ public sealed class VaultfallSession : IAsyncDisposable
         "rng", "vtab", "rules", "data", "battle", "explore", "material",
         "room", "view", "creature", "trail", "loot", "save", "input",
         "draw9", "ui", "screen", "game", "flow", "dialog", "battleui",
-        "rumor", "rumor9p",
+        "rumor", "rumor9p", "history",
     ];
 
     private static readonly string[] Tables =

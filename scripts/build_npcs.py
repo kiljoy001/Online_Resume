@@ -692,6 +692,21 @@ def make_grip(parts, shaft_x, shaft_y, z, sx, color, emissive=0.0):
         limb(parts, (shaft_x + sx * 0.044, shaft_y - 0.027, fz), (shaft_x + sx * 0.033, shaft_y + 0.031, fz), 0.010, 0.009, color=color, emissive=emissive, bone=fb)
     limb(parts, (shaft_x - sx * 0.027, shaft_y - 0.036, z - 0.050), (shaft_x - sx * 0.011, shaft_y - 0.047, z + 0.041), 0.012, 0.010, color=color, emissive=emissive, bone=fb)
 
+def make_head(parts, cz, skin, hair=None, beard=None, eyecolor=(0.08, 0.06, 0.06), emissive=0.0):
+    # A head that reads as a head: long skull, a jaw, a nose, eyes
+    # set into the front.  Hair is a cap over the top and back only,
+    # so it never swallows the face the way a hood sphere did.
+    ellip(parts, (0.0, 0.0, cz), (0.105, 0.115, 0.135), color=skin, bone=2)
+    ellip(parts, (0.0, -0.035, cz - 0.095), (0.075, 0.075, 0.065), color=skin, bone=2)
+    limb(parts, (0.0, -0.105, cz + 0.01), (0.0, -0.135, cz - 0.03), 0.016, 0.009, color=skin, bone=2)
+    for sx in (-0.042, 0.042):
+        ellip(parts, (sx, -0.108, cz + 0.022), (0.015, 0.010, 0.014), color=eyecolor, emissive=emissive, bone=2)
+    if hair is not None:
+        ellip(parts, (0.0, 0.028, cz + 0.045), (0.112, 0.118, 0.115), color=hair, bone=2)
+    if beard is not None:
+        ellip(parts, (0.0, -0.055, cz - 0.115), (0.070, 0.055, 0.075), color=beard, bone=2)
+
+
 def make_toes(parts, foot_x, color):
     sb = 8 if foot_x < 0 else 9
     for i, dx in enumerate((-0.050, -0.017, 0.017, 0.050)):
@@ -725,9 +740,9 @@ def build_guard():
     # Leather belt + brass buckle
     cone(parts, (0.0, 0.0, 0.92), 0.23, 0.22, 0.08, color=leather)
     box(parts, (0.0, -0.22, 0.92), (0.08, 0.04, 0.07), bevel=0.01, color=gold)
-    # Broad steel pauldrons + arms
+    # Steel pauldrons + arms (kept close to the shoulder line)
     for sx in (-1, 1):
-        ellip(parts, (sx * 0.30, 0.0, 1.33), (0.165, 0.16, 0.125), color=steel_hi)
+        ellip(parts, (sx * 0.28, 0.0, 1.33), (0.125, 0.12, 0.095), color=steel_hi)
         ab = 3 if sx < 0 else 4
         fb = 10 if sx < 0 else 11
         limb(parts, (sx * 0.29, 0.0, 1.28), (sx * 0.30, -0.03, 1.06), 0.075, 0.070, color=steel, bone=ab)
@@ -737,11 +752,12 @@ def build_guard():
     make_grip(parts, 0.34, -0.10, 0.84, 1, leather)
     for sx in (-0.13, 0.13):
         make_toes(parts, sx, leather)
-    # Head + sallet greathelm + crimson crest plume
-    ellip(parts, (0.0, -0.02, 1.48), (0.12, 0.13, 0.13), color=skin)
-    ellip(parts, (0.0, 0.01, 1.54), (0.145, 0.16, 0.14), color=steel_hi)
-    box(parts, (0.0, -0.12, 1.51), (0.16, 0.06, 0.03), bevel=0.005, color=(0.06, 0.06, 0.08))
-    ellip(parts, (0.0, 0.04, 1.69), (0.045, 0.15, 0.07), color=tabard)
+    # Head, an open sallet that leaves the face visible, and a
+    # short crimson crest (the old closed helm read as a balloon).
+    make_head(parts, 1.47, skin)
+    ellip(parts, (0.0, 0.035, 1.545), (0.118, 0.125, 0.105), color=steel_hi, bone=2)
+    box(parts, (0.0, -0.115, 1.44), (0.018, 0.02, 0.10), bevel=0.004, color=steel_hi)
+    ellip(parts, (0.0, 0.05, 1.665), (0.032, 0.10, 0.05), color=tabard, bone=2)
     # Crimson watch cape hanging behind the shoulders (cape bone whips it in-engine)
     box(parts, (0.0, 0.20, 1.02), (0.40, 0.05, 0.78), (0.10, 0, 0), bevel=0.015, color=tabard)
     box(parts, (0.0, 0.225, 0.66), (0.40, 0.04, 0.06), bevel=0.01, color=gold)
@@ -763,13 +779,18 @@ def build_merchant():
     gold = (0.90, 0.72, 0.26)
     skin = (0.78, 0.62, 0.50)
 
-    # Sturdy merchant boots & wide fur-trimmed coat
-    for sx in (-0.12, 0.12):
+    # Merchant legs and boots below the coat hem (the old coat ran
+    # to the floor and read as a dress).
+    for sx in (-0.11, 0.11):
+        lb = 5 if sx < 0 else 6
+        sb = 8 if sx < 0 else 9
+        limb(parts, (sx, 0.0, 0.16), (sx, 0.0, 0.34), 0.068, 0.078, color=fur, anim_amp=0.1, bone=lb)
+        limb(parts, (sx, 0.0, 0.03), (sx, 0.0, 0.16), 0.058, 0.066, color=fur, anim_amp=0.1, bone=sb)
         ellip(parts, (sx, -0.04, 0.06), (0.08, 0.12, 0.06), color=fur, anim_amp=0.0)
-    cone(parts, (0.0, 0.0, 0.62), 0.34, 0.24, 1.12, color=burgundy, smooth=True)
+    cone(parts, (0.0, 0.0, 0.74), 0.27, 0.23, 0.92, color=burgundy, smooth=True)
     # Cream apron/vest front + fur collar
     box(parts, (0.0, -0.18, 0.86), (0.20, 0.08, 0.62), bevel=0.02, color=cream)
-    ellip(parts, (0.0, 0.0, 1.24), (0.26, 0.22, 0.10), color=fur)
+    ellip(parts, (0.0, 0.0, 1.24), (0.21, 0.17, 0.075), color=fur)
     # Belt + coin pouch
     cone(parts, (0.0, 0.0, 0.82), 0.28, 0.27, 0.08, color=fur)
     ellip(parts, (0.22, -0.14, 0.78), (0.07, 0.06, 0.09), color=gold)
@@ -783,14 +804,10 @@ def build_merchant():
         make_hand(parts, (sx * 0.28, -0.17, 0.82), sx, skin)
     for sx in (-0.12, 0.12):
         make_toes(parts, sx, fur)
-    # Head, beard, and velvet merchant cap
-    ellip(parts, (0.0, -0.02, 1.42), (0.13, 0.135, 0.14), color=skin)
-    ellip(parts, (0.0, -0.11, 1.34), (0.09, 0.06, 0.08), color=fur)
-    ellip(parts, (0.0, 0.01, 1.54), (0.16, 0.16, 0.09), color=burgundy)
-    ellip(parts, (0.0, 0.0, 1.49), (0.17, 0.17, 0.035), color=gold)
-    # Eyes
-    for sx in (-0.045, 0.045):
-        ellip(parts, (sx, -0.14, 1.44), (0.016, 0.014, 0.016), color=(0.10, 0.08, 0.08))
+    # Head with a real face and beard, and a small velvet cap.
+    make_head(parts, 1.44, skin, beard=fur)
+    ellip(parts, (0.0, 0.01, 1.565), (0.125, 0.125, 0.06), color=burgundy, bone=2)
+    ellip(parts, (0.0, 0.0, 1.53), (0.135, 0.135, 0.022), color=gold, bone=2)
 
     export_vmesh("npc_merchant", parts)
 
@@ -810,9 +827,9 @@ def build_townsfolk():
         sb = 8 if sx < 0 else 9
         limb(parts, (sx, 0.0, 0.34), (sx, 0.0, 0.62), 0.072, 0.082, color=wood, anim_amp=0.1, bone=lb)
         limb(parts, (sx, 0.0, 0.04), (sx, 0.0, 0.34), 0.058, 0.070, color=wood, anim_amp=0.1, bone=sb)
-    cone(parts, (0.0, 0.0, 0.72), 0.28, 0.19, 0.96, color=cloak, smooth=True)
+    cone(parts, (0.0, 0.0, 0.72), 0.235, 0.19, 0.96, color=cloak, smooth=True)
     box(parts, (0.0, -0.14, 0.90), (0.18, 0.06, 0.46), bevel=0.02, color=tunic)
-    ellip(parts, (0.0, 0.0, 1.22), (0.24, 0.19, 0.09), color=shawl)
+    ellip(parts, (0.0, 0.0, 1.22), (0.20, 0.16, 0.07), color=shawl)
     for sx in (-1, 1):
         ab = 3 if sx < 0 else 4
         fb = 10 if sx < 0 else 11
@@ -823,12 +840,9 @@ def build_townsfolk():
     make_grip(parts, -0.27, -0.08, 0.82, -1, skin)
     for sx in (-0.10, 0.10):
         make_toes(parts, sx, wood)
-    ellip(parts, (0.0, -0.02, 1.39), (0.115, 0.12, 0.125), color=skin)
-    # Soft peaked wool hood
-    ellip(parts, (0.0, 0.03, 1.43), (0.135, 0.14, 0.14), color=cloak)
-    cone(parts, (0.0, 0.12, 1.46), 0.10, 0.02, 0.20, rot=(0.9, 0, 0), color=cloak)
-    for sx in (-0.04, 0.04):
-        ellip(parts, (sx, -0.125, 1.41), (0.015, 0.014, 0.015), color=(0.10, 0.08, 0.08))
+    # Face first, hood as a cap behind it, small peak at the back.
+    make_head(parts, 1.41, skin, hair=cloak)
+    cone(parts, (0.0, 0.13, 1.47), 0.085, 0.018, 0.17, rot=(0.9, 0, 0), color=cloak)
     # Walking staff in left hand
     limb(parts, (-0.27, -0.08, 0.02), (-0.27, -0.08, 1.56), 0.022, 0.02, verts=8, color=wood, anim_amp=0.2)
 

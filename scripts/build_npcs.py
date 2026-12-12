@@ -755,7 +755,7 @@ def build_guard():
     # Head, an open sallet that leaves the face visible, and a
     # short crimson crest (the old closed helm read as a balloon).
     make_head(parts, 1.47, skin)
-    ellip(parts, (0.0, 0.035, 1.545), (0.118, 0.125, 0.105), color=steel_hi, bone=2)
+    ellip(parts, (0.0, 0.05, 1.575), (0.110, 0.116, 0.090), color=steel_hi, bone=2)
     box(parts, (0.0, -0.115, 1.44), (0.018, 0.02, 0.10), bevel=0.004, color=steel_hi)
     ellip(parts, (0.0, 0.05, 1.665), (0.032, 0.10, 0.05), color=tabard, bone=2)
     # Crimson watch cape hanging behind the shoulders (cape bone whips it in-engine)
@@ -876,20 +876,19 @@ def build_keeper():
         ellip(parts, (sx * 0.27, -0.12, 0.90), (0.055, 0.055, 0.055), color=skin, bone=fb)
     make_hand(parts, (-0.27, -0.13, 0.88), -1, skin)
     make_grip(parts, 0.31, -0.12, 0.92, 1, skin)
-    # Hooded sage head + glowing eyes
-    ellip(parts, (0.0, -0.02, 1.50), (0.115, 0.12, 0.125), color=skin)
-    ellip(parts, (0.0, 0.02, 1.54), (0.15, 0.16, 0.16), color=robe)
-    cone(parts, (0.0, 0.04, 1.72), 0.13, 0.02, 0.22, color=robe)
-    for sx in (-0.04, 0.04):
-        ellip(parts, (sx, -0.125, 1.52), (0.016, 0.014, 0.016), color=glow, emissive=1.8)
+    # Sage head with a real face, grey hair and beard, glowing
+    # eyes (the old hood sphere swallowed the whole head).
+    grey = (0.72, 0.70, 0.66)
+    make_head(parts, 1.50, skin, hair=grey, beard=grey,
+              eyecolor=glow, emissive=1.8)
     # Lantern staff held in right hand with warm glowing crystal orb
     limb(parts, (0.31, -0.12, 0.02), (0.31, -0.12, 1.84), 0.024, 0.022, verts=8, color=wood, anim_amp=0.2)
     ellip(parts, (0.31, -0.12, 1.92), (0.085, 0.085, 0.10), color=glow, emissive=2.4, anim_amp=0.3)
 
     # Wide wizard brim and a tall bent hat, gold band at the crown
-    ellip(parts, (0.0, 0.03, 1.60), (0.24, 0.25, 0.045), color=robe)
-    ellip(parts, (0.0, 0.03, 1.615), (0.155, 0.16, 0.03), color=trim)
-    cone(parts, (0.03, 0.05, 1.86), 0.115, 0.015, 0.42, rot=(0.18, 0.22, 0), color=robe, smooth=True)
+    ellip(parts, (0.0, 0.03, 1.635), (0.24, 0.25, 0.045), color=robe)
+    ellip(parts, (0.0, 0.03, 1.65), (0.155, 0.16, 0.03), color=trim)
+    cone(parts, (0.03, 0.05, 1.89), 0.115, 0.015, 0.42, rot=(0.18, 0.22, 0), color=robe, smooth=True)
     # Shoulder mantle points
     for sx in (-1, 1):
         cone(parts, (sx * 0.27, 0.0, 1.40), 0.055, 0.008, 0.20, rot=(0, sx * 0.7, 0), color=trim, smooth=True)

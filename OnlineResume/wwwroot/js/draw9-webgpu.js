@@ -44,6 +44,8 @@ fn fs(v: VOut) -> @location(0) vec4f {
         images: new Map(),       // id -> { texture, view, sampler, width, height }
         sprites: new Map(),      // 2D fallback -> { canvas, ctx, width, height }
         two: null,
+        fallback: null,          // overlay canvas for the 2D fallback
+        lastFrame: null,         // replayed if the GPU device is lost
         drawBuffer: null,
         frames: 0,
         uploads: 0,
@@ -124,6 +126,16 @@ fn fs(v: VOut) -> @location(0) vec4f {
                         state.gpu = false;
                         state.lastError = "device lost: " + info.message;
                         console.error("draw9: WebGPU device lost", info);
+                        ensureFallback();
+                        // The game may be idle on this frame (blocked
+                        // on input), so replay it or the page stays
+                        // black until the next input arrives. A GPU
+                        // process reset can also clear every canvas
+                        // bitmap after the loss, so repaint again once
+                        // things settle.
+                        replayLastFrame();
+                        setTimeout(replayLastFrame, 1000);
+                        setTimeout(replayLastFrame, 3000);
                     });
                     state.gpu = true;
                     state.device = device;
@@ -146,8 +158,56 @@ fn fs(v: VOut) -> @location(0) vec4f {
             }
         }
 
-        state.two = canvas.getContext("2d", { alpha: true });
+        // The canvas already has a WebGPU context (or never had GPU):
+        // a 2D context on the same element is unavailable then, so
+        // present through an overlay canvas instead.
+        if (state.context) {
+            ensureFallback();
+        } else {
+            state.two = canvas.getContext("2d", { alpha: true });
+        }
         return false;
+    }
+
+    function replayLastFrame() {
+        if (!state.lastFrame || !state.two) return;
+        try { twoFrame(state.lastFrame); }
+        catch (e) { console.error("draw9 fallback replay failed", e); }
+    }
+
+    /* Present 2D frames on an overlay canvas above the WebGPU one.
+     * Used when the GPU device is lost: the WebGPU canvas can never
+     * show another frame, and its context type cannot change. */
+    function ensureFallback() {
+        if (state.two || !state.canvas) return;
+        const overlay = document.createElement("canvas");
+        overlay.width = state.width;
+        overlay.height = state.height;
+        overlay.style.cssText =
+            "position:absolute;inset:0;width:100%;height:100%;" +
+            "z-index:2;display:block;pointer-events:none;" +
+            "image-rendering:pixelated;";
+        state.canvas.parentElement &&
+            state.canvas.parentElement.appendChild(overlay);
+        state.fallback = overlay;
+        state.two = overlay.getContext("2d", { alpha: true });
+    }
+
+    function cacheUpload(u) {
+        const id = get(u, "id", "Id");
+        const width = get(u, "width", "Width");
+        const height = get(u, "height", "Height");
+        const sprite = twoDImage(id, width, height);
+        const rgba = decode(get(u, "rgba", "Rgba"));
+        const x = get(u, "x", "X");
+        const y = get(u, "y", "Y");
+        const w = get(u, "w", "W");
+        const h = get(u, "h", "H");
+        if (w > 0 && h > 0) {
+            sprite.ctx.putImageData(
+                new ImageData(new Uint8ClampedArray(rgba.buffer.slice(0)), w, h),
+                x, y);
+        }
     }
 
     function ensureTexture(id, width, height) {
@@ -239,6 +299,7 @@ fn fs(v: VOut) -> @location(0) vec4f {
             const id = get(u, "id", "Id");
             const image = ensureTexture(id, get(u, "width", "Width"), get(u, "height", "Height"));
             upload(image, u);
+            cacheUpload(u); // keep a CPU copy so a lost device can fall back
         }
 
         const encoder = device.createCommandEncoder();
@@ -389,16 +450,24 @@ fn fs(v: VOut) -> @location(0) vec4f {
     function frame(frameData) {
         const started = performance.now();
         state.frames++;
+        state.lastFrame = frameData;
         const ups = get(frameData, "uploads", "Uploads") || [];
         state.uploads += ups.length;
         for (const u of ups) state.bytes += decode(get(u, "rgba", "Rgba")).length;
         state.draws += (get(frameData, "draws", "Draws") || []).length;
         try {
             if (state.gpu) gpuFrame(frameData);
-            else twoFrame(frameData);
+            else { if (!state.two) ensureFallback(); twoFrame(frameData); }
         } catch (error) {
             state.lastError = String(error);
             console.error("draw9 frame failed", error);
+            if (state.gpu) {
+                // Device died mid-frame: switch to the 2D overlay and
+                // replay this frame there instead of staying black.
+                state.gpu = false;
+                ensureFallback();
+                try { twoFrame(frameData); } catch { /* keep first error */ }
+            }
         }
         state.frameMs = performance.now() - started;
     }
@@ -424,6 +493,9 @@ fn fs(v: VOut) -> @location(0) vec4f {
         state.device = null;
         state.gpu = false;
         state.two = null;
+        if (state.fallback) { state.fallback.remove(); state.fallback = null; }
+        state.context = null;
+        state.lastFrame = null;
     }
 
     window.draw9 = window.draw9 || {};

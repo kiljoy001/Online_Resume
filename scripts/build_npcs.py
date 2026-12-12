@@ -2,7 +2,7 @@ import os
 import math
 import struct
 import bpy
-from mathutils import Vector
+from mathutils import Vector, Matrix, Euler
 
 OUT_DIR = "/home/scott/Repo/Online_Resume/OnlineResume/wwwroot/webgpu/models"
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -15,37 +15,35 @@ def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def add_part(parts, obj, color, emissive=0.0, anim_tag=ANIM_BREATHE, anim_amp=0.55):
+def add_part(parts, obj, color, emissive=0.0, anim_tag=ANIM_BREATHE, anim_amp=0.55, smooth=False, bone=None):
+    if bone is not None:
+        obj["bone"] = int(bone)
     bpy.context.view_layer.objects.active = obj
-    # Crisp flat-shaded low-poly facets (Vagrant Story / PS1 dark-fantasy aesthetic)
     for poly in obj.data.polygons:
-        poly.use_smooth = False
+        poly.use_smooth = bool(smooth)
     parts.append((obj, color, float(MAT_ORGANIC), float(emissive), float(anim_tag), float(anim_amp)))
     return obj
 
 
-def ellip(parts, loc, scale, rot=(0, 0, 0), segs=6, rings=5,
-          color=(0.5, 0.4, 0.3), emissive=0.0, anim_amp=0.55):
-    # Chiseled low-poly faceted prism/box instead of smooth spheres
-    bpy.ops.mesh.primitive_cube_add(size=1.85, location=loc)
-    obj = bpy.context.active_object
+def ellip(parts, loc, scale, rot=(0, 0, 0), segs=28, rings=20,
+          color=(0.5, 0.4, 0.3), emissive=0.0, anim_amp=0.55, bone=None):
+    # Real smooth UV sphere. Radius 0.91 keeps the old 1.82-unit extent.
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=max(8, segs), ring_count=max(6, rings), radius=0.91, location=loc)
+    obj = bpy.context.view_layer.objects.active
     obj.scale = scale
     obj.rotation_euler = rot
-    bev = obj.modifiers.new(name="Bevel", type="BEVEL")
-    bev.width = 0.24
-    bev.segments = 1
-    return add_part(parts, obj, color, emissive, ANIM_BREATHE, anim_amp)
+    return add_part(parts, obj, color, emissive, ANIM_BREATHE, anim_amp, smooth=True, bone=bone)
 
 
-def cone(parts, loc, r1, r2, depth, rot=(0, 0, 0), verts=6,
-         color=(0.5, 0.4, 0.3), emissive=0.0, anim_amp=0.55):
-    bpy.ops.mesh.primitive_cone_add(vertices=min(verts, 8), radius1=r1, radius2=r2, depth=depth, location=loc)
-    obj = bpy.context.active_object
+def cone(parts, loc, r1, r2, depth, rot=(0, 0, 0), verts=24,
+         color=(0.5, 0.4, 0.3), emissive=0.0, anim_amp=0.55, smooth=False):
+    bpy.ops.mesh.primitive_cone_add(vertices=max(6, verts), radius1=r1, radius2=r2, depth=depth, location=loc)
+    obj = bpy.context.view_layer.objects.active
     obj.rotation_euler = rot
-    return add_part(parts, obj, color, emissive, ANIM_BREATHE, anim_amp)
+    return add_part(parts, obj, color, emissive, ANIM_BREATHE, anim_amp, smooth=smooth)
 
 
-def limb(parts, p0, p1, r0, r1, verts=6, color=(0.5, 0.4, 0.3), emissive=0.0, anim_amp=0.55):
+def limb(parts, p0, p1, r0, r1, verts=20, color=(0.5, 0.4, 0.3), emissive=0.0, anim_amp=0.55, bone=None):
     v0, v1 = Vector(p0), Vector(p1)
     dv = v1 - v0
     length = dv.length
@@ -53,21 +51,32 @@ def limb(parts, p0, p1, r0, r1, verts=6, color=(0.5, 0.4, 0.3), emissive=0.0, an
         return None
     mid = (v0 + v1) * 0.5
     q = Vector((0, 0, 1)).rotation_difference(dv.normalized())
-    bpy.ops.mesh.primitive_cone_add(vertices=min(verts, 6), radius1=r0, radius2=r1, depth=length, location=mid)
-    obj = bpy.context.active_object
+    bpy.ops.mesh.primitive_cone_add(vertices=max(8, verts), radius1=r0, radius2=r1, depth=length, location=mid)
+    obj = bpy.context.view_layer.objects.active
     obj.rotation_mode = "QUATERNION"
     obj.rotation_quaternion = q
-    return add_part(parts, obj, color, emissive, ANIM_BREATHE, anim_amp)
+    add_part(parts, obj, color, emissive, ANIM_BREATHE, anim_amp, smooth=True, bone=bone)
+    # Ball joints at both ends so hips, knees and ankles do not crack open.
+    # Long thin shafts (spears, staffs) get no joint balls: their end
+    # balls would be bone-classified as legs and fly off during a walk.
+    if min(r0, r1) >= 0.03 and length <= 1.4:
+        dvn = dv.normalized()
+        for p, r, is_end in ((v0, r0, False), (v1, r1, True)):
+            s = (r * 1.18) / 0.91
+            c = p - dvn * (r * 0.35) if is_end else p
+            sz = s * (0.78 if is_end else 1.0)
+            ellip(parts, (c.x, c.y, c.z), (s, s, sz), color=color, emissive=emissive, anim_amp=anim_amp, bone=bone)
+    return obj
 
 
 def box(parts, loc, scale, rot=(0, 0, 0), bevel=0.03, color=(0.5, 0.5, 0.5), emissive=0.0, anim_amp=0.55):
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc)
-    obj = bpy.context.active_object
+    obj = bpy.context.view_layer.objects.active
     obj.scale = scale
     obj.rotation_euler = rot
     if bevel > 0:
         mod = obj.modifiers.new(name="Bevel", type="BEVEL")
-        mod.width = bevel
+        mod.width = min(bevel, 0.30 * min(abs(s) for s in scale))
         mod.segments = 2
     return add_part(parts, obj, color, emissive, ANIM_BREATHE, anim_amp)
 
@@ -87,9 +96,13 @@ def create_humanoid_armature(name, max_h):
         ("Head",   (0.0, 0.0, h * 0.78), (0.0, 0.0, h * 0.98), "Spine"),
         ("Arm_L",  (-0.22, 0.0, h * 0.74), (-0.34, 0.0, h * 0.46), "Spine"),
         ("Arm_R",  (0.22, 0.0, h * 0.74),  (0.34, 0.0, h * 0.46),  "Spine"),
-        ("Leg_L",  (-0.12, 0.0, h * 0.46), (-0.12, 0.0, 0.02),     "Pelvis"),
-        ("Leg_R",  (0.12, 0.0, h * 0.46),  (0.12, 0.0, 0.02),      "Pelvis"),
+        ("Leg_L",  (-0.12, 0.0, h * 0.46), (-0.12, 0.0, h * 0.25), "Pelvis"),
+        ("Leg_R",  (0.12, 0.0, h * 0.46),  (0.12, 0.0, h * 0.25),  "Pelvis"),
         ("Cape",   (0.0, 0.18, h * 0.70),  (0.0, 0.28, h * 0.20),  "Spine"),
+        ("Shin_L", (-0.12, 0.0, h * 0.25), (-0.12, 0.0, 0.02),     "Leg_L"),
+        ("Shin_R", (0.12, 0.0, h * 0.25),  (0.12, 0.0, 0.02),      "Leg_R"),
+        ("Forearm_L", (-0.34, 0.0, h * 0.46), (-0.38, 0.0, h * 0.24), "Arm_L"),
+        ("Forearm_R", (0.34, 0.0, h * 0.46),  (0.38, 0.0, h * 0.24),  "Arm_R"),
     ]
     bones = {}
     for bname, head, tail, parent in specs:
@@ -100,15 +113,187 @@ def create_humanoid_armature(name, max_h):
             b.parent = bones[parent]
         bones[bname] = b
     bpy.ops.object.mode_set(mode="OBJECT")
+    # Bone segments in exported game space (x, y-up, z), aligned to BONE_ORDER.
+    global BONE_SEGS
+    segmap = {n: (hd, tl) for n, hd, tl, _p in specs}
+    BONE_SEGS = []
+    for n in BONE_ORDER:
+        hd, tl = segmap[n]
+        BONE_SEGS.append(((hd[0], hd[2], -hd[1]), (tl[0], tl[2], -tl[1])))
     return arm_obj
+
+
+BONE_ORDER = ["Pelvis", "Spine", "Head", "Arm_L", "Arm_R", "Leg_L", "Leg_R", "Cape", "Shin_L", "Shin_R", "Forearm_L", "Forearm_R"]
+CLIP_FPS = 24
+
+
+def _pose(bones):
+    # bones: {name: ((rx, ry, rz) degrees, (tx, ty, tz) local translation)}
+    out = {}
+    for name in BONE_ORDER:
+        out[name] = bones.get(name, ((0, 0, 0), (0, 0, 0)))
+    return out
+
+
+def clip_keys(archetype="humanoid", clip="idle"):
+    """Blender-authored keyframes: (duration_seconds, [(time, pose), ...])."""
+    S = math.sin
+    if clip == "idle":
+        dur = 2.4
+        keys = []
+        for i in range(9):
+            t = i * dur / 8
+            ph = t / dur * math.tau
+            if archetype == "flyer":
+                keys.append((t, _pose({
+                    "Arm_L": ((0, 0, 26 * S(ph * 2)), (0, 0, 0)),
+                    "Arm_R": ((0, 0, -26 * S(ph * 2)), (0, 0, 0)),
+                    "Head": ((5 * S(ph), 8 * S(ph * 0.5), 0), (0, 0, 0)),
+                    "Cape": ((6 * S(ph * 2 - 0.6), 0, 0), (0, 0, 0)),
+                    "Pelvis": ((0, 0, 0), (0, 0.015 * S(ph * 2), 0)),
+                })))
+            elif archetype == "quadruped":
+                keys.append((t, _pose({
+                    "Spine": ((2.2 * S(ph), 0, 0), (0, 0, 0)),
+                    "Head": ((4 * S(ph + 0.5), 10 * S(ph * 0.5), 0), (0, 0, 0)),
+                    "Cape": ((0, 14 * S(ph * 1.5), 4 * S(ph)), (0, 0, 0)),
+                    "Pelvis": ((0, 0, 1.5 * S(ph)), (0.015 * S(ph), 0.008 * S(ph), 0)),
+                    "Leg_L": ((1.5 * S(ph), 0, 0), (0, 0, 0)),
+                    "Leg_R": ((-1.5 * S(ph), 0, 0), (0, 0, 0)),
+                })))
+            else:
+                keys.append((t, _pose({
+                    "Spine": ((2.4 * S(ph), 0, 1.2 * S(ph)), (0, 0, 0)),
+                    "Head": ((3.5 * S(ph + 0.4), 11 * S(ph * 0.5 + 1.0), 0), (0, 0, 0)),
+                    "Arm_L": ((4.5 * S(ph), 0, 2.5 * S(ph)), (0, 0, 0)),
+                    "Arm_R": ((-4.5 * S(ph), 0, -2.5 * S(ph)), (0, 0, 0)),
+                    "Cape": ((5 * S(ph - 0.7), 5 * S(ph * 0.5), 0), (0, 0, 0)),
+                    "Pelvis": ((0, 0, 1.6 * S(ph)), (0.018 * S(ph), 0.010 * S(ph), 0)),
+                })))
+        return dur, keys
+    if clip == "walk":
+        dur = 0.9
+        keys = []
+        for i in range(9):
+            t = i * dur / 8
+            ph = t / dur * math.tau
+            keys.append((t, _pose({
+                "Leg_L": ((22 * S(ph), 0, 0), (0, 0, 0)),
+                "Leg_R": ((22 * S(ph + math.pi), 0, 0), (0, 0, 0)),
+                "Shin_L": ((-40 * max(0.0, S(ph - 0.8)), 0, 0), (0, 0, 0)),
+                "Shin_R": ((-40 * max(0.0, S(ph + math.pi - 0.8)), 0, 0), (0, 0, 0)),
+                "Arm_L": ((15 * S(ph + math.pi), 0, 0), (0, 0, 0)),
+                "Arm_R": ((15 * S(ph), 0, 0), (0, 0, 0)),
+                "Forearm_L": ((-20 + 7 * S(ph), 0, 0), (0, 0, 0)),
+                "Forearm_R": ((-20 + 7 * S(ph + math.pi), 0, 0), (0, 0, 0)),
+                "Spine": ((4, 5 * S(ph * 2), 0), (0, 0, 0)),
+                "Head": ((-3, 4 * S(ph), 0), (0, 0, 0)),
+                "Cape": ((4 * S(ph - 0.5), 6 * S(ph), 0), (0, 0, 0)),
+                "Pelvis": ((0, 4 * S(ph), 0), (0, 0.020 * abs(S(ph)), 0)),
+            })))
+        return dur, keys
+    if clip == "attack":
+        keys = [
+            (0.00, _pose({})),
+            (0.24, _pose({
+                "Arm_R": ((-105, 0, -18), (0, 0, 0)),
+                "Arm_L": ((18, 0, 10), (0, 0, 0)),
+                "Spine": ((-9, -8, 0), (0, 0, 0)),
+                "Head": ((-8, 0, 0), (0, 0, 0)),
+                "Leg_L": ((-8, 0, 0), (0, 0, 0)),
+                "Leg_R": ((10, 0, 0), (0, 0, 0)),
+                "Pelvis": ((0, 0, 0), (0, -0.055, -0.03)),
+            })),
+            (0.44, _pose({
+                "Arm_R": ((58, 0, 6), (0, 0, 0)),
+                "Arm_L": ((-12, 0, -6), (0, 0, 0)),
+                "Spine": ((15, 7, 0), (0, 0, 0)),
+                "Head": ((10, 0, 0), (0, 0, 0)),
+                "Leg_L": ((12, 0, 0), (0, 0, 0)),
+                "Leg_R": ((-10, 0, 0), (0, 0, 0)),
+                "Cape": ((-10, 0, 0), (0, 0, 0)),
+                "Pelvis": ((0, 0, 0), (0, 0.01, 0.09)),
+            })),
+            (0.75, _pose({})),
+        ]
+        return 0.75, keys
+    if clip == "hit":
+        keys = [
+            (0.00, _pose({})),
+            (0.13, _pose({
+                "Spine": ((-16, 0, 4), (0, 0, 0)),
+                "Head": ((-20, 6, 0), (0, 0, 0)),
+                "Arm_L": ((-24, 0, -14), (0, 0, 0)),
+                "Arm_R": ((-24, 0, 14), (0, 0, 0)),
+                "Cape": ((12, 0, 0), (0, 0, 0)),
+                "Pelvis": ((0, 0, 0), (0, 0.005, -0.075)),
+            })),
+            (0.50, _pose({})),
+        ]
+        return 0.50, keys
+    return 1.0, [(0.0, _pose({}))]
+
+
+
+
+def author_clips(arm_obj, archetype):
+    """Author real Blender Actions on the armature and sample bone deltas.
+
+    Returns {clip: (duration, frames)} where each frame holds 8 bones x
+    (quat wxyz, translation xyz) in game space (x, y-up, z).
+    """
+    scene = bpy.context.scene
+    scene.render.fps = CLIP_FPS
+    if arm_obj.animation_data is None:
+        arm_obj.animation_data_create()
+    rest = {n: arm_obj.data.bones[n].matrix_local.copy() for n in BONE_ORDER if n in arm_obj.data.bones}
+    conv = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
+    clips = {}
+    clip_names = ["idle", "walk", "attack", "hit"]
+    for clip in clip_names:
+        dur, keys = clip_keys(archetype, clip)
+        action = bpy.data.actions.new(f"{arm_obj.name}_{clip}")
+        arm_obj.animation_data.action = action
+        for pb in arm_obj.pose.bones:
+            pb.rotation_mode = "XYZ"
+        for t, pose in keys:
+            frame = int(round(t * CLIP_FPS)) + 1
+            for name in BONE_ORDER:
+                pb = arm_obj.pose.bones.get(name)
+                if pb is None:
+                    continue
+                rot, loc = pose[name]
+                pb.rotation_euler = Euler((math.radians(rot[0]), math.radians(rot[1]), math.radians(rot[2])), "XYZ")
+                pb.location = loc
+                pb.keyframe_insert(data_path="rotation_euler", frame=frame)
+                pb.keyframe_insert(data_path="location", frame=frame)
+        nframes = max(1, int(round(dur * CLIP_FPS)))
+        frames = []
+        for f in range(nframes):
+            scene.frame_set(f + 1)
+            bpy.context.view_layer.update()
+            row = []
+            for name in BONE_ORDER:
+                pb = arm_obj.pose.bones.get(name)
+                if pb is None or name not in rest:
+                    row.extend([1, 0, 0, 0, 0, 0, 0])
+                    continue
+                delta = conv @ (pb.matrix @ rest[name].inverted()) @ conv.inverted()
+                loc, quat, _s = delta.decompose()
+                row.extend([quat.w, quat.x, quat.y, quat.z, loc.x, loc.y, loc.z])
+            frames.append(row)
+        clips[clip] = (dur, frames)
+    scene.frame_set(1)
+    return clips
+
 
 
 def assign_bone_id(cx, cy, cz, max_h, anim_tag):
     """Map part centroid (in exported Y-up coords) to skeletal bone index 0..7."""
     h = max(0.8, max_h)
     ny = cy / h
-    if ny >= 0.78 and abs(cx) < 0.24:
-        return 2  # Head
+    if (ny >= 0.78 or cy >= 1.28) and abs(cx) < 0.24:
+        return 2  # Head (absolute floor: tall staffs inflate max_h, splitting hat from head)
     if cz < -0.18 and ny < 0.78:
         return 7  # Cape / Pack
     if ny < 0.46:
@@ -124,10 +309,238 @@ def assign_bone_id(cx, cy, cz, max_h, anim_tag):
     return 1  # Spine
 
 
+def style_grade(color, emissive=0.0):
+    # Dark-fantasy grade: deep, cool, slightly desaturated colours with
+    # stronger contrast. Emissive accents (eyes, runes, fire) stay hot,
+    # in the Phantasy Star III/IV techno-fantasy manner.
+    r, g, b = color
+    if emissive > 0:
+        return (min(1.0, r * 1.06), min(1.0, g * 1.06), min(1.0, b * 1.12))
+    luma = 0.299 * r + 0.587 * g + 0.114 * b
+    out = []
+    for c in (r, g, b):
+        c = c + (luma - c) * 0.26
+        c = 0.5 + (c - 0.5) * 1.16
+        out.append(min(1.0, max(0.0, c * 0.82)))
+    out[0] *= 0.96
+    out[2] = min(1.0, out[2] * 1.08)
+    return tuple(out)
+
+BONE_SEGS = []
+
+def _seg_dist(p, a, b):
+    abx, aby, abz = b[0]-a[0], b[1]-a[1], b[2]-a[2]
+    apx, apy, apz = p[0]-a[0], p[1]-a[1], p[2]-a[2]
+    d = abx*abx + aby*aby + abz*abz
+    t = 0.0 if d < 1e-9 else max(0.0, min(1.0, (apx*abx + apy*aby + apz*abz) / d))
+    dx, dy, dz = apx-abx*t, apy-aby*t, apz-abz*t
+    return math.sqrt(dx*dx + dy*dy + dz*dz)
+
+def skin_weights(p, primary, rigid):
+    """Smooth skin weights: proximity to every bone segment, anchored to
+    the part's primary bone so weapons and shafts stay rigid in the hand."""
+    if rigid or not BONE_SEGS:
+        return (primary, 0, 0, 0), (1.0, 0.0, 0.0, 0.0)
+    ws = []
+    for a, b in BONE_SEGS:
+        d = _seg_dist(p, a, b)
+        ws.append(1.0 / ((d + 0.055) ** 5))
+    ws[primary] += ws[primary] + max(ws)
+    top = sorted(range(len(ws)), key=lambda i: -ws[i])[:4]
+    tot = sum(ws[i] for i in top) or 1.0
+    idx = list(top) + [0] * (4 - len(top))
+    wts = [ws[i] / tot for i in top] + [0.0] * (4 - len(top))
+    return tuple(idx), tuple(wts)
+
+TILE_ORDER = ["rat", "hound", "crow", "moth", "eel", "pilgrim", "sentinel",
+              "warden", "npc_guard", "npc_merchant", "npc_townsfolk", "npc_keeper"]
+
+
+def _paint_rgb(color, emissive, wx, wy, wz, ny, total_h):
+    gr, gg, gb = style_grade(color, emissive)
+    mottle = 0.94 + 0.06 * math.sin(wx * 11.3 + wy * 6.1 + wz * 8.7)
+    paint = 0.86 + 0.09 * math.sin(wx * 23.1 + wy * 17.3) * math.sin(wz * 19.7 + wy * 13.1) \
+        + 0.06 * math.sin(wx * 47.0 + wz * 39.0 + wy * 29.0)
+    paint *= (0.86 + 0.14 * min(1.0, max(0.0, wy / total_h))) * (0.90 + 0.10 * ny)
+    return (gr * mottle * paint, gg * mottle * paint, gb * mottle * paint)
+
+
+def _sculpt_finals(name, finals):
+    """Sculpt pass: voxel-remesh every large part as one joined surface, so
+    overlapping primitives fuse into a single sculpted body (retopology),
+    then transfer painted colour, material and bone data from the source
+    vertices by nearest neighbour. Thin parts (staffs, blades, wings,
+    fingers) stay crisp and are not remeshed."""
+    from mathutils import kdtree as _kdt
+    sculpt = [f for f in finals if f["sculpt"]]
+    if len(sculpt) < 2 or sum(len(f["verts"]) for f in sculpt) < 400:
+        return finals
+    src = []
+    bl_verts, bl_faces = [], []
+    for f in sculpt:
+        base = len(bl_verts)
+        for i, v in enumerate(f["verts"]):
+            src.append((v[0], v[1], v[2], f["rgbs"][i], f["field"], f["prims"][i]))
+            bl_verts.append((v[0], -v[2], v[1]))
+        for t in f["tris"]:
+            bl_faces.append((base + t[0], base + t[1], base + t[2]))
+    me = bpy.data.meshes.new(name + "_sculpt")
+    me.from_pydata(bl_verts, [], bl_faces)
+    ob = bpy.data.objects.new(name + "_sculpt", me)
+    bpy.context.collection.objects.link(ob)
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    try:
+        me.remesh_voxel_size = 0.034
+        me.remesh_voxel_adaptivity = 0.0
+        bpy.ops.object.voxel_remesh()
+    except Exception as e:
+        print(f"sculpt {name}: remesh failed ({e}); keeping parts")
+        bpy.data.objects.remove(ob, do_unlink=True)
+        return finals
+    for poly in me.polygons:
+        poly.use_smooth = True
+    me.calc_loop_triangles()
+    kd = _kdt.KDTree(len(src))
+    for i, srec in enumerate(src):
+        kd.insert((srec[0], srec[1], srec[2]), i)
+    kd.balance()
+    verts, tris, rgbs, fields, prims = [], [], [], [], []
+    for v in me.vertices:
+        n = v.normal
+        verts.append((v.co.x, v.co.z, -v.co.y, n.x, n.z, -n.y))
+    for t in me.loop_triangles:
+        tris.append(tuple(t.vertices))
+    for v in verts:
+        _co, idx, _d = kd.find((v[0], v[1], v[2]))
+        srec = src[idx]
+        rgbs.append(srec[3])
+        fields.append(srec[4])
+        prims.append(srec[5])
+    bpy.data.objects.remove(ob, do_unlink=True)
+    merged = {"verts": verts, "tris": tris, "rgbs": rgbs, "fields": fields,
+              "field": fields[0] if fields else (15, 0.0, 1, 0.55),
+              "prims": prims, "rigid": False, "sculpt": False, "pervert": True}
+    out = [f for f in finals if not f["sculpt"]]
+    out.append(merged)
+    print(f"sculpt {name}: {len(sculpt)} parts fused to {len(verts)} verts, {len(tris)} tris")
+    return out
+
+
+def _bake_finals(name, finals):
+    """Texture bake: Smart-UV the final joined mesh in Blender, then bake
+    the painted vertex colours into a 512px texture by rasterizing every
+    triangle with barycentric colour interpolation (plus a dilation pass
+    so UV seams do not bleed black). Returns per-final UV lists remapped
+    into the shared creature atlas tile, or None on failure."""
+    try:
+        import numpy as np
+        bl_verts, bl_faces, cols = [], [], []
+        for f in finals:
+            base = len(bl_verts)
+            for i, v in enumerate(f["verts"]):
+                bl_verts.append((v[0], -v[2], v[1]))
+                cols.append(f["rgbs"][i])
+            for t in f["tris"]:
+                bl_faces.append((base + t[0], base + t[1], base + t[2]))
+        me = bpy.data.meshes.new(name + "_bake")
+        me.from_pydata(bl_verts, [], bl_faces)
+        ob = bpy.data.objects.new(name + "_bake", me)
+        bpy.context.collection.objects.link(ob)
+        bpy.ops.object.select_all(action="DESELECT")
+        bpy.context.view_layer.objects.active = ob
+        ob.select_set(True)
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.004)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        uv_layer = me.uv_layers.active.data
+        sums = {}
+        for loop in me.loops:
+            uv = uv_layer[loop.index].uv
+            acc = sums.setdefault(loop.vertex_index, [0.0, 0.0, 0])
+            acc[0] += uv.x
+            acc[1] += uv.y
+            acc[2] += 1
+        vuv = []
+        for vi in range(len(bl_verts)):
+            a = sums.get(vi, [0.0, 0.0, 1])
+            vuv.append((a[0] / a[2], a[1] / a[2]))
+        # Rasterize (image row 0 is v=0, matching Blender image storage).
+        S = 512
+        arr = np.zeros((S, S, 4), dtype=np.float32)
+        filled = np.zeros((S, S), dtype=bool)
+        cols_np = np.array(cols, dtype=np.float32)
+        for (i0, i1, i2) in bl_faces:
+            us = [vuv[i0][0], vuv[i1][0], vuv[i2][0]]
+            vs = [vuv[i0][1], vuv[i1][1], vuv[i2][1]]
+            x0 = max(0, int(min(us) * S) - 1); x1 = min(S - 1, int(max(us) * S) + 1)
+            y0 = max(0, int(min(vs) * S) - 1); y1 = min(S - 1, int(max(vs) * S) + 1)
+            if x1 < x0 or y1 < y0:
+                continue
+            den = (vs[1] - vs[2]) * (us[0] - us[2]) + (us[2] - us[1]) * (vs[0] - vs[2])
+            if abs(den) < 1e-12:
+                continue
+            for yy in range(y0, y1 + 1):
+                vv = (yy + 0.5) / S
+                for xx in range(x0, x1 + 1):
+                    uu = (xx + 0.5) / S
+                    w0 = ((vs[1] - vs[2]) * (uu - us[2]) + (us[2] - us[1]) * (vv - vs[2])) / den
+                    w1 = ((vs[2] - vs[0]) * (uu - us[2]) + (us[0] - us[2]) * (vv - vs[2])) / den
+                    w2 = 1.0 - w0 - w1
+                    if w0 < -0.001 or w1 < -0.001 or w2 < -0.001:
+                        continue
+                    arr[yy, xx, :3] = w0 * cols_np[i0] + w1 * cols_np[i1] + w2 * cols_np[i2]
+                    arr[yy, xx, 3] = 1.0
+                    filled[yy, xx] = True
+        # Dilate into empty texels so island seams sample colour, not black.
+        for _ in range(4):
+            empty = ~filled
+            if not empty.any():
+                break
+            acc = np.zeros_like(arr)
+            cnt = np.zeros((S, S, 1), dtype=np.float32)
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                sh = np.roll(np.roll(arr * filled[:, :, None], dy, axis=0), dx, axis=1)
+                m = np.roll(np.roll(filled, dy, axis=0), dx, axis=1)
+                acc += sh
+                cnt += m[:, :, None]
+            upd = empty & (cnt[:, :, 0] > 0)
+            arr[upd] = acc[upd] / cnt[upd]
+            arr[upd, 3] = 1.0
+            filled |= upd
+        img = bpy.data.images.new(name + "_tex", S, S)
+        img.pixels = arr.ravel().tolist()
+        tex_path = os.path.join(OUT_DIR, f"{name}_tex.png")
+        img.filepath_raw = tex_path
+        img.file_format = "PNG"
+        img.save()
+        tile = TILE_ORDER.index(name) if name in TILE_ORDER else 0
+        col, row = tile % 4, tile // 4
+        uvs = []
+        vi = 0
+        for f in finals:
+            fu = []
+            for _v in f["verts"]:
+                u, v = vuv[vi]
+                fu.append(((col + u) / 4.0, (row + (1.0 - v)) / 3.0))
+                vi += 1
+            uvs.append(fu)
+        bpy.data.objects.remove(ob, do_unlink=True)
+        print(f"bake {name}: {tex_path} filled={float(filled.mean()):.2f}")
+        return uvs
+    except Exception as e:
+        print(f"bake {name}: failed ({e}); vertex colours only")
+        return None
+
+
 def export_vmesh(name, parts):
     depsgraph = bpy.context.evaluated_depsgraph_get()
     verts = []
     indices = []
+    skin = []
+
+    # Collect per-part indexed meshes (Blender Z-up -> WebGPU Y-up: (x, z, -y))
     part_meshes = []
     min_y = 1e9
     max_y = -1e9
@@ -139,77 +552,173 @@ def export_vmesh(name, parts):
         nm = wm.to_3x3().inverted_safe().transposed()
         p_verts = []
         p_tris = []
-        for t in me.loop_triangles:
-            fn = (nm @ t.normal).normalized()
-            nx, ny, nz = fn.x, fn.z, -fn.y
-            tbase = len(p_verts)
-            for vi in t.vertices:
-                v = wm @ me.vertices[vi].co
+        part_smooth = any(p.use_smooth for p in me.polygons)
+        if part_smooth:
+            for vert in me.vertices:
+                vn = (nm @ vert.normal).normalized()
+                v = wm @ vert.co
                 wx, wy, wz = v.x, v.z, -v.y
                 if wy < min_y:
                     min_y = wy
                 if wy > max_y:
                     max_y = wy
-                p_verts.append((wx, wy, wz, nx, ny, nz))
-            p_tris.append((tbase, tbase + 1, tbase + 2))
-        part_meshes.append((p_verts, p_tris, color, mat_id, emissive, anim_tag, anim_amp))
+                p_verts.append((wx, wy, wz, vn.x, vn.z, -vn.y))
+            for t in me.loop_triangles:
+                p_tris.append(tuple(t.vertices))
+        else:
+            for t in me.loop_triangles:
+                fn = (nm @ t.normal).normalized()
+                nx, ny, nz = fn.x, fn.z, -fn.y
+                tbase = len(p_verts)
+                for vi in t.vertices:
+                    v = wm @ me.vertices[vi].co
+                    wx, wy, wz = v.x, v.z, -v.y
+                    if wy < min_y:
+                        min_y = wy
+                    if wy > max_y:
+                        max_y = wy
+                    p_verts.append((wx, wy, wz, nx, ny, nz))
+                p_tris.append((tbase, tbase + 1, tbase + 2))
+        forced = obj.get("bone")
+        part_meshes.append((p_verts, p_tris, color, mat_id, emissive, anim_tag, anim_amp,
+                            int(forced) if forced is not None else -1, part_smooth))
         eval_obj.to_mesh_clear()
 
     y_shift = -min_y if min_y < 1e8 else 0.0
-    total_h = max(0.8, (max_y - min_y) if max_y > min_y else 1.7)
-    create_humanoid_armature(name, total_h)
+    total_h = max(0.8, (max_y - min_y) if max_y > min_y else 1.6)
+    arm_obj = create_humanoid_armature(name, total_h)
+    clips = author_clips(arm_obj, "humanoid")
+    # Bone segments were authored at Blender ground; exported verts are
+    # shifted so the lowest point sits at y=0.
+    for i, (a, b) in enumerate(BONE_SEGS):
+        BONE_SEGS[i] = ((a[0], a[1] + y_shift, a[2]), (b[0], b[1] + y_shift, b[2]))
 
-    for p_verts, p_tris, color, mat_id, emissive, anim_tag, anim_amp in part_meshes:
+    # Final parts: shifted verts, painted colours, primary bone per vertex.
+    finals = []
+    for p_verts, p_tris, color, mat_id, emissive, anim_tag, anim_amp, forced, part_smooth in part_meshes:
         if not p_verts:
             continue
         cx = sum(v[0] for v in p_verts) / len(p_verts)
         cy = sum(v[1] + y_shift for v in p_verts) / len(p_verts)
         cz = sum(v[2] for v in p_verts) / len(p_verts)
+        dims = sorted((max(v[i] for v in p_verts) - min(v[i] for v in p_verts) for i in range(3)), reverse=True)
+        rigid = dims[0] > 3.2 * max(0.01, dims[1]) and dims[2] < 0.10
         bone_id = assign_bone_id(cx, cy, cz, total_h, anim_tag)
-        packed_tag = float(bone_id * 100 + int(anim_tag))
-        base = len(verts) // 16
+        if forced >= 0:
+            bone_id = forced
+        sverts, rgbs = [], []
         for (wx, wy, wz, nx, ny, nz) in p_verts:
             wy += y_shift
+            sverts.append((wx, wy, wz, nx, ny, nz))
+            rgbs.append(_paint_rgb(color, emissive, wx, wy, wz, ny, total_h))
+        finals.append({
+            "verts": sverts, "tris": p_tris, "rgbs": rgbs,
+            "field": (mat_id, emissive, anim_tag, anim_amp),
+            "fields": None, "prims": [bone_id] * len(sverts),
+            "rigid": rigid, "pervert": False,
+            "sculpt": part_smooth and dims[2] >= 0.085 and dims[0] >= 0.16 and not rigid,
+        })
+
+    finals = _sculpt_finals(name, finals)
+    bake_uvs = _bake_finals(name, finals)
+
+    for fi, f in enumerate(finals):
+        base = len(verts) // 16
+        field = f["field"]
+        for i, (wx, wy, wz, nx, ny, nz) in enumerate(f["verts"]):
+            mat_id, emissive, anim_tag, anim_amp = f["fields"][i] if f["fields"] else field
+            bone_id = f["prims"][i]
+            packed_tag = float(bone_id * 100 + int(anim_tag))
             u = math.atan2(wx, wz) / math.tau + 0.5
             v = wy * 0.65
             ao = min(1.0, max(0.55, 0.72 + ny * 0.18 + min(wy, 0.5) * 0.35))
+            r, g, b = f["rgbs"][i]
             verts.extend([
                 wx, wy, wz,
                 nx, ny, nz,
                 u, v,
-                color[0], color[1], color[2], ao,
-                mat_id, emissive, packed_tag, anim_amp,
+                r, g, b, ao,
+                mat_id, emissive, packed_tag, anim_amp
             ])
-        for (i0, i1, i2) in p_tris:
+            sidx, swts = skin_weights((wx, wy, wz), bone_id, f["rigid"])
+            tu, tv = bake_uvs[fi][i] if bake_uvs else (0.0, 0.0)
+            skin.extend([float(sidx[0]), float(sidx[1]), float(sidx[2]), float(sidx[3]),
+                         swts[0], swts[1], swts[2], swts[3], tu, tv])
+        for (i0, i1, i2) in f["tris"]:
             indices.extend([base + i0, base + i1, base + i2])
 
     vcount = len(verts) // 16
     icount = len(indices)
     out_path = os.path.join(OUT_DIR, f"{name}.bin")
     with open(out_path, "wb") as f:
-        f.write(struct.pack("<4sIII", b"VMSH", 1, vcount, icount))
+        f.write(struct.pack("<4sIII", b"VMSH", 5, vcount, icount))
         f.write(struct.pack(f"<{len(verts)}f", *verts))
         f.write(struct.pack(f"<{icount}I", *indices))
-    print(f"Exported {name}.bin: {vcount} verts, {icount // 3} tris, {os.path.getsize(out_path)} bytes")
+        # VMSH v4/v5: per-vertex skin indices (4) + weights (4) + baked
+        # texture UV (2) after the index block.
+        f.write(struct.pack(f"<{len(skin)}f", *skin))
+        # Animation block: bone count, then Blender-authored clips,
+        # bones x (quat wxyz + translation) per frame at CLIP_FPS.
+        f.write(struct.pack("<II", len(BONE_ORDER), len(clips)))
+        for cname in sorted(clips):
+            dur, frames = clips[cname]
+            nb = cname.encode()
+            f.write(struct.pack("<B", len(nb)))
+            f.write(nb)
+            f.write(struct.pack("<fII", dur, len(frames), CLIP_FPS))
+            flat = [v for row in frames for v in row]
+            f.write(struct.pack(f"<{len(flat)}f", *flat))
+    print(f"Exported {name}.bin: {vcount} verts, {icount // 3} tris, {os.path.getsize(out_path)} bytes, clips={sorted(clips)}")
+
+def make_hand(parts, center, sx, color, emissive=0.0):
+    fb = 10 if sx < 0 else 11
+    cx, cy, cz = center
+    ellip(parts, center, (0.062, 0.050, 0.075), segs=14, rings=10, color=color, emissive=emissive, bone=fb)
+    for i in range(4):
+        fx = cx + (i - 1.5) * 0.029
+        limb(parts, (fx, cy - 0.040, cz - 0.01), (fx, cy - 0.075, cz - 0.105), 0.014, 0.010, color=color, emissive=emissive, bone=fb)
+    # Thumb on the inner (midline) side, as on a real hand.
+    limb(parts, (cx - sx * 0.052, cy - 0.008, cz - 0.008), (cx - sx * 0.092, cy - 0.060, cz - 0.062), 0.015, 0.011, color=color, emissive=emissive, bone=fb)
+
+
+
+def make_grip(parts, shaft_x, shaft_y, z, sx, color, emissive=0.0):
+    # Hand gripping a vertical shaft, fingers curled front-to-back around it.
+    fb = 10 if sx < 0 else 11
+    ellip(parts, (shaft_x - sx * 0.042, shaft_y, z), (0.050, 0.055, 0.068), segs=14, rings=10, color=color, emissive=emissive, bone=fb)
+    for i in range(4):
+        fz = z + (i - 1.5) * 0.026
+        limb(parts, (shaft_x - sx * 0.009, shaft_y - 0.044, fz), (shaft_x + sx * 0.044, shaft_y - 0.027, fz), 0.012, 0.010, color=color, emissive=emissive, bone=fb)
+        limb(parts, (shaft_x + sx * 0.044, shaft_y - 0.027, fz), (shaft_x + sx * 0.033, shaft_y + 0.031, fz), 0.010, 0.009, color=color, emissive=emissive, bone=fb)
+    limb(parts, (shaft_x - sx * 0.027, shaft_y - 0.036, z - 0.050), (shaft_x - sx * 0.011, shaft_y - 0.047, z + 0.041), 0.012, 0.010, color=color, emissive=emissive, bone=fb)
+
+def make_toes(parts, foot_x, color):
+    sb = 8 if foot_x < 0 else 9
+    for i, dx in enumerate((-0.050, -0.017, 0.017, 0.050)):
+        r = 0.027 if i in (1, 2) else 0.022
+        ellip(parts, (foot_x + dx, -0.135, 0.036), (r, r * 1.3, 0.030), segs=12, rings=8, color=color, bone=sb)
 
 
 # ------------------------------------------------------------------ 1. Town Watch Guard
 def build_guard():
     clear_scene()
     parts = []
-    steel = (0.48, 0.52, 0.58)
-    steel_hi = (0.68, 0.72, 0.78)
-    tabard = (0.58, 0.16, 0.14)
+    steel = (0.20, 0.32, 0.40)
+    steel_hi = (0.52, 0.66, 0.74)
+    tabard = (0.40, 0.05, 0.11)
     leather = (0.24, 0.15, 0.09)
     gold = (0.86, 0.68, 0.28)
     skin = (0.76, 0.60, 0.48)
 
-    # Armored boots & greaves
+    # Armored boots & greaves: thigh and shin split at the knee
     for sx in (-0.13, 0.13):
-        limb(parts, (sx, 0.0, 0.04), (sx, 0.0, 0.72), 0.085, 0.095, color=steel, anim_amp=0.1)
-        ellip(parts, (sx, -0.05, 0.06), (0.08, 0.12, 0.06), color=leather, anim_amp=0.0)
+        lb = 5 if sx < 0 else 6
+        sb = 8 if sx < 0 else 9
+        limb(parts, (sx, 0.0, 0.40), (sx, 0.0, 0.72), 0.085, 0.095, color=steel, anim_amp=0.1, bone=lb)
+        limb(parts, (sx, 0.0, 0.04), (sx, 0.0, 0.40), 0.070, 0.085, color=steel, anim_amp=0.1, bone=sb)
+        ellip(parts, (sx, -0.05, 0.06), (0.08, 0.12, 0.06), color=leather, anim_amp=0.0, bone=sb)
     # Chainmail hauberk + crimson town-watch tabard
-    cone(parts, (0.0, 0.0, 0.96), 0.25, 0.21, 0.56, color=tabard)
+    cone(parts, (0.0, 0.0, 0.96), 0.25, 0.21, 0.56, color=tabard, smooth=True)
     ellip(parts, (0.0, 0.0, 1.18), (0.24, 0.17, 0.24), color=steel)
     box(parts, (0.0, -0.15, 1.16), (0.22, 0.06, 0.34), bevel=0.015, color=tabard)
     box(parts, (0.0, -0.18, 1.18), (0.08, 0.02, 0.14), bevel=0.005, color=gold)
@@ -218,14 +727,24 @@ def build_guard():
     box(parts, (0.0, -0.22, 0.92), (0.08, 0.04, 0.07), bevel=0.01, color=gold)
     # Broad steel pauldrons + arms
     for sx in (-1, 1):
-        ellip(parts, (sx * 0.29, 0.0, 1.32), (0.13, 0.13, 0.10), color=steel_hi)
-        limb(parts, (sx * 0.29, 0.0, 1.28), (sx * 0.31, -0.06, 0.86), 0.075, 0.065, color=steel)
-        ellip(parts, (sx * 0.31, -0.08, 0.82), (0.06, 0.06, 0.06), color=leather)
+        ellip(parts, (sx * 0.30, 0.0, 1.33), (0.165, 0.16, 0.125), color=steel_hi)
+        ab = 3 if sx < 0 else 4
+        fb = 10 if sx < 0 else 11
+        limb(parts, (sx * 0.29, 0.0, 1.28), (sx * 0.30, -0.03, 1.06), 0.075, 0.070, color=steel, bone=ab)
+        limb(parts, (sx * 0.30, -0.03, 1.06), (sx * 0.31, -0.06, 0.86), 0.065, 0.058, color=steel, bone=fb)
+        ellip(parts, (sx * 0.31, -0.08, 0.82), (0.06, 0.06, 0.06), color=leather, bone=fb)
+    make_hand(parts, (-0.31, -0.09, 0.80), -1, leather)
+    make_grip(parts, 0.34, -0.10, 0.84, 1, leather)
+    for sx in (-0.13, 0.13):
+        make_toes(parts, sx, leather)
     # Head + sallet greathelm + crimson crest plume
     ellip(parts, (0.0, -0.02, 1.48), (0.12, 0.13, 0.13), color=skin)
     ellip(parts, (0.0, 0.01, 1.54), (0.145, 0.16, 0.14), color=steel_hi)
     box(parts, (0.0, -0.12, 1.51), (0.16, 0.06, 0.03), bevel=0.005, color=(0.06, 0.06, 0.08))
     ellip(parts, (0.0, 0.04, 1.69), (0.045, 0.15, 0.07), color=tabard)
+    # Crimson watch cape hanging behind the shoulders (cape bone whips it in-engine)
+    box(parts, (0.0, 0.20, 1.02), (0.40, 0.05, 0.78), (0.10, 0, 0), bevel=0.015, color=tabard)
+    box(parts, (0.0, 0.225, 0.66), (0.40, 0.04, 0.06), bevel=0.01, color=gold)
     # Vertical steel halberd held in right hand
     limb(parts, (0.34, -0.10, 0.02), (0.34, -0.10, 2.08), 0.025, 0.025, verts=8, color=leather, anim_amp=0.2)
     cone(parts, (0.34, -0.10, 2.18), 0.04, 0.005, 0.22, verts=6, color=steel_hi, anim_amp=0.2)
@@ -238,8 +757,8 @@ def build_guard():
 def build_merchant():
     clear_scene()
     parts = []
-    burgundy = (0.50, 0.15, 0.20)
-    cream = (0.78, 0.72, 0.60)
+    burgundy = (0.28, 0.09, 0.30)
+    cream = (0.60, 0.52, 0.40)
     fur = (0.36, 0.25, 0.16)
     gold = (0.90, 0.72, 0.26)
     skin = (0.78, 0.62, 0.50)
@@ -247,7 +766,7 @@ def build_merchant():
     # Sturdy merchant boots & wide fur-trimmed coat
     for sx in (-0.12, 0.12):
         ellip(parts, (sx, -0.04, 0.06), (0.08, 0.12, 0.06), color=fur, anim_amp=0.0)
-    cone(parts, (0.0, 0.0, 0.62), 0.34, 0.24, 1.12, color=burgundy)
+    cone(parts, (0.0, 0.0, 0.62), 0.34, 0.24, 1.12, color=burgundy, smooth=True)
     # Cream apron/vest front + fur collar
     box(parts, (0.0, -0.18, 0.86), (0.20, 0.08, 0.62), bevel=0.02, color=cream)
     ellip(parts, (0.0, 0.0, 1.24), (0.26, 0.22, 0.10), color=fur)
@@ -256,8 +775,14 @@ def build_merchant():
     ellip(parts, (0.22, -0.14, 0.78), (0.07, 0.06, 0.09), color=gold)
     # Arms welcomingly slightly forward
     for sx in (-1, 1):
-        limb(parts, (sx * 0.25, 0.0, 1.18), (sx * 0.28, -0.14, 0.88), 0.08, 0.065, color=burgundy)
-        ellip(parts, (sx * 0.28, -0.16, 0.84), (0.06, 0.06, 0.06), color=skin)
+        ab = 3 if sx < 0 else 4
+        fb = 10 if sx < 0 else 11
+        limb(parts, (sx * 0.25, 0.0, 1.18), (sx * 0.265, -0.07, 1.03), 0.08, 0.072, color=burgundy, bone=ab)
+        limb(parts, (sx * 0.265, -0.07, 1.03), (sx * 0.28, -0.14, 0.88), 0.065, 0.056, color=burgundy, bone=fb)
+        ellip(parts, (sx * 0.28, -0.16, 0.84), (0.06, 0.06, 0.06), color=skin, bone=fb)
+        make_hand(parts, (sx * 0.28, -0.17, 0.82), sx, skin)
+    for sx in (-0.12, 0.12):
+        make_toes(parts, sx, fur)
     # Head, beard, and velvet merchant cap
     ellip(parts, (0.0, -0.02, 1.42), (0.13, 0.135, 0.14), color=skin)
     ellip(parts, (0.0, -0.11, 1.34), (0.09, 0.06, 0.08), color=fur)
@@ -274,20 +799,30 @@ def build_merchant():
 def build_townsfolk():
     clear_scene()
     parts = []
-    cloak = (0.24, 0.36, 0.28)
-    tunic = (0.48, 0.38, 0.28)
-    shawl = (0.64, 0.46, 0.26)
+    cloak = (0.09, 0.19, 0.15)
+    tunic = (0.34, 0.20, 0.12)
+    shawl = (0.44, 0.30, 0.14)
     wood = (0.30, 0.19, 0.11)
     skin = (0.76, 0.60, 0.48)
 
     for sx in (-0.10, 0.10):
-        limb(parts, (sx, 0.0, 0.04), (sx, 0.0, 0.62), 0.07, 0.08, color=wood, anim_amp=0.1)
-    cone(parts, (0.0, 0.0, 0.72), 0.28, 0.19, 0.96, color=cloak)
+        lb = 5 if sx < 0 else 6
+        sb = 8 if sx < 0 else 9
+        limb(parts, (sx, 0.0, 0.34), (sx, 0.0, 0.62), 0.072, 0.082, color=wood, anim_amp=0.1, bone=lb)
+        limb(parts, (sx, 0.0, 0.04), (sx, 0.0, 0.34), 0.058, 0.070, color=wood, anim_amp=0.1, bone=sb)
+    cone(parts, (0.0, 0.0, 0.72), 0.28, 0.19, 0.96, color=cloak, smooth=True)
     box(parts, (0.0, -0.14, 0.90), (0.18, 0.06, 0.46), bevel=0.02, color=tunic)
     ellip(parts, (0.0, 0.0, 1.22), (0.24, 0.19, 0.09), color=shawl)
     for sx in (-1, 1):
-        limb(parts, (sx * 0.23, 0.0, 1.18), (sx * 0.24, -0.06, 0.84), 0.068, 0.055, color=cloak)
-        ellip(parts, (sx * 0.24, -0.08, 0.80), (0.052, 0.052, 0.052), color=skin)
+        ab = 3 if sx < 0 else 4
+        fb = 10 if sx < 0 else 11
+        limb(parts, (sx * 0.23, 0.0, 1.18), (sx * 0.235, -0.03, 1.01), 0.068, 0.062, color=cloak, bone=ab)
+        limb(parts, (sx * 0.235, -0.03, 1.01), (sx * 0.24, -0.06, 0.84), 0.055, 0.048, color=cloak, bone=fb)
+        ellip(parts, (sx * 0.24, -0.08, 0.80), (0.052, 0.052, 0.052), color=skin, bone=fb)
+    make_hand(parts, (0.24, -0.09, 0.78), 1, skin)
+    make_grip(parts, -0.27, -0.08, 0.82, -1, skin)
+    for sx in (-0.10, 0.10):
+        make_toes(parts, sx, wood)
     ellip(parts, (0.0, -0.02, 1.39), (0.115, 0.12, 0.125), color=skin)
     # Soft peaked wool hood
     ellip(parts, (0.0, 0.03, 1.43), (0.135, 0.14, 0.14), color=cloak)
@@ -297,6 +832,10 @@ def build_townsfolk():
     # Walking staff in left hand
     limb(parts, (-0.27, -0.08, 0.02), (-0.27, -0.08, 1.56), 0.022, 0.02, verts=8, color=wood, anim_amp=0.2)
 
+    # Gold throat clasp and a ragged cloak hem point at the back
+    ellip(parts, (0.0, -0.17, 1.24), (0.045, 0.035, 0.055), color=(0.86, 0.68, 0.28))
+    cone(parts, (0.0, 0.17, 0.42), 0.13, 0.02, 0.34, rot=(0.5, 0, 0), color=cloak, smooth=True)
+
     export_vmesh("npc_townsfolk", parts)
 
 
@@ -304,20 +843,25 @@ def build_townsfolk():
 def build_keeper():
     clear_scene()
     parts = []
-    robe = (0.18, 0.16, 0.30)
+    robe = (0.11, 0.07, 0.26)
     trim = (0.86, 0.68, 0.28)
     wood = (0.28, 0.18, 0.10)
     skin = (0.74, 0.62, 0.54)
     glow = (1.0, 0.78, 0.34)
 
     # Tall flowing sage robe + gold stole
-    cone(parts, (0.0, 0.0, 0.68), 0.34, 0.19, 1.34, color=robe)
+    cone(parts, (0.0, 0.0, 0.68), 0.34, 0.19, 1.34, color=robe, smooth=True)
     box(parts, (0.0, -0.17, 0.86), (0.12, 0.05, 0.86), bevel=0.01, color=trim)
     ellip(parts, (0.0, 0.0, 1.34), (0.25, 0.20, 0.10), color=robe)
     ellip(parts, (0.0, 0.0, 1.32), (0.26, 0.21, 0.035), color=trim)
     for sx in (-1, 1):
-        limb(parts, (sx * 0.24, 0.0, 1.30), (sx * 0.27, -0.10, 0.94), 0.075, 0.065, color=robe)
-        ellip(parts, (sx * 0.27, -0.12, 0.90), (0.055, 0.055, 0.055), color=skin)
+        ab = 3 if sx < 0 else 4
+        fb = 10 if sx < 0 else 11
+        limb(parts, (sx * 0.24, 0.0, 1.30), (sx * 0.255, -0.05, 1.12), 0.075, 0.068, color=robe, bone=ab)
+        limb(parts, (sx * 0.255, -0.05, 1.12), (sx * 0.27, -0.10, 0.94), 0.065, 0.056, color=robe, bone=fb)
+        ellip(parts, (sx * 0.27, -0.12, 0.90), (0.055, 0.055, 0.055), color=skin, bone=fb)
+    make_hand(parts, (-0.27, -0.13, 0.88), -1, skin)
+    make_grip(parts, 0.31, -0.12, 0.92, 1, skin)
     # Hooded sage head + glowing eyes
     ellip(parts, (0.0, -0.02, 1.50), (0.115, 0.12, 0.125), color=skin)
     ellip(parts, (0.0, 0.02, 1.54), (0.15, 0.16, 0.16), color=robe)
@@ -327,6 +871,14 @@ def build_keeper():
     # Lantern staff held in right hand with warm glowing crystal orb
     limb(parts, (0.31, -0.12, 0.02), (0.31, -0.12, 1.84), 0.024, 0.022, verts=8, color=wood, anim_amp=0.2)
     ellip(parts, (0.31, -0.12, 1.92), (0.085, 0.085, 0.10), color=glow, emissive=2.4, anim_amp=0.3)
+
+    # Wide wizard brim and a tall bent hat, gold band at the crown
+    ellip(parts, (0.0, 0.03, 1.60), (0.24, 0.25, 0.045), color=robe)
+    ellip(parts, (0.0, 0.03, 1.615), (0.155, 0.16, 0.03), color=trim)
+    cone(parts, (0.03, 0.05, 1.86), 0.115, 0.015, 0.42, rot=(0.18, 0.22, 0), color=robe, smooth=True)
+    # Shoulder mantle points
+    for sx in (-1, 1):
+        cone(parts, (sx * 0.27, 0.0, 1.40), 0.055, 0.008, 0.20, rot=(0, sx * 0.7, 0), color=trim, smooth=True)
 
     export_vmesh("npc_keeper", parts)
 

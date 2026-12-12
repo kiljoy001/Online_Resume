@@ -30,7 +30,7 @@ id=wayfarer
 	intelligence=12
 	ability=slipstep
 	kit=salve ash-tonic
-	text="Fast, sharp-eyed, and uncanny.  Strikes quick and rattles nerves."
+	text="Fast, sharp-eyed, and uncanny.  The crit specialist: frequent, hard critical hits."
 
 id=emberwright
 	name=Emberwright

@@ -358,6 +358,83 @@ const MONSTER_MAP = {
     f: "moth",
 };
 const monsterCache = Object.create(null);
+// Instances animated by Blender clips (tag 20). Rebuilt with each scene mesh;
+// the vertex shader reads bone matrices for instance index in uv.y.
+let animInstances = [];
+const MAX_ANIM_INSTANCES = 32;
+
+function sampleClipBones(mesh, clipName, time, loop = true) {
+    const clip = mesh && mesh.clips ? mesh.clips[clipName] : null;
+    if (!clip) return null;
+    let ft = time * clip.fps;
+    if (loop) ft = ((ft % clip.nframes) + clip.nframes) % clip.nframes;
+    else ft = Math.min(Math.max(ft, 0), clip.nframes - 1);
+    const f0 = Math.floor(ft) % clip.nframes;
+    const f1 = loop ? (f0 + 1) % clip.nframes : Math.min(f0 + 1, clip.nframes - 1);
+    const fr = ft - Math.floor(ft);
+    const nb = mesh.boneCount || 8, stride = nb * 7;
+    const out = [];
+    for (let b = 0; b < nb; b++) {
+        const o0 = f0 * stride + b * 7, o1 = f1 * stride + b * 7;
+        const F = clip.frames;
+        // Quaternion slerp (shortest arc)
+        let [w0, x0, y0, z0] = [F[o0], F[o0 + 1], F[o0 + 2], F[o0 + 3]];
+        let [w1, x1, y1, z1] = [F[o1], F[o1 + 1], F[o1 + 2], F[o1 + 3]];
+        let dot = w0 * w1 + x0 * x1 + y0 * y1 + z0 * z1;
+        if (dot < 0) { w1 = -w1; x1 = -x1; y1 = -y1; z1 = -z1; dot = -dot; }
+        let w, x, y, z;
+        if (dot > 0.9995) {
+            w = w0 + (w1 - w0) * fr; x = x0 + (x1 - x0) * fr; y = y0 + (y1 - y0) * fr; z = z0 + (z1 - z0) * fr;
+            const il = 1 / Math.hypot(w, x, y, z); w *= il; x *= il; y *= il; z *= il;
+        } else {
+            const th = Math.acos(Math.min(1, dot)), st = Math.sin(th);
+            const a = Math.sin((1 - fr) * th) / st, c = Math.sin(fr * th) / st;
+            w = a * w0 + c * w1; x = a * x0 + c * x1; y = a * y0 + c * y1; z = a * z0 + c * z1;
+        }
+        out.push({
+            q: [w, x, y, z],
+            t: [F[o0 + 4] + (F[o1 + 4] - F[o0 + 4]) * fr, F[o0 + 5] + (F[o1 + 5] - F[o0 + 5]) * fr, F[o0 + 6] + (F[o1 + 6] - F[o0 + 6]) * fr],
+        });
+    }
+    return out;
+}
+
+function quatToMat3(q) {
+    const [w, x, y, z] = q;
+    return [
+        1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y),
+        2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x),
+        2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y),
+    ];
+}
+
+// Bone world matrix (column-major mat4 into dst at float offset) for an
+// instance whose bake transform is rotation Yaw (3x3 row-major) + centre C,
+// with uniform model scale s: world = Yaw * S * Bone * S^-1 * Yaw^-1 about C.
+function writeBoneMatrix(dst, off, yaw, C, s, bone) {
+    const R = quatToMat3(bone.q);
+    // R' = Yaw * R * Yaw^T
+    const Rp = new Array(9);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+        let v = 0;
+        for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) v += yaw[r * 3 + k] * R[k * 3 + j] * yaw[c * 3 + j];
+        Rp[r * 3 + c] = v;
+    }
+    const st = [s * bone.t[0], s * bone.t[1], s * bone.t[2]];
+    const yt = [
+        yaw[0] * st[0] + yaw[1] * st[1] + yaw[2] * st[2],
+        yaw[3] * st[0] + yaw[4] * st[1] + yaw[5] * st[2],
+        yaw[6] * st[0] + yaw[7] * st[1] + yaw[8] * st[2],
+    ];
+    const tr = [
+        C[0] - (Rp[0] * C[0] + Rp[1] * C[1] + Rp[2] * C[2]) + yt[0],
+        C[1] - (Rp[3] * C[0] + Rp[4] * C[1] + Rp[5] * C[2]) + yt[1],
+        C[2] - (Rp[6] * C[0] + Rp[7] * C[1] + Rp[8] * C[2]) + yt[2],
+    ];
+    for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) dst[off + c * 4 + r] = Rp[r * 3 + c];
+    dst[off + 3] = 0; dst[off + 7] = 0; dst[off + 11] = 0;
+    dst[off + 12] = tr[0]; dst[off + 13] = tr[1]; dst[off + 14] = tr[2]; dst[off + 15] = 1;
+}
 const NPC_MODELS = ["npc_guard", "npc_merchant", "npc_townsfolk", "npc_keeper"];
 let pendingBattleGrid = null;
 let pendingTownGrid = null;
@@ -388,7 +465,38 @@ async function loadMonsterMesh(name) {
             if (verts[k] < mnY) mnY = verts[k];
             if (verts[k] > mxY) mxY = verts[k];
         }
-        monsterCache[name] = { verts, indices, vcount, icount, height: Math.max(0.1, mxY - mnY) };
+        // VMSH v2: Blender-authored animation clips after the index block.
+        // VMSH v4: per-vertex skin indices+weights sit between indices and clips.
+        let clips = null, boneCount = 8, skin = null;
+        const version = hdr.getUint32(4, true);
+        if (version >= 2) {
+            try {
+                const dv = new DataView(buf);
+                let off = 16 + vcount * 16 * 4 + icount * 4;
+                if (version >= 5) {
+                    const s10 = new Float32Array(buf, off, vcount * 10); off += vcount * 10 * 4;
+                    skin = new Float32Array(vcount * 8);
+                    for (let vi = 0; vi < vcount; vi++) skin.set(s10.subarray(vi * 10, vi * 10 + 8), vi * 8);
+                }
+                else if (version >= 4) { skin = new Float32Array(buf, off, vcount * 8); off += vcount * 8 * 4; }
+                if (version >= 3) { boneCount = dv.getUint32(off, true); off += 4; }
+                const nclip = dv.getUint32(off, true); off += 4;
+                const stride = boneCount * 7;
+                clips = {};
+                for (let ci = 0; ci < nclip; ci++) {
+                    const nl = dv.getUint8(off); off += 1;
+                    const cname = new TextDecoder().decode(new Uint8Array(buf, off, nl)); off += nl;
+                    const dur = dv.getFloat32(off, true);
+                    const nf = dv.getUint32(off + 4, true);
+                    const fps = dv.getUint32(off + 8, true); off += 12;
+                    const frames = new Float32Array(buf, off, nf * stride); off += nf * stride * 4;
+                    clips[cname] = { duration: dur, nframes: nf, fps, frames };
+                }
+            } catch (e) {
+                clips = null;
+            }
+        }
+        monsterCache[name] = { verts, indices, vcount, icount, height: Math.max(0.1, mxY - mnY), clips, boneCount, skin };
         if (pendingBattleGrid && state.device && state.kind.startsWith("battle")) {
             setMesh(meshBuilder(pendingBattleGrid));
         } else if (pendingTownGrid && state.device && state.kind === "town" && name.startsWith("npc_")) {
@@ -772,6 +880,8 @@ struct VSIn {
     @location(2) uv: vec2f,
     @location(3) color: vec4f, // rgb = tint, a = vertex AO
     @location(4) mat: vec4f,   // x = matId, y = emissive, z = seed, w = spare
+    @location(5) skinIdx: vec4f,
+    @location(6) skinW: vec4f,
 };
 
 struct VSOut {
@@ -783,13 +893,47 @@ struct VSOut {
     @location(4) mat: vec4f,
 };
 
+// Blender clip bone matrices, one mat4 per bone per animated instance.
+@group(1) @binding(0) var<storage, read> boneMats: array<mat4x4f, 384>;
+// Baked creature texture atlas (VMSH v5 Smart-UV bakes, one tile per model).
+@group(2) @binding(0) var creatureTex: texture_2d<f32>;
+@group(2) @binding(1) var creatureSamp: sampler;
+
 @vertex
 fn vs(v: VSIn) -> VSOut {
     var pos = v.pos;
     var nrm = v.normal;
+    // Blender clip animation (tag 20) applies to every material, so armored
+    // limbs move with organic ones. Scenery has mat.w == 0 and never enters.
+    if (v.mat.w > 0.001 && i32(v.mat.z + 0.5) % 100 == 20) {
+        let boneId0 = i32(v.mat.z + 0.5) / 100;
+        let inst0 = i32(v.uv.y + 0.5);
+        let wsum = v.skinW.x + v.skinW.y + v.skinW.z + v.skinW.w;
+        if (wsum > 0.01) {
+            // Smooth skinning: blend the four bone matrices weighted per
+            // vertex, so elbows and knees bend instead of hinging whole
+            // rigid chunks. Weights come from the VMSH v4 skin block.
+            var sp = vec3f(0.0);
+            var sn = vec3f(0.0);
+            let sidx = array<i32, 4>(i32(v.skinIdx.x + 0.5), i32(v.skinIdx.y + 0.5), i32(v.skinIdx.z + 0.5), i32(v.skinIdx.w + 0.5));
+            let swts = array<f32, 4>(v.skinW.x, v.skinW.y, v.skinW.z, v.skinW.w);
+            for (var bi = 0; bi < 4; bi = bi + 1) {
+                if (swts[bi] <= 0.001) { continue; }
+                let bm = boneMats[inst0 * 12 + sidx[bi]];
+                sp += swts[bi] * (bm * vec4f(pos, 1.0)).xyz;
+                sn += swts[bi] * (bm * vec4f(nrm, 0.0)).xyz;
+            }
+            pos = sp;
+            nrm = normalize(sn);
+        } else {
+            let bm0 = boneMats[inst0 * 12 + boneId0];
+            pos = (bm0 * vec4f(pos, 1.0)).xyz;
+            nrm = normalize((bm0 * vec4f(nrm, 0.0)).xyz);
+        }
+    }
     // Smooth 60fps procedural animation STRICTLY for MAT_ORGANIC (matId == 15) battle monsters
     let matId = i32(v.mat.x + 0.5);
-    if (matId == 15 && v.mat.w > 0.001) {
+    if (matId == 15 && v.mat.w > 0.001 && i32(v.mat.z + 0.5) % 100 != 20) {
         let t = g.camPos.w;
         let rawTag = i32(v.mat.z + 0.5);
         let boneId = rawTag / 100;
@@ -1335,6 +1479,19 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     let B = cross(baseN, T);
     var n = normalize(baseN + T * ms.bump.x * 0.42 + B * ms.bump.y * 0.42);
     var albedo = ms.albedo;
+    // Baked texture for creatures: vertices carry an atlas UV and an
+    // animation weight (mat.w); scenery has neither and keeps the
+    // procedural material colour untouched.
+    // BISECT: baked-atlas sampling disabled to isolate the black-screen
+    // regression. The bind group and UV plumbing stay in place.
+    /*
+    if (v.mat.w > 0.001 && (v.texuv.x > 0.0001 || v.texuv.y > 0.0001)) {
+        let tex = textureSample(creatureTex, creatureSamp, v.texuv);
+        let lumT = max(dot(v.color.rgb, vec3f(0.299, 0.587, 0.114)), 0.05);
+        let lumA = dot(albedo, vec3f(0.299, 0.587, 0.114));
+        albedo = tex.rgb * clamp(lumA / lumT, 0.55, 1.6);
+    }
+    */
     var rough = ms.rough;
     var metal = ms.metal;
     var emissive = ms.emissive;
@@ -1599,9 +1756,12 @@ const VERTEX_FLOATS = 16; // pos3, normal3, uv2, color4 (rgb+ao), mat4 (matId, e
 
 function meshBuilder(grid) {
     const vertices = [];
+    const skin = [];
     const indices = [];
+    animInstances = [];
 
     function pushVert(p, n, u, v, col, ao, matId, emissive, seed) {
+        skin.push(0, 0, 0, 0, 0, 0, 0, 0);
         vertices.push(
             p[0], p[1], p[2],
             n[0], n[1], n[2],
@@ -1860,6 +2020,7 @@ function meshBuilder(grid) {
                         const heroMesh = dungeonBlocks.getMesh(battleBiome, hero.slug);
                         if (heroMesh) {
                             appendBlockToMesh(heroMesh, vertices, indices, {
+                                skin,
                                 cx: 0, cy: 0, cz: -0.4, yaw: 0,
                                 scaleX: 1.28, scaleY: 1.0, scaleZ: 1.28,
                                 upgradeWater: isCistern,
@@ -2014,15 +2175,31 @@ function meshBuilder(grid) {
                 const es = scale * ((TARGET_H[e.name] || 1.4) / mesh.height);
                 const base = vertices.length / VERTEX_FLOATS;
                 const mv = mesh.verts;
+                // Blender clip playback (tag 20) when this model has clips.
+                let clipIdx = -1;
+                if (mesh.clips && animInstances.length < MAX_ANIM_INSTANCES) {
+                    clipIdx = animInstances.length;
+                    animInstances.push({ kind: "battle", name: e.name, mesh, mx, mz, es, phase: i * 1.73 });
+                }
                 for (let k = 0; k < mv.length; k += 16) {
+                    const packed = clipIdx >= 0
+                        ? Math.floor(Math.round(mv[k + 14]) / 100) * 100 + 20
+                        : mv[k + 14];
+                    if (mesh.skin) {
+                        const so = (k / 16) * 8;
+                        skin.push(mesh.skin[so], mesh.skin[so + 1], mesh.skin[so + 2], mesh.skin[so + 3],
+                            mesh.skin[so + 4], mesh.skin[so + 5], mesh.skin[so + 6], mesh.skin[so + 7]);
+                    } else {
+                        skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, 0, 0, 0);
+                    }
                     vertices.push(
                         mv[k + 0] * es + mx,
                         mv[k + 1] * es,
                         mv[k + 2] * es + mz,
                         mv[k + 3], mv[k + 4], mv[k + 5],
-                        mx, i * 1.73,
+                        mx, clipIdx >= 0 ? clipIdx : i * 1.73,
                         mv[k + 8], mv[k + 9], mv[k + 10], mv[k + 11],
-                        mv[k + 12], mv[k + 13], mv[k + 14], mv[k + 15]
+                        mv[k + 12], mv[k + 13], packed, mv[k + 15]
                     );
                 }
                 const mi = mesh.indices;
@@ -2041,6 +2218,7 @@ function meshBuilder(grid) {
 
         return {
             vertices: new Float32Array(vertices),
+            skin: new Float32Array(skin),
             indices: new Uint32Array(indices),
             torches,
             lanterns,
@@ -2331,46 +2509,45 @@ function meshBuilder(grid) {
                     [x + 0.94, 0.03, y + 0.06], [x + 0.06, 0.03, y + 0.06],
                     [0, 1, 0], 1.0, [1.0, 0.80, 0.24], MAT_PORTAL, 1.6, 1.0, seed);
             } else if (c === '>') {
-                // Monumental descending stone stairwell: carved archway, heavy balustrades,
-                // 6 recessed descending steps, iron torches, and abyssal glow from below
+                // A real descending flight: 8 treads with 19 cm risers drop
+                // 1.5 m into an open pit toward the nearest wall, flanked by
+                // stepped stone balustrades under a stepped stone arch (the
+                // old prop was a 22 cm ribbed slab with a flat lintel).
                 const stoneDark = cistern ? [0.16, 0.24, 0.30] : vault ? [0.22, 0.14, 0.14] : [0.34, 0.31, 0.28];
                 const stoneTrim = cistern ? [0.26, 0.38, 0.44] : vault ? [0.42, 0.22, 0.18] : [0.48, 0.44, 0.39];
                 const glowCol = cistern ? [0.30, 0.85, 1.0] : vault ? [1.0, 0.42, 0.14] : [1.0, 0.76, 0.32];
-                // Deep dark stairwell pit at the bottom
-                addQuad([x + 0.10, 0.02, y + 0.90], [x + 0.90, 0.02, y + 0.90],
-                    [x + 0.90, 0.02, y + 0.10], [x + 0.10, 0.02, y + 0.10],
-                    [0, 1, 0], 0.6, [0.015, 0.015, 0.025], MAT_STONE, 0, 0.2, seed);
-                // Glowing depths beckoning from the bottom of the stairwell
-                addQuad([x + 0.22, 0.03, y + 0.84], [x + 0.78, 0.03, y + 0.84],
-                    [x + 0.78, 0.03, y + 0.58], [x + 0.22, 0.03, y + 0.58],
-                    [0, 1, 0], 1.0, glowCol, MAT_PORTAL, 1.9, 1.0, seed);
-                // 6 descending carved stone treads stepping down toward the abyss
-                for (let s = 0; s < 6; s++) {
-                    const sh = 0.28 - s * 0.044;
-                    const shade = 0.92 - s * 0.13;
-                    addBox(x + 0.5, sh * 0.5, y + 0.16 + s * 0.11,
-                        0.68, Math.max(0.035, sh), 0.115,
-                        [stoneTrim[0] * shade, stoneTrim[1] * shade, stoneTrim[2] * shade],
-                        MAT_TRIM, 0, 0.90 - s * 0.08, seed);
+                const dir = wallDir(x, y);
+                const STEPS = 8, RISE = 0.19, PIT = -1.62;
+                // Pit floor (glowing depths) and pit side walls in face-local space
+                faceBox(x, y, dir, 0.10, 0.90, PIT, PIT + 0.06, 0.0, 0.96, [0.015, 0.015, 0.025], MAT_STONE, 0, 0.25, seed);
+                faceBox(x, y, dir, 0.16, 0.84, PIT + 0.03, PIT + 0.09, 0.08, 0.60, glowCol, MAT_PORTAL, 1.9, 1.0, seed);
+                faceBox(x, y, dir, 0.02, 0.10, PIT, 0.0, 0.0, 0.96, stoneDark, MAT_STONE, 0, 0.55, seed);
+                faceBox(x, y, dir, 0.90, 0.98, PIT, 0.0, 0.0, 0.96, stoneDark, MAT_STONE, 0, 0.55, seed);
+                // Treads: lowest at the wall, rising to floor level at the open edge
+                for (let s = 0; s < STEPS; s++) {
+                    const top = PIT + 0.10 + RISE * (s + 1);
+                    const shade = 0.55 + 0.06 * s;
+                    const d0 = 0.04 + s * 0.115, d1 = d0 + 0.125;
+                    faceBox(x, y, dir, 0.10, 0.90, PIT, top, d0, d1,
+                        [stoneTrim[0] * shade, stoneTrim[1] * shade, stoneTrim[2] * shade], MAT_TRIM, 0, 0.95, seed);
+                    // Stepped balustrade cheeks following the flight down
+                    for (const u of [[0.10, 0.20], [0.80, 0.90]]) {
+                        faceBox(x, y, dir, u[0], u[1], top, top + 0.52, d0, d1, stoneDark, MAT_TRIM, 0, 0.92, seed);
+                    }
                 }
-                // Heavy flanking stone balustrades & carved archway pillars
-                addBox(x + 0.12, 0.22, y + 0.50, 0.12, 0.44, 0.84, stoneDark, MAT_TRIM, 0, 0.92, seed);
-                addBox(x + 0.88, 0.22, y + 0.50, 0.12, 0.44, 0.84, stoneDark, MAT_TRIM, 0, 0.92, seed);
-                addBox(x + 0.12, 1.08, y + 0.18, 0.16, 2.16, 0.16, stoneTrim, MAT_TRIM, 0, 0.95, seed);
-                addBox(x + 0.88, 1.08, y + 0.18, 0.16, 2.16, 0.16, stoneTrim, MAT_TRIM, 0, 0.95, seed);
-                // Carved overhead stone lintel & keystone
-                addBox(x + 0.50, 2.18, y + 0.18, 0.96, 0.22, 0.20, stoneTrim, MAT_TRIM, 0, 0.96, seed);
-                addBox(x + 0.50, 2.20, y + 0.22, 0.18, 0.28, 0.18, glowCol, MAT_IRON, 1.1, 1.0, seed);
-                // Flanking iron brazier flames atop the stair balustrades
-                for (const bx of [x + 0.12, x + 0.88]) {
-                    addBox(bx, 0.48, y + 0.84, 0.14, 0.08, 0.14, [0.18, 0.18, 0.20], MAT_IRON, 0, 0.95, seed);
-                    addQuad([bx - 0.07, 0.52, y + 0.84], [bx + 0.07, 0.52, y + 0.84],
-                        [bx + 0.07, 0.84, y + 0.84], [bx - 0.07, 0.84, y + 0.84],
-                        [0, 0, 1], 1, glowCol, MAT_FLAME, 2.4, 1.0, seed, true);
-                    addQuad([bx, 0.52, y + 0.77], [bx, 0.52, y + 0.91],
-                        [bx, 0.84, y + 0.91], [bx, 0.84, y + 0.77],
-                        [1, 0, 0], 1, glowCol, MAT_FLAME, 2.4, 1.0, seed, true);
+                // Threshold slab at floor level where the flight begins
+                faceBox(x, y, dir, 0.10, 0.90, -0.07, 0.0, 0.90, 1.0, stoneTrim, MAT_TRIM, 0, 1.0, seed);
+                // Newel posts with iron braziers at the top of the flight
+                for (const u of [[0.10, 0.22], [0.78, 0.90]]) {
+                    faceBox(x, y, dir, u[0], u[1], 0.0, 0.62, 0.86, 0.98, stoneTrim, MAT_TRIM, 0, 0.95, seed);
+                    faceBox(x, y, dir, u[0] + 0.02, u[1] - 0.02, 0.62, 0.70, 0.88, 0.96, [0.18, 0.18, 0.20], MAT_IRON, 0, 0.95, seed);
                 }
+                // Stepped stone arch over the low (wall) end, replacing the flat lintel
+                faceBox(x, y, dir, 0.06, 0.20, 0.0, 2.05, 0.0, 0.14, stoneTrim, MAT_TRIM, 0, 0.95, seed);
+                faceBox(x, y, dir, 0.80, 0.94, 0.0, 2.05, 0.0, 0.14, stoneTrim, MAT_TRIM, 0, 0.95, seed);
+                faceBox(x, y, dir, 0.06, 0.94, 2.05, 2.24, 0.0, 0.14, stoneTrim, MAT_TRIM, 0, 0.95, seed);
+                faceBox(x, y, dir, 0.20, 0.80, 2.24, 2.42, 0.0, 0.14, stoneTrim, MAT_TRIM, 0, 0.95, seed);
+                faceBox(x, y, dir, 0.38, 0.62, 2.42, 2.62, 0.0, 0.14, glowCol, MAT_IRON, 1.1, 1.0, seed);
                 lanterns.push([(x + 0.5) * CELL, 1.15, (y + 0.55) * CELL, glowCol[0], glowCol[1], glowCol[2], 2.2]);
             } else if (c === 'A') {
                 // Wizardry Ancient Shrine: stepped stone altar dais, flanking candelabras, hovering glowing relic
@@ -2747,9 +2924,13 @@ function meshBuilder(grid) {
                             : cistern ? [0.16, 0.28, 0.36]
                             : vault ? [0.20, 0.16, 0.16]
                             : [0.36, 0.33, 0.30];
-                        addQuad([x, 0, y], [x, 0, y + 1],
-                            [x + 1, 0, y + 1], [x + 1, 0, y], [0, 1, 0],
-                            0.5, floorCol, floorMat, 0, 1.0, seed);
+                        // Stair cells have no floor slab: the flight drops into
+                        // an open pit (see the '>' feature builder).
+                        if (c !== '>') {
+                            addQuad([x, 0, y], [x, 0, y + 1],
+                                [x + 1, 0, y + 1], [x + 1, 0, y], [0, 1, 0],
+                                0.5, floorCol, floorMat, 0, 1.0, seed);
+                        }
 
                         if (!outdoor) {
                             // Biome-styled ceiling + vaulted overhead ribs
@@ -2813,6 +2994,7 @@ function meshBuilder(grid) {
                 const cx = (p.x + 0.5) * CELL;
                 const cz = (p.y + 0.5) * CELL;
                 appendBlockToMesh(mesh, vertices, indices, {
+                    skin,
                     cx, cy: 0, cz, yaw: p.yaw,
                     scaleX: scaleXZ, scaleY, scaleZ: scaleXZ,
                     upgradeWater: cistern,
@@ -2831,26 +3013,59 @@ function meshBuilder(grid) {
             const placeNpc = (name, gx, gz, yaw, scale = 0.96, phase = 0, walkTag = 0, walkCells = 0) => {
                 const mesh = monsterCache[name];
                 if (!mesh) return;
+                // Clamp the patrol to the open cells around the lane, so an
+                // NPC can never stroll through a wall at either end.
+                if (walkTag === 10 || walkTag === 11) {
+                    const alongX = walkTag === 10;
+                    const lane = Math.floor(alongX ? gz : gx);
+                    const pos = alongX ? gx : gz;
+                    const isWallAt = (c) => {
+                        const ch = alongX ? at(c, lane) : at(lane, c);
+                        return ch === '#' || ch === '~' || ch === 'D' || ch === undefined;
+                    };
+                    let lo = Math.floor(pos), hi = Math.floor(pos);
+                    while (!isWallAt(lo - 1) && lo > -64) lo--;
+                    while (!isWallAt(hi + 1) && hi < 256) hi++;
+                    const safe = Math.max(0.2, Math.min(pos - lo - 0.62, hi + 1 - pos - 0.62));
+                    walkCells = Math.min(walkCells, safe);
+                }
                 const wx = gx * CELL;
                 const wz = gz * CELL;
                 const cy = Math.cos(yaw), sy = Math.sin(yaw);
                 const base = vertices.length / VERTEX_FLOATS;
                 const mv = mesh.verts;
                 const uvCenter = walkTag === 11 ? wz : wx;
+                // Blender clip playback (tag 20) when this NPC has clips.
+                let clipIdx = -1;
+                if (mesh.clips && animInstances.length < MAX_ANIM_INSTANCES) {
+                    clipIdx = animInstances.length;
+                    animInstances.push({
+                        kind: "npc", name, mesh, wx, wz, yaw, scale, phase,
+                        walkTag, walkAmp: walkCells * CELL,
+                    });
+                }
                 for (let k = 0; k < mv.length; k += 16) {
+                    if (mesh.skin) {
+                        const so = (k / 16) * 8;
+                        skin.push(mesh.skin[so], mesh.skin[so + 1], mesh.skin[so + 2], mesh.skin[so + 3],
+                            mesh.skin[so + 4], mesh.skin[so + 5], mesh.skin[so + 6], mesh.skin[so + 7]);
+                    } else {
+                        skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, 0, 0, 0);
+                    }
                     const lx = mv[k + 0] * scale;
                     const ly = mv[k + 1] * scale;
                     const lz = mv[k + 2] * scale;
                     const nx = mv[k + 3], ny = mv[k + 4], nz = mv[k + 5];
                     const rawTag = Math.round(mv[k + 14]);
                     const boneId = Math.floor(rawTag / 100);
-                    const finalTag = boneId * 100 + (walkTag > 0 ? walkTag : (rawTag % 100));
+                    const finalTag = clipIdx >= 0 ? boneId * 100 + 20
+                        : boneId * 100 + (walkTag > 0 ? walkTag : (rawTag % 100));
                     vertices.push(
                         wx + lx * cy + lz * sy,
                         ly,
                         wz - lx * sy + lz * cy,
                         nx * cy + nz * sy, ny, -nx * sy + nz * cy,
-                        uvCenter, phase,
+                        uvCenter, clipIdx >= 0 ? clipIdx : phase,
                         mv[k + 8], mv[k + 9], mv[k + 10], mv[k + 11],
                         mv[k + 12], mv[k + 13],
                         finalTag,
@@ -2918,6 +3133,7 @@ function meshBuilder(grid) {
         }
         return {
             vertices: new Float32Array(vertices),
+            skin: new Float32Array(skin),
             indices: new Uint32Array(indices),
             torches,
             lanterns,
@@ -2974,6 +3190,7 @@ function meshBuilder(grid) {
 
     return {
         vertices: new Float32Array(vertices),
+        skin: new Float32Array(skin),
         indices: new Uint32Array(indices),
         torches: [[-1.8, 2.3, -4.0], [1.8, 2.3, -8.0]],
         lanterns: [],
@@ -2984,6 +3201,7 @@ function setMesh(mesh) {
     const device = state.device;
     if (!device || !mesh) return;
     if (state.vertexBuffer) state.vertexBuffer.destroy();
+    if (state.skinBuffer) state.skinBuffer.destroy();
     if (state.indexBuffer) state.indexBuffer.destroy();
     state.vertexBuffer = device.createBuffer({
         size: mesh.vertices.byteLength,
@@ -2992,6 +3210,15 @@ function setMesh(mesh) {
     });
     new Float32Array(state.vertexBuffer.getMappedRange()).set(mesh.vertices);
     state.vertexBuffer.unmap();
+    const skinData = mesh.skin && mesh.skin.length === (mesh.vertices.length / 16) * 8
+        ? mesh.skin : new Float32Array((mesh.vertices.length / 16) * 8);
+    state.skinBuffer = device.createBuffer({
+        size: skinData.byteLength,
+        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        mappedAtCreation: true,
+    });
+    new Float32Array(state.skinBuffer.getMappedRange()).set(skinData);
+    state.skinBuffer.unmap();
     state.indexBuffer = device.createBuffer({
         size: mesh.indices.byteLength,
         usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
@@ -3062,8 +3289,75 @@ async function init() {
     const particleModule = device.createShaderModule({ code: PARTICLE_WGSL });
     const postModule = device.createShaderModule({ code: POST_WGSL });
 
+    state.texBindGroupLayout = device.createBindGroupLayout({
+        entries: [
+            { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
+            { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
+        ],
+    });
+    {
+        const white = device.createTexture({
+            size: [1, 1], format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+        device.queue.writeTexture({ texture: white }, new Uint8Array([255, 255, 255, 255]),
+            { bytesPerRow: 4 }, [1, 1]);
+        const samp = device.createSampler({ magFilter: "linear", minFilter: "linear" });
+        state.creatureSampler = samp;
+        state.texBindGroup = device.createBindGroup({
+            layout: state.texBindGroupLayout,
+            entries: [
+                { binding: 0, resource: white.createView() },
+                { binding: 1, resource: samp },
+            ],
+        });
+        // Swap in the real baked atlas as soon as it arrives.
+        (async () => {
+            try {
+                const url = new URL("./models/creature_atlas.png", import.meta.url);
+                const resp = await fetch(url);
+                if (!resp.ok) return;
+                const bmp = await createImageBitmap(await resp.blob());
+                const tex = device.createTexture({
+                    size: [bmp.width, bmp.height], format: "rgba8unorm",
+                    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST |
+                        GPUTextureUsage.RENDER_ATTACHMENT,
+                });
+                device.queue.copyExternalImageToTexture({ source: bmp }, { texture: tex },
+                    [bmp.width, bmp.height]);
+                state.texBindGroup = device.createBindGroup({
+                    layout: state.texBindGroupLayout,
+                    entries: [
+                        { binding: 0, resource: tex.createView() },
+                        { binding: 1, resource: state.creatureSampler },
+                    ],
+                });
+            } catch (e) {
+                console.warn("creature atlas unavailable:", e);
+            }
+        })();
+    }
+    state.boneBindGroupLayout = device.createBindGroupLayout({
+        entries: [
+            { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } },
+        ],
+    });
+    state.skinDummy = device.createBuffer({
+        size: 32,
+        usage: GPUBufferUsage.VERTEX,
+    });
+    state.boneBuffer = device.createBuffer({
+        size: 384 * 16 * 4,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    state.boneBindGroup = device.createBindGroup({
+        layout: state.boneBindGroupLayout,
+        entries: [{ binding: 0, resource: { buffer: state.boneBuffer } }],
+    });
+
     const shadowLayout = device.createPipelineLayout({ bindGroupLayouts: [state.shadowBindGroupLayout] });
-    const sceneLayout = device.createPipelineLayout({ bindGroupLayouts: [state.sceneBindGroupLayout] });
+    // BISECT: texture bind group removed from the layout as well.
+    const sceneLayout = device.createPipelineLayout({ bindGroupLayouts: [state.sceneBindGroupLayout, state.boneBindGroupLayout] });
 
     state.shadowPipeline = device.createRenderPipeline({
         layout: shadowLayout,
@@ -3116,6 +3410,12 @@ async function init() {
                     { shaderLocation: 2, offset: 24, format: "float32x2" },
                     { shaderLocation: 3, offset: 32, format: "float32x4" },
                     { shaderLocation: 4, offset: 48, format: "float32x4" },
+                ],
+            }, {
+                arrayStride: 32,
+                attributes: [
+                    { shaderLocation: 5, offset: 0, format: "float32x4" },
+                    { shaderLocation: 6, offset: 16, format: "float32x4" },
                 ],
             }],
         },
@@ -3515,17 +3815,56 @@ function updateCamera(dt) {
                                 // West Supply Shop & East Inn wall-mounted pennants
                                 { x: 1.0 * C + 0.34, y: 2.95, z: 5.50 * C, w: 0.70, h: 1.40, yaw: Math.PI * 0.5, color: [0.74, 0.22, 0.14], cols: 5, rows: 7, seed: 0.5, wall: [1, 0, 1.0 * C + 0.28] },
                                 { x: 14.0 * C - 0.34, y: 2.95, z: 5.50 * C, w: 0.70, h: 1.40, yaw: Math.PI * 0.5, color: [0.20, 0.52, 0.34], cols: 5, rows: 7, seed: 0.6, wall: [-1, 0, -(14.0 * C - 0.28)] },
+                                // NeDO cloth capes on the standing town NPCs, pinned at
+                                // shoulder height just behind each of them (positions
+                                // match the placeNpc calls in the town mesh builder).
+                                { x: 6.18 * C, y: 1.52, z: 2.38 * C - 0.26, w: 0.56, h: 1.02, yaw: 0.0, color: [0.58, 0.16, 0.14], cols: 5, rows: 7, seed: 0.11 },
+                                { x: 8.82 * C, y: 1.52, z: 2.38 * C - 0.26, w: 0.56, h: 1.02, yaw: 0.0, color: [0.58, 0.16, 0.14], cols: 5, rows: 7, seed: 0.21 },
+                                { x: 7.50 * C, y: 1.38, z: 6.25 * C - 0.26, w: 0.54, h: 0.96, yaw: 0.0, color: [0.24, 0.20, 0.44], cols: 5, rows: 7, seed: 0.31 },
+                                { x: 2.28 * C - 0.24, y: 1.12, z: 4.35 * C - 0.11, w: 0.50, h: 0.76, yaw: 1.15, color: [0.50, 0.15, 0.20], cols: 5, rows: 7, seed: 0.41 },
+                                { x: 12.72 * C + 0.25, y: 1.04, z: 6.55 * C - 0.08, w: 0.50, h: 0.80, yaw: -1.25, color: [0.24, 0.36, 0.28], cols: 5, rows: 7, seed: 0.51 },
                             ]);
                         } else if (isBattle) {
                             const colA = state.kind.startsWith("battle-cistern") ? [0.16, 0.42, 0.56]
                                 : state.kind.startsWith("battle-vault") ? [0.64, 0.14, 0.10]
                                 : [0.56, 0.16, 0.16];
-                            state.nedo.setClothPieces([
+                            const pieces = [
                                 // Flanking arena war-banners + backdrop war-tapestry reacting to spell shockwaves!
                                 { x: -3.75, y: 3.10, z: -3.60, w: 0.85, h: 1.95, yaw: 0.25, color: colA, cols: 5, rows: 7, seed: 0.7, wall: [0, 1, -4.70] },
                                 { x: 3.75, y: 3.10, z: -3.60, w: 0.85, h: 1.95, yaw: -0.25, color: colA, cols: 5, rows: 7, seed: 0.8, wall: [0, 1, -4.70] },
                                 { x: 0.0, y: 3.30, z: -4.85, w: 1.55, h: 2.15, yaw: 0.0, color: [0.72, 0.20, 0.14], cols: 6, rows: 8, seed: 0.9, wall: [0, 1, -4.92] },
-                            ]);
+                            ];
+                            // Real NeDO cloth capes on the caped humanoids, pinned at
+                            // shoulder height behind each monster (same placement
+                            // math as the battle mesh), so spells and wind move them.
+                            // Warden keeps its modeled cape; pilgrim and sentinel get live cloth.
+                            const CAPES = { pilgrim: [0.30, 0.22, 0.52], sentinel: [0.46, 0.12, 0.16] };
+                            const TARGET_H = { rat: 0.55, hound: 0.95, moth: 1.0, crow: 0.75, eel: 1.1, pilgrim: 1.75, sentinel: 1.95, warden: 2.45 };
+                            const erowC = (rows[0] || "").trim();
+                            const namesC = [];
+                            for (let i = 0; i < erowC.length; i++) {
+                                const lo = erowC[i].toLowerCase();
+                                if (MONSTER_MAP[lo]) namesC.push(MONSTER_MAP[lo]);
+                            }
+                            const nC = namesC.length;
+                            const spacingC = nC <= 1 ? 0 : nC === 2 ? 2.1 : 1.75;
+                            const scaleC = nC <= 1 ? 1.12 : nC === 2 ? 0.96 : 0.84;
+                            for (let i = 0; i < nC; i++) {
+                                const capeCol = CAPES[namesC[i]];
+                                if (!capeCol) continue;
+                                const meshC = monsterCache[namesC[i]];
+                                if (!meshC) continue;
+                                const worldH = TARGET_H[namesC[i]] * scaleC;
+                                const esC = worldH / meshC.height;
+                                pieces.push({
+                                    x: (i - (nC - 1) * 0.5) * spacingC,
+                                    y: worldH * 0.74,
+                                    z: -1.15 - Math.abs(i - (nC - 1) * 0.5) * 0.32 - 0.30 * esC,
+                                    w: worldH * 0.34, h: worldH * 0.62, yaw: 0.0,
+                                    color: capeCol, cols: 6, rows: 8, seed: 0.15 + i * 0.07,
+                                });
+                            }
+                            state.nedo.setClothPieces(pieces);
                         } else {
                             state.nedo.setClothPieces([]);
                         }
@@ -3623,6 +3962,95 @@ function updateCamera(dt) {
 }
 
 // ---------------------------------------------------------------- frame
+
+// Per-frame Blender clip playback: sample each registered instance's clip
+// and upload its 8 bone matrices for the tag-20 vertex path.
+function updateBoneMats(time) {
+    if (!state.boneBuffer) return;
+    const data = new Float32Array(384 * 16);
+    for (let i = 0; i < 384; i++) data[i * 16 + 0] = 1, data[i * 16 + 5] = 1, data[i * 16 + 10] = 1, data[i * 16 + 15] = 1;
+    const fxAge = time - (state.fx ? state.fx.startTime : -10);
+    for (let idx = 0; idx < animInstances.length && idx < MAX_ANIM_INSTANCES; idx++) {
+        const inst = animInstances[idx];
+        const mesh = inst.mesh;
+        if (!mesh || !mesh.clips) continue;
+        let clipName = "idle", ct = time + (inst.phase || 0), loop = true;
+        let patrol = null;
+        if (inst.kind === "battle") {
+            if (state.fx && state.fx.type > 0 && fxAge >= 0) {
+                if (fxAge < 0.42 && Math.abs(inst.mx - state.fx.tx) < 0.01 && mesh.clips.hit) {
+                    clipName = "hit"; ct = (fxAge / 0.42) * mesh.clips.hit.duration; loop = false;
+                } else if (state.fx.attackers && state.fx.attackers.length > 0) {
+                    const rel = fxAge - 0.45;
+                    const slot = Math.floor(rel / 0.50), slotAge = rel - slot * 0.50;
+                    if (rel >= 0 && slot < state.fx.attackers.length && slotAge < 0.48 &&
+                        Math.abs(inst.mx - state.fx.attackers[slot]) < 0.01 && mesh.clips.attack) {
+                        clipName = "attack"; ct = (slotAge / 0.48) * mesh.clips.attack.duration; loop = false;
+                    }
+                }
+            }
+        } else if (inst.kind === "npc" && inst.walkTag > 0 && mesh.clips.walk) {
+            clipName = "walk";
+            // Replicate the patrol translation the old shader walk used, and
+            // advance the walk cycle by distance travelled so feet do not
+            // slide: cycle phase = distance / stride length, settling to
+            // rest as the patrol slows at each end.
+            const walkArg = time * 0.42 + inst.phase;
+            const disp = Math.sin(walkArg) * inst.walkAmp;
+            const facing = Math.cos(walkArg) >= 0 ? 1 : -1;
+            const bob = Math.abs(Math.sin(time * 6.4 + inst.phase * 3.0)) * 0.03;
+            patrol = { disp, facing, bob };
+            const dt = Math.min(0.1, Math.max(0, time - (updateBoneMats._last ?? time)));
+            const speed = Math.abs(Math.cos(walkArg)) * inst.walkAmp * 0.42;
+            inst._acc = (inst._acc || 0) + dt * speed / (1.15 * (inst.scale || 1));
+            ct = inst._acc * mesh.clips.walk.duration;
+            patrol.blend = Math.min(1, speed / 0.5);
+        }
+        const bones = sampleClipBones(mesh, clipName, ct, loop);
+        if (!bones) continue;
+        if (patrol && patrol.blend !== undefined && patrol.blend < 1) {
+            const f = patrol.blend;
+            for (const bn of bones) {
+                // Ease the pose toward rest as patrol speed fades at lane ends.
+                let w = bn.q[0], x = bn.q[1], y = bn.q[2], z = bn.q[3];
+                w = 1 + (w - 1) * f; x *= f; y *= f; z *= f;
+                const il = 1 / Math.hypot(w, x, y, z);
+                bn.q = [w * il, x * il, y * il, z * il];
+                bn.t = [bn.t[0] * f, bn.t[1] * f, bn.t[2] * f];
+            }
+        }
+        let yaw, C, s;
+        if (inst.kind === "battle") {
+            yaw = [1, 0, 0, 0, 1, 0, 0, 0, 1]; C = [inst.mx, 0, inst.mz]; s = inst.es;
+        } else {
+            const cy = Math.cos(inst.yaw), sy = Math.sin(inst.yaw);
+            yaw = [cy, 0, sy, 0, 1, 0, -sy, 0, cy]; C = [inst.wx, 0, inst.wz]; s = inst.scale;
+        }
+        const nbones = Math.min(12, bones.length);
+        for (let b = 0; b < nbones; b++) {
+            const off = (idx * 12 + b) * 16;
+            writeBoneMatrix(data, off, yaw, C, s, bones[b]);
+            if (patrol) {
+                // Turn the whole NPC 180 degrees at patrol ends instead of
+                // mirroring: a mirror matrix inverts normals and lighting.
+                const P = new Float32Array(16);
+                const dx = inst.walkTag === 11 ? 0 : patrol.disp;
+                const dz = inst.walkTag === 11 ? patrol.disp : 0;
+                if (patrol.facing >= 0) {
+                    P.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, dx, patrol.bob, dz, 1]);
+                } else {
+                    // Rotate PI about Y through the NPC centre, then patrol-shift.
+                    P.set([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0,
+                        2 * inst.wx + dx, patrol.bob, 2 * inst.wz + dz, 1]);
+                }
+                const W = mat4Multiply(P, data.subarray(off, off + 16));
+                data.set(W, off);
+            }
+        }
+    }
+    updateBoneMats._last = time;
+    state.device.queue.writeBuffer(state.boneBuffer, 0, data);
+}
 
 function writeUniforms(time) {
     const c = state.camera;
@@ -3911,6 +4339,7 @@ function frame(now) {
     }
 
     writeUniforms(state.time);
+    updateBoneMats(state.time);
 
     const encoder = state.device.createCommandEncoder();
 
@@ -3995,9 +4424,12 @@ function frame(now) {
     // 2. Procedural multi-material PBR world geometry
     scenePass.setPipeline(state.scenePipeline);
     scenePass.setBindGroup(0, state.sceneBindGroup);
+    scenePass.setBindGroup(1, state.boneBindGroup);
     scenePass.setVertexBuffer(0, state.vertexBuffer);
+    scenePass.setVertexBuffer(1, state.skinBuffer);
     scenePass.setIndexBuffer(state.indexBuffer, "uint32");
     scenePass.drawIndexed(state.indexCount);
+    scenePass.setVertexBuffer(1, state.skinDummy);
     if (state.nedo && state.nedo.scene) {
         scenePass.setVertexBuffer(0, state.nedo.scene.renderVertBuf);
         scenePass.setIndexBuffer(state.nedo.scene.indexBuf, "uint32");

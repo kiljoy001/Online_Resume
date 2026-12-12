@@ -884,6 +884,15 @@ def dome_octagon(base_r, base_y, apex_y, rings=4, segments=8,
         except ValueError:
             pass
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    # Orient the open shell inward/down so the visible underside catches the
+    # room's ember lights instead of the cold sky hemisphere.
+    avg = Vector((0.0, 0.0, 0.0))
+    for f in bm.faces:
+        avg += f.normal
+    if avg.y > 0.0:
+        for f in bm.faces:
+            f.normal_flip()
+        bm.normal_update()
     _finish(bm, "dome", mat, color or BASALT, 0.0, None,
             smooth="sides", uv_scale=uv_scale)
 
@@ -1783,23 +1792,24 @@ def block_archive_corner():
     ceiling_slab(H_STD)
     corner_piers(H_STD, size=0.54)
 
-    # basalt tablet angled across the south-west corner
-    box((2.55, 2.85, 0.30), (-2.35, 1.55, 2.35), rot=(0.0, 0.785, 0.0),
-        bevel=0.04, mat=MAT_STONE, color=OBSIDIAN)
-    box((2.80, 0.18, 0.48), (-2.35, 3.00, 2.35), rot=(0.0, 0.785, 0.0),
-        mat=MAT_IRON, color=IRON_DARK)
-    box((2.80, 0.18, 0.48), (-2.35, 0.12, 2.35), rot=(0.0, 0.785, 0.0),
-        mat=MAT_IRON, color=IRON_DARK)
-    # glowing engraved rune rows on the tablet
+    # basalt tablet angled across the south-west corner, face toward NE
+    tablet_rot = 2.356
+    box((2.55, 2.85, 0.30), (-2.35, 1.55, 2.35),
+        rot=(0.0, tablet_rot, 0.0), bevel=0.04,
+        mat=MAT_STONE, color=OBSIDIAN)
+    box((2.80, 0.18, 0.48), (-2.35, 3.00, 2.35),
+        rot=(0.0, tablet_rot, 0.0), mat=MAT_IRON, color=IRON_DARK)
+    box((2.80, 0.18, 0.48), (-2.35, 0.12, 2.35),
+        rot=(0.0, tablet_rot, 0.0), mat=MAT_IRON, color=IRON_DARK)
+    # glowing engraved rune rows, proud of the tablet's NE face
+    nx = math.sin(tablet_rot) * 0.17
+    nz = math.cos(tablet_rot) * 0.17
     for i in range(6):
         y = 0.55 + i * 0.38
         w = 1.65 - (i % 3) * 0.18
-        box((w, 0.05, 0.035), (-2.35, y, 2.35), rot=(0.0, 0.785, 0.0),
-            mat=MAT_ORGANIC, color=EMBER, emissive=1.25)
-    for i in range(3):
-        box((1.9, 1.85, 0.035), (-2.35, 1.55, 2.35),
-            rot=(0.0, 0.785, 0.0), mat=MAT_STONE, color=BASALT,
-            emissive=0.0)
+        box((w, 0.055, 0.035), (-2.35 + nx, y, 2.35 + nz),
+            rot=(0.0, tablet_rot, 0.0), mat=MAT_ORGANIC, color=EMBER,
+            emissive=1.25)
 
     # iron scroll racks along the walls
     for (face, cu, span) in (("S", -0.55, 3.0), ("W", 1.10, 3.0)):
@@ -1844,7 +1854,6 @@ def block_archive_corner():
         m = wall_map(face)
         sconce(Vector(m(u, 2.55, WALL_T)), INWARD[face])
 
-    mark("light", 2.85, 2.00, 2.70)
     mark("monster_spawn", 1.55, 0.0, -1.90)
     mark("loot_spawn", -2.35, 0.60, 2.35)
     return "ash_archive_corner", "NE", H_STD + CEIL_T
@@ -1870,8 +1879,9 @@ def block_rotunda_core():
                math.sin(a0 + math.pi * 0.25) * 4.20)
         p_c = (math.cos(a0 + math.pi * 0.5) * 4.20, H + 0.01,
                math.sin(a0 + math.pi * 0.5) * 4.20)
-        plane([p_corner, p_a, p_b], mat=MAT_STONE, color=OBSIDIAN)
-        plane([p_corner, p_b, p_c], mat=MAT_STONE, color=OBSIDIAN)
+        # wound downward: this is the visible interior of the corner infill
+        plane([p_corner, p_b, p_a], mat=MAT_STONE, color=OBSIDIAN)
+        plane([p_corner, p_c, p_b], mat=MAT_STONE, color=OBSIDIAN)
     # dome ribs
     for k in range(8):
         a = 2.0 * math.pi * k / 8.0
@@ -2026,10 +2036,10 @@ def block_conduit_cross():
     # cross-shaped walkway: central hub plus four arms; corner quadrants are
     # open slag wells at -0.9 m.
     floor_rect(-1.20, 1.20, -1.20, 1.20, color=ASH)
-    floor_rect(-0.80, 0.80, -HALF, -1.20, color=ASH)
-    floor_rect(-0.80, 0.80, 1.20, HALF, color=ASH)
-    floor_rect(-HALF, -1.20, -0.80, 0.80, color=ASH)
-    floor_rect(1.20, HALF, -0.80, 0.80, color=ASH)
+    floor_rect(-1.20, 1.20, -HALF, -1.20, color=ASH)
+    floor_rect(-1.20, 1.20, 1.20, HALF, color=ASH)
+    floor_rect(-HALF, -1.20, -1.20, 1.20, color=ASH)
+    floor_rect(1.20, HALF, -1.20, 1.20, color=ASH)
     quadrants = [(1.20, HALF, 1.20, HALF), (1.20, HALF, -HALF, -1.20),
                  (-HALF, -1.20, 1.20, HALF), (-HALF, -1.20, -HALF, -1.20)]
     for (x0, x1, z0, z1) in quadrants:
@@ -2044,24 +2054,14 @@ def block_conduit_cross():
         box((0.50, 0.05, 0.10), (cx, -0.20, cz), mat=MAT_ORGANIC,
             color=MOLTEN, emissive=1.6)
 
-    # riveted steel edging along all walkway arms
-    edges = [(-0.86, -HALF, 0.86, -1.20), (-0.86, 1.20, 0.86, HALF),
-             (-HALF, -0.86, -1.20, 0.86), (1.20, -0.86, HALF, 0.86)]
-    for (x0, z0, x1, z1) in edges:
-        if abs(x1 - x0) > abs(z1 - z0):
-            box((x1 - x0, 0.10, 0.14), ((x0 + x1) * 0.5, 0.05,
-                                         z0 + 0.07),
-                mat=MAT_IRON, color=IRON)
-            box((x1 - x0, 0.10, 0.14), ((x0 + x1) * 0.5, 0.05,
-                                         z1 - 0.07),
-                mat=MAT_IRON, color=IRON)
-        else:
-            box((0.14, 0.10, z1 - z0), (x0 + 0.07, 0.05,
-                                         (z0 + z1) * 0.5),
-                mat=MAT_IRON, color=IRON)
-            box((0.14, 0.10, z1 - z0), (x1 - 0.07, 0.05,
-                                         (z0 + z1) * 0.5),
-                mat=MAT_IRON, color=IRON)
+    # riveted steel edging along the pit sides of every walkway arm
+    for (x0, x1, z0, z1) in quadrants:
+        ex = x0 if x0 > -HALF + 0.1 else x1
+        ez = z0 if z0 > -HALF + 0.1 else z1
+        box((0.14, 0.10, z1 - z0), (ex, 0.05, (z0 + z1) * 0.5),
+            mat=MAT_IRON, color=IRON)
+        box((x1 - x0, 0.10, 0.14), ((x0 + x1) * 0.5, 0.05, ez),
+            mat=MAT_IRON, color=IRON)
     # hub ring and central slag well
     ring_boxes(0.0, 0.0, 0.05, 0.92, 12, 0.22, 0.10, 0.50,
                mat=MAT_IRON, color=IRON)
@@ -2179,7 +2179,7 @@ def block_boss_warden():
         m = wall_map(face)
         sconce(Vector(m(u, 2.60, WALL_T)), INWARD[face])
 
-    mark("light", 0.0, 3.45, -3.70)
+    mark("light", 0.0, 3.45, -3.45)
     mark("monster_spawn", 0.0, 0.95, -2.20)
     mark("loot_spawn", -2.35, 0.0, 2.70)
     return "ash_boss_warden", "S", H + CEIL_T
@@ -2410,7 +2410,7 @@ def write_tab(rows):
         "# Sockets are centred cardinal archways 2.4 m wide x 3.0 m tall, "
         "cut flush through the boundary wall.",
         "# height_m = interior wall height (door/ceiling clearance); "
-        "ceiling_m = top of the ceiling slab.",
+        "ceiling_m = top of the ceiling slab or dome apex.",
         "# markers = type:x,y,z;... in WebGPU block-local coordinates "
         "(Y up, floor Y = 0).",
         "# columns: slug\tsockets\theight_m\tceiling_m\ttris\tmarkers",

@@ -276,6 +276,7 @@ export function appendBlockToMesh(mesh, vertices, indices, opts = {}) {
             mv[k + 8], mv[k + 9], mv[k + 10], mv[k + 11],
             matId, mv[k + 13], mv[k + 14], mv[k + 15]
         );
+        if (opts.skin) opts.skin.push(0, 0, 0, 0, 0, 0, 0, 0);
     }
 
     for (let k = 0; k < mi.length; k++) {

@@ -3223,6 +3223,9 @@ function meshBuilder(grid) {
                         wallBox(x, y, dir, -0.02, 1.02, H - 0.04, H + 0.16, 0.0, 0.25, roofCol, MAT_ROOF, 0, 0.96, seed);
                     }
 
+                    // Shared kit cornice under the eaves (all styles)
+                    wallBox(x, y, dir, -0.03, 1.03, H - 0.20, H - 0.07, 0, 0.17, [0.35, 0.29, 0.23], MAT_TRIM, 0, 0.90, seed);
+
                     // Upper-story mullioned window (never collides with lanterns or storefronts)
                     if (!hasFeature && hb(x * 3 + dir, y * 5) % 2 === 0) {
                         hasWin = true;
@@ -3235,6 +3238,19 @@ function meshBuilder(grid) {
                         wallQuad(x, y, dir, 0.37, 0.63, 1.78, 2.38,
                             litWin ? [1.0, 0.74, 0.34] : [0.16, 0.22, 0.30],
                             0.032, MAT_WINDOW, litWin ? 1.15 : 0.0, 1.0, seed, true);
+                        // Kit window dressing: sill, shutters, and a
+                        // flower box on some bays (seeded per face).
+                        const shutCol = style === 2 ? [0.34, 0.32, 0.30]
+                            : [timber[0] * 0.75, timber[1] * 0.75, timber[2] * 0.75];
+                        wallBox(x, y, dir, 0.30, 0.70, 1.66, 1.74, 0, 0.10, shutCol, MAT_WOOD, 0, 0.92, seed);
+                        if (hb(x * 7 + dir, y * 3) % 3 !== 0) {
+                            wallBox(x, y, dir, 0.235, 0.325, 1.76, 2.40, 0, 0.055, shutCol, MAT_WOOD, 0, 0.90, seed);
+                            wallBox(x, y, dir, 0.675, 0.765, 1.76, 2.40, 0, 0.055, shutCol, MAT_WOOD, 0, 0.90, seed + 0.1);
+                        }
+                        if (hb(x * 5 + dir, y * 19) % 4 === 0) {
+                            wallBox(x, y, dir, 0.33, 0.67, 1.50, 1.64, 0, 0.13, [0.30, 0.19, 0.10], MAT_WOOD, 0, 0.9, seed);
+                            wallBox(x, y, dir, 0.35, 0.65, 1.60, 1.72, 0.02, 0.11, [0.20, 0.38, 0.12], MAT_FOLIAGE, 0, 1.0, seed + 0.2);
+                        }
                     }
                     // Wrought-iron wall lantern placed cleanly on non-window bays or side posts
                     if (!hasFeature && !hasWin && ((x * 5 + y * 7 + dir) % 5) === 0) {
@@ -3470,6 +3486,48 @@ function meshBuilder(grid) {
                     }
 
                     feature(x, y, c);
+                }
+            }
+        }
+
+        // Cave dressing (Oblivion-style natural caves over the block
+        // grid): seeded stalactites, stalagmites, rubble and rock
+        // pillars tucked into cell corners so paths stay clear.
+        if (!outdoor) {
+            const rockCol = (s) => [0.34 + (s - 0.5) * 0.07, 0.32 + (s - 0.5) * 0.06, 0.29];
+            for (let y = 0; y < gh; y++) {
+                for (let x = 0; x < gw; x++) {
+                    const c = at(x, y);
+                    if (!isOpen(x, y) || c === '>') continue;
+                    const roll = hb(x * 7 + 1, y * 13 + 3) % 100;
+                    const s = hb(x * 3 + 9, y * 5 + 4) / 255.0;
+                    const cx = x + 0.22 + (hb(x + 31, y + 7) % 3) * 0.28;
+                    const cz = y + 0.22 + (hb(x + 3, y + 41) % 3) * 0.28;
+                    const col = rockCol(s);
+                    if (roll < 16) {
+                        // Stalactites hanging from the ceiling
+                        const n = 1 + (hb(x + 5, y + 11) % 3);
+                        for (let t = 0; t < n; t++) {
+                            const ox = (hb(x + t * 3, y + 17) % 10 - 5) * 0.03;
+                            const oz = (hb(x + 23, y + t * 5) % 10 - 5) * 0.03;
+                            const len = 0.5 + (hb(x + t, y + 29) % 10) * 0.09;
+                            addCylinder(cx + ox, H - len, H, cz + oz,
+                                0.015, 0.07 + (t % 3) * 0.02, 6, col, MAT_STONE, s + t * 0.1);
+                        }
+                    } else if (roll < 30) {
+                        // Stalagmite rising from the floor
+                        const h = 0.4 + (hb(x + 13, y + 2) % 10) * 0.08;
+                        addCylinder(cx, 0, h, cz, 0.10 + s * 0.05, 0.015, 6, col, MAT_STONE, s);
+                    } else if (roll < 42) {
+                        // Fallen rubble
+                        addBoulder(cx, cz, 0.16 + s * 0.10, 0.10 + s * 0.06, 0.14, s);
+                        addBoulder(cx + 0.18, cz - 0.12, 0.10, 0.07, 0.09, s + 0.3);
+                    } else if (roll < 48) {
+                        // Floor-to-ceiling rock pillar (two leaning spans)
+                        const r = 0.13 + s * 0.05;
+                        addCylinder(cx, 0, H * 0.55, cz, r, r * 0.82, 7, col, MAT_STONE, s);
+                        addCylinder(cx + 0.04, H * 0.55, H, cz - 0.03, r * 0.82, r * 0.9, 7, col, MAT_STONE, s + 0.2);
+                    }
                 }
             }
         }

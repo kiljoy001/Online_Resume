@@ -21,7 +21,7 @@
     <ProjectReference Include="..\OnlineResume.NineP\OnlineResume.NineP.csproj" />
     <ProjectReference Include="..\OnlineResume.Client\OnlineResume.Client.csproj" />
     <ProjectReference Include="../../euro-factotum/src/EuroFactotum.Core/EuroFactotum.Core.csproj" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
   </ItemGroup>
 
   <!-- The 2019 MVC prototype files are retained on disk for reference but are

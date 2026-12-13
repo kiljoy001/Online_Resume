@@ -30,7 +30,7 @@ function pushVert(p, n, u, v, col, ao, matId, emissive, seed) {
 const api = new Function(
   'vertices', 'indices', 'VERTEX_FLOATS', 'MAT_BARK', 'MAT_LEAF_CARD',
   'pushVert',
-  section + '\nreturn { addEzTree, EZ_OAK, EZ_PINE };',
+  section + '\nreturn { addEzTree, EZ_OAK, EZ_PINE, EZ_ASPEN };',
 )(vertices, indices, VERTEX_FLOATS, MAT_BARK, MAT_LEAF_CARD, pushVert);
 
 let fails = 0;
@@ -42,6 +42,7 @@ function check(name, cond) {
 for (const [label, preset, height, seedInt, wantVerts, wantIdx] of [
   ['oak', api.EZ_OAK, 3.6, 12345, 11740, 22938],
   ['pine', api.EZ_PINE, 4.6, 777, 12991, 39936],
+  ['aspen', api.EZ_ASPEN, 3.8, 999, 5840, 18960],
 ]) {
   vertices.length = 0;
   indices.length = 0;

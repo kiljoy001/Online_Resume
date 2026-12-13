@@ -2322,19 +2322,19 @@ function meshBuilder(grid) {
         branch: {
             levels: 3,
             angle: { 1: 54, 2: 58, 3: 32 },
-            children: { 0: 6, 1: 4, 2: 3 },
+            children: { 0: 5, 1: 3, 2: 2 },
             force: { direction: { x: 0, y: 1, z: 0 }, strength: 0.02 },
             gnarliness: { 0: 0, 1: -0.1, 2: -0.15, 3: 0.09 },
             length: { 0: 37.24, 1: 11.08, 2: 12.39, 3: 7.16 },
             radius: { 0: 1.41, 1: 0.9, 2: 0.69, 3: 1.19 },
-            sections: { 0: 8, 1: 6, 2: 3, 3: 1 },
-            segments: { 0: 7, 1: 5, 2: 3, 3: 3 },
+            sections: { 0: 6, 1: 4, 2: 2, 3: 1 },
+            segments: { 0: 5, 1: 4, 2: 3, 3: 3 },
             start: { 1: 0.49, 2: 0.06, 3: 0.12 },
             taper: { 0: 0.73, 1: 0.42, 2: 0.69, 3: 0.75 },
             twist: { 0: -0.23, 1: 0.42, 2: 0, 3: 0 },
         },
         leaves: {
-            billboard: 'double', angle: 42, count: 7, start: 0.16,
+            billboard: 'double', angle: 42, count: 2, start: 0.16,
             size: 2.5, sizeVariance: 0.7,
         },
     };
@@ -2344,19 +2344,19 @@ function meshBuilder(grid) {
         branch: {
             levels: 1,
             angle: { 1: 110, 2: 16, 3: 60 },
-            children: { 0: 82, 1: 3, 2: 5 },
+            children: { 0: 28, 1: 3, 2: 5 },
             force: { direction: { x: 0, y: 1, z: 0 }, strength: -0.003 },
             gnarliness: { 0: 0.05, 1: 0.08, 2: 0, 3: 0 },
             length: { 0: 50, 1: 23.87, 2: 14.08, 3: 1 },
             radius: { 0: 1.05, 1: 0.36, 2: 0.7, 3: 0.7 },
-            sections: { 0: 12, 1: 10, 2: 8, 3: 6 },
-            segments: { 0: 8, 1: 6, 2: 4, 3: 3 },
+            sections: { 0: 8, 1: 6, 2: 8, 3: 6 },
+            segments: { 0: 6, 1: 5, 2: 4, 3: 3 },
             start: { 1: 0.27, 2: 0.14, 3: 0.3 },
             taper: { 0: 0.7, 1: 0.7, 2: 0.7, 3: 0.7 },
             twist: { 0: 0, 1: 0, 2: 0, 3: 0 },
         },
         leaves: {
-            billboard: 'double', angle: 39, count: 10, start: 0.09,
+            billboard: 'double', angle: 39, count: 4, start: 0.09,
             size: 1.435, sizeVariance: 0.201,
         },
     };
@@ -2367,19 +2367,19 @@ function meshBuilder(grid) {
         branch: {
             levels: 2,
             angle: { 1: 75, 2: 32, 3: 7 },
-            children: { 0: 10, 1: 3, 2: 3 },
+            children: { 0: 7, 1: 3, 2: 2 },
             force: { direction: { x: 0, y: 1, z: 0 }, strength: 0.0148 },
             gnarliness: { 0: 0.05, 1: 0.12, 2: 0.12, 3: 0.02 },
             length: { 0: 50, 1: 6.07, 2: 11.19, 3: 1 },
             radius: { 0: 0.72, 1: 0.41, 2: 0.7, 3: 0.7 },
-            sections: { 0: 12, 1: 10, 2: 8, 3: 6 },
-            segments: { 0: 8, 1: 6, 2: 4, 3: 3 },
+            sections: { 0: 8, 1: 5, 2: 3, 3: 6 },
+            segments: { 0: 6, 1: 4, 2: 3, 3: 3 },
             start: { 1: 0.59, 2: 0.35, 3: 0 },
             taper: { 0: 0.37, 1: 0.13, 2: 0.7, 3: 0.7 },
             twist: { 0: 0, 1: 0, 2: 0, 3: 0 },
         },
         leaves: {
-            billboard: 'double', angle: 30, count: 6, start: 0.124,
+            billboard: 'double', angle: 30, count: 2, start: 0.124,
             size: 2.5, sizeVariance: 0.7,
         },
     };
@@ -3333,7 +3333,13 @@ function meshBuilder(grid) {
                     if (x >= 0 && x < gw && y >= 0 && y < gh) continue;
                     const dist = Math.max(x < 0 ? -x : (x >= gw ? x - gw + 1 : 0),
                                           y < 0 ? -y : (y >= gh ? y - gh + 1 : 0));
-                    if (dist <= 2 || ((x + y) & 1) === 0)
+                    // Thin the far ring: ez-trees are thousands of verts
+                    // each, so a solid ring blew the scene vertex budget.
+                    const ringHash = hb(x * 41 + 3, y * 37 + 9) % 100;
+                    const keep = dist <= 1 ? ringHash < 85
+                        : dist === 2 ? ringHash < 42
+                        : ringHash < 18;
+                    if (keep)
                         placeDeepTree(x, y);
                 }
             }
@@ -3450,10 +3456,12 @@ function meshBuilder(grid) {
                             }
                         };
 
-                        if (isOpen(x, y - 1)) placeForestEdge(x + 0.5, y, 0, -1, 1);
-                        if (isOpen(x, y + 1)) placeForestEdge(x + 0.5, y + 1, 0, 1, 2);
-                        if (isOpen(x - 1, y)) placeForestEdge(x, y + 0.5, -1, 0, 3);
-                        if (isOpen(x + 1, y)) placeForestEdge(x + 1, y + 0.5, 1, 0, 4);
+                        // Edge trees are the densest cost in a maze;
+                        // plant on ~45% of open faces (hash-varied).
+                        if (isOpen(x, y - 1) && (hb(x * 17 + 1, y * 23 + 5) % 100) < 45) placeForestEdge(x + 0.5, y, 0, -1, 1);
+                        if (isOpen(x, y + 1) && (hb(x * 19 + 2, y * 29 + 6) % 100) < 45) placeForestEdge(x + 0.5, y + 1, 0, 1, 2);
+                        if (isOpen(x - 1, y) && (hb(x * 23 + 3, y * 31 + 7) % 100) < 45) placeForestEdge(x, y + 0.5, -1, 0, 3);
+                        if (isOpen(x + 1, y) && (hb(x * 29 + 4, y * 37 + 8) % 100) < 45) placeForestEdge(x + 1, y + 0.5, 1, 0, 4);
                     }
                 } else {
                     if (!blockCovered(x, y)) {

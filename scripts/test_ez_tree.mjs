@@ -1,8 +1,9 @@
 // Test the ez-tree port as shipped in webgpu3d.js: extract the
 // marked section, stub the world vertex buffer, and emit one oak
-// and one pine.  Expected counts were recorded from the original
-// ez-tree library (the port matches it exactly); positions were
-// cross-checked vertex-for-vertex against a standalone port.
+// and one pine.  Expected counts are for the game's tuned presets
+// (fewer branches/leaves than upstream ez-tree defaults, to fit
+// the scene vertex budget); the port itself matches the library
+// for the same options.
 //
 // Run: node scripts/test_ez_tree.mjs
 import { readFileSync } from 'node:fs';
@@ -40,9 +41,9 @@ function check(name, cond) {
 }
 
 for (const [label, preset, height, seedInt, wantVerts, wantIdx] of [
-  ['oak', api.EZ_OAK, 3.6, 12345, 11740, 22938],
-  ['pine', api.EZ_PINE, 4.6, 777, 12991, 39936],
-  ['aspen', api.EZ_ASPEN, 3.8, 999, 5840, 18960],
+  ['oak', api.EZ_OAK, 3.6, 12345, 3087, 6912],
+  ['pine', api.EZ_PINE, 4.6, 777, 2135, 6672],
+  ['aspen', api.EZ_ASPEN, 3.8, 999, 1761, 4992],
 ]) {
   vertices.length = 0;
   indices.length = 0;

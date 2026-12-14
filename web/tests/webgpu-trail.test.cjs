@@ -76,6 +76,21 @@ test("outside path mesh builds and stays inside the vertex budget", () => {
     `trail indices ${mesh.indices.length} <= 800000`);
 });
 
+test("outside path trees tower over the walls, not shrub height", () => {
+  const mesh = meshBuilder({ rows: TRAIL_ROWS, kind: "trail" });
+  let maxY = 0;
+  let aboveWall = 0;
+  for (let i = 0; i < mesh.vertices.length; i += 16) {
+    const y = mesh.vertices[i + 1];
+    if (y > maxY) maxY = y;
+    if (y > 3.2) aboveWall++;
+  }
+  // Explore walls/ceilings are 3.2 cells high; a forest canopy should
+  // reach at least twice that, with real mass above wall height.
+  assert.ok(maxY >= 6.5, `canopy maxY ${maxY.toFixed(2)} >= 6.5`);
+  assert.ok(aboveWall > 5000, `verts above wall height ${aboveWall} > 5000`);
+});
+
 test("dense 21x15 outdoor maze stays inside the vertex budget", () => {
   const mesh = meshBuilder({ rows: stressRows(), kind: "trail" });
   const verts = checkMesh(mesh, "stress");

@@ -2579,11 +2579,11 @@ function meshBuilder(grid) {
                 const [tx, tz, tr] = treeRing[i];
                 const seed = i * 0.17;
                 if (i % 3 === 0)
-                    addEzTree(tx, tz, EZ_OAK, 3.6, [0.20, 0.14, 0.09], [0.20, 0.38, 0.11], Math.floor(seed * 100000) + 11, seed + 0.3);
+                    addEzTree(tx, tz, EZ_OAK, 6.8, [0.20, 0.14, 0.09], [0.20, 0.38, 0.11], Math.floor(seed * 100000) + 11, seed + 0.3);
                 else if (i % 3 === 1)
-                    addEzTree(tx, tz, EZ_PINE, 4.6, [0.22, 0.12, 0.07], [0.10, 0.26, 0.10], Math.floor(seed * 100000) + 23, seed + 0.4);
+                    addEzTree(tx, tz, EZ_PINE, 9.0, [0.22, 0.12, 0.07], [0.10, 0.26, 0.10], Math.floor(seed * 100000) + 23, seed + 0.4);
                 else
-                    addEzTree(tx, tz, EZ_ASPEN, 3.8, [0.78, 0.75, 0.68], [0.36, 0.52, 0.14], Math.floor(seed * 100000) + 37, seed + 0.5);
+                    addEzTree(tx, tz, EZ_ASPEN, 7.2, [0.78, 0.75, 0.68], [0.36, 0.52, 0.14], Math.floor(seed * 100000) + 37, seed + 0.5);
             }
         } else if (battleBlockUsed) {
             // Sculpted 3D Blender battle chamber already appended above
@@ -3311,17 +3311,17 @@ function meshBuilder(grid) {
                 const leanZ = (s0 - 0.5) * 0.20;
                 const sp = h1 % 3;
                 if (sp === 0) {
-                    const th = 3.1 + s1 * 1.4;
+                    const th = 6.4 + s1 * 2.6;
                     const lf1 = [0.09 + (h1 % 5) * 0.012, 0.24 + (h2 % 6) * 0.015, 0.07];
                     const lf2 = [lf1[0] + 0.09, lf1[1] + 0.12, lf1[2] + 0.04];
                     addEzTree(tx, tz, EZ_OAK, th, [0.19, 0.13, 0.08], lf2, Math.floor(s0 * 100000) + Math.floor(s1 * 1000), s0);
                 } else if (sp === 1) {
-                    const th = 4.2 + s1 * 1.6;
+                    const th = 8.4 + s1 * 3.0;
                     const p1 = [0.05, 0.18 + (h2 % 4) * 0.014, 0.07];
                     const p2 = [0.08, 0.23 + (h1 % 4) * 0.014, 0.09];
                     addEzTree(tx, tz, EZ_PINE, th, [0.22, 0.12, 0.07], p2, Math.floor(s0 * 100000) + Math.floor(s1 * 1000) + 7, s1);
                 } else {
-                    const th = 3.3 + s0 * 1.2;
+                    const th = 6.6 + s0 * 2.4;
                     const autumn = (h2 % 4) === 0;
                     const lf = autumn ? [0.44, 0.30, 0.08] : [0.18, 0.37, 0.09];
                     const lfHi = autumn ? [0.60, 0.42, 0.10] : [0.28, 0.47, 0.13];
@@ -3387,11 +3387,11 @@ function meshBuilder(grid) {
                         const tz = y + 0.2 + s1 * 0.6;
                         const sp = h1 % 3;
                         if (sp === 0) {
-                            addEzTree(tx, tz, EZ_OAK, 3.2 + s1 * 1.3, [0.19, 0.13, 0.08], [0.18, 0.36, 0.11], Math.floor(s0 * 100000) + Math.floor(s1 * 1000), s0);
+                            addEzTree(tx, tz, EZ_OAK, 6.6 + s1 * 2.4, [0.19, 0.13, 0.08], [0.18, 0.36, 0.11], Math.floor(s0 * 100000) + Math.floor(s1 * 1000), s0);
                         } else if (sp === 1) {
-                            addEzTree(tx, tz, EZ_PINE, 4.3 + s1 * 1.5, [0.22, 0.12, 0.07], [0.08, 0.24, 0.09], Math.floor(s0 * 100000) + Math.floor(s1 * 1000) + 5, s0);
+                            addEzTree(tx, tz, EZ_PINE, 8.6 + s1 * 2.8, [0.22, 0.12, 0.07], [0.08, 0.24, 0.09], Math.floor(s0 * 100000) + Math.floor(s1 * 1000) + 5, s0);
                         } else {
-                            addEzTree(tx, tz, EZ_ASPEN, 3.3 + s0 * 1.2, [0.78, 0.75, 0.68], [0.30, 0.48, 0.13], Math.floor(s0 * 100000) + Math.floor(s1 * 1000) + 3, s0);
+                            addEzTree(tx, tz, EZ_ASPEN, 6.6 + s0 * 2.4, [0.78, 0.75, 0.68], [0.30, 0.48, 0.13], Math.floor(s0 * 100000) + Math.floor(s1 * 1000) + 3, s0);
                         }
                     }
                     if (trail && anyOpen) {
@@ -3416,20 +3416,20 @@ function meshBuilder(grid) {
                             const species = h1 % 4;
 
                             if (species === 0) {
-                                const th = 2.75 + s1 * 1.15;
+                                const th = 5.8 + s1 * 2.2;
                                 const r = 0.14 + s0 * 0.05;
                                 const bark = [0.20, 0.14, 0.09];
                                 const lf1 = [0.10 + (h1 % 5) * 0.012, 0.26 + (h2 % 6) * 0.016, 0.08];
                                 const lf2 = [lf1[0] + 0.10, lf1[1] + 0.13, lf1[2] + 0.04];
                                 addEzTree(tx, tz, EZ_OAK, th, bark, lf2, Math.floor(s0 * 100000) + Math.floor(s1 * 1000), s0);
                             } else if (species === 1) {
-                                const th = 3.85 + s1 * 1.45;
+                                const th = 7.6 + s1 * 2.6;
                                 const bark = [0.23, 0.12, 0.07];
                                 const pine1 = [0.06, 0.19 + (h2 % 4) * 0.014, 0.08];
                                 const pine2 = [0.09, 0.24 + (h1 % 4) * 0.014, 0.10];
                                 addEzTree(tx, tz, EZ_PINE, th, bark, pine2, Math.floor(s0 * 100000) + Math.floor(s1 * 1000) + 5, s0);
                             } else if (species === 2) {
-                                const th = 3.15 + s0 * 1.15;
+                                const th = 6.2 + s0 * 2.2;
                                 const autumn = (h2 % 3) === 0;
                                 const lf = autumn ? [0.46, 0.32, 0.08] : [0.20, 0.40, 0.10];
                                 const lfHi = autumn ? [0.64, 0.45, 0.10] : [0.32, 0.50, 0.14];
@@ -3440,7 +3440,7 @@ function meshBuilder(grid) {
                                 addCylinder(tx, 0, 0.52 + s0 * 0.38, tz, 0.18, 0.13, 7, bark, MAT_BARK, s0);
                                 addBoulder(tx + nz * 0.28, tz - nx * 0.28, 0.24, 0.36 + s1 * 0.18, 0.22, s1);
                                 const bx = tx - nx * 0.30, bz = tz - nz * 0.30;
-                                addEzTree(bx, bz, EZ_OAK, 3.1, [0.18, 0.12, 0.08], [0.16, 0.34, 0.10], Math.floor(s1 * 100000) + Math.floor(s0 * 1000), s1);
+                                addEzTree(bx, bz, EZ_OAK, 6.4, [0.18, 0.12, 0.08], [0.16, 0.34, 0.10], Math.floor(s1 * 100000) + Math.floor(s0 * 1000), s1);
                             }
 
                             // Trail-edge serrated ferns & organic leafy undergrowth

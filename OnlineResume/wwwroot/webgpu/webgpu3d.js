@@ -496,7 +496,25 @@ async function loadMonsterMesh(name) {
                 clips = null;
             }
         }
-        monsterCache[name] = { verts, indices, vcount, icount, height: Math.max(0.1, mxY - mnY), clips, boneCount, skin };
+        // Wing pivot: the mean height of the innermost wing
+        // vertices (tags 2/3), in model units.  The flap shader
+        // rotates around this root; a fixed pivot sits above a
+        // short flyer and turns the flap into a pendulum swing.
+        let wingPivotY = 0;
+        {
+            const wings = [];
+            for (let k = 0; k < verts.length; k += 16) {
+                const tg = Math.round(verts[k + 14]) % 100;
+                if (tg === 2 || tg === 3)
+                    wings.push([Math.abs(verts[k]), verts[k + 1]]);
+            }
+            if (wings.length > 0) {
+                wings.sort((a, b) => a[0] - b[0]);
+                const roots = wings.slice(0, Math.max(4, wings.length >> 4));
+                wingPivotY = roots.reduce((s, w) => s + w[1], 0) / roots.length;
+            }
+        }
+        monsterCache[name] = { verts, indices, vcount, icount, height: Math.max(0.1, mxY - mnY), clips, boneCount, skin, wingPivotY };
         if (pendingBattleGrid && state.device && state.kind.startsWith("battle")) {
             setMesh(meshBuilder(pendingBattleGrid));
         } else if (pendingTownGrid && state.device && state.kind === "town" && name.startsWith("npc_")) {
@@ -966,9 +984,12 @@ fn vs(v: VSIn) -> VSOut {
                 pos.x += sin(t * 4.2 + phase - pos.z * 2.0) * 0.11 * amp;
             }
         } else if (tag == 2 || tag == 3) {
-            // True 3D hinged wingbeat rotation around the monster's shoulder (mx, pivotY)
+            // True 3D hinged wingbeat rotation around the wing root.
+            // The root height rides in skinW.y (scaled by the builder);
+            // a fixed pivot sits above short flyers and turns the
+            // flap into a pendulum swing.
             let side = select(-1.0, 1.0, tag == 2);
-            let pivotY = 1.05;
+            let pivotY = select(1.05, v.skinW.y, v.skinW.y > 0.001);
             let lx = pos.x - mx;
             let ly = pos.y - pivotY;
             let beat = sin(t * 9.0 + phase);
@@ -977,7 +998,9 @@ fn vs(v: VSIn) -> VSOut {
             let sa = sin(ang);
             let rx = lx * ca - ly * sa;
             let ry = lx * sa + ly * ca;
-            let hov = sin(t * 3.4 + phase) * 0.13 * amp;
+            // The body rises just after the downstroke, not on an
+            // unrelated slow bob.
+            let hov = sin(t * 9.0 + phase - 1.1) * 0.04 * amp;
             pos.x = mx + rx;
             pos.y = pivotY + ry + hov;
             pos.z += beat * 0.06 * amp * abs(lx);
@@ -988,8 +1011,12 @@ fn vs(v: VSIn) -> VSOut {
             pos.x += sin(t * 4.2 - pos.y * 2.2 + phase) * 0.10 * amp * h;
             pos.z += cos(t * 3.0 - pos.y * 1.8 + phase) * 0.05 * amp * h;
         } else if (tag == 5) {
-            // Synchronized hover float for flyer body / floating pilgrim
-            pos.y += sin(t * 3.4 + phase) * 0.13 * amp;
+            // Flyer body (has a wing root in skinW.y): rise just
+            // after the downstroke.  Wingless floaters keep the
+            // slow bob.
+            let flyer = v.skinW.y > 0.001;
+            pos.y += select(sin(t * 3.4 + phase) * 0.13,
+                            sin(t * 9.0 + phase - 1.1) * 0.04, flyer) * amp;
         } else if (tag == 10) {
             // Skeletal Walking NPC patrolling East-West along an open avenue
             let cx = mx;
@@ -2717,7 +2744,7 @@ function meshBuilder(grid) {
                         skin.push(mesh.skin[so], mesh.skin[so + 1], mesh.skin[so + 2], mesh.skin[so + 3],
                             mesh.skin[so + 4], mesh.skin[so + 5], mesh.skin[so + 6], mesh.skin[so + 7]);
                     } else {
-                        skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, 0, 0, 0);
+                        skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, (mesh.wingPivotY || 0) * es, 0, 0);
                     }
                     vertices.push(
                         mv[k + 0] * es + mx,
@@ -3698,7 +3725,7 @@ function meshBuilder(grid) {
                         skin.push(mesh.skin[so], mesh.skin[so + 1], mesh.skin[so + 2], mesh.skin[so + 3],
                             mesh.skin[so + 4], mesh.skin[so + 5], mesh.skin[so + 6], mesh.skin[so + 7]);
                     } else {
-                        skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, 0, 0, 0);
+                        skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, (mesh.wingPivotY || 0) * scale, 0, 0);
                     }
                     const lx = mv[k + 0] * scale;
                     const ly = mv[k + 1] * scale;

@@ -138,7 +138,7 @@ test("spell-vfx: FxBurstSystem maps spell types to pre-made effect models", () =
     fx.bursts = [];
     fx.meshes = new Map();
     const want = new Map([
-        [1, ["fx_ring"]],
+        [1, ["fx_arc", "fx_arc", "fx_ring"]],
         [2, ["fx_burst", "fx_ring"]],
         [3, ["fx_arc", "fx_arc"]],
         [4, ["fx_canopy"]],

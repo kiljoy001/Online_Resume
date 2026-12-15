@@ -542,8 +542,16 @@ export class FxBurstSystem {
     spawn(ftype, targetX, time) {
         const Z = -1.15;
         if (ftype === 1) {
+            // A weapon hit slashes across the target: two
+            // crossed crescents, then the shock ring.
+            this._push({ mesh: "fx_arc", x: targetX + 0.10, y: 1.35, z: Z + 0.14,
+                start: time, life: 0.45, g0: 1.0, g1: 1.85, spin: -9.0,
+                yaw: 0.2, pitch: 0.15, rise: -0.10, tint: [1.35, 1.30, 1.15] });
+            this._push({ mesh: "fx_arc", x: targetX - 0.10, y: 1.25, z: Z + 0.14,
+                start: time + 0.06, life: 0.40, g0: 0.9, g1: 1.6, spin: 9.0,
+                yaw: Math.PI - 0.2, pitch: -0.15, rise: -0.05, tint: [0.85, 1.0, 1.35] });
             this._push({ mesh: "fx_ring", x: targetX, y: 1.15, z: Z + 0.07,
-                start: time, life: 0.65, g0: 0.35, g1: 2.1, spin: 0.6,
+                start: time, life: 0.55, g0: 0.35, g1: 1.9, spin: 0.6,
                 yaw: 0, pitch: 0, rise: 0, tint: [1.15, 1.05, 0.85] });
         } else if (ftype === 2) {
             this._push({ mesh: "fx_burst", x: targetX, y: 1.25, z: Z,

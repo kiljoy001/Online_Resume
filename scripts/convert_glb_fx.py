@@ -35,6 +35,30 @@ if len(objs) > 1:
     bpy.ops.object.join()
 obj = bpy.context.view_layer.objects.active
 
+# Hunyuan often adds a flat ground sheet and stray flame
+# fragments around the subject.  Split into loose parts and
+# keep the roundest solid piece: score by faces weighted by
+# how spherical the bounding box is.
+bpy.ops.object.mode_set(mode="EDIT")
+bpy.ops.mesh.separate(type="LOOSE")
+bpy.ops.object.mode_set(mode="OBJECT")
+best, best_score = None, -1.0
+for o in [x for x in bpy.context.scene.objects if x.type == "MESH"]:
+    dims = sorted(o.dimensions)
+    faces = len(o.data.polygons)
+    if faces == 0 or dims[2] <= 0:
+        continue
+    score = faces * (dims[0] / dims[2])
+    if score > best_score:
+        best, best_score = o, score
+for o in [x for x in bpy.context.scene.objects if x.type == "MESH"]:
+    if o is not best:
+        bpy.data.objects.remove(o, do_unlink=True)
+obj = best
+bpy.context.view_layer.objects.active = obj
+print(f"kept component: {len(obj.data.polygons)} faces, "
+      f"dims {[round(d, 2) for d in obj.dimensions]}")
+
 tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
 if tris > target_tris:
     mod = obj.modifiers.new("dec", "DECIMATE")

@@ -3053,6 +3053,25 @@ function meshBuilder(grid) {
                 addQuad([x + 0.18, 0.05, y + 0.5], [x + 0.82, 0.05, y + 0.5],
                     [x + 0.82, 2.35, y + 0.5], [x + 0.18, 2.35, y + 0.5],
                     [0, 0, 1], 1.0, [0.45, 0.30, 0.85], MAT_PORTAL, 1.8, 1.0, seed);
+                // The far side, in miniature: the drop-target
+                // floor's own walls, tinted by its kind, framed
+                // inside the portal so the drop can be read
+                // before it is taken.
+                if (Array.isArray(grid.dropRows) && grid.dropRows.length > 0) {
+                    const dRows = grid.dropRows;
+                    const dw = Math.max(...dRows.map((r) => r.length));
+                    const dh = dRows.length;
+                    const sc = Math.min(0.6 / dw, 1.9 / dh);
+                    const wallCol = grid.dropKind === "cistern" ? [0.4, 0.65, 0.85]
+                        : grid.dropKind === "vault" ? [0.95, 0.5, 0.25]
+                        : [0.65, 0.6, 0.55];
+                    for (let dy2 = 0; dy2 < dh; dy2++)
+                        for (let dx2 = 0; dx2 < dRows[dy2].length; dx2++)
+                            if (dRows[dy2][dx2] === '#')
+                                addBox(x + 0.5 + (dx2 - dw / 2 + 0.5) * sc,
+                                    1.25 + (dh / 2 - dy2 - 0.5) * sc, y + 0.49,
+                                    sc * 0.95, sc * 0.95, 0.03, wallCol, MAT_STONE, 0, 0.9, seed);
+                }
             } else if (c === '>') {
                 // A real descending flight: 8 treads with 19 cm risers drop
                 // 1.5 m into an open pit toward the nearest wall, flanked by
@@ -3536,6 +3555,18 @@ function meshBuilder(grid) {
 
                     feature(x, y, c);
                 }
+            }
+        }
+
+        // Wandering leaks: a shimmering column where the seal is
+        // thin, drawn at the drift position the scene reports.
+        // It is not in the map because it pays no mind to walls.
+        if (Array.isArray(grid.leaks)) {
+            for (const [lx, lz] of grid.leaks) {
+                addBox(lx, 1.15, lz, 0.46, 2.3, 0.46, [0.48, 0.34, 0.92], MAT_PORTAL, 1.6, 1.0, seed);
+                addQuad([lx - 0.4, 0.05, lz], [lx + 0.4, 0.05, lz],
+                    [lx + 0.4, 2.3, lz], [lx - 0.4, 2.3, lz],
+                    [0, 0, 1], 1.0, [0.55, 0.4, 1.0], MAT_PORTAL, 1.4, 1.0, seed);
             }
         }
 
@@ -4267,6 +4298,15 @@ function updateCamera(dt) {
             const room = scene.room !== undefined ? scene.room : scene.Room;
             const rows = scene.map || scene.Map;
             const kind = scene.kind || scene.Kind;
+            const leaks = scene.leaks || scene.Leaks;
+            if (Array.isArray(leaks)) state.leaks = leaks;
+            const drop = scene.drop || scene.Drop;
+            if (Array.isArray(drop) && drop.length > 0) {
+                state.dropRows = drop;
+                state.dropKind = scene.dropKind || scene.DropKind || "";
+            }
+            const leakKey = Array.isArray(state.leaks)
+                ? state.leaks.map((p) => p.join(",")).join("|") : "";
             if (kind === "title") {
                 if (state.victoryTimer) { clearTimeout(state.victoryTimer); state.victoryTimer = null; }
                 sfx.setTrack("title");
@@ -4294,7 +4334,8 @@ function updateCamera(dt) {
                 const fxEnemyMask = parseInt(parts[3] || "0", 10) || 0;
                 const fxDmg = parseInt(parts[4] || "0", 10) || 0;
                 const fxAbility = parts[5] || "";
-                const key = baseKind + "|" + rows.join("|");
+                const key = baseKind + "|" + rows.join("|") +
+                    "|" + (state.dropKind || "") + "|" + leakKey;
                 if (fxId && !baseKind.startsWith("battle")) {
                     const sfxKey = fxName + ":" + fxId;
                     if (sfxKey !== state.lastSfxId) {
@@ -4408,11 +4449,18 @@ function updateCamera(dt) {
                     }
                     state.prevChestCount = isBattle ? -1 : chestCount;
                     state.worldScale = isBattle ? 1.0 : 2.8;
+                    state.currentRows = rows;
+                    state.leakKey = leakKey;
                     if (!isBattle) {
                         pendingBattleGrid = null;
                         if (state.battleOverlay) state.battleOverlay.clear();
                     }
-                    setMesh(meshBuilder({ rows, kind: state.kind }));
+                    setMesh(meshBuilder({
+                        rows, kind: state.kind,
+                        dropRows: state.dropRows,
+                        dropKind: state.dropKind,
+                        leaks: state.leaks
+                    }));
                     if (state.nedo && (baseKind !== prevKind || !state.nedo.scene)) {
                         if (state.kind === "town") {
                             const C = 2.8;
@@ -4528,6 +4576,18 @@ function updateCamera(dt) {
             }
             if (light && light.length >= 7) state.sceneLight = light;
             if (typeof room === "number") state.room = room;
+            // Leak drift on a camera-only scene: rebuild so the
+            // shimmer columns move with the drift.
+            if (state.device && state.currentRows &&
+                leakKey !== (state.leakKey || "")) {
+                state.leakKey = leakKey;
+                setMesh(meshBuilder({
+                    rows: state.currentRows, kind: state.kind,
+                    dropRows: state.dropRows,
+                    dropKind: state.dropKind,
+                    leaks: state.leaks
+                }));
+            }
         }
         if (state.targetCamera) {
             const t = 1 - Math.exp(-15 * dt);

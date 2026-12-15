@@ -540,6 +540,11 @@ const MOVE_FX = {
         { m: "fx_canopy", at: "party", y: 0.85, g0: 0.5, g1: 1.5, spin: 0.7, rise: 0.8, life: 1.1, t: [1.1, 1.3, 0.75] },
         { m: "fx_arc", at: "party", y: 1.3, g0: 0.8, g1: 1.6, spin: -5, yaw: 0.3, pitch: 0.3, life: 0.8, t: [1.1, 1.3, 0.75] },
     ],
+    "recall-chant": [
+        { m: "fx_ring", at: "party", y: 0.3, g0: 0.3, g1: 2.2, spin: 1.2, life: 1.1, t: [1.2, 1.05, 0.55] },
+        { m: "fx_canopy", at: "party", y: 1.2, g0: 0.7, g1: 1.2, spin: 0.8, rise: 1.6, life: 1.1, t: [1.2, 1.05, 0.55] },
+        { m: "fx_arc", at: "party", y: 1.8, g0: 0.7, g1: 1.4, spin: 6, yaw: 0.4, pitch: 0.4, life: 0.9, t: [1.2, 1.05, 0.55] },
+    ],
     "windspirit": [
         { m: "fx_canopy", at: "party", y: 0.85, g0: 0.6, g1: 1.7, spin: 0.9, rise: 0.5, life: 0.95, t: [0.6, 1.2, 0.95] },
     ],

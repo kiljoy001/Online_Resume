@@ -33,6 +33,7 @@
     private bool presenting;
     private string status = "Vaultfall — loading…";
     private string lastSceneMapKey = "";
+    private string lastDropKey = "";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -146,6 +147,11 @@
             : "";
         var sendMap = !string.IsNullOrEmpty(mapKey) && mapKey != lastSceneMapKey;
         if (sendMap) lastSceneMapKey = mapKey;
+        var dropKey = scene.DropRows is { Length: > 0 }
+            ? scene.DropKind + "|" + string.Join("|", scene.DropRows)
+            : "";
+        var sendDrop = !string.IsNullOrEmpty(dropKey) && dropKey != lastDropKey;
+        if (sendDrop) lastDropKey = dropKey;
 
         _ = InvokeAsync(async () =>
         {
@@ -155,6 +161,11 @@
                 {
                     kind = scene.Kind,
                     map = sendMap ? scene.MapRows : null,
+                    drop = sendDrop ? scene.DropRows : null,
+                    dropKind = scene.DropKind,
+                    leaks = scene.Leaks
+                        .Select(l => new[] { l.X / 1000f, l.Z / 1000f })
+                        .ToArray(),
                     mapW = scene.MapW,
                     mapH = scene.MapH,
                     camera = new[] { scene.X, scene.Y, scene.Z,

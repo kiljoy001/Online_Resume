@@ -176,7 +176,7 @@ test("spell-vfx: every special move has its own visual", () => {
         "throat-cut", "ash-ward", "iron-oath", "last-stand",
         "ember-lance", "cinder-burst", "immolate", "soulfire-ruin",
         "dread-note", "hollow-chime", "requiem", "sanctuary-bell",
-        "mend", "field-dressing", "threshold-grace"];
+        "mend", "field-dressing", "threshold-grace", "recall-chant"];
     const seen = new Set(moves.map((mv) => sig(mv)));
     assert.equal(seen.size, moves.length,
         "no two special moves share the same visual");

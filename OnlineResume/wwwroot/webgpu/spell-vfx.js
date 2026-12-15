@@ -461,6 +461,103 @@ export class BellNoteSystem {
 const MAX_FX = 24;
 const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb"];
 
+// Every special move gets its own visual, in line with its
+// description.  Keys are ability ids (player skills) or enemy
+// attack names normalised the same way ("Ember lance" ->
+// "ember-lance").  Each entry is a list of burst templates;
+// "at: party" centres the effect on the party instead of the
+// targeted enemy.
+const MOVE_FX = {
+    "cleave": [
+        { m: "fx_arc", y: 1.35, g0: 1.2, g1: 2.3, spin: -7, yaw: 0.15, pitch: 0.1, life: 0.55, t: [1.35, 1.30, 1.15] },
+        { m: "fx_ring", y: 1.0, g0: 0.4, g1: 2.0, spin: 0.5, life: 0.55, t: [1.2, 1.1, 0.9] },
+    ],
+    "sunder": [
+        { m: "fx_arc", y: 1.5, g0: 1.1, g1: 2.0, spin: 6, yaw: -0.2, pitch: -0.4, life: 0.5, t: [1.3, 1.2, 0.8] },
+        { m: "fx_ring", y: 0.35, g0: 0.35, g1: 2.3, spin: 0.4, life: 0.6, t: [1.35, 1.15, 0.55] },
+    ],
+    "slipstep": [
+        { m: "fx_arc", dx: -0.2, y: 1.3, g0: 0.7, g1: 1.4, spin: -11, yaw: 0.2, life: 0.35, t: [0.6, 1.1, 1.2] },
+        { m: "fx_arc", dx: 0.2, y: 1.3, g0: 0.7, g1: 1.4, spin: 11, yaw: 3.34, d: 0.06, life: 0.35, t: [0.6, 1.1, 1.2] },
+    ],
+    "phantom-rend": [
+        { m: "fx_arc", y: 1.4, g0: 0.9, g1: 1.9, spin: -8, yaw: 0.3, pitch: 0.3, life: 0.6, t: [0.95, 0.6, 1.3] },
+        { m: "fx_arc", dx: 0.25, y: 1.3, g0: 0.8, g1: 1.7, spin: -8, yaw: 0.3, pitch: 0.3, d: 0.13, life: 0.6, t: [0.7, 0.85, 1.3] },
+    ],
+    "throat-cut": [
+        { m: "fx_arc", y: 1.05, g0: 0.8, g1: 1.5, spin: -10, yaw: 0.1, life: 0.4, t: [1.35, 0.55, 0.45] },
+        { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.2, spin: 0.4, life: 0.7, t: [1.3, 0.4, 0.3] },
+    ],
+    "ash-ward": [
+        { m: "fx_canopy", at: "party", y: 0.9, g0: 0.6, g1: 1.6, spin: 0.5, rise: 0.4, life: 0.95, t: [0.75, 0.95, 1.3] },
+    ],
+    "iron-oath": [
+        { m: "fx_canopy", at: "party", y: 0.9, g0: 0.7, g1: 1.9, spin: 0.5, rise: 0.4, life: 0.95, t: [1.3, 1.1, 0.6] },
+        { m: "fx_ring", at: "party", y: 0.4, g0: 0.4, g1: 2.4, spin: 0.4, life: 0.8, t: [1.3, 1.1, 0.6] },
+    ],
+    "last-stand": [
+        { m: "fx_canopy", at: "party", y: 0.8, g0: 0.5, g1: 1.3, spin: 0.6, rise: 0.6, life: 0.95, t: [0.8, 1.25, 0.7] },
+    ],
+    "ember-lance": [
+        { m: "fx_orb", y: 1.25, g0: 0.35, g1: 1.2, spin: -7, life: 0.6, t: [1.3, 1.1, 0.9] },
+        { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.6, spin: 0.4, life: 0.6, t: [1.25, 0.7, 0.3] },
+    ],
+    "cinder-burst": [
+        { m: "fx_burst", y: 1.25, g0: 0.6, g1: 2.2, spin: 5.5, rise: 0.25, life: 0.9, t: [1.2, 1.05, 0.9] },
+        { m: "fx_orb", y: 1.25, g0: 0.4, g1: 1.5, spin: -4, rise: 0.25, life: 0.9, t: [1.25, 1.1, 0.95] },
+        { m: "fx_ring", y: 0.45, g0: 0.4, g1: 2.8, spin: 0.4, life: 0.9, t: [1.2, 0.75, 0.35] },
+    ],
+    "immolate": [
+        { m: "fx_burst", y: 1.25, g0: 0.5, g1: 1.9, spin: 6, rise: 0.3, life: 0.85, t: [1.35, 1.25, 1.05] },
+        { m: "fx_orb", y: 1.25, g0: 0.4, g1: 1.4, spin: -5, rise: 0.3, life: 0.85, t: [1.35, 1.3, 1.1] },
+    ],
+    "soulfire-ruin": [
+        { m: "fx_burst", y: 1.3, g0: 0.6, g1: 2.3, spin: 5, rise: 0.3, life: 0.95, t: [1.2, 0.95, 1.3] },
+        { m: "fx_orb", y: 1.3, g0: 0.45, g1: 1.6, spin: -4.5, rise: 0.3, life: 0.95, t: [1.2, 1.05, 1.35] },
+        { m: "fx_arc", y: 1.45, g0: 0.9, g1: 1.9, spin: -7, yaw: 0.3, pitch: 0.3, life: 0.7, t: [1.05, 0.75, 1.3] },
+    ],
+    "dread-note": [
+        { m: "fx_canopy", y: 1.05, g0: 0.6, g1: 1.9, spin: 0.8, rise: 0.45, life: 0.95, t: [1.3, 0.75, 1.15] },
+    ],
+    "hollow-chime": [
+        { m: "fx_canopy", y: 1.0, g0: 0.7, g1: 2.3, spin: 0.35, rise: 0.3, life: 1.0, t: [0.65, 1.1, 1.2] },
+    ],
+    "requiem": [
+        { m: "fx_canopy", y: 1.05, g0: 0.55, g1: 1.7, spin: 0.3, rise: 0.35, life: 1.05, t: [0.95, 0.7, 1.3] },
+        { m: "fx_arc", y: 1.4, g0: 0.8, g1: 1.6, spin: -5, yaw: 0.3, pitch: 0.3, d: 0.1, life: 0.7, t: [0.95, 0.7, 1.3] },
+    ],
+    "sanctuary-bell": [
+        { m: "fx_canopy", at: "party", y: 0.9, g0: 0.7, g1: 2.0, spin: 0.5, rise: 0.55, life: 1.0, t: [0.75, 1.3, 0.85] },
+    ],
+    "windspirit": [
+        { m: "fx_canopy", at: "party", y: 0.85, g0: 0.6, g1: 1.7, spin: 0.9, rise: 0.5, life: 0.95, t: [0.6, 1.2, 0.95] },
+    ],
+    "bite": [
+        { m: "fx_arc", y: 1.25, g0: 0.7, g1: 1.3, spin: -9, yaw: 0.2, life: 0.35, t: [1.1, 1.0, 0.85] },
+    ],
+    "rend": [
+        { m: "fx_arc", y: 1.2, g0: 0.85, g1: 1.6, spin: -8, yaw: 0.2, life: 0.45, t: [1.35, 0.5, 0.4] },
+        { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.3, spin: 0.4, life: 0.7, t: [1.3, 0.4, 0.3] },
+    ],
+    "maul": [
+        { m: "fx_arc", y: 1.45, g0: 1.1, g1: 2.1, spin: -6, yaw: -0.15, pitch: -0.3, life: 0.55, t: [1.3, 1.15, 0.85] },
+        { m: "fx_ring", y: 0.4, g0: 0.35, g1: 2.2, spin: 0.4, life: 0.6, t: [1.3, 1.1, 0.7] },
+    ],
+    "coil": [
+        { m: "fx_arc", y: 1.2, g0: 0.9, g1: 1.7, spin: 7, yaw: 0.4, life: 0.6, t: [0.6, 1.2, 0.6] },
+        { m: "fx_arc", y: 1.2, g0: 0.9, g1: 1.7, spin: -7, yaw: 3.54, d: 0.08, life: 0.6, t: [0.55, 1.1, 0.55] },
+    ],
+    "latch": [
+        { m: "fx_burst", y: 1.1, g0: 0.35, g1: 1.1, spin: 4, life: 0.6, t: [1.25, 0.6, 0.45] },
+    ],
+    "screech": [
+        { m: "fx_canopy", y: 1.15, g0: 0.6, g1: 2.0, spin: 1.6, rise: 0.3, life: 0.8, t: [1.15, 0.8, 1.3] },
+    ],
+    "dust-wing": [
+        { m: "fx_canopy", y: 1.1, g0: 0.6, g1: 1.8, spin: 1.1, rise: 0.35, life: 0.85, t: [1.25, 1.15, 0.75] },
+    ],
+};
+
 export class FxBurstSystem {
     constructor(device, sceneBindGroupLayout) {
         this.device = device;
@@ -537,9 +634,35 @@ export class FxBurstSystem {
             this.bursts.splice(0, this.bursts.length - MAX_FX);
     }
 
+    _spawnSpec(spec, targetX, time) {
+        for (const b of spec) {
+            const party = b.at === "party";
+            this._push({
+                mesh: b.m,
+                x: (party ? 0 : targetX) + (b.dx || 0),
+                y: b.y,
+                z: (party ? -0.35 : -1.15) + (b.dz || 0),
+                start: time + (b.d || 0),
+                life: b.life || 0.8,
+                g0: b.g0, g1: b.g1,
+                spin: b.spin || 0,
+                yaw: b.yaw || 0,
+                pitch: b.pitch || 0,
+                rise: b.rise || 0,
+                tint: b.t,
+            });
+        }
+    }
+
     // ftype follows triggerSpellCloth: 1 hit, 2 ember, 3 arcane,
-    // 4 heal/item, 7 wind spirit, 8 bell.
-    spawn(ftype, targetX, time) {
+    // 4 heal/item, 7 wind spirit, 8 bell.  A named move uses its
+    // own visual from MOVE_FX when it has one.
+    spawn(ftype, targetX, time, move = "") {
+        const key = String(move || "").toLowerCase().replace(/\s+/g, "-");
+        if (key && MOVE_FX[key]) {
+            this._spawnSpec(MOVE_FX[key], targetX, time);
+            return;
+        }
         const Z = -1.15;
         if (ftype === 1) {
             // A weapon hit slashes across the target: two

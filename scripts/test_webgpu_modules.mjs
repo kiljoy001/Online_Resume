@@ -161,6 +161,36 @@ test("spell-vfx: FxBurstSystem maps spell types to pre-made effect models", () =
         "ember burst uses the Hunyuan orb when loaded");
 });
 
+test("spell-vfx: every special move has its own visual", () => {
+    const fx = Object.create(FxBurstSystem.prototype);
+    fx.bursts = [];
+    fx.meshes = new Map();
+    const sig = (move, ftype = 2) => {
+        fx.bursts = [];
+        fx.spawn(ftype, 0.5, 10.0, move);
+        assert.ok(fx.bursts.length > 0, `${move} spawns a visual`);
+        return JSON.stringify(fx.bursts.map((b) =>
+            [b.mesh, b.x.toFixed(2), b.y, b.g1, b.spin, b.tint.join(",")]));
+    };
+    const moves = ["cleave", "sunder", "slipstep", "phantom-rend",
+        "throat-cut", "ash-ward", "iron-oath", "last-stand",
+        "ember-lance", "cinder-burst", "immolate", "soulfire-ruin",
+        "dread-note", "hollow-chime", "requiem", "sanctuary-bell"];
+    const seen = new Set(moves.map((mv) => sig(mv)));
+    assert.equal(seen.size, moves.length,
+        "no two special moves share the same visual");
+    // Enemy attack names land on the same table.
+    fx.bursts = [];
+    fx.spawn(3, 0.5, 10.0, "Rend");
+    assert.ok(fx.bursts.some((b) => b.mesh === "fx_arc" &&
+        b.tint[0] > b.tint[1]), "enemy Rend is a red slash");
+    // A ward blooms over the party, not the enemy.
+    fx.bursts = [];
+    fx.spawn(2, 0.5, 10.0, "ash-ward");
+    assert.ok(fx.bursts.every((b) => Math.abs(b.x) < 0.01 &&
+        b.mesh === "fx_canopy"), "ash-ward covers the party");
+});
+
 test("spell-vfx: Blender effect model files are valid VMSH bins", () => {
     const dir = path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/models");

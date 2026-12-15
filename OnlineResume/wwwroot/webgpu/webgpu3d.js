@@ -1,6 +1,6 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=8";
 import { createNesBgm } from "./nes-bgm.js?v=1";
-import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=4";
+import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=5";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=4";
 import {
@@ -4275,6 +4275,7 @@ function updateCamera(dt) {
                 const fxId = parts[2] || "";
                 const fxEnemyMask = parseInt(parts[3] || "0", 10) || 0;
                 const fxDmg = parseInt(parts[4] || "0", 10) || 0;
+                const fxAbility = parts[5] || "";
                 const key = baseKind + "|" + rows.join("|");
                 if (fxId && !baseKind.startsWith("battle")) {
                     const sfxKey = fxName + ":" + fxId;
@@ -4317,7 +4318,7 @@ function updateCamera(dt) {
                         // Hunyuan) instead of the NeDO spell cloth:
                         // same shapes, no per-frame cloth sim.
                         if (state.fxBursts) {
-                            state.fxBursts.spawn(ftype, tx, state.time);
+                            state.fxBursts.spawn(ftype, tx, state.time, fxAbility);
                         }
                         if (ftype === 8 && state.bellNotes) {
                             state.bellNotes.spawnBurst(tx, tz, state.time);

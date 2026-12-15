@@ -3035,6 +3035,24 @@ function meshBuilder(grid) {
                 addQuad([x + 0.06, 0.03, y + 0.94], [x + 0.94, 0.03, y + 0.94],
                     [x + 0.94, 0.03, y + 0.06], [x + 0.06, 0.03, y + 0.06],
                     [0, 1, 0], 1.0, [1.0, 0.80, 0.24], MAT_PORTAL, 1.6, 1.0, seed);
+            } else if (c === 'U') {
+                // A ladder: two rails and rungs, standing in the
+                // cell.  Climbing is slow and exposed, so it reads
+                // as iron and old wood, not as part of the floor.
+                addBox(x + 0.32, 1.15, y + 0.5, 0.07, 2.3, 0.07, [0.36, 0.22, 0.11], MAT_WOOD, 0, 0.9, seed);
+                addBox(x + 0.68, 1.15, y + 0.5, 0.07, 2.3, 0.07, [0.36, 0.22, 0.11], MAT_WOOD, 0, 0.9, seed);
+                for (let rI = 0; rI < 7; rI++)
+                    addBox(x + 0.5, 0.25 + rI * 0.3, y + 0.5, 0.4, 0.05, 0.05, [0.55, 0.52, 0.48], MAT_IRON, 0.2, 0.9, seed);
+            } else if (c === 'P') {
+                // A deep portal: a standing frame with the far
+                // side showing as a dark, moving shimmer.  What
+                // you see in it is a deeper floor, not this one.
+                addBox(x + 0.12, 1.2, y + 0.5, 0.12, 2.4, 0.12, [0.20, 0.16, 0.26], MAT_STONE, 0, 0.8, seed);
+                addBox(x + 0.88, 1.2, y + 0.5, 0.12, 2.4, 0.12, [0.20, 0.16, 0.26], MAT_STONE, 0, 0.8, seed);
+                addBox(x + 0.5, 2.42, y + 0.5, 0.88, 0.12, 0.12, [0.20, 0.16, 0.26], MAT_STONE, 0, 0.8, seed);
+                addQuad([x + 0.18, 0.05, y + 0.5], [x + 0.82, 0.05, y + 0.5],
+                    [x + 0.82, 2.35, y + 0.5], [x + 0.18, 2.35, y + 0.5],
+                    [0, 0, 1], 1.0, [0.45, 0.30, 0.85], MAT_PORTAL, 1.8, 1.0, seed);
             } else if (c === '>') {
                 // A real descending flight: 8 treads with 19 cm risers drop
                 // 1.5 m into an open pit toward the nearest wall, flanked by

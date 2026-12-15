@@ -30,6 +30,7 @@ import {
 } from "../OnlineResume/wwwroot/webgpu/dungeon-blocks.js";
 
 import { triggerSpellCloth, FxBurstSystem } from "../OnlineResume/wwwroot/webgpu/spell-vfx.js";
+import { createNesBgm } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
 
 const BLOCKS_DIR = path.resolve(
     import.meta.dirname,
@@ -231,6 +232,88 @@ test("spell-vfx: Blender effect model files are valid VMSH bins", () => {
         assert.equal(buf.length, 16 + vcount * 64 + icount * 4,
             `${name} size matches header`);
     }
+});
+
+test("flyer idle clips twist as well as flap", () => {
+    const dir = path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/models");
+    for (const name of ["moth", "crow"]) {
+        const buf = fs.readFileSync(path.join(dir, `${name}.bin`));
+        const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+        const vc = dv.getUint32(8, true), ic = dv.getUint32(12, true);
+        let off = 16 + vc * 16 * 4 + ic * 4 + vc * 10 * 4;
+        const nb = dv.getUint32(off, true); off += 4;
+        const nclip = dv.getUint32(off, true); off += 4;
+        let idle = null;
+        for (let ci = 0; ci < nclip; ci++) {
+            const nl = dv.getUint8(off); off += 1;
+            const cn = new TextDecoder().decode(
+                new Uint8Array(buf.buffer, buf.byteOffset + off, nl)); off += nl;
+            const nf = dv.getUint32(off + 4, true); off += 12;
+            if (cn === "idle") idle = { off, nf };
+            off += nf * nb * 7 * 4;
+        }
+        assert.ok(idle, `${name} has an idle clip`);
+        // Wing bones 3/4: a real beat does not spin on one fixed
+        // axis.  Flap plus twist makes the rotation axis itself
+        // wander over the cycle; a single-axis sine cannot.
+        for (const b of [3, 4]) {
+            let first = null, wander = 0, amp = 0;
+            for (let f = 0; f < idle.nf; f++) {
+                const o = idle.off + (f * nb + b) * 7 * 4;
+                const q = [dv.getFloat32(o + 4, true), dv.getFloat32(o + 8, true),
+                    dv.getFloat32(o + 12, true)];
+                const m = Math.hypot(...q);
+                amp = Math.max(amp, m);
+                if (m < 0.08) continue;
+                const ax = q.map((v) => v / m);
+                if (!first) first = ax;
+                else {
+                    // Quaternions double-cover: a and -a are the
+                    // same axis, so measure against both.
+                    const d = Math.min(
+                        Math.hypot(ax[0] - first[0], ax[1] - first[1], ax[2] - first[2]),
+                        Math.hypot(ax[0] + first[0], ax[1] + first[1], ax[2] + first[2]));
+                    wander = Math.max(wander, d);
+                }
+            }
+            assert.ok(amp > 0.15, `${name} wing bone ${b} flaps (${amp})`);
+            assert.ok(wander > 0.35, `${name} wing bone ${b} twists (axis wander ${wander})`);
+        }
+    }
+});
+
+test("nes-bgm: scene kinds map to tracks and the track is readable", () => {
+    const bgm = createNesBgm({
+        ensure: () => ({ currentTime: 0, state: "running", destination: {} }),
+        tone() {}, noise() {},
+    });
+    bgm.setTrack("victory");
+    assert.equal(bgm.track(), "victory");
+    bgm.setTrack("abyss");
+    assert.equal(bgm.track(), "dungeon", "deep floors fall back to dungeon");
+    bgm.setTrack("battle-dungeon:hit:3");
+    assert.equal(bgm.track(), "battle");
+    bgm.setTrack("town");
+    assert.equal(bgm.track(), "town");
+});
+
+test("webgpu3d: victory music resume follows the current scene", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src.includes("sfx.setTrack(state.kind || resumeKind)"),
+        "resume switches to where the player is now, not where the battle ended");
+});
+
+test("webgpu3d: the waystone is not dressed as a portal", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const xSeg = src.split("c === 'X'")[1].split("else if")[0];
+    assert.ok(!xSeg.includes("facade("), "waystone must not use the vortex facade");
+    assert.ok(xSeg.includes("MAT_PORTAL") && xSeg.includes("1.0, 0.80, 0.30"),
+        "waystone shows the golden exit ring");
+    const pSeg = src.split("c === 'P'")[1].split("else if")[0];
+    assert.ok(pSeg.includes("dropRows"), "deep portal still shows its far side");
 });
 
 test("nedo-cloth: no single-thread kernels, one compute pass per step", () => {

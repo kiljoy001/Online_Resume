@@ -1,5 +1,5 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=8";
-import { createNesBgm } from "./nes-bgm.js?v=1";
+import { createNesBgm } from "./nes-bgm.js?v=2";
 import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=6";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=4";
@@ -3049,8 +3049,23 @@ function meshBuilder(grid) {
                 facade(x, y, wallDir(x, y), false, false, [0.18, 0.34, 0.62], seed);
             else if (c === 'G' || c === 'H')
                 facade(x, y, wallDir(x, y), true, false, [0.58, 0.24, 0.16], seed);
-            else if (c === 'X')
-                facade(x, y, wallDir(x, y), false, true, [0.35, 0.45, 0.65], seed);
+            else if (c === 'X') {
+                // A waystone, not a portal: a grey standing stone
+                // with a carved golden ring.  The vortex look
+                // belongs to the deep portal ('P') alone; dressing
+                // the exit as one taught players that every portal
+                // leads outside.
+                addBox(x + 0.5, 1.05, y + 0.5, 0.34, 2.1, 0.16, [0.52, 0.50, 0.46], MAT_STONE, 0, 0.9, seed);
+                addBox(x + 0.5, 2.16, y + 0.5, 0.44, 0.14, 0.20, [0.44, 0.42, 0.38], MAT_STONE, 0, 0.9, seed);
+                addBox(x + 0.5, 0.10, y + 0.5, 0.60, 0.20, 0.34, [0.40, 0.38, 0.34], MAT_STONE, 0, 0.9, seed);
+                addQuad([x + 0.30, 0.85, y + 0.40], [x + 0.70, 0.85, y + 0.40],
+                    [x + 0.70, 1.65, y + 0.40], [x + 0.30, 1.65, y + 0.40],
+                    [0, 0, 1], 1.0, [1.0, 0.80, 0.30], MAT_PORTAL, 1.6, 1.0, seed);
+                addQuad([x + 0.08, 0.04, y + 0.92], [x + 0.92, 0.04, y + 0.92],
+                    [x + 0.92, 0.04, y + 0.08], [x + 0.08, 0.04, y + 0.08],
+                    [0, 1, 0], 1.0, [1.0, 0.80, 0.30], MAT_PORTAL, 1.2, 1.0, seed);
+                lanterns.push([x + 0.5, 1.6, y + 0.5, 1.0, 0.78, 0.30, 2.4]);
+            }
             else if (c === 'C' || c === 'T') {
                 // Iron-bound wooden treasure chest with lid, brass bands & warm golden glint
                 addBox(x + 0.5, 0.24, y + 0.5, 0.60, 0.48, 0.42, [0.40, 0.24, 0.12], MAT_WOOD, 0, 0.9, seed);
@@ -4460,9 +4475,13 @@ function updateCamera(dt) {
                         const resumeKind = baseKind;
                         state.victoryTimer = setTimeout(() => {
                             state.victoryTimer = null;
-                            if (state.kind === resumeKind) {
-                                sfx.setTrack(resumeKind);
-                            }
+                            // Resume to wherever the player is NOW:
+                            // checking against resumeKind failed
+                            // when they crossed a gate or stair
+                            // inside the fanfare window, and the
+                            // victory track then played forever.
+                            if (!String(state.kind || "").startsWith("battle"))
+                                sfx.setTrack(state.kind || resumeKind);
                         }, 3600);
                     } else {
                         if (!state.victoryTimer) sfx.setTrack(baseKind);

@@ -833,5 +833,6 @@ export function createNesBgm({ ensure, tone, noise }) {
             muted = !muted;
             reschedule();
         },
+        track() { return curTrack; },
     };
 }

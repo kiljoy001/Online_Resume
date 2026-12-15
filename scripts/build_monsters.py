@@ -262,12 +262,22 @@ def clip_keys(archetype, clip):
             t = i * dur / 8
             ph = t / dur * math.tau
             if archetype == "flyer":
+                # A real beat, not a hinged swing: the flap is a
+                # shaped stroke (sharper down than up), the wing
+                # twists on its pitch axis lagging the flap, the
+                # tips sweep fore and aft, and the body rises
+                # after the downstroke, not with it.
+                u = ph * 2
+                flap = 30.0 * (S(u) - 0.22 * S(2 * u)) + 5.0
+                twist = 13.0 * S(u - 1.0)
+                sweep = 7.0 * S(u - 0.55)
                 keys.append((t, _pose({
-                    "Arm_L": ((0, 0, 26 * S(ph * 2)), (0, 0, 0)),
-                    "Arm_R": ((0, 0, -26 * S(ph * 2)), (0, 0, 0)),
+                    "Arm_L": ((twist, sweep, flap), (0, 0, 0)),
+                    "Arm_R": ((twist, -sweep, -flap), (0, 0, 0)),
                     "Head": ((5 * S(ph), 8 * S(ph * 0.5), 0), (0, 0, 0)),
-                    "Tail": ((6 * S(ph * 2 - 0.6), 0, 0), (0, 0, 0)),
-                    "Pelvis": ((0, 0, 0), (0, 0.015 * S(ph * 2), 0)),
+                    "Tail": ((8 * S(u - 0.9), 0, 0), (0, 0, 0)),
+                    "Pelvis": ((3 * S(u - 1.15), 0, 0),
+                               (0, 0.030 * S(u - 1.15), 0)),
                 })))
             elif archetype == "quadruped":
                 keys.append((t, _pose({

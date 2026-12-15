@@ -450,3 +450,189 @@ export class BellNoteSystem {
         }
     }
 }
+
+// ---------------------------------------------------------------- Pre-made Attack Effect Models
+// Blender-sculpted (build_effects.py) and Hunyuan-generated
+// (fx_orb) meshes, drawn instanced with grow/spin/fade
+// transforms.  This replaces the NeDO spell cloth for attack
+// effects: the cloth looked good but cost a full cloth sim per
+// spell; these are a handful of instanced draws.
+
+const MAX_FX = 24;
+const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb"];
+
+export class FxBurstSystem {
+    constructor(device, sceneBindGroupLayout) {
+        this.device = device;
+        this.meshes = new Map();
+        this.bursts = [];
+        this.instData = new Float32Array(MAX_FX * 12);
+
+        this.instLayout = device.createBindGroupLayout({
+            entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" } }],
+        });
+        this.instBuf = device.createBuffer({
+            size: this.instData.byteLength,
+            usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        });
+        this.instBindGroup = device.createBindGroup({
+            layout: this.instLayout,
+            entries: [{ binding: 0, resource: { buffer: this.instBuf } }],
+        });
+
+        const module = device.createShaderModule({ code: NOTE_WGSL });
+        this.pipeline = device.createRenderPipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [sceneBindGroupLayout, this.instLayout] }),
+            vertex: { module, entryPoint: "vsNote", buffers: VERTEX_BUFFER_LAYOUT },
+            fragment: {
+                module,
+                entryPoint: "fsNote",
+                targets: [{
+                    format: "rgba16float",
+                    blend: {
+                        color: { srcFactor: "src-alpha", dstFactor: "one", operation: "add" },
+                        alpha: { srcFactor: "one", dstFactor: "one", operation: "add" },
+                    },
+                }],
+            },
+            primitive: { topology: "triangle-list", cullMode: "none" },
+            depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" },
+        });
+
+        this._preload();
+    }
+
+    _preload() {
+        for (const name of FX_FILES) {
+            fetch(`/webgpu/models/${name}.bin?v=1`)
+                .then((r) => (r.ok ? r.arrayBuffer() : null))
+                .then((buf) => {
+                    if (!buf || buf.byteLength < 16) return;
+                    const dv = new DataView(buf);
+                    if (dv.getUint32(0, true) !== 0x48534d56) return; // "VMSH"
+                    const vcount = dv.getUint32(8, true);
+                    const icount = dv.getUint32(12, true);
+                    const vBytes = vcount * 16 * 4;
+                    const iBytes = icount * 4;
+                    if (16 + vBytes + iBytes > buf.byteLength) return;
+                    const vBuf = this.device.createBuffer({
+                        size: vBytes,
+                        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+                    });
+                    const iBuf = this.device.createBuffer({
+                        size: iBytes,
+                        usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
+                    });
+                    this.device.queue.writeBuffer(vBuf, 0, new Uint8Array(buf, 16, vBytes));
+                    this.device.queue.writeBuffer(iBuf, 0, new Uint8Array(buf, 16 + vBytes, iBytes));
+                    this.meshes.set(name, { vBuf, iBuf, icount });
+                })
+                .catch(() => {});
+        }
+    }
+
+    _push(b) {
+        this.bursts.push(b);
+        if (this.bursts.length > MAX_FX)
+            this.bursts.splice(0, this.bursts.length - MAX_FX);
+    }
+
+    // ftype follows triggerSpellCloth: 1 hit, 2 ember, 3 arcane,
+    // 4 heal/item, 7 wind spirit, 8 bell.
+    spawn(ftype, targetX, time) {
+        const Z = -1.15;
+        if (ftype === 1) {
+            this._push({ mesh: "fx_ring", x: targetX, y: 1.15, z: Z + 0.07,
+                start: time, life: 0.65, g0: 0.35, g1: 2.1, spin: 0.6,
+                yaw: 0, pitch: 0, rise: 0, tint: [1.15, 1.05, 0.85] });
+        } else if (ftype === 2) {
+            this._push({ mesh: "fx_burst", x: targetX, y: 1.25, z: Z,
+                start: time, life: 0.85, g0: 0.5, g1: 1.9, spin: 5.5,
+                yaw: 0, pitch: 0, rise: 0.25, tint: [1.2, 1.05, 0.9] });
+            if (this.meshes.has("fx_orb"))
+                this._push({ mesh: "fx_orb", x: targetX, y: 1.25, z: Z,
+                    start: time, life: 0.85, g0: 0.45, g1: 1.65, spin: -4.0,
+                    yaw: 0, pitch: 0, rise: 0.25, tint: [1.25, 1.1, 0.95] });
+            this._push({ mesh: "fx_ring", x: targetX, y: 0.45, z: Z,
+                start: time, life: 0.85, g0: 0.4, g1: 2.5, spin: 0.4,
+                yaw: 0, pitch: 0, rise: 0, tint: [1.2, 0.75, 0.35] });
+        } else if (ftype === 3 || ftype === 7) {
+            const cyan = ftype === 7;
+            this._push({ mesh: "fx_arc", x: targetX - 0.35, y: 1.45, z: Z,
+                start: time, life: 0.8, g0: 0.7, g1: 1.5, spin: 3.6,
+                yaw: 0.3, pitch: 0.35, rise: 0,
+                tint: cyan ? [0.55, 1.15, 0.85] : [1.05, 0.75, 1.25] });
+            this._push({ mesh: "fx_arc", x: targetX + 0.35, y: 1.30, z: Z,
+                start: time + 0.07, life: 0.8, g0: 0.7, g1: 1.5, spin: -3.6,
+                yaw: -0.3 + Math.PI, pitch: -0.35, rise: 0,
+                tint: cyan ? [0.5, 1.0, 0.8] : [0.6, 1.05, 1.25] });
+        } else if (ftype === 4) {
+            this._push({ mesh: "fx_canopy", x: 0.0, y: 0.85, z: -0.35,
+                start: time, life: 0.95, g0: 0.6, g1: 1.7, spin: 0.5,
+                yaw: 0, pitch: 0, rise: 0.55, tint: [0.55, 1.25, 0.8] });
+        } else if (ftype === 8) {
+            this._push({ mesh: "fx_canopy", x: targetX, y: 1.05, z: Z,
+                start: time, life: 0.95, g0: 0.6, g1: 1.9, spin: 0.7,
+                yaw: 0, pitch: 0, rise: 0.5, tint: [1.25, 1.05, 0.5] });
+        }
+    }
+
+    draw(pass, sceneBindGroup, time) {
+        if (this.bursts.length === 0 || this.meshes.size === 0) return;
+        const alive = [];
+        for (const b of this.bursts)
+            if (time - b.start < b.life) alive.push(b);
+        this.bursts = alive;
+        if (alive.length === 0) return;
+
+        const buckets = new Map();
+        for (const b of alive) {
+            if (time - b.start < 0) continue;
+            if (!this.meshes.has(b.mesh)) continue;
+            let list = buckets.get(b.mesh);
+            if (!list) { list = []; buckets.set(b.mesh, list); }
+            list.push(b);
+        }
+        if (buckets.size === 0) return;
+
+        let cursor = 0;
+        const draws = [];
+        for (const [meshName, items] of buckets.entries()) {
+            const first = cursor;
+            for (const b of items) {
+                if (cursor >= MAX_FX) break;
+                const age = time - b.start;
+                const u = age / b.life;
+                const ease = 1.0 - Math.pow(1.0 - u, 3.0);
+                const sc = b.g0 + (b.g1 - b.g0) * ease;
+                const o = cursor * 12;
+                this.instData[o + 0] = b.x;
+                this.instData[o + 1] = b.y + b.rise * u;
+                this.instData[o + 2] = b.z;
+                this.instData[o + 3] = sc;
+                this.instData[o + 4] = b.yaw + age * b.spin;
+                this.instData[o + 5] = 0.0;
+                this.instData[o + 6] = b.pitch;
+                this.instData[o + 7] = Math.pow(1.0 - u, 1.4) * 0.95;
+                this.instData[o + 8] = b.tint[0];
+                this.instData[o + 9] = b.tint[1];
+                this.instData[o + 10] = b.tint[2];
+                this.instData[o + 11] = 1.25 + 0.4 * Math.sin(age * 12.0);
+                cursor++;
+            }
+            const count = cursor - first;
+            if (count > 0) draws.push({ mesh: this.meshes.get(meshName), first, count });
+        }
+        if (cursor === 0) return;
+
+        this.device.queue.writeBuffer(this.instBuf, 0, this.instData.subarray(0, cursor * 12));
+        pass.setPipeline(this.pipeline);
+        pass.setBindGroup(0, sceneBindGroup);
+        pass.setBindGroup(1, this.instBindGroup);
+        for (const d of draws) {
+            pass.setVertexBuffer(0, d.mesh.vBuf);
+            pass.setIndexBuffer(d.mesh.iBuf, "uint32");
+            pass.drawIndexed(d.mesh.icount, d.count, 0, 0, d.first);
+        }
+    }
+}

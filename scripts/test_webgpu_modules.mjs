@@ -29,7 +29,7 @@ import {
     appendBlockLights,
 } from "../OnlineResume/wwwroot/webgpu/dungeon-blocks.js";
 
-import { triggerSpellCloth } from "../OnlineResume/wwwroot/webgpu/spell-vfx.js";
+import { triggerSpellCloth, FxBurstSystem } from "../OnlineResume/wwwroot/webgpu/spell-vfx.js";
 
 const BLOCKS_DIR = path.resolve(
     import.meta.dirname,
@@ -130,6 +130,50 @@ test("spell-vfx: triggerSpellCloth uses distinct non-banner NeDO shapes per spel
     }
     for (const expected of ["vortex", "ring", "whip", "canopy"]) {
         assert.ok(shapesSeen.has(expected), `expected shape ${expected} to be used`);
+    }
+});
+
+test("spell-vfx: FxBurstSystem maps spell types to pre-made effect models", () => {
+    const fx = Object.create(FxBurstSystem.prototype);
+    fx.bursts = [];
+    fx.meshes = new Map();
+    const want = new Map([
+        [1, ["fx_ring"]],
+        [2, ["fx_burst", "fx_ring"]],
+        [3, ["fx_arc", "fx_arc"]],
+        [4, ["fx_canopy"]],
+        [7, ["fx_arc", "fx_arc"]],
+        [8, ["fx_canopy"]],
+    ]);
+    for (const [ftype, meshes] of want.entries()) {
+        fx.bursts = [];
+        fx.spawn(ftype, 0.5, 10.0);
+        assert.deepEqual(fx.bursts.map((b) => b.mesh), meshes,
+            `ftype ${ftype} spawns ${meshes}`);
+        for (const b of fx.bursts)
+            assert.ok(b.life > 0 && b.g1 > b.g0, "burst grows and lives");
+    }
+    // The Hunyuan orb joins ember bursts only once it has loaded.
+    fx.meshes.set("fx_orb", {});
+    fx.bursts = [];
+    fx.spawn(2, 0.5, 10.0);
+    assert.ok(fx.bursts.some((b) => b.mesh === "fx_orb"),
+        "ember burst uses the Hunyuan orb when loaded");
+});
+
+test("spell-vfx: Blender effect model files are valid VMSH bins", () => {
+    const dir = path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/models");
+    for (const name of ["fx_ring", "fx_burst", "fx_arc", "fx_canopy"]) {
+        const buf = fs.readFileSync(path.join(dir, `${name}.bin`));
+        assert.ok(buf.length > 16, `${name} has content`);
+        assert.equal(buf.toString("ascii", 0, 4), "VMSH", `${name} magic`);
+        const vcount = buf.readUInt32LE(8);
+        const icount = buf.readUInt32LE(12);
+        assert.ok(vcount > 100 && vcount < 20000, `${name} verts ${vcount}`);
+        assert.equal(icount % 3, 0, `${name} indices are triangles`);
+        assert.equal(buf.length, 16 + vcount * 64 + icount * 4,
+            `${name} size matches header`);
     }
 });
 

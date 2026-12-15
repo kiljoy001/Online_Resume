@@ -1,6 +1,6 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=7";
 import { createNesBgm } from "./nes-bgm.js?v=1";
-import { createSpellClothPipeline, triggerSpellCloth, BellNoteSystem } from "./spell-vfx.js?v=2";
+import { createSpellClothPipeline, FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=3";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=4";
 import {
@@ -4105,6 +4105,7 @@ async function init() {
     state.nedoSpell = new NedoClothSystem(device);
     state.spellClothPipeline = createSpellClothPipeline(device, state.sceneBindGroupLayout);
     state.bellNotes = new BellNoteSystem(device, state.sceneBindGroupLayout);
+    state.fxBursts = new FxBurstSystem(device, state.sceneBindGroupLayout);
     state.battleOverlay = createBattleOverlay(canvas);
     preloadMonsters();
     if (!state.waitForScene) {
@@ -4314,14 +4315,11 @@ function updateCamera(dt) {
                         state.fx = { type: shaderFxType, startTime: state.time, tx, tz, attackers };
                         if (ftype === 8) sfx.play("shrine");
                         else sfx.fx(shaderFxType);
-                        // Spawn translucent additive NeDO spell silk + 3D Blender Bellringer notes + floating numbers
-                        if (state.nedoSpell && state.nedoSpell.ready) {
-                            const spellType = ftype === 7 ? 4 : ftype;
-                            const spellCfg = triggerSpellCloth(state.nedoSpell, spellType, tx, state.time);
-                            if (spellCfg) {
-                                state.spellClothUntil = spellCfg.expireAt;
-                                state.spellClothMode = (spellType === 4 || spellType === 8) ? "windspirit" : "blast";
-                            }
+                        // Spawn pre-made effect models (Blender +
+                        // Hunyuan) instead of the NeDO spell cloth:
+                        // same shapes, no per-frame cloth sim.
+                        if (state.fxBursts) {
+                            state.fxBursts.spawn(ftype, tx, state.time);
                         }
                         if (ftype === 8 && state.bellNotes) {
                             state.bellNotes.spawnBurst(tx, tz, state.time);
@@ -5040,6 +5038,9 @@ function frame(now) {
     }
     if (state.bellNotes) {
         state.bellNotes.draw(scenePass, state.sceneBindGroup, state.time);
+    }
+    if (state.fxBursts) {
+        state.fxBursts.draw(scenePass, state.sceneBindGroup, state.time);
     }
 
     // 3. Atmospheric particles + Phantasy Star combat VFX (96 ambient + 128 combat VFX)

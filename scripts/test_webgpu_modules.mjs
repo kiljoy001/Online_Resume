@@ -138,9 +138,9 @@ test("spell-vfx: FxBurstSystem maps spell types to pre-made effect models", () =
     fx.bursts = [];
     fx.meshes = new Map();
     const want = new Map([
-        [1, ["fx_arc", "fx_arc", "fx_ring"]],
+        [1, ["fx_slash", "fx_ring"]],
         [2, ["fx_burst", "fx_ring"]],
-        [3, ["fx_arc", "fx_arc"]],
+        [3, ["fx_bolt", "fx_arc"]],
         [4, ["fx_canopy"]],
         [7, ["fx_arc", "fx_arc"]],
         [8, ["fx_canopy"]],
@@ -180,10 +180,31 @@ test("spell-vfx: every special move has its own visual", () => {
     const seen = new Set(moves.map((mv) => sig(mv)));
     assert.equal(seen.size, moves.length,
         "no two special moves share the same visual");
+    // Sword moves slash with the sword model, not the arcane arc.
+    for (const mv of ["cleave", "sunder", "slipstep", "phantom-rend", "throat-cut"]) {
+        fx.bursts = [];
+        fx.spawn(1, 0.5, 10.0, mv);
+        assert.ok(fx.bursts.some((b) => b.mesh === "fx_slash"),
+            `${mv} uses fx_slash`);
+        assert.ok(!fx.bursts.some((b) => b.mesh === "fx_arc"),
+            `${mv} no longer borrows fx_arc`);
+    }
+    // Teeth and claws use the fang model.
+    for (const mv of ["bite", "rend", "maul"]) {
+        fx.bursts = [];
+        fx.spawn(1, 0.5, 10.0, mv);
+        assert.ok(fx.bursts.some((b) => b.mesh === "fx_fang"),
+            `${mv} uses fx_fang`);
+    }
+    // The lance is a thrust, not a floating orb.
+    fx.bursts = [];
+    fx.spawn(2, 0.5, 10.0, "ember-lance");
+    assert.ok(fx.bursts.some((b) => b.mesh === "fx_spike"),
+        "ember-lance uses fx_spike");
     // Enemy attack names land on the same table.
     fx.bursts = [];
     fx.spawn(3, 0.5, 10.0, "Rend");
-    assert.ok(fx.bursts.some((b) => b.mesh === "fx_arc" &&
+    assert.ok(fx.bursts.some((b) => b.mesh === "fx_fang" &&
         b.tint[0] > b.tint[1]), "enemy Rend is a red slash");
     // A ward blooms over the party, not the enemy.
     fx.bursts = [];
@@ -195,7 +216,11 @@ test("spell-vfx: every special move has its own visual", () => {
 test("spell-vfx: Blender effect model files are valid VMSH bins", () => {
     const dir = path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/models");
-    for (const name of ["fx_ring", "fx_burst", "fx_arc", "fx_canopy"]) {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/spell-vfx.js"), "utf8");
+    for (const name of ["fx_ring", "fx_burst", "fx_arc", "fx_canopy",
+        "fx_slash", "fx_spike", "fx_bolt", "fx_fang"]) {
+        assert.ok(src.includes(`"${name}"`), `${name} is in FX_FILES`);
         const buf = fs.readFileSync(path.join(dir, `${name}.bin`));
         assert.ok(buf.length > 16, `${name} has content`);
         assert.equal(buf.toString("ascii", 0, 4), "VMSH", `${name} magic`);

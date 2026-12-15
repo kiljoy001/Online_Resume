@@ -189,8 +189,96 @@ def build_canopy():
     export_model("fx_canopy", parts)
 
 
+def build_slash():
+    # Sword slash: one broad tapered crescent blade with a bright
+    # core, in the camera plane.  Distinct from fx_arc's two thin
+    # counter-curved ribbons: this reads as a swung edge.
+    clear_scene()
+    parts = []
+    make_ribbon(parts, "SlashBlade", [
+        (-0.95, 0.0, -0.72), (-0.58, 0.0, 0.10),
+        (0.05, 0.0, 0.58), (0.88, 0.0, 0.38),
+    ], 0.13, (0.92, 0.95, 1.0), 1.5)
+    make_ribbon(parts, "SlashCore", [
+        (-0.88, 0.0, -0.66), (-0.52, 0.0, 0.12),
+        (0.08, 0.0, 0.52), (0.80, 0.0, 0.34),
+    ], 0.05, (1.0, 1.0, 1.0), 1.7)
+    bpy.ops.mesh.primitive_cone_add(
+        vertices=6, radius1=0.11, radius2=0.0, depth=0.42,
+        location=(0.98, 0.0, 0.30))
+    obj = bpy.context.active_object
+    orient(obj, (0.75, 0.0, -0.35))
+    add_part(parts, obj, (0.92, 0.95, 1.0), 1.5)
+    export_model("fx_slash", parts)
+
+
+def build_spike():
+    # Thrust: a long lance point toward the viewer with shards
+    # around its base (ember-lance, pierce moves).
+    clear_scene()
+    parts = []
+    bpy.ops.mesh.primitive_cone_add(
+        vertices=8, radius1=0.17, radius2=0.0, depth=1.7,
+        location=(0.0, 0.25, 0.0))
+    obj = bpy.context.active_object
+    orient(obj, (0.0, -1.0, 0.0))
+    add_part(parts, obj, (1.0, 0.62, 0.18), 1.55)
+    for i in range(3):
+        a = i * 2.1
+        loc = (math.cos(a) * 0.30, -0.55, math.sin(a) * 0.30)
+        bpy.ops.mesh.primitive_cone_add(
+            vertices=6, radius1=0.07, radius2=0.0, depth=0.5,
+            location=loc)
+        obj = bpy.context.active_object
+        orient(obj, (math.cos(a) * 0.4, -1.0, math.sin(a) * 0.4))
+        add_part(parts, obj, (1.0, 0.45, 0.10), 1.4)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.16,
+                                          location=(0.0, -0.62, 0.0))
+    add_part(parts, bpy.context.active_object, (1.0, 0.80, 0.30), 1.6)
+    export_model("fx_spike", parts)
+
+
+def build_bolt():
+    # Lightning: a jagged bolt with one branch, for psycho and
+    # arcane hits.  Ribbons in the camera plane, z is height.
+    clear_scene()
+    parts = []
+    make_ribbon(parts, "BoltMain", [
+        (-0.16, 0.0, 0.88), (0.14, 0.0, 0.28),
+        (-0.12, 0.0, -0.18), (0.20, 0.0, -0.82),
+    ], 0.06, (0.75, 0.85, 1.0), 1.6)
+    make_ribbon(parts, "BoltBranch", [
+        (0.02, 0.0, 0.05), (0.34, 0.0, -0.22), (0.30, 0.0, -0.55),
+    ], 0.035, (0.55, 0.75, 1.0), 1.45)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.13,
+                                          location=(0.0, 0.0, 0.82))
+    add_part(parts, bpy.context.active_object, (0.9, 0.95, 1.0), 1.65)
+    export_model("fx_bolt", parts)
+
+
+def build_fang():
+    # Teeth and claws: three curved fangs in a row (bite, rend,
+    # maul).  Each is a small downward crescent ribbon.
+    clear_scene()
+    parts = []
+    for i, dx in enumerate([-0.38, 0.0, 0.38]):
+        h = 0.52 - abs(dx) * 0.35
+        make_ribbon(parts, f"Fang{i}", [
+            (dx - 0.13, 0.0, h), (dx + 0.02, 0.0, 0.02),
+            (dx + 0.10, 0.0, -h),
+        ], 0.065, (0.95, 0.92, 0.85), 1.35)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.10,
+                                          location=(0.0, 0.0, 0.42))
+    add_part(parts, bpy.context.active_object, (1.0, 0.55, 0.35), 1.3)
+    export_model("fx_fang", parts)
+
+
 build_ring()
 build_burst()
 build_arc()
 build_canopy()
+build_slash()
+build_spike()
+build_bolt()
+build_fang()
 print("effects done")

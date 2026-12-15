@@ -459,7 +459,7 @@ export class BellNoteSystem {
 // spell; these are a handful of instanced draws.
 
 const MAX_FX = 24;
-const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb"];
+const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb", "fx_slash", "fx_spike", "fx_bolt", "fx_fang"];
 
 // Every special move gets its own visual, in line with its
 // description.  Keys are ability ids (player skills) or enemy
@@ -469,23 +469,23 @@ const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb"];
 // targeted enemy.
 const MOVE_FX = {
     "cleave": [
-        { m: "fx_arc", y: 1.35, g0: 1.2, g1: 2.3, spin: -7, yaw: 0.15, pitch: 0.1, life: 0.55, t: [1.35, 1.30, 1.15] },
+        { m: "fx_slash", y: 1.35, g0: 1.2, g1: 2.3, spin: -7, yaw: 0.15, pitch: 0.1, life: 0.55, t: [1.35, 1.30, 1.15] },
         { m: "fx_ring", y: 1.0, g0: 0.4, g1: 2.0, spin: 0.5, life: 0.55, t: [1.2, 1.1, 0.9] },
     ],
     "sunder": [
-        { m: "fx_arc", y: 1.5, g0: 1.1, g1: 2.0, spin: 6, yaw: -0.2, pitch: -0.4, life: 0.5, t: [1.3, 1.2, 0.8] },
+        { m: "fx_slash", y: 1.5, g0: 1.1, g1: 2.0, spin: 6, yaw: -0.2, pitch: -0.4, life: 0.5, t: [1.3, 1.2, 0.8] },
         { m: "fx_ring", y: 0.35, g0: 0.35, g1: 2.3, spin: 0.4, life: 0.6, t: [1.35, 1.15, 0.55] },
     ],
     "slipstep": [
-        { m: "fx_arc", dx: -0.2, y: 1.3, g0: 0.7, g1: 1.4, spin: -11, yaw: 0.2, life: 0.35, t: [0.6, 1.1, 1.2] },
-        { m: "fx_arc", dx: 0.2, y: 1.3, g0: 0.7, g1: 1.4, spin: 11, yaw: 3.34, d: 0.06, life: 0.35, t: [0.6, 1.1, 1.2] },
+        { m: "fx_slash", dx: -0.2, y: 1.3, g0: 0.7, g1: 1.4, spin: -11, yaw: 0.2, life: 0.35, t: [0.6, 1.1, 1.2] },
+        { m: "fx_slash", dx: 0.2, y: 1.3, g0: 0.7, g1: 1.4, spin: 11, yaw: 3.34, d: 0.06, life: 0.35, t: [0.6, 1.1, 1.2] },
     ],
     "phantom-rend": [
-        { m: "fx_arc", y: 1.4, g0: 0.9, g1: 1.9, spin: -8, yaw: 0.3, pitch: 0.3, life: 0.6, t: [0.95, 0.6, 1.3] },
-        { m: "fx_arc", dx: 0.25, y: 1.3, g0: 0.8, g1: 1.7, spin: -8, yaw: 0.3, pitch: 0.3, d: 0.13, life: 0.6, t: [0.7, 0.85, 1.3] },
+        { m: "fx_slash", y: 1.4, g0: 0.9, g1: 1.9, spin: -8, yaw: 0.3, pitch: 0.3, life: 0.6, t: [0.95, 0.6, 1.3] },
+        { m: "fx_slash", dx: 0.25, y: 1.3, g0: 0.8, g1: 1.7, spin: -8, yaw: 0.3, pitch: 0.3, d: 0.13, life: 0.6, t: [0.7, 0.85, 1.3] },
     ],
     "throat-cut": [
-        { m: "fx_arc", y: 1.05, g0: 0.8, g1: 1.5, spin: -10, yaw: 0.1, life: 0.4, t: [1.35, 0.55, 0.45] },
+        { m: "fx_slash", y: 1.05, g0: 0.8, g1: 1.5, spin: -10, yaw: 0.1, life: 0.4, t: [1.35, 0.55, 0.45] },
         { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.2, spin: 0.4, life: 0.7, t: [1.3, 0.4, 0.3] },
     ],
     "ash-ward": [
@@ -499,7 +499,7 @@ const MOVE_FX = {
         { m: "fx_canopy", at: "party", y: 0.8, g0: 0.5, g1: 1.3, spin: 0.6, rise: 0.6, life: 0.95, t: [0.8, 1.25, 0.7] },
     ],
     "ember-lance": [
-        { m: "fx_orb", y: 1.25, g0: 0.35, g1: 1.2, spin: -7, life: 0.6, t: [1.3, 1.1, 0.9] },
+        { m: "fx_spike", y: 1.25, g0: 0.5, g1: 1.5, spin: 0, life: 0.55, t: [1.3, 1.1, 0.9] },
         { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.6, spin: 0.4, life: 0.6, t: [1.25, 0.7, 0.3] },
     ],
     "cinder-burst": [
@@ -549,14 +549,14 @@ const MOVE_FX = {
         { m: "fx_canopy", at: "party", y: 0.85, g0: 0.6, g1: 1.7, spin: 0.9, rise: 0.5, life: 0.95, t: [0.6, 1.2, 0.95] },
     ],
     "bite": [
-        { m: "fx_arc", y: 1.25, g0: 0.7, g1: 1.3, spin: -9, yaw: 0.2, life: 0.35, t: [1.1, 1.0, 0.85] },
+        { m: "fx_fang", y: 1.25, g0: 0.7, g1: 1.3, spin: -2, yaw: 0.2, life: 0.35, t: [1.1, 1.0, 0.85] },
     ],
     "rend": [
-        { m: "fx_arc", y: 1.2, g0: 0.85, g1: 1.6, spin: -8, yaw: 0.2, life: 0.45, t: [1.35, 0.5, 0.4] },
+        { m: "fx_fang", y: 1.2, g0: 0.85, g1: 1.6, spin: -3, yaw: 0.2, life: 0.45, t: [1.35, 0.5, 0.4] },
         { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.3, spin: 0.4, life: 0.7, t: [1.3, 0.4, 0.3] },
     ],
     "maul": [
-        { m: "fx_arc", y: 1.45, g0: 1.1, g1: 2.1, spin: -6, yaw: -0.15, pitch: -0.3, life: 0.55, t: [1.3, 1.15, 0.85] },
+        { m: "fx_fang", y: 1.45, g0: 1.1, g1: 2.1, spin: -2, yaw: -0.15, pitch: -0.3, life: 0.55, t: [1.3, 1.15, 0.85] },
         { m: "fx_ring", y: 0.4, g0: 0.35, g1: 2.2, spin: 0.4, life: 0.6, t: [1.3, 1.1, 0.7] },
     ],
     "coil": [
@@ -681,14 +681,13 @@ export class FxBurstSystem {
         }
         const Z = -1.15;
         if (ftype === 1) {
-            // A weapon hit slashes across the target: two
-            // crossed crescents, then the shock ring.
-            this._push({ mesh: "fx_arc", x: targetX + 0.10, y: 1.35, z: Z + 0.14,
-                start: time, life: 0.45, g0: 1.0, g1: 1.85, spin: -9.0,
-                yaw: 0.2, pitch: 0.15, rise: -0.10, tint: [1.35, 1.30, 1.15] });
-            this._push({ mesh: "fx_arc", x: targetX - 0.10, y: 1.25, z: Z + 0.14,
-                start: time + 0.06, life: 0.40, g0: 0.9, g1: 1.6, spin: 9.0,
-                yaw: Math.PI - 0.2, pitch: -0.15, rise: -0.05, tint: [0.85, 1.0, 1.35] });
+            // A weapon hit is a sword slash across the target:
+            // the broad crescent blade sweeps once, then the
+            // shock ring.  (Was two fx_arc ribbons, which read
+            // as a magic swirl, not a cut.)
+            this._push({ mesh: "fx_slash", x: targetX, y: 1.32, z: Z + 0.14,
+                start: time, life: 0.42, g0: 0.9, g1: 1.7, spin: -10.0,
+                yaw: 0.15, pitch: 0.1, rise: -0.08, tint: [1.35, 1.30, 1.15] });
             this._push({ mesh: "fx_ring", x: targetX, y: 1.15, z: Z + 0.07,
                 start: time, life: 0.55, g0: 0.35, g1: 1.9, spin: 0.6,
                 yaw: 0, pitch: 0, rise: 0, tint: [1.15, 1.05, 0.85] });
@@ -705,7 +704,7 @@ export class FxBurstSystem {
                 yaw: 0, pitch: 0, rise: 0, tint: [1.2, 0.75, 0.35] });
         } else if (ftype === 3 || ftype === 7) {
             const cyan = ftype === 7;
-            this._push({ mesh: "fx_arc", x: targetX - 0.35, y: 1.45, z: Z,
+            this._push({ mesh: cyan ? "fx_arc" : "fx_bolt", x: targetX - 0.35, y: 1.45, z: Z,
                 start: time, life: 0.8, g0: 0.7, g1: 1.5, spin: 3.6,
                 yaw: 0.3, pitch: 0.35, rise: 0,
                 tint: cyan ? [0.55, 1.15, 0.85] : [1.05, 0.75, 1.25] });

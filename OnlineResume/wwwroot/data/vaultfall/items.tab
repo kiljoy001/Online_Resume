@@ -75,6 +75,17 @@ id=rust-blade
 	tier=1
 	text="Pitted, but still a blade."
 
+id=twin-fangs
+	name=Twin fangs
+	slot=weapon
+	power=4
+	scale=50
+	stat=agility
+	stackable=0
+	price=30
+	tier=1
+	text="Two short blades, made to be held one in each hand."
+
 id=iron-sword
 	name=Iron sword
 	slot=weapon

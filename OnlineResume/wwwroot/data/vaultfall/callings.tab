@@ -29,7 +29,7 @@ id=wayfarer
 	charisma=20
 	intelligence=12
 	ability=slipstep
-	kit=salve ash-tonic
+	kit=twin-fangs salve ash-tonic
 	text="Fast, sharp-eyed, and uncanny.  The crit specialist: frequent, hard critical hits."
 
 id=emberwright
@@ -53,5 +53,16 @@ id=bellringer
 	ability=dread-note
 	kit=cracked-bell salve
 	text="Fights with presence and dread; the deepest psycho pool."
+
+id=mender
+	name=Mender
+	physical=14
+	agility=16
+	willpower=28
+	charisma=20
+	intelligence=18
+	ability=mend
+	kit=salve ash-tonic
+	text="Keeps the party standing.  Heals wounds, tends the whole line, and calls the fallen back from the threshold."
 
 # end

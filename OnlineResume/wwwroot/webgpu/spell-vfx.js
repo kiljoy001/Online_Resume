@@ -529,6 +529,17 @@ const MOVE_FX = {
     "sanctuary-bell": [
         { m: "fx_canopy", at: "party", y: 0.9, g0: 0.7, g1: 2.0, spin: 0.5, rise: 0.55, life: 1.0, t: [0.75, 1.3, 0.85] },
     ],
+    "mend": [
+        { m: "fx_canopy", at: "party", y: 0.85, g0: 0.45, g1: 1.1, spin: 0.6, rise: 0.5, life: 0.9, t: [0.6, 1.3, 0.8] },
+    ],
+    "field-dressing": [
+        { m: "fx_canopy", at: "party", y: 0.9, g0: 0.6, g1: 1.8, spin: 0.45, rise: 0.4, life: 0.95, t: [0.65, 1.25, 0.8] },
+        { m: "fx_ring", at: "party", y: 0.4, g0: 0.35, g1: 2.0, spin: 0.4, life: 0.8, t: [0.65, 1.25, 0.8] },
+    ],
+    "threshold-grace": [
+        { m: "fx_canopy", at: "party", y: 0.85, g0: 0.5, g1: 1.5, spin: 0.7, rise: 0.8, life: 1.1, t: [1.1, 1.3, 0.75] },
+        { m: "fx_arc", at: "party", y: 1.3, g0: 0.8, g1: 1.6, spin: -5, yaw: 0.3, pitch: 0.3, life: 0.8, t: [1.1, 1.3, 0.75] },
+    ],
     "windspirit": [
         { m: "fx_canopy", at: "party", y: 0.85, g0: 0.6, g1: 1.7, spin: 0.9, rise: 0.5, life: 0.95, t: [0.6, 1.2, 0.95] },
     ],

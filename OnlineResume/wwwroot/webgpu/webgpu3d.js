@@ -2766,7 +2766,8 @@ function meshBuilder(grid) {
         const town = grid.kind === "town";
         const trail = grid.kind === "trail";
         const cistern = grid.kind === "cistern";
-        const vault = grid.kind === "vault";
+        const abyss = grid.kind === "abyss";
+        const vault = grid.kind === "vault" || abyss;
         const outdoor = town || trail;
         const H = town ? 3.4 : 3.2;
 
@@ -3161,13 +3162,16 @@ function meshBuilder(grid) {
             if (!outdoor) {
                 // Biome-styled dungeon wall + plinth + cornice + pilasters + wall torches
                 const wallMat = vault ? MAT_IRON : MAT_STONE;
-                const wallCol = cistern ? [0.30, 0.40, 0.48]
+                const wallCol = abyss ? [0.09, 0.13, 0.11]
+                    : cistern ? [0.30, 0.40, 0.48]
                     : vault ? [0.24, 0.20, 0.22]
                     : [0.54, 0.50, 0.45];
-                const plinthCol = cistern ? [0.18, 0.28, 0.32]
+                const plinthCol = abyss ? [0.14, 0.20, 0.15]
+                    : cistern ? [0.18, 0.28, 0.32]
                     : vault ? [0.34, 0.18, 0.15]
                     : [0.34, 0.31, 0.29];
-                const trimCol = cistern ? [0.22, 0.32, 0.38]
+                const trimCol = abyss ? [0.30, 0.85, 0.45]
+                    : cistern ? [0.22, 0.32, 0.38]
                     : vault ? [0.38, 0.22, 0.18]
                     : [0.36, 0.33, 0.31];
                 wallQuad(x, y, dir, 0, 1, 0, H, wallCol, 0, wallMat, 0, 1.0, seed);
@@ -3509,6 +3513,7 @@ function meshBuilder(grid) {
                             : MAT_FLAGSTONE;
                         const floorCol = town ? [0.42, 0.40, 0.37]
                             : trail ? [0.27, 0.20, 0.12]
+                            : abyss ? [0.07, 0.10, 0.08]
                             : cistern ? [0.16, 0.28, 0.36]
                             : vault ? [0.20, 0.16, 0.16]
                             : [0.36, 0.33, 0.30];
@@ -3522,7 +3527,8 @@ function meshBuilder(grid) {
 
                         if (!outdoor) {
                             // Biome-styled ceiling + vaulted overhead ribs
-                            const ceilCol = cistern ? [0.14, 0.22, 0.28]
+                            const ceilCol = abyss ? [0.04, 0.06, 0.05]
+                                : cistern ? [0.14, 0.22, 0.28]
                                 : vault ? [0.16, 0.12, 0.12]
                                 : [0.24, 0.23, 0.24];
                             const ribCol = cistern ? [0.20, 0.30, 0.36]

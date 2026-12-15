@@ -162,6 +162,7 @@ export function biomeFromKind(kind) {
     if (typeof kind !== "string") return null;
     if (kind === "cistern" || kind.startsWith("battle-cistern")) return "cistern";
     if (kind === "vault" || kind.startsWith("battle-vault")) return "ash-vault";
+    if (kind === "abyss" || kind.startsWith("battle-abyss")) return "ash-vault";
     if (kind === "dungeon" || kind.startsWith("battle-dungeon") || kind === "battle") return "upper-stair";
     return null;
 }

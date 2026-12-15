@@ -1,6 +1,6 @@
-import { NedoClothSystem } from "./nedo-cloth.js?v=7";
+import { NedoClothSystem } from "./nedo-cloth.js?v=8";
 import { createNesBgm } from "./nes-bgm.js?v=1";
-import { createSpellClothPipeline, FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=3";
+import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=3";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=4";
 import {
@@ -4102,8 +4102,6 @@ async function init() {
 
     state.waitForScene = !!canvas.closest(".vault-3d");
     state.nedo = new NedoClothSystem(device);
-    state.nedoSpell = new NedoClothSystem(device);
-    state.spellClothPipeline = createSpellClothPipeline(device, state.sceneBindGroupLayout);
     state.bellNotes = new BellNoteSystem(device, state.sceneBindGroupLayout);
     state.fxBursts = new FxBurstSystem(device, state.sceneBindGroupLayout);
     state.battleOverlay = createBattleOverlay(canvas);
@@ -4938,11 +4936,13 @@ function frame(now) {
     const encoder = state.device.createCommandEncoder();
 
     // NeDO (113K-param Neural Deformable Optimizer) WebGPU Compute Cloth Step
-    // Throttle ambient town banners to 30Hz / 2 iters to eliminate single-thread GPU stalls in town
+    // Ambient cloth steps at 30Hz everywhere (double dt on step
+    // frames): banners and capes do not need 60Hz updates, and
+    // it halves the cloth cost in battle too.
     if (state.nedo && state.nedo.scene) {
         state.nedoTick = (state.nedoTick || 0) + 1;
         const isTownBanners = state.kind === "town";
-        if (!isTownBanners || (state.nedoTick & 1) === 0) {
+        if ((state.nedoTick & 1) === 0) {
             const fxAge = state.time - (state.fx ? state.fx.startTime : -10);
             const fxBlast = (state.fx && state.fx.type > 0 && fxAge >= 0 && fxAge < 0.42)
                 ? 85.0 * Math.sin((fxAge / 0.42) * Math.PI)
@@ -4952,23 +4952,7 @@ function frame(now) {
                 ? [9.2 * gustSweep, 0.85, 7.6 * gustSweep]
                 : [5.4 * gustSweep, 0.55, -7.8 * gustSweep];
             const blast = [state.fx ? state.fx.tx : 0, 1.4, state.fx ? state.fx.tz : -1.2, fxBlast];
-            state.nedo.step(encoder, isTownBanners ? dt * 2 : dt, state.time, wind, blast, isTownBanners ? 2 : 4);
-        }
-    }
-
-    // NeDO Spell Cloth (Windspirit / Healing / Arcane Veil) Compute Step
-    if (state.nedoSpell && state.nedoSpell.scene) {
-        if (state.time > (state.spellClothUntil || 0)) {
-            state.nedoSpell.setClothPieces([]);
-        } else if (state.spellClothMode === "windspirit") {
-            const wAng = state.time * 4.5;
-            const wind = [Math.cos(wAng) * 14.0, 5.2, Math.sin(wAng) * 14.0];
-            const vortex = [0.0, 1.35, 0.25, -55.0];
-            state.nedoSpell.step(encoder, dt, state.time, wind, vortex);
-        } else {
-            const wind = [8.5, 4.0, -11.0];
-            const blast = [state.fx ? state.fx.tx : 0, 1.3, state.fx ? state.fx.tz : -1.15, 72.0];
-            state.nedoSpell.step(encoder, dt, state.time, wind, blast);
+            state.nedo.step(encoder, dt * 2, state.time, wind, blast, isTownBanners ? 2 : 3);
         }
     }
 
@@ -5028,13 +5012,6 @@ function frame(now) {
         scenePass.setVertexBuffer(0, state.nedo.scene.renderVertBuf);
         scenePass.setIndexBuffer(state.nedo.scene.indexBuf, "uint32");
         scenePass.drawIndexed(state.nedo.scene.indexCount);
-    }
-    if (state.nedoSpell && state.nedoSpell.scene && state.spellClothPipeline) {
-        scenePass.setPipeline(state.spellClothPipeline);
-        scenePass.setBindGroup(0, state.sceneBindGroup);
-        scenePass.setVertexBuffer(0, state.nedoSpell.scene.renderVertBuf);
-        scenePass.setIndexBuffer(state.nedoSpell.scene.indexBuf, "uint32");
-        scenePass.drawIndexed(state.nedoSpell.scene.indexCount);
     }
     if (state.bellNotes) {
         state.bellNotes.draw(scenePass, state.sceneBindGroup, state.time);

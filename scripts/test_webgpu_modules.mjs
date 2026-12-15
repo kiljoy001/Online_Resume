@@ -177,6 +177,16 @@ test("spell-vfx: Blender effect model files are valid VMSH bins", () => {
     }
 });
 
+test("nedo-cloth: no single-thread kernels, one compute pass per step", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/nedo-cloth.js"), "utf8");
+    assert.ok(!src.includes("@workgroup_size(1)"),
+        "serial one-thread reduction kernels are gone");
+    const stepBody = src.slice(src.indexOf("    step(encoder,"));
+    assert.equal((stepBody.match(/beginComputePass/g) || []).length, 1,
+        "a step is one fused compute pass, not seven");
+});
+
 test("dungeon-blocks: biomeFromKind, planDungeonBlocks, and pickBattleBlock cover all 3 biomes", () => {
     assert.equal(biomeFromKind("dungeon"), "upper-stair");
     assert.equal(biomeFromKind("battle-dungeon"), "upper-stair");

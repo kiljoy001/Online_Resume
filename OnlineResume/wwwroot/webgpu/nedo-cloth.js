@@ -197,18 +197,33 @@ fn computeGrad(@builtin(global_invocation_id) gid: vec3u) {
     verts[i] = v;
 }
 
-@compute @workgroup_size(1)
-fn computeRms() {
+var<workgroup> rmsRed: array<f32, 64>;
+var<workgroup> rmsCnt: array<f32, 64>;
+
+@compute @workgroup_size(64)
+fn computeRms(@builtin(local_invocation_index) lid: u32) {
     var sumSq: f32 = 0.0;
     var count: f32 = 0.0;
-    for (var i = 0u; i < p.numVerts; i++) {
+    for (var i = lid; i < p.numVerts; i += 64u) {
         let v = verts[i];
         if (v.pos.w < 0.5) {
             sumSq += dot(v.grad.xyz, v.grad.xyz);
             count += 3.0;
         }
     }
-    scratch[0] = sqrt(max(1e-12, sumSq / max(1.0, count)));
+    rmsRed[lid] = sumSq;
+    rmsCnt[lid] = count;
+    workgroupBarrier();
+    for (var s = 32u; s > 0u; s >>= 1u) {
+        if (lid < s) {
+            rmsRed[lid] += rmsRed[lid + s];
+            rmsCnt[lid] += rmsCnt[lid + s];
+        }
+        workgroupBarrier();
+    }
+    if (lid == 0u) {
+        scratch[0] = sqrt(max(1e-12, rmsRed[0] / max(1.0, rmsCnt[0])));
+    }
 }
 
 @compute @workgroup_size(64)
@@ -373,64 +388,63 @@ fn blockPass(@builtin(global_invocation_id) gid: vec3u) {
     }
 }
 
-@compute @workgroup_size(1)
-fn scaleAndStep() {
-    var avgH: array<f32, 96>;
-    for (var r = 0u; r < 96u; r++) { avgH[r] = 0.0; }
+var<workgroup> avgSh: array<f32, 96>;
+
+// One thread per hidden dim: average hOut over verts, then the
+// scale-controller MLP.  Same sums in the same order as the old
+// serial kernel; only the thread assignment changed.
+@compute @workgroup_size(96)
+fn scaleAvg(@builtin(local_invocation_index) lid: u32) {
+    let r = lid;
     let invN = 1.0 / max(1.0, f32(p.numVerts));
+    var acc: f32 = 0.0;
     for (var i = 0u; i < p.numVerts; i++) {
-        let bOut = offHOut(i);
-        for (var r = 0u; r < 96u; r++) {
-            avgH[r] += scratch[bOut + r];
-        }
+        acc += scratch[offHOut(i) + r];
     }
-    for (var r = 0u; r < 96u; r++) { avgH[r] *= invN; }
-
-    var sh: array<f32, 96>;
-    for (var r = 0u; r < 96u; r++) {
-        var acc = W[OFF_SCL0_B + r];
-        let wOff = OFF_SCL0_W + r * 96u;
+    avgSh[r] = acc * invN;
+    workgroupBarrier();
+    var sacc = W[OFF_SCL0_B + r];
+    let wOff = OFF_SCL0_W + r * 96u;
+    for (var c = 0u; c < 96u; c++) {
+        sacc += W[wOff + c] * avgSh[c];
+    }
+    avgSh[r] = silu(sacc);
+    workgroupBarrier();
+    if (r < 3u) {
+        var cacc = W[OFF_SCL2_B + r];
+        let w2 = OFF_SCL2_W + r * 96u;
         for (var c = 0u; c < 96u; c++) {
-            acc += W[wOff + c] * avgH[c];
+            cacc += W[w2 + c] * avgSh[c];
         }
-        sh[r] = silu(acc);
+        let ctrl = 2.0 * tanh(clamp(cacc * 0.5, -10.0, 10.0)) - 1.0;
+        scratch[1u + r] = clamp(scratch[1u + r] + ctrl, -12.0, -1.6);
     }
-    var ctrl = vec3f(0.0);
-    for (var r = 0u; r < 3u; r++) {
-        var acc = W[OFF_SCL2_B + r];
-        let wOff = OFF_SCL2_W + r * 96u;
-        for (var c = 0u; c < 96u; c++) {
-            acc += W[wOff + c] * sh[c];
-        }
-        ctrl[r] = 2.0 * tanh(clamp(acc * 0.5, -10.0, 10.0)) - 1.0;
-    }
+}
 
-    scratch[1] = clamp(scratch[1] + ctrl.x, -12.0, -1.6);
-    scratch[2] = clamp(scratch[2] + ctrl.y, -12.0, -1.6);
-    scratch[3] = clamp(scratch[3] + ctrl.z, -12.0, -1.6);
-    let sc = vec3f(exp(scratch[1]), exp(scratch[2]), exp(scratch[3]));
-
-    for (var i = 0u; i < p.numVerts; i++) {
-        var v = verts[i];
-        if (v.pos.w < 0.5) {
-            let bDir = offDir(i);
-            let d3 = vec3f(scratch[bDir], scratch[bDir + 1u], scratch[bDir + 2u]);
-            let upd = clamp(sc * d3, vec3f(-0.18), vec3f(0.18));
-            var np = v.pos.xyz + upd;
-            np.y = max(0.08, np.y);
-            let wn = vec2f(v.vel.w, v.grad.w);
-            if (dot(wn, wn) > 0.5) {
-                let d = np.x * wn.x + np.z * wn.y - v.lastGrad.w;
-                if (d < 0.0) {
-                    np.x -= d * wn.x;
-                    np.z -= d * wn.y;
-                }
+@compute @workgroup_size(64)
+fn applyStep(@builtin(global_invocation_id) gid: vec3u) {
+    let i = gid.x;
+    if (i >= p.numVerts) { return; }
+    var v = verts[i];
+    if (v.pos.w < 0.5) {
+        let sc = vec3f(exp(scratch[1]), exp(scratch[2]), exp(scratch[3]));
+        let bDir = offDir(i);
+        let d3 = vec3f(scratch[bDir], scratch[bDir + 1u], scratch[bDir + 2u]);
+        let upd = clamp(sc * d3, vec3f(-0.18), vec3f(0.18));
+        var np = v.pos.xyz + upd;
+        np.y = max(0.08, np.y);
+        let wn = vec2f(v.vel.w, v.grad.w);
+        if (dot(wn, wn) > 0.5) {
+            let d = np.x * wn.x + np.z * wn.y - v.lastGrad.w;
+            if (d < 0.0) {
+                np.x -= d * wn.x;
+                np.z -= d * wn.y;
             }
-            v.pos = vec4f(np, 0.0);
-            v.lastGrad = vec4f(v.grad.xyz, v.lastGrad.w);
-            v.lastUpd = vec4f(upd, 0.0);
-            verts[i] = v;
         }
+        v.pos = vec4f(np, 0.0);
+        v.lastGrad = vec4f(v.grad.xyz, v.lastGrad.w);
+        v.lastUpd = vec4f(upd, 0.0);
+        verts[i] = v;
     }
 }
 
@@ -545,7 +559,8 @@ export class NedoClothSystem {
                 computeRms: mk("computeRms"),
                 encodePass: mk("encodePass"),
                 blockPass: mk("blockPass"),
-                scaleAndStep: mk("scaleAndStep"),
+                scaleAvg: mk("scaleAvg"),
+                applyStep: mk("applyStep"),
                 finalizeVel: mk("finalizeVel"),
                 writeRenderVerts: mk("writeRenderVerts"),
             };
@@ -825,43 +840,27 @@ export class NedoClothSystem {
         f32[15] = 9.2;
         this.device.queue.writeBuffer(s.paramBuf, 0, ab);
 
-        {
-            const pass = encoder.beginComputePass();
-            pass.setBindGroup(0, s.bindGroup);
-            pass.setPipeline(this.pipelines.predict);
-            pass.dispatchWorkgroups(wg);
-            pass.end();
-        }
-
+        // One fused compute pass for the whole step: dispatches
+        // in a pass run in order with storage visibility between
+        // them, so the old seven pass boundaries were pure
+        // overhead and GPU bubbles.
+        const pass = encoder.beginComputePass();
+        pass.setBindGroup(0, s.bindGroup);
+        const disp = (pipe, n) => {
+            pass.setPipeline(pipe);
+            pass.dispatchWorkgroups(n);
+        };
+        disp(this.pipelines.predict, wg);
         for (let it = 0; it < iters; it++) {
-            const pass = encoder.beginComputePass();
-            pass.setBindGroup(0, s.bindGroup);
-
-            pass.setPipeline(this.pipelines.computeGrad);
-            pass.dispatchWorkgroups(wg);
-
-            pass.setPipeline(this.pipelines.computeRms);
-            pass.dispatchWorkgroups(1);
-
-            pass.setPipeline(this.pipelines.encodePass);
-            pass.dispatchWorkgroups(wg);
-
-            pass.setPipeline(this.pipelines.blockPass);
-            pass.dispatchWorkgroups(wg);
-
-            pass.setPipeline(this.pipelines.scaleAndStep);
-            pass.dispatchWorkgroups(1);
-            pass.end();
+            disp(this.pipelines.computeGrad, wg);
+            disp(this.pipelines.computeRms, 1);
+            disp(this.pipelines.encodePass, wg);
+            disp(this.pipelines.blockPass, wg);
+            disp(this.pipelines.scaleAvg, 1);
+            disp(this.pipelines.applyStep, wg);
         }
-
-        {
-            const pass = encoder.beginComputePass();
-            pass.setBindGroup(0, s.bindGroup);
-            pass.setPipeline(this.pipelines.finalizeVel);
-            pass.dispatchWorkgroups(wg);
-            pass.setPipeline(this.pipelines.writeRenderVerts);
-            pass.dispatchWorkgroups(wg);
-            pass.end();
-        }
+        disp(this.pipelines.finalizeVel, wg);
+        disp(this.pipelines.writeRenderVerts, wg);
+        pass.end();
     }
 }

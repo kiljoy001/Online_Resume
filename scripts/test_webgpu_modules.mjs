@@ -331,7 +331,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=17"),
+    assert.ok(app.includes("webgpu3d.js?v=18"),
         "renderer module URL carries the new cache version");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
@@ -406,6 +406,16 @@ test("walk-cycle: planted feet solved with two-bone IK in both builders", () => 
         "no second pelvis bob fights the clip's own dip");
 });
 
+test("walk-cycle: patrols move at walking speed, not a sprint", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src.includes("walkRate"), "patrol rate is set per NPC");
+    assert.ok(src.includes("1.15 / Math.max(1, walkCells * CELL)"),
+        "patrol peak speed is capped near a natural walk");
+    assert.ok(src.includes("inst.walkAmp * inst.walkRate"),
+        "leg phase follows the capped patrol speed");
+});
+
 test("walk-cycle: gait learned from the Rocketbox walk clip", () => {
     for (const rel of ["../scripts/build_npcs.py", "../scripts/build_monsters.py"]) {
         const src = fs.readFileSync(path.resolve(import.meta.dirname, rel), "utf8");
@@ -419,15 +429,18 @@ test("walk-cycle: gait learned from the Rocketbox walk clip", () => {
         "walk phase advances by the learned stride length");
 });
 
-test("webgpu3d: battle arena is bigger and monsters stand raised", () => {
+test("webgpu3d: battle uses the Phantasy Star II grid view", () => {
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src.includes("Phantasy Star II battle view"),
+        "battle backdrop is the PS2 void and grid");
+    assert.ok(src.includes("blue perspective grid"),
+        "grid floor is drawn under both lines");
+    assert.ok(!src.includes("raised dais"), "no stone dais under the enemies");
+    assert.ok(!src.includes("my: 0.5"), "monsters stand on the grid, not raised");
     assert.ok(src.includes("const mz = -2.35 - Math.abs(i - (n - 1) * 0.5) * 0.32"),
-        "enemy line stands well back in a bigger arena");
-    assert.ok(src.includes("raised dais"), "monsters stand on a dais");
-    assert.ok(src.includes("my: 0.5"), "monster instances carry the dais height");
-    assert.ok(src.includes("inst.my || 0"), "bone pivots include the dais height");
-    assert.ok(src.includes("const mz = 2.30;"), "party line also steps back");
+        "enemy line stays centred and well back");
+    assert.ok(src.includes("const mz = 2.30;"), "party line stays in the foreground");
     assert.ok(src.includes("-2.67 + enemyHalf / (tanHalf * aspect)"),
         "camera framing accounts for the deeper enemy line");
 });
@@ -441,7 +454,7 @@ test("webgpu3d: battle camera frames party and enemies to the viewport", () => {
         "pull-back is driven by viewport aspect");
     assert.ok(src.includes("frameBattleCamera({...state.battleBaseCam})"),
         "resize reframes the battle camera");
-    assert.ok(src.includes("cam.pitch - 0.26"), "camera tilts down over the party");
+    assert.ok(src.includes("cam.pitch - 0.07"), "camera sits low behind the party, near level");
 });
 
 test("webgpu3d: victory music resume follows the current scene", () => {

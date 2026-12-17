@@ -2566,156 +2566,29 @@ function meshBuilder(grid) {
         const torches = [];
         const lanterns = [];
 
-        let battleBlockUsed = false;
-        if (!isTrail) {
-            const battleBiome = biomeFromKind(grid.kind);
-            if (battleBiome) {
-                const manifest = dungeonBlocks.getManifest(battleBiome);
-                if (!manifest) {
-                    dungeonBlocks.requestBiome(battleBiome);
-                } else {
-                    const hero = pickBattleBlock(manifest);
-                    if (hero) {
-                        const heroMesh = dungeonBlocks.getMesh(battleBiome, hero.slug);
-                        if (heroMesh) {
-                            appendBlockToMesh(heroMesh, vertices, indices, {
-                                skin,
-                                cx: 0, cy: 0, cz: -0.4, yaw: 0,
-                                scaleX: 1.28, scaleY: 1.0, scaleZ: 1.28,
-                                upgradeWater: isCistern,
-                            });
-                            appendBlockLights(hero, torches, lanterns, {
-                                cx: 0, cy: 0, cz: -0.4, yaw: 0,
-                                scaleX: 1.28, scaleY: 1.0, scaleZ: 1.28,
-                                maxPerBlock: 4,
-                            });
-                            battleBlockUsed = true;
-                        } else {
-                            dungeonBlocks.requestBiome(battleBiome, [hero.slug]);
-                        }
-                    }
-                }
+        const battleBlockUsed = false;
+
+        {
+            // Phantasy Star II battle view: a black void over a
+            // blue perspective grid floor.  The party stands in
+            // the foreground with its backs to the camera and
+            // the enemies stand large and centred on the grid.
+            addQuad([-16, 0, 7], [16, 0, 7], [16, 0, -18], [-16, 0, -18],
+                [0, 1, 0], 0.45, [0.015, 0.02, 0.06], MAT_STONE, 0, 1.0, 0.1);
+            for (let gx = -16; gx <= 16; gx += 1) {
+                addQuad([gx - 0.022, 0.012, 7], [gx + 0.022, 0.012, 7],
+                    [gx + 0.022, 0.012, -18], [gx - 0.022, 0.012, -18],
+                    [0, 1, 0], 1, [0.10, 0.30, 0.95], MAT_PORTAL, 1.05, 1.0, 0.2, true);
             }
+            for (let gz = 6; gz >= -18; gz -= 1) {
+                addQuad([-16, 0.012, gz - 0.022], [16, 0.012, gz - 0.022],
+                    [16, 0.012, gz + 0.022], [-16, 0.012, gz + 0.022],
+                    [0, 1, 0], 1, [0.10, 0.30, 0.95], MAT_PORTAL, 1.05, 1.0, 0.3, true);
+            }
+            // A faint glow where the grid meets the void.
+            addQuad([-16, 0.02, -17.8], [16, 0.02, -17.8], [16, 2.4, -18], [-16, 2.4, -18],
+                [0, 0, 1], 1, [0.05, 0.12, 0.50], MAT_PORTAL, 0.85, 1.0, 0.4, true);
         }
-
-        if (isTrail) {
-            // Sun-dappled forest clearing battle arena
-            addQuad([-10, 0, 6], [-10, 0, -10], [10, 0, -10], [10, 0, 6],
-                [0, 1, 0], 0.45, [0.28, 0.21, 0.13], MAT_DIRT, 0, 1.0, 0.2);
-            const treeRing = [
-                [-4.6, -2.6, 0.32], [-3.2, -5.2, 0.36], [-0.8, -6.2, 0.34],
-                [1.4, -6.0, 0.38], [3.6, -4.8, 0.32], [4.8, -2.4, 0.34],
-                [-5.4, 0.4, 0.30], [5.4, 0.4, 0.30],
-            ];
-            for (let i = 0; i < treeRing.length; i++) {
-                const [tx, tz, tr] = treeRing[i];
-                const seed = i * 0.17;
-                if (i % 3 === 0)
-                    addEzTree(tx, tz, EZ_OAK, 6.8, [0.20, 0.14, 0.09], [0.20, 0.38, 0.11], Math.floor(seed * 100000) + 11, seed + 0.3);
-                else if (i % 3 === 1)
-                    addEzTree(tx, tz, EZ_PINE, 9.0, [0.22, 0.12, 0.07], [0.10, 0.26, 0.10], Math.floor(seed * 100000) + 23, seed + 0.4);
-                else
-                    addEzTree(tx, tz, EZ_ASPEN, 7.2, [0.78, 0.75, 0.68], [0.36, 0.52, 0.14], Math.floor(seed * 100000) + 37, seed + 0.5);
-            }
-        } else if (battleBlockUsed) {
-            // Sculpted 3D Blender battle chamber already appended above
-        } else if (isCistern) {
-            // Flooded subterranean aqueduct: weathered timber walkway over shimmering cistern water
-            const W = 5.6, H = 4.2, Z0 = 5.2, Z1 = -5.6;
-            addQuad([-3.2, 0.02, Z0], [3.2, 0.02, Z0], [3.2, 0.02, Z1], [-3.2, 0.02, Z1],
-                [0, 1, 0], 0.45, [0.34, 0.27, 0.19], MAT_WOOD, 0, 0.92, 0.15);
-            addQuad([-W, -0.06, Z0], [-3.2, -0.06, Z0], [-3.2, -0.06, Z1], [-W, -0.06, Z1],
-                [0, 1, 0], 0.5, [0.16, 0.44, 0.52], MAT_WATER, 0.0, 0.85, 0.2);
-            addQuad([3.2, -0.06, Z0], [W, -0.06, Z0], [W, -0.06, Z1], [3.2, -0.06, Z1],
-                [0, 1, 0], 0.5, [0.16, 0.44, 0.52], MAT_WATER, 0.0, 0.85, 0.6);
-            addQuad([-W, H, Z0], [-W, H, Z1], [W, H, Z1], [W, H, Z0],
-                [0, -1, 0], 0.45, [0.16, 0.22, 0.22], MAT_STONE, 0, 0.78, 0.2);
-            addQuad([-W, 0, Z0], [-W, 0, Z1], [-W, H, Z1], [-W, H, Z0],
-                [1, 0, 0], 0.45, [0.28, 0.38, 0.36], MAT_STONE, 0, 0.90, 0.3);
-            addQuad([W, 0, Z0], [W, H, Z0], [W, H, Z1], [W, 0, Z1],
-                [-1, 0, 0], 0.45, [0.28, 0.38, 0.36], MAT_STONE, 0, 0.90, 0.4);
-            addQuad([-W, 0, Z1], [W, 0, Z1], [W, H, Z1], [-W, H, Z1],
-                [0, 0, 1], 0.45, [0.26, 0.36, 0.34], MAT_STONE, 0, 0.88, 0.5);
-            for (const z of [-1.2, -4.4]) {
-                addBox(-W + 0.35, H * 0.5, z, 0.70, H, 0.65, [0.26, 0.34, 0.32], MAT_TRIM, 0, 0.88, 0.1);
-                addBox(W - 0.35, H * 0.5, z, 0.70, H, 0.65, [0.26, 0.34, 0.32], MAT_TRIM, 0, 0.88, 0.2);
-                addBox(0, H - 0.22, z, W * 2, 0.44, 0.54, [0.22, 0.30, 0.28], MAT_TRIM, 0, 0.84, 0.3);
-            }
-            for (const [tx, tz] of [[-3.1, -5.2], [3.1, -5.2], [-4.8, -2.5], [4.8, -2.5]]) {
-                addBox(tx, 2.55, tz, 0.16, 0.34, 0.16, [0.35, 0.92, 1.0], MAT_WINDOW, 1.8, 1.0, tx * 0.2);
-                lanterns.push([tx, 2.55, tz]);
-            }
-        } else if (isVault) {
-            // Ash Vault: forged obsidian-iron sanctum with glowing ember grates & braziers
-            const W = 5.4, H = 4.4, Z0 = 5.2, Z1 = -5.6;
-            addQuad([-W, 0, Z0], [W, 0, Z0], [W, 0, Z1], [-W, 0, Z1],
-                [0, 1, 0], 0.45, [0.18, 0.16, 0.18], MAT_IRON, 0, 0.95, 0.1);
-            addQuad([-4.4, 0.02, -0.4], [-3.2, 0.02, -0.4], [-3.2, 0.02, -4.2], [-4.4, 0.02, -4.2],
-                [0, 1, 0], 0.5, [1.0, 0.38, 0.10], MAT_FLAME, 1.6, 1.0, 0.3);
-            addQuad([3.2, 0.02, -0.4], [4.4, 0.02, -0.4], [4.4, 0.02, -4.2], [3.2, 0.02, -4.2],
-                [0, 1, 0], 0.5, [1.0, 0.38, 0.10], MAT_FLAME, 1.6, 1.0, 0.7);
-            addQuad([-W, H, Z0], [-W, H, Z1], [W, H, Z1], [W, H, Z0],
-                [0, -1, 0], 0.45, [0.12, 0.11, 0.13], MAT_IRON, 0, 0.75, 0.2);
-            addQuad([-W, 0, Z0], [-W, 0, Z1], [-W, H, Z1], [-W, H, Z0],
-                [1, 0, 0], 0.45, [0.24, 0.21, 0.22], MAT_IRON, 0, 0.92, 0.3);
-            addQuad([W, 0, Z0], [W, H, Z0], [W, H, Z1], [W, 0, Z1],
-                [-1, 0, 0], 0.45, [0.24, 0.21, 0.22], MAT_IRON, 0, 0.92, 0.4);
-            addQuad([-W, 0, Z1], [W, 0, Z1], [W, H, Z1], [-W, H, Z1],
-                [0, 0, 1], 0.45, [0.22, 0.19, 0.20], MAT_IRON, 0, 0.90, 0.5);
-            for (const z of [-1.2, -4.4]) {
-                addBox(-W + 0.34, H * 0.5, z, 0.68, H, 0.68, [0.30, 0.25, 0.22], MAT_IRON, 0, 0.92, 0.1);
-                addBox(W - 0.34, H * 0.5, z, 0.68, H, 0.68, [0.30, 0.25, 0.22], MAT_IRON, 0, 0.92, 0.2);
-                addBox(0, H - 0.24, z, W * 2, 0.48, 0.56, [0.28, 0.23, 0.20], MAT_IRON, 0, 0.88, 0.3);
-            }
-            for (const [tx, tz] of [[-3.1, -5.2], [3.1, -5.2], [-4.8, -2.6], [4.8, -2.6]]) {
-                addBox(tx, 0.9, tz, 0.46, 1.8, 0.46, [0.20, 0.18, 0.20], MAT_IRON, 0, 0.95, 0.2);
-                const r = 0.24;
-                addQuad([tx - r, 1.82, tz], [tx + r, 1.82, tz], [tx + r, 2.75, tz], [tx - r, 2.75, tz],
-                    [0, 0, 1], 1, [1.0, 0.42, 0.12], MAT_FLAME, 2.8, 1.0, tx * 0.3, true);
-                addQuad([tx, 1.82, tz - r], [tx, 1.82, tz + r], [tx, 2.75, tz + r], [tx, 2.75, tz - r],
-                    [1, 0, 0], 1, [1.0, 0.42, 0.12], MAT_FLAME, 2.8, 1.0, tz * 0.3, true);
-                torches.push([tx, 2.35, tz + (tz < -5 ? 0.35 : 0)]);
-            }
-        } else {
-            // Dramatic vaulted Phantasy Star stone dungeon battle chamber
-            const W = 5.4, H = 4.2, Z0 = 5.2, Z1 = -5.6;
-            addQuad([-W, 0, Z0], [W, 0, Z0], [W, 0, Z1], [-W, 0, Z1],
-                [0, 1, 0], 0.45, [0.36, 0.33, 0.31], MAT_FLAGSTONE, 0, 1.0, 0.1);
-            addQuad([-W, H, Z0], [-W, H, Z1], [W, H, Z1], [W, H, Z0],
-                [0, -1, 0], 0.45, [0.22, 0.21, 0.23], MAT_STONE, 0, 0.8, 0.2);
-            addQuad([-W, 0, Z0], [-W, 0, Z1], [-W, H, Z1], [-W, H, Z0],
-                [1, 0, 0], 0.45, [0.48, 0.44, 0.41], MAT_STONE, 0, 0.95, 0.3);
-            addQuad([W, 0, Z0], [W, H, Z0], [W, H, Z1], [W, 0, Z1],
-                [-1, 0, 0], 0.45, [0.48, 0.44, 0.41], MAT_STONE, 0, 0.95, 0.4);
-            addQuad([-W, 0, Z1], [W, 0, Z1], [W, H, Z1], [-W, H, Z1],
-                [0, 0, 1], 0.45, [0.44, 0.40, 0.38], MAT_STONE, 0, 0.92, 0.5);
-
-            // Carved stone archways & flanking columns
-            for (const z of [-1.2, -4.4]) {
-                addBox(-W + 0.32, H * 0.5, z, 0.64, H, 0.64, [0.44, 0.41, 0.38], MAT_TRIM, 0, 0.92, 0.1);
-                addBox(W - 0.32, H * 0.5, z, 0.64, H, 0.64, [0.44, 0.41, 0.38], MAT_TRIM, 0, 0.92, 0.2);
-                addBox(0, H - 0.22, z, W * 2, 0.44, 0.54, [0.38, 0.35, 0.33], MAT_TRIM, 0, 0.88, 0.3);
-            }
-            // Flanking blazing battle torches
-            for (const [tx, tz] of [[-3.1, -5.35], [3.1, -5.35], [-5.15, -2.8], [5.15, -2.8]]) {
-                addBox(tx, 2.05, tz, 0.14, 0.52, 0.14, [0.22, 0.14, 0.08], MAT_WOOD, 0, 0.9, 0.1);
-                addBox(tx, 2.34, tz, 0.20, 0.10, 0.20, [0.16, 0.16, 0.18], MAT_IRON, 0, 0.95, 0.1);
-                const r = 0.18;
-                addQuad([tx - r, 2.38, tz], [tx + r, 2.38, tz], [tx + r, 3.05, tz], [tx - r, 3.05, tz],
-                    [0, 0, 1], 1, [1.0, 0.65, 0.2], MAT_FLAME, 2.4, 1.0, tx * 0.3, true);
-                addQuad([tx, 2.38, tz - r], [tx, 2.38, tz + r], [tx, 3.05, tz + r], [tx, 3.05, tz - r],
-                    [1, 0, 0], 1, [1.0, 0.65, 0.2], MAT_FLAME, 2.4, 1.0, tz * 0.3, true);
-                torches.push([tx, 2.65, tz + (tz < -5 ? 0.35 : 0)]);
-            }
-        }
-
-        // A raised dais for the enemy line: monsters stand
-        // higher than the party so the whole line reads over
-        // the party's backs, in a bigger arena.
-        addBox(0, 0.25, -2.35, 9.6, 0.5, 2.3, [0.23, 0.20, 0.24], MAT_STONE, 0, 0.85, 0.3);
-        addBox(0, 0.11, -1.05, 9.6, 0.22, 0.45, [0.30, 0.26, 0.30], MAT_STONE, 0, 0.85, 0.3);
-        addBox(-4.35, 0.72, -2.35, 0.18, 0.55, 2.3, [0.85, 0.62, 0.25], MAT_TRIM, 1.2, 0.8, 0.3);
-        addBox(4.35, 0.72, -2.35, 0.18, 0.55, 2.3, [0.85, 0.62, 0.25], MAT_TRIM, 1.2, 0.8, 0.3);
 
         // Place each living Blender 3D monster on the arena floor facing +Z (toward camera)
         const enemies = [];
@@ -2728,7 +2601,7 @@ function meshBuilder(grid) {
         }
         const n = enemies.length;
         const spacing = n <= 1 ? 0 : n === 2 ? 2.1 : 1.75;
-        const scale = n <= 1 ? 1.25 : n === 2 ? 1.08 : 0.95;
+        const scale = n <= 1 ? 1.5 : n === 2 ? 1.28 : 1.1;
         for (let i = 0; i < n; i++) {
             const e = enemies[i];
             const mx = (i - (n - 1) * 0.5) * spacing;
@@ -2746,7 +2619,7 @@ function meshBuilder(grid) {
                 let clipIdx = -1;
                 if (mesh.clips && animInstances.length < MAX_ANIM_INSTANCES) {
                     clipIdx = animInstances.length;
-                    animInstances.push({ kind: "battle", name: e.name, mesh, mx, my: 0.5, mz, es, phase: i * 1.73 });
+                    animInstances.push({ kind: "battle", name: e.name, mesh, mx, mz, es, phase: i * 1.73 });
                 }
                 for (let k = 0; k < mv.length; k += 16) {
                     const packed = clipIdx >= 0
@@ -2761,7 +2634,7 @@ function meshBuilder(grid) {
                     }
                     vertices.push(
                         mv[k + 0] * es + mx,
-                        mv[k + 1] * es + 0.5,
+                        mv[k + 1] * es,
                         mv[k + 2] * es + mz,
                         mv[k + 3], mv[k + 4], mv[k + 5],
                         mx, clipIdx >= 0 ? clipIdx : i * 1.73,
@@ -3840,6 +3713,10 @@ function meshBuilder(grid) {
                     animInstances.push({
                         kind: "npc", name, mesh, wx, wz, yaw, scale, phase,
                         walkTag, walkAmp: walkCells * CELL,
+                        // Cap the patrol peak speed near a natural
+                        // walk: long lanes were patrolled at a sprint
+                        // and the legs cycled far too fast.
+                        walkRate: Math.min(0.42, 1.15 / Math.max(1, walkCells * CELL)),
                     });
                 }
                 for (let k = 0; k < mv.length; k += 16) {
@@ -4466,8 +4343,8 @@ function frameBattleCamera(cam) {
     const lift = z - cam.z;
     return {
         ...cam, z,
-        y: cam.y + lift * 0.42,
-        pitch: Math.max(-0.62, cam.pitch - 0.26 - lift * 0.03),
+        y: cam.y + lift * 0.16,
+        pitch: Math.max(-0.62, cam.pitch - 0.07 - lift * 0.02),
     };
 }
 
@@ -4898,13 +4775,13 @@ function updateBoneMats(time) {
             // advance the walk cycle by distance travelled so feet do not
             // slide: cycle phase = distance / stride length, settling to
             // rest as the patrol slows at each end.
-            const walkArg = time * 0.42 + inst.phase;
+            const walkArg = time * inst.walkRate + inst.phase;
             const disp = Math.sin(walkArg) * inst.walkAmp;
             const facing = Math.cos(walkArg) >= 0 ? 1 : -1;
             const bob = 0; // the clip's own pelvis dip does this now
             patrol = { disp, facing, bob };
             const dt = Math.min(0.1, Math.max(0, time - (updateBoneMats._last ?? time)));
-            const speed = Math.abs(Math.cos(walkArg)) * inst.walkAmp * 0.42;
+            const speed = Math.abs(Math.cos(walkArg)) * inst.walkAmp * inst.walkRate;
             inst._acc = (inst._acc || 0) + dt * speed / (0.73 * (mesh.height || 1) * (inst.scale || 1));
             ct = inst._acc * mesh.clips.walk.duration;
             patrol.blend = Math.min(1, speed / 0.5);

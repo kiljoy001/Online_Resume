@@ -3287,6 +3287,24 @@ function meshBuilder(grid) {
                     wallBox(x, y, dir, 0.0, 0.13, 0.0, 0.30, 0.0, 0.11, plinthCol, MAT_TRIM, 0, 0.82, seed);
                     wallBox(x, y, dir, 0.0, 0.13, H - 0.24, H, 0.0, 0.11, trimCol, MAT_TRIM, 0, 0.90, seed);
                 }
+                // Abyss mosaic: cut gems set into the dark wall in a
+                // seeded band, some stones long since picked out.
+                if (abyss) {
+                    const gemCols = [[0.30, 0.85, 0.45], [0.95, 0.30, 0.55],
+                        [0.95, 0.70, 0.25], [0.45, 0.55, 0.95]];
+                    const mh = hb(x * 17 + dir * 3, y * 29 + 7);
+                    if (mh % 3 !== 0) {
+                        for (let gy = 0; gy < 2; gy++)
+                            for (let gx = 0; gx < 4; gx++) {
+                                if ((mh + gx * 7 + gy * 13) % 5 === 0)
+                                    continue;
+                                const gc = gemCols[(mh + gx + gy * 2) % 4];
+                                wallBox(x, y, dir, 0.14 + gx * 0.19, 0.27 + gx * 0.19,
+                                    1.15 + gy * 0.22, 1.30 + gy * 0.22, 0, 0.035,
+                                    gc, MAT_IRON, 0.75, 1.0, seed + gx * 0.1 + gy);
+                            }
+                    }
+                }
                 // Secret Door ('D'): subtle recessed masonry seam + faint arcane glint so sharp eyes can spot it!
                 if (at(x, y) === 'D') {
                     wallBox(x, y, dir, 0.22, 0.25, 0.22, 2.28, 0, 0.03, [0.16, 0.14, 0.13], MAT_IRON, 0, 0.65, seed);

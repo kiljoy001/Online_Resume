@@ -330,6 +330,17 @@ test("webgpu3d: the waystone is not dressed as a portal", () => {
     assert.ok(pSeg.includes("dropRows"), "deep portal still shows its far side");
 });
 
+test("webgpu3d: abyss walls carry a seeded mosaic gem inlay", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const wallSeg = src.split("function wallFace")[1].split("} else if (town)")[0];
+    assert.ok(wallSeg.includes("gemCols"), "abyss mosaic uses a gem palette");
+    assert.ok(wallSeg.includes("hb(x * 17 + dir * 3, y * 29 + 7)"),
+        "mosaic pattern is seeded per wall face");
+    assert.ok(wallSeg.includes("[0.95, 0.30, 0.55]"),
+        "mosaic includes a cut-gem magenta");
+});
+
 test("nedo-cloth: no single-thread kernels, one compute pass per step", () => {
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/nedo-cloth.js"), "utf8");

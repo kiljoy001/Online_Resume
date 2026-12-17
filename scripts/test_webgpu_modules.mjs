@@ -305,6 +305,20 @@ test("webgpu3d: victory music resume follows the current scene", () => {
         "resume switches to where the player is now, not where the battle ended");
 });
 
+test("webgpu3d: battle stands the party with backs to camera", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src.includes("PARTY_MODELS"), "calling to model map");
+    assert.ok(src.includes("npc_guard") && src.includes("pilgrim"),
+        "party uses the humanoid models");
+    assert.ok(src.includes("mx - mv[k + 0] * es"),
+        "party rotated to face the enemy line");
+    assert.ok(src.includes("base + mi[k + 2], base + mi[k + 1]"),
+        "party winding reversed with the rotation");
+    assert.ok(src.includes("state.party = partyLine"),
+        "scene party reaches the stage state");
+});
+
 test("webgpu3d: the waystone is not dressed as a portal", () => {
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");

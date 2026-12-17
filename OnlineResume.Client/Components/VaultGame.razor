@@ -166,6 +166,7 @@
                     leaks = scene.Leaks
                         .Select(l => new[] { l.X / 1000f, l.Z / 1000f })
                         .ToArray(),
+                    party = scene.Party,
                     mapW = scene.MapW,
                     mapH = scene.MapH,
                     camera = new[] { scene.X, scene.Y, scene.Z,

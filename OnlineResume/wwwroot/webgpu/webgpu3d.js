@@ -2770,6 +2770,67 @@ function meshBuilder(grid) {
             }
         }
 
+        // The party stands in the foreground with its backs to
+        // the camera, Phantasy Star style: NPC bodies tinted by
+        // calling, rotated to face the enemy line.  Winding is
+        // reversed with the rotation so faces stay outward.
+        const PARTY_MODELS = {
+            warden: "npc_guard", wayfarer: "npc_townsfolk",
+            emberwright: "npc_keeper", bellringer: "npc_merchant",
+            mender: "pilgrim",
+        };
+        const PARTY_TINTS = {
+            warden: [0.75, 0.85, 1.15], wayfarer: [0.75, 1.15, 0.8],
+            emberwright: [1.2, 0.8, 0.6], bellringer: [1.0, 0.8, 1.2],
+            mender: [0.8, 1.15, 1.0],
+        };
+        const party = Array.isArray(state.party) ? state.party : [];
+        const pn = Math.min(party.length, 5);
+        const pspacing = pn <= 1 ? 0 : pn === 2 ? 1.5 : 1.25;
+        for (let i = 0; i < pn; i++) {
+            const calling = String(party[i]).toLowerCase();
+            const modelName = PARTY_MODELS[calling];
+            if (!modelName) continue;
+            const mesh = monsterCache[modelName];
+            if (!mesh) { loadMonsterMesh(modelName); continue; }
+            const tint = PARTY_TINTS[calling] || [1, 1, 1];
+            const mx = (i - (pn - 1) * 0.5) * pspacing;
+            const mz = 1.85;
+            const es = 1.75 / mesh.height;
+            const base = vertices.length / VERTEX_FLOATS;
+            const mv = mesh.verts;
+            let clipIdx = -1;
+            if (mesh.clips && animInstances.length < MAX_ANIM_INSTANCES) {
+                clipIdx = animInstances.length;
+                animInstances.push({ kind: "party", name: "", mesh, mx, mz, es, phase: i * 2.13 });
+            }
+            for (let k = 0; k < mv.length; k += 16) {
+                const packed = clipIdx >= 0
+                    ? Math.floor(Math.round(mv[k + 14]) / 100) * 100 + 20
+                    : mv[k + 14];
+                if (mesh.skin) {
+                    const so = (k / 16) * 8;
+                    skin.push(mesh.skin[so], mesh.skin[so + 1], mesh.skin[so + 2], mesh.skin[so + 3],
+                        mesh.skin[so + 4], mesh.skin[so + 5], mesh.skin[so + 6], mesh.skin[so + 7]);
+                } else {
+                    skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, 0, 0, 0);
+                }
+                vertices.push(
+                    mx - mv[k + 0] * es,
+                    mv[k + 1] * es,
+                    mz - mv[k + 2] * es,
+                    -mv[k + 3], mv[k + 4], -mv[k + 5],
+                    mx, clipIdx >= 0 ? clipIdx : i * 2.13,
+                    mv[k + 8] * tint[0], mv[k + 9] * tint[1], mv[k + 10] * tint[2], mv[k + 11],
+                    mv[k + 12], mv[k + 13], packed, mv[k + 15]
+                );
+            }
+            const mi = mesh.indices;
+            for (let k = 0; k + 2 < mi.length; k += 3) {
+                indices.push(base + mi[k], base + mi[k + 2], base + mi[k + 1]);
+            }
+        }
+
         return {
             vertices: new Float32Array(vertices),
             skin: new Float32Array(skin),
@@ -4348,6 +4409,8 @@ function updateCamera(dt) {
             const kind = scene.kind || scene.Kind;
             const leaks = scene.leaks || scene.Leaks;
             if (Array.isArray(leaks)) state.leaks = leaks;
+            const partyLine = scene.party || scene.Party;
+            if (Array.isArray(partyLine)) state.party = partyLine;
             const drop = scene.drop || scene.Drop;
             if (Array.isArray(drop) && drop.length > 0) {
                 state.dropRows = drop;

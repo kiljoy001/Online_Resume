@@ -30,7 +30,7 @@ import {
 } from "../OnlineResume/wwwroot/webgpu/dungeon-blocks.js";
 
 import { triggerSpellCloth, FxBurstSystem } from "../OnlineResume/wwwroot/webgpu/spell-vfx.js";
-import { createNesBgm } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
+import { createNesBgm, FM_PATCHES } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
 
 const BLOCKS_DIR = path.resolve(
     import.meta.dirname,
@@ -296,6 +296,21 @@ test("nes-bgm: scene kinds map to tracks and the track is readable", () => {
     assert.equal(bgm.track(), "battle");
     bgm.setTrack("town");
     assert.equal(bgm.track(), "town");
+});
+
+test("fm-bgm: Mega Drive FM patches drive the tracks, no NES pulse waves", () => {
+    assert.ok(FM_PATCHES, "FM patch table is exported");
+    for (const role of ["lead", "pluck", "harm", "bass"]) {
+        assert.ok(FM_PATCHES[role], `patch for ${role}`);
+        assert.ok(FM_PATCHES[role].ratios.length >= 3,
+            `${role} is a multi-operator FM voice`);
+    }
+    assert.ok(FM_PATCHES.bass.ratios[1] === 1,
+        "FM bass stacks a same-ratio modulator for the Genesis punch");
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/nes-bgm.js"), "utf8");
+    assert.ok(!src.includes("createPeriodicWave"), "NES duty waves are gone");
+    assert.ok(src.includes("fmVoice"), "notes are played by the FM voice");
 });
 
 test("webgpu3d: victory music resume follows the current scene", () => {

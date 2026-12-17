@@ -1,5 +1,5 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=8";
-import { createNesBgm } from "./nes-bgm.js?v=2";
+import { createNesBgm } from "./nes-bgm.js?v=3";
 import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=6";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=4";

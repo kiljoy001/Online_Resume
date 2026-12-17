@@ -1,6 +1,7 @@
-// Authentic NES 2A03 Multi-Section Chiptune Engine (35-60 second loops)
-// Uses 50% / 25% / 12.5% duty-cycle PeriodicWave pulse channels + triangle bass + noise percussion,
-// sustained note ties (S = -1), subtle vibrato on long held notes, and one-shot intros (loopStart).
+// Mega Drive YM2612-style FM music engine (35-60 second loops), in the
+// Phantasy Star II-IV tradition: multi-operator FM voices (metallic lead,
+// plucked FM strings, bell harmony, punchy same-ratio FM bass) plus PSG-style
+// noise percussion, sustained note ties (S = -1), vibrato, one-shot intros.
 
 const R = 0;  // rest
 const S = -1; // sustain previous note
@@ -27,7 +28,7 @@ function rep(pat, times) {
 function buildTrack(spec) {
     const n = spec.lead.length;
     if (spec.harm.length !== n || spec.bass.length !== n || spec.drum.length !== n) {
-        throw new Error(`NES BGM track length mismatch: lead=${n} harm=${spec.harm.length} bass=${spec.bass.length} drum=${spec.drum.length}`);
+        throw new Error(`FM BGM track length mismatch: lead=${n} harm=${spec.harm.length} bass=${spec.bass.length} drum=${spec.drum.length}`);
     }
     return spec;
 }
@@ -664,31 +665,48 @@ export const TRACKS = {
     victory: VICTORY_TRACK,
 };
 
+// FM patch table. ratios[0] is the carrier; the rest are modulators
+// stacked on it, brightest first. index is the starting modulation depth
+// per modulator, and sustain is the fraction of that depth the voice
+// settles to, which is what makes FM bass punch and FM bells ring out.
+export const FM_PATCHES = {
+    lead:  { ratios: [1, 2, 4],    index: [3.2, 1.4], sustain: 0.35 },
+    pad:   { ratios: [1, 2, 3.01], index: [1.6, 0.8], sustain: 0.60 },
+    pluck: { ratios: [1, 3, 6],    index: [5.0, 2.2], sustain: 0.08 },
+    harm:  { ratios: [1, 2.76, 5.4], index: [1.8, 0.7], sustain: 0.50 },
+    bass:  { ratios: [1, 1, 2],    index: [6.0, 1.5], sustain: 0.22 },
+};
+
 export function createNesBgm({ ensure, tone, noise }) {
-    let pulse50 = null;
-    let pulse25 = null;
-    let pulse12 = null;
-
-    function makePulse(c, duty) {
-        const N = 32;
-        const real = new Float32Array(N);
-        const imag = new Float32Array(N);
-        for (let k = 1; k < N; k++) {
-            imag[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * duty);
-        }
-        return c.createPeriodicWave(real, imag, { disableNormalization: false });
-    }
-
-    function nesPulse(freq, dur, dutyWave, vol, pluck = true, delay = 0, vibrato = false) {
+    function fmVoice(freq, dur, patch, vol, pluck = true, delay = 0, vibrato = false) {
         const c = ensure();
         if (!c) return;
         const t0 = c.currentTime + delay;
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.setPeriodicWave(dutyWave);
-        osc.frequency.setValueAtTime(freq, t0);
 
-        // Authentic NES 2A03 subtle pitch vibrato on long sustained melody notes
+        // Carrier plus a modulator stack, YM2612 style: each modulator
+        // drives the frequency of the operator below it.
+        const carrier = c.createOscillator();
+        carrier.frequency.setValueAtTime(freq, t0);
+        const g = c.createGain();
+        const mods = [];
+        for (let i = 1; i < patch.ratios.length; i++) {
+            const osc = c.createOscillator();
+            osc.frequency.setValueAtTime(freq * patch.ratios[i], t0);
+            osc.detune.setValueAtTime((i * 7) % 11 - 5, t0);
+            const mg = c.createGain();
+            const depth = freq * patch.index[i - 1];
+            mg.gain.setValueAtTime(depth, t0);
+            mg.gain.exponentialRampToValueAtTime(
+                Math.max(1, depth * patch.sustain), t0 + Math.min(dur * 0.7, 0.28));
+            osc.connect(mg);
+            mods.push({ osc, mg });
+        }
+        for (let i = mods.length - 1; i >= 0; i--) {
+            const target = i === 0 ? carrier.frequency : mods[i - 1].osc.frequency;
+            mods[i].mg.connect(target);
+        }
+
+        // Subtle pitch vibrato on long sustained melody notes
         let lfo = null;
         if (vibrato && dur >= 0.34) {
             lfo = c.createOscillator();
@@ -697,7 +715,7 @@ export function createNesBgm({ ensure, tone, noise }) {
             lfoGain.gain.setValueAtTime(0, t0);
             lfoGain.gain.linearRampToValueAtTime(freq * 0.0045, t0 + 0.16);
             lfo.connect(lfoGain);
-            lfoGain.connect(osc.frequency);
+            lfoGain.connect(carrier.frequency);
             lfo.start(t0);
             lfo.stop(t0 + dur + 0.02);
         }
@@ -711,10 +729,14 @@ export function createNesBgm({ ensure, tone, noise }) {
             g.gain.setValueAtTime(vol * 0.86, t0 + Math.max(0.02, dur * 0.78));
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
         }
-        osc.connect(g);
+        carrier.connect(g);
         g.connect(c.destination);
-        osc.start(t0);
-        osc.stop(t0 + dur + 0.02);
+        carrier.start(t0);
+        carrier.stop(t0 + dur + 0.02);
+        for (const m of mods) {
+            m.osc.start(t0);
+            m.osc.stop(t0 + dur + 0.02);
+        }
     }
 
     function countSustain(arr, idx, loopStart) {
@@ -740,10 +762,6 @@ export function createNesBgm({ ensure, tone, noise }) {
     function scheduleStep(t0) {
         const c = ensure();
         if (!c || c.state !== "running") return;
-        if (!pulse50) pulse50 = makePulse(c, 0.5);
-        if (!pulse25) pulse25 = makePulse(c, 0.25);
-        if (!pulse12) pulse12 = makePulse(c, 0.125);
-
         const tr = TRACKS[curTrack] || TRACKS.dungeon;
         const stepDur = (60 / tr.tempo) * 0.5;
         const len = tr.lead.length;
@@ -759,22 +777,23 @@ export function createNesBgm({ ensure, tone, noise }) {
         const nd = tr.drum[i];
 
         const inB = tr.bSectionRange && i >= tr.bSectionRange[0] && i < tr.bSectionRange[1];
-        const leadWave = inB ? pulse50 : pulse25;
+        const leadPatch = tr.pluck ? FM_PATCHES.pluck
+            : inB ? FM_PATCHES.pad : FM_PATCHES.lead;
 
         if (n1 > 0) {
             const held = countSustain(tr.lead, i, loopStart);
             const dur = stepDur * (held - 0.08);
-            nesPulse(hz(n1), dur, leadWave, 0.056, tr.pluck && held === 1, delay, held >= 2);
+            fmVoice(hz(n1), dur, leadPatch, 0.11, tr.pluck && held === 1, delay, held >= 2);
         }
         if (n2 > 0) {
             const held = countSustain(tr.harm, i, loopStart);
             const dur = stepDur * (held - 0.16);
-            nesPulse(hz(n2), dur, pulse12, 0.028, held === 1, delay, false);
+            fmVoice(hz(n2), dur, FM_PATCHES.harm, 0.045, held === 1, delay, false);
         }
         if (nb > 0) {
             const held = countSustain(tr.bass, i, loopStart);
             const dur = stepDur * (held - 0.06);
-            tone(hz(nb), hz(nb), dur, "triangle", 0.090, delay);
+            fmVoice(hz(nb), dur, FM_PATCHES.bass, 0.13, true, delay, false);
         }
         if (nd === 1) tone(118, 40, 0.055, "triangle", 0.075, delay);
         else if (nd === 2) noise(0.055, 2100, 0.050, delay);

@@ -395,19 +395,28 @@ test("fm-bgm: new title song, and changing screen cuts the old song", () => {
 test("walk-cycle: planted feet solved with two-bone IK in both builders", () => {
     for (const rel of ["../scripts/build_npcs.py", "../scripts/build_monsters.py"]) {
         const src = fs.readFileSync(path.resolve(import.meta.dirname, rel), "utf8");
-        assert.ok(src.includes("def leg_ik"), `${rel} solves two-bone leg IK`);
-        assert.ok(src.includes("planted"), `${rel} plants the stance foot`);
-        assert.ok(src.includes("STANCE = 0.58"), `${rel} keys contact-down-pass-up timing`);
-        assert.ok(src.includes("pelvis_ty"), `${rel} dips the pelvis after contact`);
+        assert.ok(src.includes("def leg_solve"), `${rel} solves two-bone leg IK`);
+        assert.ok(src.includes("Planted-feet gait"), `${rel} plants the stance foot`);
         assert.ok(src.includes("\"Foot_L\""), `${rel} articulates the feet`);
         assert.ok(!src.includes("WALK_GAIT"), `${rel} no longer rotates hips on a curve`);
     }
     const renderer = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
-    assert.ok(renderer.includes("0.42 * (mesh.height || 1)"),
-        "walk phase advances by the authored stride length");
     assert.ok(!renderer.includes("Math.abs(Math.sin(time * 6.4"),
         "no second pelvis bob fights the clip's own dip");
+});
+
+test("walk-cycle: gait learned from the Rocketbox walk clip", () => {
+    for (const rel of ["../scripts/build_npcs.py", "../scripts/build_monsters.py"]) {
+        const src = fs.readFileSync(path.resolve(import.meta.dirname, rel), "utf8");
+        assert.ok(src.includes("RB_WALK"), `${rel} embeds the Rocketbox gait table`);
+        assert.ok(src.includes("rb_walk_sample"), `${rel} samples the learned gait`);
+        assert.ok(src.includes("1.200"), `${rel} walks at the measured 1.2 s cycle`);
+    }
+    const renderer = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(renderer.includes("0.73 * (mesh.height || 1)"),
+        "walk phase advances by the learned stride length");
 });
 
 test("webgpu3d: battle arena is bigger and monsters stand raised", () => {

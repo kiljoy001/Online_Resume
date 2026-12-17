@@ -451,7 +451,7 @@ const dungeonBlocks = new DungeonBlockCache((biome) => {
 });
 
 // Bump when any model .bin is rebuilt, so browsers drop cached meshes.
-const MODEL_REV = "mpfb2";
+const MODEL_REV = "mpfb3";
 
 async function loadMonsterMesh(name) {
     if (monsterCache[name]) return monsterCache[name];
@@ -4905,7 +4905,7 @@ function updateBoneMats(time) {
             patrol = { disp, facing, bob };
             const dt = Math.min(0.1, Math.max(0, time - (updateBoneMats._last ?? time)));
             const speed = Math.abs(Math.cos(walkArg)) * inst.walkAmp * 0.42;
-            inst._acc = (inst._acc || 0) + dt * speed / (0.42 * (mesh.height || 1) * (inst.scale || 1));
+            inst._acc = (inst._acc || 0) + dt * speed / (0.73 * (mesh.height || 1) * (inst.scale || 1));
             ct = inst._acc * mesh.clips.walk.duration;
             patrol.blend = Math.min(1, speed / 0.5);
         }

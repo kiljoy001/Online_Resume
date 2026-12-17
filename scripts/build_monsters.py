@@ -254,6 +254,34 @@ def _pose(bones):
     return out
 
 
+# Gait learned from the Rocketbox walk clip (male skeleton,
+# in-place extraction): 32 phases starting at left contact.
+# Foot and pelvis values are in units of pelvis height;
+# angles are degrees.  Source: Microsoft Rocketbox (MIT),
+# converted by ch-bas/rocketbox-threejs.  Do not hand-edit.
+RB_WALK = {
+    'armL': [-21.4, -19.9, -18.6, -17.2, -15.6, -14.1, -12.7, -11.4, -9.7, -8.1, -6.5, -4.9, -2.7, -0.5, 1.4, 3.3, 5.5, 4.0, 2.8, 1.5, 0.1, -1.3, -3.3, -5.6, -8.2, -10.9, -13.2, -15.2, -16.5, -17.9, -19.0, -20.1],
+    'armR': [2.7, 1.7, 0.7, -0.2, -1.3, -2.4, -4.5, -7.1, -10.1, -12.9, -15.3, -17.7, -20.3, -22.9, -25.2, -27.5, -30.1, -27.8, -25.8, -23.8, -21.4, -19.0, -16.1, -12.8, -9.0, -5.1, -1.8, 0.7, 1.1, 1.5, 1.9, 2.3],
+    'footL_pitch': [14.3, 18.4, 21.9, 25.4, 29.5, 33.5, 34.7, 34.9, 35.2, 35.6, 35.8, 36.5, 38.3, 40.2, 41.8, 43.4, 45.2, 55.4, 64.3, 73.3, 83.5, 86.3, 89.1, 83.5, 75.0, 66.5, 59.1, 52.0, 44.1, 36.1, 29.1, 22.1],
+    'footL_y': [-0.8334, -0.8463, -0.8555, -0.8627, -0.8685, -0.8717, -0.879, -0.8874, -0.8951, -0.9007, -0.9039, -0.904, -0.898, -0.8895, -0.8801, -0.8688, -0.8537, -0.8352, -0.8167, -0.7962, -0.7706, -0.743, -0.7546, -0.7757, -0.792, -0.7997, -0.7993, -0.8025, -0.8269, -0.8421, -0.8472, -0.8448],
+    'footL_z': [0.3563, 0.315, 0.2782, 0.2411, 0.1984, 0.1556, 0.1226, 0.0907, 0.0535, 0.0157, -0.0177, -0.052, -0.0934, -0.1346, -0.1703, -0.2055, -0.2449, -0.2704, -0.2915, -0.3112, -0.3316, -0.3497, -0.3048, -0.234, -0.1511, -0.0674, 0.0054, 0.0702, 0.1279, 0.1891, 0.2438, 0.2976],
+    'footR_pitch': [51.2, 58.8, 65.5, 72.2, 79.8, 87.5, 85.7, 80.3, 74.2, 68.1, 62.7, 56.6, 47.0, 37.2, 28.7, 20.2, 10.7, 15.8, 20.3, 24.9, 30.1, 35.3, 36.7, 36.7, 36.8, 36.9, 37.0, 37.7, 40.6, 43.4, 45.9, 48.3],
+    'footR_y': [-0.8398, -0.8235, -0.8079, -0.7911, -0.7705, -0.7487, -0.7596, -0.7783, -0.793, -0.8003, -0.8006, -0.8055, -0.8313, -0.8466, -0.8509, -0.8465, -0.8314, -0.8437, -0.8529, -0.8607, -0.8679, -0.8731, -0.8806, -0.8881, -0.8944, -0.8981, -0.8992, -0.8973, -0.8897, -0.8796, -0.8689, -0.8563],
+    'footR_z': [-0.2772, -0.2991, -0.3176, -0.3351, -0.3539, -0.3712, -0.3293, -0.2633, -0.1864, -0.1091, -0.0424, 0.0202, 0.0877, 0.1595, 0.2239, 0.2878, 0.3578, 0.3215, 0.2893, 0.2568, 0.2195, 0.1821, 0.1439, 0.103, 0.0555, 0.0075, -0.0346, -0.0757, -0.1195, -0.1628, -0.2, -0.2365],
+    'pelvis_dy': [-0.0098, -0.0103, -0.0106, -0.011, -0.0115, -0.0119, -0.0077, -0.0017, 0.0053, 0.0122, 0.0182, 0.0216, 0.0154, 0.0093, 0.0039, -0.0014, -0.0076, -0.0088, -0.0099, -0.011, -0.0122, -0.0134, -0.0095, -0.0035, 0.0033, 0.0101, 0.0161, 0.0188, 0.0128, 0.0068, 0.0015, -0.0038],
+    'thighL': [28.2, 27.1, 26.1, 25.1, 23.9, 22.8, 20.1, 16.7, 12.9, 9.0, 5.6, 2.9, 1.6, 0.3, -0.8, -2.0, -3.3, -2.5, -1.8, -1.1, -0.3, 0.5, 4.6, 10.2, 16.6, 23.0, 28.5, 32.2, 31.4, 30.5, 29.8, 29.0],
+    'thighR': [-5.2, -4.7, -4.3, -4.0, -3.5, -3.1, 0.9, 6.4, 12.6, 18.8, 24.2, 28.2, 28.5, 28.8, 29.1, 29.4, 29.7, 28.2, 27.0, 25.7, 24.2, 22.7, 20.1, 16.9, 13.2, 9.5, 6.2, 3.5, 1.6, -0.2, -1.8, -3.4],
+}
+RB_WALK_DUR = 1.200
+
+def rb_walk_sample(cyc, key):
+    tab = RB_WALK[key]
+    n = len(tab)
+    x = (cyc % 1.0) * n
+    i = int(x) % n
+    f = x - int(x)
+    return tab[i] * (1.0 - f) + tab[(i + 1) % n] * f
+
 def clip_keys(archetype, clip, leggeom=None):
     """Blender-authored keyframes: (duration_seconds, [(time, pose), ...])."""
     S = math.sin
@@ -301,46 +329,17 @@ def clip_keys(archetype, clip, leggeom=None):
                 })))
         return dur, keys
     if clip == "walk":
-        # Planted-feet gait, keyed the way animators key it:
-        # contact -> down -> passing -> up -> contact.  The
-        # stance foot stays planted on the ground and moves
-        # back at exactly body speed; the swing foot lifts,
-        # passes, and reaches.  Hip, knee and foot angles are
-        # solved per frame with two-bone IK from those foot
-        # targets, so the feet cannot slide or peg-leg.
+        # Planted-feet gait learned from the Rocketbox walk
+        # clip: foot targets, pelvis dip and arm swing are
+        # the measured motion curves (RB_WALK), and hip,
+        # knee and foot angles are solved per frame with
+        # two-bone IK from those foot targets, so the feet
+        # cannot slide or peg-leg.  Phase 0 is left contact;
+        # the right-side curves carry their own offset.
         C = math.cos
         HIP_H, L1, L2, ANK_H = leggeom or (0.50, 0.25, 0.245, 0.045)
-        AMP = 0.105           # half stride, in body heights
-        STANCE = 0.58         # stance share of one leg's cycle
 
-        def pelvis_ty(ph):
-            # Lowest just after each contact (the down pose),
-            # highest at passing, twice per cycle.
-            return -0.021 - 0.011 * C(2 * (ph - 0.5))
-
-        def leg_ik(s, hip_h):
-            # s: this leg's cycle, 0 at its contact.  Returns
-            # (hip, knee, foot) euler-x degrees.
-            if s < STANCE:
-                u = s / STANCE
-                ax = AMP * (1 - 2 * u)
-                ay = ANK_H
-                if u > 0.78:      # heel rise into toe-off
-                    r = (u - 0.78) / 0.22
-                    ay = ANK_H + 0.05 * r * r
-                    fw = 40.0 * r ** 1.5
-                elif u < 0.12:    # heel settles flat
-                    fw = -14.0 + 14.0 * (u / 0.12)
-                else:
-                    fw = 0.0
-            else:
-                u = (s - STANCE) / (1 - STANCE)
-                w = u * u * u * (u * (u * 6 - 15) + 10)
-                ax = AMP * (2 * w - 1)
-                ay = ANK_H + 0.05 * (math.sin(math.pi * u) ** 1.2)
-                fw = -6.0 + 2.0 * u
-                if u > 0.8:
-                    fw -= 10.0 * ((u - 0.8) / 0.2)
+        def leg_solve(ax, ay, hip_h, fw):
             dx, dy = ax, hip_h - ay
             d0 = max(0.05, math.hypot(dx, dy))
             d = min(d0, (L1 + L2) * 0.999)
@@ -355,15 +354,24 @@ def clip_keys(archetype, clip, leggeom=None):
             foot = fw - hip - knee
             return hip, knee, foot
 
-        dur = 0.92
+        def leg_from_table(cyc, side, hip_h):
+            ax = rb_walk_sample(cyc, "foot" + side + "_z") * HIP_H
+            ay = hip_h + rb_walk_sample(cyc, "foot" + side + "_y") * HIP_H
+            ay = max(ANK_H * 0.7, ay)
+            fw = (rb_walk_sample(cyc, "foot" + side + "_pitch") - 30.0) * 0.7
+            fw = max(-20.0, min(45.0, fw))
+            return leg_solve(ax, ay, hip_h, fw)
+
+        dur = RB_WALK_DUR
         keys = []
-        for i in range(17):
-            t = i * dur / 16
+        for i in range(33):
+            t = i * dur / 32
             ph = t / dur * math.tau
             cyc = (t / dur) % 1.0
-            hip_h = HIP_H + pelvis_ty(ph) / 1.8
-            hip_l, knee_l, foot_l = leg_ik(cyc, hip_h)
-            hip_r, knee_r, foot_r = leg_ik((cyc + 0.5) % 1.0, hip_h)
+            peff = rb_walk_sample(cyc, "pelvis_dy") * 0.875 - 0.021
+            hip_h = HIP_H + peff / 1.8
+            hip_l, knee_l, foot_l = leg_from_table(cyc, "L", hip_h)
+            hip_r, knee_r, foot_r = leg_from_table(cyc, "R", hip_h)
             keys.append((t, _pose({
                 "Leg_L": ((hip_l, 0, 0), (0, 0, 0)),
                 "Leg_R": ((hip_r, 0, 0), (0, 0, 0)),
@@ -371,8 +379,8 @@ def clip_keys(archetype, clip, leggeom=None):
                 "Shin_R": ((knee_r, 0, 0), (0, 0, 0)),
                 "Foot_L": ((foot_l, 0, 0), (0, 0, 0)),
                 "Foot_R": ((foot_r, 0, 0), (0, 0, 0)),
-                "Arm_L": ((16 * C(ph), 0, 0), (0, 0, 0)),
-                "Arm_R": ((-16 * C(ph), 0, 0), (0, 0, 0)),
+                "Arm_L": ((-rb_walk_sample(cyc, "armL"), 0, 0), (0, 0, 0)),
+                "Arm_R": ((-rb_walk_sample(cyc, "armR"), 0, 0), (0, 0, 0)),
                 "Forearm_L": ((-(12 + 12 * max(0.0, -C(ph))), 0, 0), (0, 0, 0)),
                 "Forearm_R": ((-(12 + 12 * max(0.0, C(ph))), 0, 0), (0, 0, 0)),
                 "Spine": ((3.5, -5 * S(ph), -1.8 * C(ph)), (0, 0, 0)),
@@ -380,7 +388,7 @@ def clip_keys(archetype, clip, leggeom=None):
                 "Tail": ((7 * S(ph - 0.55), 5 * S(ph - 0.3), 0), (0, 0, 0)),
                 "Pelvis": ((1.5, 4.5 * S(ph), -4.5 * C(ph)),
                            (-0.022 * C(ph),
-                            pelvis_ty(ph),
+                            peff,
                             0.004 * S(2 * ph))),
             })))
         return dur, keys

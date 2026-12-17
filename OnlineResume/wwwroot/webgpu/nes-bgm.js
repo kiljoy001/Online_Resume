@@ -670,23 +670,33 @@ export const TRACKS = {
 // per modulator, and sustain is the fraction of that depth the voice
 // settles to, which is what makes FM bass punch and FM bells ring out.
 export const FM_PATCHES = {
-    lead:  { ratios: [1, 2, 4],    index: [3.2, 1.4], sustain: 0.35 },
-    pad:   { ratios: [1, 2, 3.01], index: [1.6, 0.8], sustain: 0.60 },
-    pluck: { ratios: [1, 3, 6],    index: [5.0, 2.2], sustain: 0.08 },
-    harm:  { ratios: [1, 2.76, 5.4], index: [1.8, 0.7], sustain: 0.50 },
-    bass:  { ratios: [1, 1, 2],    index: [6.0, 1.5], sustain: 0.22 },
+    lead:  { ratios: [1, 2, 4],    index: [3.2, 1.4], sustain: 0.35, detune: 9 },
+    pad:   { ratios: [1, 2, 3.01], index: [1.6, 0.8], sustain: 0.60, detune: 14 },
+    pluck: { ratios: [1, 3, 6],    index: [5.0, 2.2], sustain: 0.08, detune: 4 },
+    harm:  { ratios: [1, 2.76, 5.4], index: [1.8, 0.7], sustain: 0.50, detune: 6 },
+    bass:  { ratios: [1, 1, 2],    index: [6.0, 1.5], sustain: 0.22, detune: 0 },
 };
 
 export function createNesBgm({ ensure, tone, noise }) {
-    function fmVoice(freq, dur, patch, vol, pluck = true, delay = 0, vibrato = false) {
+    function fmVoice(freq, dur, patch, vol, pluck = true, delay = 0, vibrato = false, pan = 0) {
         const c = ensure();
         if (!c) return;
         const t0 = c.currentTime + delay;
 
         // Carrier plus a modulator stack, YM2612 style: each modulator
-        // drives the frequency of the operator below it.
+        // drives the frequency of the operator below it.  A detuned
+        // twin carrier gives the wide FM chorus the NES never had.
         const carrier = c.createOscillator();
         carrier.frequency.setValueAtTime(freq, t0);
+        let twin = null;
+        let twinGain = null;
+        if (patch.detune) {
+            twin = c.createOscillator();
+            twin.frequency.setValueAtTime(freq, t0);
+            twin.detune.setValueAtTime(patch.detune, t0);
+            twinGain = c.createGain();
+            twinGain.gain.setValueAtTime(0.65, t0);
+        }
         const g = c.createGain();
         const mods = [];
         for (let i = 1; i < patch.ratios.length; i++) {
@@ -704,6 +714,7 @@ export function createNesBgm({ ensure, tone, noise }) {
         for (let i = mods.length - 1; i >= 0; i--) {
             const target = i === 0 ? carrier.frequency : mods[i - 1].osc.frequency;
             mods[i].mg.connect(target);
+            if (i === 0 && twin) mods[i].mg.connect(twin.frequency);
         }
 
         // Subtle pitch vibrato on long sustained melody notes
@@ -730,7 +741,21 @@ export function createNesBgm({ ensure, tone, noise }) {
             g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
         }
         carrier.connect(g);
-        g.connect(c.destination);
+        if (twin) {
+            twin.connect(twinGain);
+            twinGain.connect(g);
+            twin.start(t0);
+            twin.stop(t0 + dur + 0.02);
+        }
+        // Stereo placement per voice, another thing the NES lacked.
+        if (pan !== 0 && c.createStereoPanner) {
+            const panner = c.createStereoPanner();
+            panner.pan.setValueAtTime(pan, t0);
+            g.connect(panner);
+            panner.connect(c.destination);
+        } else {
+            g.connect(c.destination);
+        }
         carrier.start(t0);
         carrier.stop(t0 + dur + 0.02);
         for (const m of mods) {
@@ -783,20 +808,28 @@ export function createNesBgm({ ensure, tone, noise }) {
         if (n1 > 0) {
             const held = countSustain(tr.lead, i, loopStart);
             const dur = stepDur * (held - 0.08);
-            fmVoice(hz(n1), dur, leadPatch, 0.11, tr.pluck && held === 1, delay, held >= 2);
+            fmVoice(hz(n1), dur, leadPatch, 0.11, tr.pluck && held === 1, delay, held >= 2, 0.12);
+            // Dotted-eighth FM echo off to the other side.
+            fmVoice(hz(n1), stepDur * 0.9, leadPatch, 0.030, true,
+                delay + stepDur * 3, false, -0.25);
         }
         if (n2 > 0) {
             const held = countSustain(tr.harm, i, loopStart);
             const dur = stepDur * (held - 0.16);
-            fmVoice(hz(n2), dur, FM_PATCHES.harm, 0.045, held === 1, delay, false);
+            fmVoice(hz(n2), dur, FM_PATCHES.harm, 0.045, held === 1, delay, false, -0.30);
         }
         if (nb > 0) {
             const held = countSustain(tr.bass, i, loopStart);
             const dur = stepDur * (held - 0.06);
-            fmVoice(hz(nb), dur, FM_PATCHES.bass, 0.13, true, delay, false);
+            fmVoice(hz(nb), dur, FM_PATCHES.bass, 0.13, true, delay, false, 0);
+            // Octave snap on the attack, Genesis bass style.
+            fmVoice(hz(nb) * 2, stepDur * 0.5, FM_PATCHES.pluck, 0.028, true, delay, false, 0);
         }
         if (nd === 1) tone(118, 40, 0.055, "triangle", 0.075, delay);
-        else if (nd === 2) noise(0.055, 2100, 0.050, delay);
+        else if (nd === 2) {
+            noise(0.055, 2100, 0.050, delay);
+            fmVoice(220, 0.06, FM_PATCHES.harm, 0.035, true, delay, false, 0.05);
+        }
         else if (nd === 3) noise(0.022, 5200, 0.022, delay);
     }
 

@@ -1,5 +1,5 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=8";
-import { createNesBgm } from "./nes-bgm.js?v=3";
+import { createNesBgm } from "./nes-bgm.js?v=4";
 import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=6";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=4";
@@ -435,7 +435,7 @@ function writeBoneMatrix(dst, off, yaw, C, s, bone) {
     dst[off + 3] = 0; dst[off + 7] = 0; dst[off + 11] = 0;
     dst[off + 12] = tr[0]; dst[off + 13] = tr[1]; dst[off + 14] = tr[2]; dst[off + 15] = 1;
 }
-const NPC_MODELS = ["npc_guard", "npc_merchant", "npc_townsfolk", "npc_keeper"];
+const NPC_MODELS = ["npc_guard", "npc_merchant", "npc_townsfolk", "npc_townsfolk_b", "npc_townsfolk_c", "npc_keeper"];
 let pendingBattleGrid = null;
 let pendingTownGrid = null;
 let pendingDungeonGrid = null;
@@ -448,10 +448,13 @@ const dungeonBlocks = new DungeonBlockCache((biome) => {
     }
 });
 
+// Bump when any model .bin is rebuilt, so browsers drop cached meshes.
+const MODEL_REV = "mpfb1";
+
 async function loadMonsterMesh(name) {
     if (monsterCache[name]) return monsterCache[name];
     try {
-        const url = new URL(`./models/${name}.bin`, import.meta.url);
+        const url = new URL(`./models/${name}.bin?v=${MODEL_REV}`, import.meta.url);
         const resp = await fetch(url);
         if (!resp.ok) return null;
         const buf = await resp.arrayBuffer();
@@ -3860,13 +3863,13 @@ function meshBuilder(grid) {
                 // North Market Avenue (row 4, open x=1..13) — Guard patrolling East-West
                 placeNpc("npc_guard", 7.50, 4.50, Math.PI * 0.5, 0.98, 0.6, 10, 2.6);
                 // Central Plaza Avenue (row 7, open x=1..13) — Villager strolling East-West
-                placeNpc("npc_townsfolk", 4.50, 7.50, Math.PI * 0.5, 0.94, 2.3, 10, 2.1);
+                placeNpc("npc_townsfolk_b", 4.50, 7.50, Math.PI * 0.5, 0.94, 2.3, 10, 2.1);
                 // South Avenue (row 10, open x=1..13) — Traveling Merchant strolling East-West
                 placeNpc("npc_merchant", 7.50, 10.50, Math.PI * 0.5, 0.96, 4.1, 10, 2.8);
                 // West Street (col 3, open z=4..10) — Villager strolling North-South
-                placeNpc("npc_townsfolk", 3.50, 7.50, 0.0, 0.94, 1.5, 11, 2.2);
+                placeNpc("npc_townsfolk_c", 3.50, 7.50, 0.0, 0.94, 1.5, 11, 2.2);
                 // East Street (col 11, open z=4..10) — Villager strolling North-South
-                placeNpc("npc_townsfolk", 11.50, 7.50, 0.0, 0.94, 3.7, 11, 2.2);
+                placeNpc("npc_townsfolk_b", 11.50, 7.50, 0.0, 0.94, 3.7, 11, 2.2);
 
                 // Wrought-iron mounting brackets & crossbars for the 6 NeDO banners (proud of all wall trim/windows)
                 const ironRod = [0.22, 0.23, 0.26];

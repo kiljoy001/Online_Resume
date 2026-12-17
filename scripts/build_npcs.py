@@ -933,7 +933,8 @@ def _mpfb_region_parts(parts, obj, color, total_h):
             continue
         add_part(parts, dup, color, smooth=True, bone=bid)
 
-def build_mpfb_npc(name, macro_over, clothes, hair, skin_col, cloth_col, hair_col):
+def build_mpfb_npc(name, macro_over, clothes, hair, skin_col):
+    # clothes: list of (asset, color); hair: (asset, color) or None.
     from mpfb.services.humanservice import HumanService
     from mpfb.services.targetservice import TargetService
     clear_scene()
@@ -945,35 +946,83 @@ def build_mpfb_npc(name, macro_over, clothes, hair, skin_col, cloth_col, hair_co
         scale=0.117, macro_detail_dict=macro)
     total_h = basemesh.dimensions.z
     parts = []
-    dressed = []
+    _mpfb_region_parts(parts, basemesh, skin_col, total_h)
     # Mhclo assets are fitted to the basemesh by add_mhclo_asset,
     # so they already share its scale and proportions.
-    for kind, asset, atype in (("clothes", clothes, "Clothes"),
-                               ("hair", hair, "Hair")):
-        if not asset:
-            continue
-        dressed.append(HumanService.add_mhclo_asset(
-            os.path.join(MPFB_DATA, kind, asset, asset + ".mhclo"),
-            basemesh, atype, subdiv_levels=0, material_type=None,
-            set_up_rigging=False, import_weights=False))
-    _mpfb_region_parts(parts, basemesh, skin_col, total_h)
-    for obj in dressed:
-        col = hair_col if obj is dressed[-1] and hair else cloth_col
+    for asset, col in clothes:
+        obj = HumanService.add_mhclo_asset(
+            os.path.join(MPFB_DATA, "clothes", asset, asset + ".mhclo"),
+            basemesh, "Clothes", subdiv_levels=0, material_type=None,
+            set_up_rigging=False, import_weights=False)
+        _mpfb_region_parts(parts, obj, col, total_h)
+    if hair:
+        asset, col = hair
+        obj = HumanService.add_mhclo_asset(
+            os.path.join(MPFB_DATA, "hair", asset, asset + ".mhclo"),
+            basemesh, "Hair", subdiv_levels=0, material_type=None,
+            set_up_rigging=False, import_weights=False)
         _mpfb_region_parts(parts, obj, col, total_h)
     # No sculpt remesh: it would melt the MPFB face and hands
     # at the voxel size the primitive NPCs are fused with.
     export_vmesh(name, parts, sculpt=False)
 
+def build_mpfb_guard():
+    build_mpfb_npc("npc_guard",
+                   {"age": 0.30, "gender": 1.0, "muscle": 0.85, "weight": 0.55,
+                    "race": {"asian": 0.0, "caucasian": 0.0, "african": 1.0}},
+                   [("male_worksuit01", (0.20, 0.22, 0.28)),
+                    ("shoes01", (0.10, 0.08, 0.06))],
+                   ("short02", (0.08, 0.06, 0.04)), (0.32, 0.22, 0.15))
+
+def build_mpfb_merchant():
+    build_mpfb_npc("npc_merchant",
+                   {"age": 0.45, "gender": 1.0, "muscle": 0.40, "weight": 0.72,
+                    "race": {"asian": 0.0, "caucasian": 1.0, "african": 0.0}},
+                   [("male_casualsuit02", (0.30, 0.20, 0.12)),
+                    ("shoes02", (0.12, 0.09, 0.06))],
+                   ("short03", (0.25, 0.18, 0.10)), (0.80, 0.63, 0.48))
+
 def build_mpfb_townsfolk():
     build_mpfb_npc("npc_townsfolk",
                    {"age": 0.35, "gender": 1.0, "muscle": 0.55, "weight": 0.5},
-                   "male_casualsuit01", "short01",
-                   (0.76, 0.60, 0.47), (0.36, 0.30, 0.24), (0.16, 0.11, 0.07))
+                   [("male_casualsuit01", (0.36, 0.30, 0.24)),
+                    ("shoes03", (0.11, 0.09, 0.07))],
+                   ("short01", (0.16, 0.11, 0.07)), (0.76, 0.60, 0.47))
+
+def build_mpfb_townsfolk_b():
+    build_mpfb_npc("npc_townsfolk_b",
+                   {"age": 0.30, "gender": 0.0, "muscle": 0.40, "weight": 0.45,
+                    "height": 0.44,
+                    "race": {"asian": 1.0, "caucasian": 0.0, "african": 0.0}},
+                   [("female_casualsuit01", (0.14, 0.30, 0.30)),
+                    ("shoes05", (0.10, 0.08, 0.07))],
+                   ("ponytail01", (0.05, 0.04, 0.03)), (0.85, 0.66, 0.52))
+
+def build_mpfb_townsfolk_c():
+    build_mpfb_npc("npc_townsfolk_c",
+                   {"age": 0.70, "gender": 1.0, "muscle": 0.45, "weight": 0.62,
+                    "race": {"asian": 0.0, "caucasian": 0.3, "african": 0.7}},
+                   [("male_casualsuit04", (0.28, 0.28, 0.30)),
+                    ("shoes06", (0.09, 0.08, 0.07))],
+                   ("afro01", (0.60, 0.58, 0.55)), (0.45, 0.32, 0.22))
+
+def build_mpfb_keeper():
+    build_mpfb_npc("npc_keeper",
+                   {"age": 0.92, "gender": 1.0, "muscle": 0.30, "weight": 0.40,
+                    "race": {"asian": 0.0, "caucasian": 1.0, "african": 0.0}},
+                   [("male_elegantsuit01", (0.16, 0.12, 0.24)),
+                    ("shoes04", (0.09, 0.08, 0.07))],
+                   ("long01", (0.75, 0.73, 0.68)), (0.82, 0.68, 0.56))
 
 if __name__ == "__main__":
     import sys as _sys
     if "--mpfb" in _sys.argv:
+        build_mpfb_guard()
+        build_mpfb_merchant()
         build_mpfb_townsfolk()
+        build_mpfb_townsfolk_b()
+        build_mpfb_townsfolk_c()
+        build_mpfb_keeper()
     else:
         build_guard()
         build_merchant()

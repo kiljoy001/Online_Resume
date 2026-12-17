@@ -307,10 +307,17 @@ test("fm-bgm: Mega Drive FM patches drive the tracks, no NES pulse waves", () =>
     }
     assert.ok(FM_PATCHES.bass.ratios[1] === 1,
         "FM bass stacks a same-ratio modulator for the Genesis punch");
+    assert.ok(FM_PATCHES.lead.detune >= 6,
+        "lead patch has a detuned twin carrier for FM chorus width");
+    assert.ok(FM_PATCHES.pad.detune >= FM_PATCHES.lead.detune,
+        "pad patch is even wider than the lead");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/nes-bgm.js"), "utf8");
     assert.ok(!src.includes("createPeriodicWave"), "NES duty waves are gone");
     assert.ok(src.includes("fmVoice"), "notes are played by the FM voice");
+    assert.ok(src.includes("createStereoPanner"), "voices are placed in stereo");
+    assert.ok(src.includes("stepDur * 3"), "lead has a dotted-eighth FM echo");
+    assert.ok(src.includes("hz(nb) * 2"), "FM bass gets an octave snap");
 });
 
 test("webgpu3d: victory music resume follows the current scene", () => {
@@ -343,6 +350,27 @@ test("webgpu3d: the waystone is not dressed as a portal", () => {
         "waystone shows the golden exit ring");
     const pSeg = src.split("c === 'P'")[1].split("else if")[0];
     assert.ok(pSeg.includes("dropRows"), "deep portal still shows its far side");
+});
+
+test("mpfb: every town NPC model is MPFB-built and model fetches are cache-busted", () => {
+    const build = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../scripts/build_npcs.py"), "utf8");
+    for (const n of ["guard", "merchant", "townsfolk", "keeper"]) {
+        assert.ok(build.includes(`build_mpfb_${n}`), `${n} has an MPFB builder`);
+        assert.ok(build.includes(`"npc_${n}"`), `${n} exports its model name`);
+    }
+    assert.ok(build.includes("build_mpfb_townsfolk_b"), "second townsfolk variant");
+    assert.ok(build.includes("build_mpfb_townsfolk_c"), "third townsfolk variant");
+    assert.ok(build.includes('"gender": 0.0'), "some townsfolk are women");
+    const src2 = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src2.includes("npc_townsfolk_b") && src2.includes("npc_townsfolk_c"),
+        "town walkers use the variant models");
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src.includes("MODEL_REV"), "model fetch carries a revision");
+    assert.ok(src.includes("models/${name}.bin?v=${MODEL_REV}"),
+        "model URL is cache-busted by revision");
 });
 
 test("webgpu3d: abyss walls carry a seeded mosaic gem inlay", () => {

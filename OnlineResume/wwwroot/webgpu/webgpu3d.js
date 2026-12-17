@@ -2789,12 +2789,12 @@ function meshBuilder(grid) {
         // reversed with the rotation so faces stay outward.
         const PARTY_MODELS = {
             warden: "npc_guard", wayfarer: "npc_townsfolk",
-            emberwright: "npc_keeper", bellringer: "npc_merchant",
+            arcwright: "npc_keeper", cantor: "npc_merchant",
             mender: "pilgrim",
         };
         const PARTY_TINTS = {
             warden: [0.75, 0.85, 1.15], wayfarer: [0.75, 1.15, 0.8],
-            emberwright: [1.2, 0.8, 0.6], bellringer: [1.0, 0.8, 1.2],
+            arcwright: [1.2, 0.8, 0.6], cantor: [1.0, 0.8, 1.2],
             mender: [0.8, 1.15, 1.0],
         };
         const party = Array.isArray(state.party) ? state.party : [];
@@ -4530,7 +4530,7 @@ function updateCamera(dt) {
                     }
                 } else if (fxId && fxId !== state.lastFxId) {
                     state.lastFxId = fxId;
-                    const fxMap = { hit: 1, magic: 2, psycho: 3, item: 4, guard: 5, windspirit: 7, bell: 8 };
+                    const fxMap = { hit: 1, magic: 2, psycho: 3, item: 4, guard: 5, windspirit: 7, bell: 8, chant: 8 };
                     const ftype = fxMap[fxName] || 0;
                     if (ftype > 0) {
                         // Compute targeted enemy world position + exact attacking enemy list

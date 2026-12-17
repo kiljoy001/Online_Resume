@@ -105,13 +105,15 @@ const sfx = (() => {
             bgm.toggleMute();
             return;
         }
+        if (!state.kind || state.kind === "title") bgm.setTrack("title");
         bgm.ensureStarted();
         if (e && e.type === "pointerdown" && e.target && e.target.classList && e.target.classList.contains("vault-canvas")) {
             tone(580, 420, 0.045, "triangle", 0.12);
         }
     };
-    window.addEventListener("pointerdown", unlock, { passive: true });
-    window.addEventListener("keydown", unlock, { passive: true });
+    window.addEventListener("pointerdown", unlock, { capture: true, passive: true });
+    window.addEventListener("touchstart", unlock, { capture: true, passive: true });
+    window.addEventListener("keydown", unlock, { capture: true, passive: true });
 
     // Authentic NES 2A03 multi-section chiptune engine (37-60s loops, sustain ties, vibrato, one-shot intros)
     const bgm = createNesBgm({ ensure, tone, noise });
@@ -4468,6 +4470,7 @@ function updateCamera(dt) {
                 ? state.leaks.map((p) => p.join(",")).join("|") : "";
             if (kind === "title") {
                 if (state.victoryTimer) { clearTimeout(state.victoryTimer); state.victoryTimer = null; }
+                state.kind = "title";
                 sfx.setTrack("title");
                 continue;
             }

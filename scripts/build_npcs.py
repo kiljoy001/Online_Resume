@@ -172,24 +172,53 @@ def clip_keys(archetype="humanoid", clip="idle"):
                 })))
         return dur, keys
     if clip == "walk":
-        dur = 0.9
+        # A gait, not a leg wiggle: each leg runs toe-off -> swing
+        # (knee tucked, peaking at passing) -> contact (nearly
+        # straight) -> down (stance knee bends under the weight)
+        # -> stance -> toe-off.  Hip sign: + is back, - is forward.
+        # Knee sign: + folds the foot back, as a knee must.
+        C = math.cos
+        WALK_GAIT = [
+            (0.00, 16, 42), (0.08, 8, 58), (0.25, 0, 52),
+            (0.38, -16, 22), (0.50, -25, 4), (0.58, -19, 18),
+            (0.72, -5, 6), (0.86, 8, 8), (0.96, 15, 32),
+            (1.00, 16, 42),
+        ]
+
+        def gait(phase):
+            q = (phase / math.tau) % 1.0
+            for i in range(len(WALK_GAIT) - 1):
+                q0, h0, k0 = WALK_GAIT[i]
+                q1, h1, k1 = WALK_GAIT[i + 1]
+                if q <= q1:
+                    u = (q - q0) / max(0.0001, q1 - q0)
+                    u = u * u * (3 - 2 * u)
+                    return h0 + (h1 - h0) * u, k0 + (k1 - k0) * u
+            return WALK_GAIT[-1][1], WALK_GAIT[-1][2]
+
+        dur = 0.92
         keys = []
-        for i in range(9):
-            t = i * dur / 8
+        for i in range(17):
+            t = i * dur / 16
             ph = t / dur * math.tau
+            hip_l, knee_l = gait(ph - math.pi / 2)
+            hip_r, knee_r = gait(ph + math.pi / 2)
             keys.append((t, _pose({
-                "Leg_L": ((22 * S(ph), 0, 0), (0, 0, 0)),
-                "Leg_R": ((22 * S(ph + math.pi), 0, 0), (0, 0, 0)),
-                "Shin_L": ((-40 * max(0.0, S(ph - 0.8)), 0, 0), (0, 0, 0)),
-                "Shin_R": ((-40 * max(0.0, S(ph + math.pi - 0.8)), 0, 0), (0, 0, 0)),
-                "Arm_L": ((15 * S(ph + math.pi), 0, 0), (0, 0, 0)),
-                "Arm_R": ((15 * S(ph), 0, 0), (0, 0, 0)),
-                "Forearm_L": ((-20 + 7 * S(ph), 0, 0), (0, 0, 0)),
-                "Forearm_R": ((-20 + 7 * S(ph + math.pi), 0, 0), (0, 0, 0)),
-                "Spine": ((4, 5 * S(ph * 2), 0), (0, 0, 0)),
-                "Head": ((-3, 4 * S(ph), 0), (0, 0, 0)),
-                "Cape": ((4 * S(ph - 0.5), 6 * S(ph), 0), (0, 0, 0)),
-                "Pelvis": ((0, 4 * S(ph), 0), (0, 0.020 * abs(S(ph)), 0)),
+                "Leg_L": ((hip_l, 0, 0), (0, 0, 0)),
+                "Leg_R": ((hip_r, 0, 0), (0, 0, 0)),
+                "Shin_L": ((knee_l, 0, 0), (0, 0, 0)),
+                "Shin_R": ((knee_r, 0, 0), (0, 0, 0)),
+                "Arm_L": ((16 * S(ph + math.pi), 0, 0), (0, 0, 0)),
+                "Arm_R": ((16 * S(ph), 0, 0), (0, 0, 0)),
+                "Forearm_L": ((-(13 + 13 * max(0.0, S(ph - 0.2))), 0, 0), (0, 0, 0)),
+                "Forearm_R": ((-(13 + 13 * max(0.0, S(ph + math.pi - 0.2))), 0, 0), (0, 0, 0)),
+                "Spine": ((3.5, -5 * S(ph), -1.8 * C(ph)), (0, 0, 0)),
+                "Head": ((-4 - 1.5 * C(2 * ph), 2.5 * S(ph), 1.2 * C(ph)), (0, 0, 0)),
+                "Cape": ((7 * S(ph - 0.55), 5 * S(ph - 0.3), 0), (0, 0, 0)),
+                "Pelvis": ((1.5, 4.5 * S(ph), -4.5 * C(ph)),
+                           (-0.022 * C(ph),
+                            -0.004 + 0.014 * C(2 * (ph - 0.35)),
+                            0.004 * S(2 * ph))),
             })))
         return dur, keys
     if clip == "attack":

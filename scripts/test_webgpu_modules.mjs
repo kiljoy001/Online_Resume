@@ -320,6 +320,25 @@ test("fm-bgm: Mega Drive FM patches drive the tracks, no NES pulse waves", () =>
     assert.ok(src.includes("hz(nb) * 2"), "FM bass gets an octave snap");
 });
 
+test("title music: first gesture starts the hymn and the module is cache-busted", () => {
+    const app = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/Components/App.razor"), "utf8");
+    assert.ok(!app.includes("webgpu3d.js?v=15"),
+        "the week-long browser cache must not keep serving the old renderer");
+    assert.ok(app.includes("webgpu3d.js?v=16"),
+        "renderer module URL carries the new cache version");
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
+        "audio unlock runs before the game consumes the click");
+    assert.ok(src.includes('window.addEventListener("touchstart", unlock, { capture: true, passive: true })'),
+        "touch also unlocks title music");
+    assert.ok(src.includes('if (!state.kind || state.kind === "title") bgm.setTrack("title");'),
+        "a gesture on the title screen explicitly selects the title song");
+    assert.ok(src.includes('state.kind = "title";'),
+        "title scenes record the title as the current screen");
+});
+
 test("fm-bgm: new title song, and changing screen cuts the old song", () => {
     // New title composition: a slow D-minor bell theme, not the old fanfare.
     assert.equal(TRACKS.title.tempo, 100, "title song is slower and spacious");
@@ -356,6 +375,25 @@ test("fm-bgm: new title song, and changing screen cuts the old song", () => {
     assert.equal(typeof bgm.stop, "function", "engine exposes stop()");
     bgm.stop();
     assert.ok(masters[masters.length - 1].gain.faded, "stop() silences the bus");
+});
+
+test("walk-cycle: humanoid gait uses swing knees, load bend, and pelvis dip", () => {
+    for (const rel of ["../scripts/build_npcs.py", "../scripts/build_monsters.py"]) {
+        const src = fs.readFileSync(path.resolve(import.meta.dirname, rel), "utf8");
+        assert.ok(src.includes("WALK_GAIT"), `${rel} defines pose-based gait keys`);
+        assert.ok(src.includes("(0.25, 0, 52)"), `${rel} passes with the swing knee tucked`);
+        assert.ok(src.includes("(0.50, -25, 4)"), `${rel} contacts with a nearly straight leg`);
+        assert.ok(src.includes("(0.58, -19, 18)"), `${rel} bends the stance knee at down`);
+        assert.ok(!src.includes("-40 * max(0.0, S(ph - 0.8))"),
+            `${rel} no longer bends shins forward through stance`);
+        assert.ok(src.includes("-0.022 * C(ph)"), `${rel} shifts weight over the stance foot`);
+        assert.ok(src.includes("0.014 * C(2 * (ph - 0.35))"),
+            `${rel} dips the pelvis twice per cycle after contact`);
+    }
+    const renderer = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(renderer.includes("1.15 * (inst.scale || 1)"),
+        "walk phase still advances by the authored stride length");
 });
 
 test("webgpu3d: battle camera frames party and enemies to the viewport", () => {

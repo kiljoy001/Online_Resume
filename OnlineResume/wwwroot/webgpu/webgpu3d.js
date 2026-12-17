@@ -3109,8 +3109,24 @@ function meshBuilder(grid) {
 
         function feature(x, y, c) {
             const seed = hb(x, y) / 255.0;
-            if (c === 'S')
+            if (c === 'S' && !town) {
+                // A camp trader's stall in the dungeon: a plank
+                // counter, a striped awning, a hanging lantern.
+                addBox(x + 0.5, 0.55, y + 0.62, 0.92, 1.1, 0.30, [0.42, 0.28, 0.14], MAT_WOOD, 0, 0.9, seed);
+                addBox(x + 0.5, 1.14, y + 0.60, 0.98, 0.08, 0.36, [0.66, 0.50, 0.26], MAT_WOOD, 0, 0.95, seed);
+                addBox(x + 0.16, 1.55, y + 0.55, 0.07, 1.9, 0.07, [0.30, 0.19, 0.09], MAT_WOOD, 0, 0.9, seed);
+                addBox(x + 0.84, 1.55, y + 0.55, 0.07, 1.9, 0.07, [0.30, 0.19, 0.09], MAT_WOOD, 0, 0.9, seed);
+                addBox(x + 0.5, 2.52, y + 0.55, 1.06, 0.10, 0.62, [0.68, 0.20, 0.14], MAT_PLASTER, 0, 1.0, seed);
+                addBox(x + 0.30, 0.92, y + 0.44, 0.16, 0.20, 0.16, [1.0, 0.80, 0.35], MAT_IRON, 1.4, 1.0, seed);
+                addBox(x + 0.68, 0.98, y + 0.44, 0.22, 0.12, 0.18, [0.55, 0.42, 0.20], MAT_WOOD, 0, 0.9, seed);
+                lanterns.push([x + 0.5, 2.0, y + 0.5, 1.0, 0.76, 0.34, 2.0]);
+            }
+            else if (c === 'S')
                 facade(x, y, wallDir(x, y), false, false, [0.68, 0.20, 0.14], seed);
+            else if (c === 'W')
+                facade(x, y, wallDir(x, y), false, false, [0.30, 0.26, 0.24], seed);
+            else if (c === 'A')
+                facade(x, y, wallDir(x, y), false, false, [0.16, 0.45, 0.38], seed);
             else if (c === 'R')
                 facade(x, y, wallDir(x, y), false, false, [0.18, 0.34, 0.62], seed);
             else if (c === 'G' || c === 'H')

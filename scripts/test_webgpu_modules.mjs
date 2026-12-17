@@ -339,6 +339,15 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "title scenes record the title as the current screen");
 });
 
+test("webgpu3d: specialized shop doors and the dungeon camp stall render", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src.includes("c === 'W'"), "smithy door gets a facade");
+    assert.ok(src.includes("c === 'A'"), "relief door gets a facade");
+    assert.ok(src.includes("c === 'S' && !town"), "dungeon stall is not a town facade");
+    assert.ok(src.includes("camp trader's stall"), "dungeon trader renders as a stall");
+});
+
 test("fm-bgm: new title song, and changing screen cuts the old song", () => {
     // New title composition: a slow D-minor bell theme, not the old fanfare.
     assert.equal(TRACKS.title.tempo, 100, "title song is slower and spacious");

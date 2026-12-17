@@ -30,7 +30,7 @@ import {
 } from "../OnlineResume/wwwroot/webgpu/dungeon-blocks.js";
 
 import { triggerSpellCloth, FxBurstSystem } from "../OnlineResume/wwwroot/webgpu/spell-vfx.js";
-import { createNesBgm, FM_PATCHES } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
+import { createNesBgm, FM_PATCHES, TRACKS } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
 
 const BLOCKS_DIR = path.resolve(
     import.meta.dirname,
@@ -318,6 +318,44 @@ test("fm-bgm: Mega Drive FM patches drive the tracks, no NES pulse waves", () =>
     assert.ok(src.includes("createStereoPanner"), "voices are placed in stereo");
     assert.ok(src.includes("stepDur * 3"), "lead has a dotted-eighth FM echo");
     assert.ok(src.includes("hz(nb) * 2"), "FM bass gets an octave snap");
+});
+
+test("fm-bgm: new title song, and changing screen cuts the old song", () => {
+    // New title composition: a slow D-minor bell theme, not the old fanfare.
+    assert.equal(TRACKS.title.tempo, 100, "title song is slower and spacious");
+    assert.equal(TRACKS.title.lead[0], 62, "title theme opens on D5");
+    assert.equal(TRACKS.title.lead.length, 192, "title song is a full 3-section loop");
+    assert.equal(TRACKS.title.bass[0], 38, "title bass pedals on D");
+
+    // Fake audio context: every master bus the engine creates is recorded.
+    const masters = [];
+    const param = () => ({
+        value: 0,
+        setValueAtTime() {}, linearRampToValueAtTime() {},
+        exponentialRampToValueAtTime() {}, setTargetAtTime() { this.faded = true; },
+        cancelScheduledValues() {},
+    });
+    class Osc { constructor() { this.frequency = param(); this.detune = param(); } connect() {} start() {} stop() {} }
+    class Gain {
+        constructor() { this.gain = param(); this.isMaster = false; }
+        connect(node) { if (node === ctx.destination) { this.isMaster = true; masters.push(this); } }
+        disconnect() { this.cut = true; }
+    }
+    const ctx = {
+        currentTime: 0, state: "running", destination: {},
+        createOscillator: () => new Osc(),
+        createGain: () => new Gain(),
+        createStereoPanner: () => ({ pan: param(), connect() {} }),
+    };
+    const bgm = createNesBgm({ ensure: () => ctx, tone() {}, noise() {} });
+    bgm.ensureStarted();
+    assert.ok(masters.length >= 1, "music runs through a master bus");
+    bgm.setTrack("town");
+    assert.ok(masters[0].gain.faded, "track change fades the old bus out at once");
+    assert.ok(masters.length >= 2, "new track starts a fresh bus");
+    assert.equal(typeof bgm.stop, "function", "engine exposes stop()");
+    bgm.stop();
+    assert.ok(masters[masters.length - 1].gain.faded, "stop() silences the bus");
 });
 
 test("webgpu3d: battle camera frames party and enemies to the viewport", () => {

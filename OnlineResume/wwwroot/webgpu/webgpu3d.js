@@ -1,5 +1,5 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=8";
-import { createNesBgm } from "./nes-bgm.js?v=4";
+import { createNesBgm } from "./nes-bgm.js?v=5";
 import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=6";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=4";
@@ -4595,6 +4595,13 @@ function updateCamera(dt) {
                                 sfx.setTrack(state.kind || resumeKind);
                         }, 3600);
                     } else {
+                        // Leaving the victory screen for a new one
+                        // ends the fanfare: cancel its resume timer
+                        // and switch with the screen, not after it.
+                        if (state.victoryTimer && baseKind !== prevKind) {
+                            clearTimeout(state.victoryTimer);
+                            state.victoryTimer = null;
+                        }
                         if (!state.victoryTimer) sfx.setTrack(baseKind);
                         if (!isBattle && baseKind === prevKind && state.prevChestCount >= 0 && chestCount < state.prevChestCount) {
                             // A chest was just opened on this floor — chime + golden sparkle burst!

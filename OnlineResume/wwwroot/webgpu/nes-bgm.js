@@ -34,82 +34,43 @@ function buildTrack(spec) {
 }
 
 // ============================================================================
-// 1. TITLE — "Overture of the Threshold" (F# minor / A major, 112 BPM, 224 steps = 60.0s)
+// 1. TITLE — "The Sealers' Hymn" (D minor, 100 BPM, 192 steps = 57.6s)
+// A slow FM bell theme over pedal bass, in the Phantasy Star title mood:
+// a sad, spacious hymn for a world built over a buried machine.
 // ============================================================================
 const TITLE_TRACK = buildTrack({
-    tempo: 112,
+    tempo: 100,
     pluck: false,
     loopStart: 0,
-    bSectionRange: [128, 192],
+    bSectionRange: [64, 128],
     lead: concat(
-        // A1 (64 steps — noble baroque fanfare in F# minor)
-        [66, S,  69, 73, 76, S,  74, 73,  71, S,  69, 68, 66, S,  61, R,
-         62, S,  66, 69, 73, S,  71, 69,  68, 69, 71, 73, 71, S,  68, R,
-         73, S,  76, 78, 81, S,  80, 78,  76, 74, 73, 71, 73, S,  69, R,
-         74, 73, 71, 69, 68, 69, 71, 68,  66, S,  61, 66, 66, S,  S,  R],
-        // A2 (64 steps — triumphant answer soaring to A5)
-        [66, S,  69, 73, 78, S,  76, 74,  73, S,  71, 69, 73, S,  68, R,
-         69, S,  73, 76, 81, S,  80, 76,  74, 76, 78, 76, 73, S,  R,  73,
-         78, S,  81, 80, 78, 76, 74, 73,  71, S,  74, 73, 71, 69, 68, R,
-         69, 71, 73, 76, 74, 73, 71, 68,  69, S,  S,  73, 69, S,  R,  R],
-        // B (64 steps — lyrical D major -> E major -> C#7 bridge, 50% warm square)
-        [74, S,  S,  73, 71, 69, 66, S,   69, S,  S,  71, 73, S,  76, S,
-         74, S,  73, 71, 74, S,  78, S,   76, S,  74, 73, 71, S,  68, R,
-         73, S,  S,  71, 69, 68, 66, S,   68, S,  71, 73, 76, S,  74, S,
-         73, S,  71, 69, 68, S,  66, 68,  73, S,  S,  71, 73, S,  S,  R],
-        // C (32 steps — dramatic descending baroque turnaround to F# minor)
-        [78, 76, 74, 73, 71, 69, 68, 66,  74, 73, 71, 69, 68, 69, 71, 73,
-         76, 74, 73, 71, 68, 69, 71, 68,  66, S,  61, 66, 66, S,  R,  R]
+        // A (64 steps — the hymn, stated plainly in D minor)
+        [62, S, S, S,  65, S, S, S,  69, S, S, 74,  73, S, S, S,
+         74, S, S, S,  73, S, 69, S,  65, S, 69, S,  64, S, S, S,
+         62, S, S, S,  65, S, S, S,  70, S, S, 69,  65, S, S, S,
+         69, S, S, S,  74, S, 73, S,  69, S, 64, S,  62, S, S, R],
+        // B (64 steps — the answer, lifted toward F major, pad patch)
+        [77, S, S, S,  76, S, 74, S,  72, S, S, S,  74, S, S, S,
+         81, S, S, S,  79, S, 77, S,  76, S, 74, S,  72, S, S, S,
+         77, S, S, S,  81, S, S, S,  84, S, S, 79,  81, S, S, S,
+         79, S, 77, S,  76, S, 74, S,  73, S, S, S,  74, S, S, R],
+        // C (64 steps — the hymn again, higher and thinner)
+        [74, S, S, S,  77, S, S, S,  81, S, S, 80,  77, S, S, S,
+         81, S, S, S,  80, S, 77, S,  74, S, 77, S,  76, S, S, S,
+         74, S, S, S,  77, S, S, S,  82, S, S, 81,  77, S, S, S,
+         76, S, S, S,  74, S, S, 73,  74, S, S, S,  62, S, S, R]
     ),
     harm: concat(
-        // A1
-        [61, 66, 69, 66, 69, 73, 69, 66,  62, 66, 69, 66, 61, 66, 61, 57,
-         57, 62, 66, 62, 64, 69, 64, 61,  59, 64, 68, 64, 68, 71, 68, 64,
-         66, 69, 73, 69, 73, 76, 73, 69,  68, 71, 68, 64, 64, 69, 64, 61,
-         62, 66, 62, 59, 61, 64, 68, 64,  61, 66, 61, 57, 61, S,  R,  R],
-        // A2
-        [61, 66, 69, 66, 71, 74, 71, 66,  64, 69, 64, 61, 64, 68, 64, 59,
-         61, 64, 69, 64, 69, 73, 69, 64,  62, 66, 71, 66, 64, 69, 64, 61,
-         66, 69, 73, 69, 66, 71, 66, 62,  62, 66, 69, 66, 59, 64, 68, 64,
-         61, 64, 69, 64, 62, 66, 64, 59,  61, 64, 69, 64, 61, S,  R,  R],
-        // B (gentle sustained thirds + arpeggios)
-        [66, S,  69, 66, 62, S,  66, 62,  64, S,  69, 64, 69, S,  73, 69,
-         66, S,  71, 66, 71, S,  74, 71,  68, S,  71, 68, 64, S,  68, 64,
-         66, S,  69, 66, 61, S,  66, 61,  64, S,  68, 64, 68, S,  71, 68,
-         66, S,  69, 66, 64, S,  68, 64,  68, S,  73, 68, 68, S,  61, R],
-        // C
-        [69, 73, 69, 66, 62, 66, 62, 59,  66, 69, 66, 62, 61, 64, 68, 64,
-         68, 71, 68, 64, 61, 64, 68, 64,  61, 66, 61, 57, 61, S,  R,  R]
+        rep([57, 62, 65, 62], 16),          // A: D-minor bell arpeggio
+        rep([53, 57, 60, 57], 16),          // B: F-major bell arpeggio
+        rep([62, 65, 69, 65], 16)           // C: the bells, higher
     ),
     bass: concat(
-        // A1
-        [42, S, 49, 42, 45, S, 52, 45,  47, S, 54, 47, 42, S, 49, 42,
-         38, S, 45, 38, 45, S, 52, 45,  40, S, 47, 40, 44, S, 52, 47,
-         42, S, 49, 42, 45, S, 52, 45,  40, S, 47, 40, 45, S, 52, 45,
-         38, S, 45, 38, 44, S, 49, 44,  42, 49, 54, 49, 42, S, 42, R],
-        // A2
-        [42, S, 49, 42, 47, S, 54, 47,  45, S, 52, 45, 44, S, 52, 47,
-         45, S, 52, 45, 45, S, 52, 49,  47, S, 54, 47, 45, S, 52, 45,
-         42, S, 49, 42, 47, S, 54, 47,  38, S, 45, 38, 40, S, 47, 40,
-         45, S, 52, 45, 38, S, 40, S,   45, 52, 57, 52, 45, S, 44, R],
-        // B
-        [38, S, S,  45, 38, S, 45, 38,  45, S, S,  52, 45, S, 52, 45,
-         47, S, S,  54, 47, S, 54, 47,  40, S, S,  47, 40, S, 47, 44,
-         42, S, S,  49, 42, S, 49, 42,  40, S, S,  47, 40, S, 47, 40,
-         38, S, S,  45, 44, S, 49, 44,  49, S, 56, 49, 49, S, 44, R],
-        // C
-        [42, S, 49, 42, 47, S, 54, 47,  38, S, 45, 38, 44, S, 49, 44,
-         40, S, 47, 40, 44, S, 49, 44,  42, 49, 54, 49, 42, S, 42, R]
+        rep([38, S, S, S], 16),             // A: D pedal
+        rep([41, S, S, S], 16),             // B: F pedal
+        rep([38, S, S, S], 16)              // C: D pedal
     ),
-    drum: concat(
-        [1,0,0,3, 0,0,2,0, 1,0,3,0, 2,0,3,0, 1,0,0,3, 0,0,2,0, 1,0,3,0, 2,3,1,0,
-         1,0,0,3, 2,0,3,0, 1,0,0,3, 2,0,3,0, 1,0,3,0, 2,0,3,0, 1,0,2,0, 1,0,1,0],
-        [1,0,0,3, 2,0,3,0, 1,0,3,0, 2,0,3,1, 1,0,0,3, 2,0,3,0, 1,0,3,0, 2,1,2,3,
-         1,0,0,3, 2,0,3,0, 1,0,3,0, 2,0,3,1, 1,0,3,0, 2,0,3,0, 1,0,2,1, 1,0,2,0],
-        [1,0,0,3, 0,0,3,0, 1,0,0,3, 2,0,3,0, 1,0,0,3, 0,0,3,0, 1,0,0,3, 2,0,3,0,
-         1,0,0,3, 0,0,3,0, 1,0,0,3, 2,0,3,0, 1,0,0,3, 2,0,3,0, 1,0,2,0, 2,3,1,0],
-        [1,0,3,0, 2,0,3,1, 1,0,3,0, 2,0,3,0, 1,0,3,0, 2,0,3,1, 1,0,2,0, 1,2,1,0]
-    ),
+    drum: rep([1,0,0,0, 0,0,3,0, 0,0,0,0, 0,0,3,0], 12),
 });
 
 // ============================================================================
@@ -678,6 +639,33 @@ export const FM_PATCHES = {
 };
 
 export function createNesBgm({ ensure, tone, noise }) {
+    // Master bus: every voice feeds one gain.  Changing the song
+    // cuts the bus, so notes the lookahead scheduler already
+    // queued die at once instead of ringing over the new screen.
+    let master = null;
+    function bus() {
+        const c = ensure();
+        if (!c) return null;
+        if (!master) {
+            master = c.createGain();
+            master.gain.setValueAtTime(1, c.currentTime);
+            master.connect(c.destination);
+        }
+        return master;
+    }
+    function cutBus() {
+        if (!master) return;
+        const m = master;
+        master = null;
+        const c = ensure();
+        if (!c) return;
+        try {
+            m.gain.cancelScheduledValues(c.currentTime);
+            m.gain.setTargetAtTime(0, c.currentTime, 0.03);
+            setTimeout(() => { try { m.disconnect(); } catch { } }, 160);
+        } catch { }
+    }
+
     function fmVoice(freq, dur, patch, vol, pluck = true, delay = 0, vibrato = false, pan = 0) {
         const c = ensure();
         if (!c) return;
@@ -748,13 +736,15 @@ export function createNesBgm({ ensure, tone, noise }) {
             twin.stop(t0 + dur + 0.02);
         }
         // Stereo placement per voice, another thing the NES lacked.
+        const out = bus();
+        if (!out) return;
         if (pan !== 0 && c.createStereoPanner) {
             const panner = c.createStereoPanner();
             panner.pan.setValueAtTime(pan, t0);
             g.connect(panner);
-            panner.connect(c.destination);
+            panner.connect(out);
         } else {
-            g.connect(c.destination);
+            g.connect(out);
         }
         carrier.start(t0);
         carrier.stop(t0 + dur + 0.02);
@@ -877,12 +867,21 @@ export function createNesBgm({ ensure, tone, noise }) {
                 : kind === "vault" ? "vault"
                 : "dungeon";
             if (next === curTrack) return;
+            // The screen changed: end the old song now, not when
+            // its lookahead queue happens to run dry.
+            cutBus();
             curTrack = next;
             step = 0;
             reschedule();
         },
+        stop() {
+            started = false;
+            if (timer) { clearInterval(timer); timer = null; }
+            cutBus();
+        },
         toggleMute() {
             muted = !muted;
+            if (muted) cutBus();
             reschedule();
         },
         track() { return curTrack; },

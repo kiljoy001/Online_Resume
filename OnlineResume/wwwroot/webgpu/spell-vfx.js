@@ -459,7 +459,7 @@ export class BellNoteSystem {
 // spell; these are a handful of instanced draws.
 
 const MAX_FX = 24;
-const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb", "fx_slash", "fx_spike", "fx_bolt", "fx_fang", "fx_wind", "fx_flame"];
+const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb", "fx_slash", "fx_spike", "fx_bolt", "fx_fang", "fx_wind"];
 
 // Every special move gets its own visual, in line with its
 // description.  Keys are ability ids (player skills) or enemy
@@ -608,8 +608,8 @@ const WEAPON_FX = {
         { m: "fx_ring", y: 1.1, g0: 0.25, g1: 1.3, spin: 0.4, d: 0.1, life: 0.45, t: [1.15, 1.1, 0.7] },
     ],
     staff: [
-        { m: "fx_flame", y: 1.35, g0: 0.6, g1: 1.6, spin: 2.5, life: 0.7, t: [1.3, 0.7, 0.4] },
         { m: "fx_burst", y: 1.25, g0: 0.5, g1: 1.9, spin: 4, life: 0.7, t: [1.2, 0.6, 0.35] },
+        { m: "fx_orb", y: 1.35, g0: 0.4, g1: 1.3, spin: 2.5, life: 0.6, t: [1.3, 0.55, 0.3] },
     ],
     wand: [
         { m: "fx_bolt", y: 1.35, g0: 0.4, g1: 1.3, spin: 0, life: 0.4, t: [0.85, 0.6, 1.3] },

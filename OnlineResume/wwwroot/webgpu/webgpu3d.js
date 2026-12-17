@@ -2709,6 +2709,14 @@ function meshBuilder(grid) {
             }
         }
 
+        // A raised dais for the enemy line: monsters stand
+        // higher than the party so the whole line reads over
+        // the party's backs, in a bigger arena.
+        addBox(0, 0.25, -2.35, 9.6, 0.5, 2.3, [0.23, 0.20, 0.24], MAT_STONE, 0, 0.85, 0.3);
+        addBox(0, 0.11, -1.05, 9.6, 0.22, 0.45, [0.30, 0.26, 0.30], MAT_STONE, 0, 0.85, 0.3);
+        addBox(-4.35, 0.72, -2.35, 0.18, 0.55, 2.3, [0.85, 0.62, 0.25], MAT_TRIM, 1.2, 0.8, 0.3);
+        addBox(4.35, 0.72, -2.35, 0.18, 0.55, 2.3, [0.85, 0.62, 0.25], MAT_TRIM, 1.2, 0.8, 0.3);
+
         // Place each living Blender 3D monster on the arena floor facing +Z (toward camera)
         const enemies = [];
         for (let i = 0; i < erow.length; i++) {
@@ -2720,11 +2728,11 @@ function meshBuilder(grid) {
         }
         const n = enemies.length;
         const spacing = n <= 1 ? 0 : n === 2 ? 2.1 : 1.75;
-        const scale = n <= 1 ? 1.12 : n === 2 ? 0.96 : 0.84;
+        const scale = n <= 1 ? 1.25 : n === 2 ? 1.08 : 0.95;
         for (let i = 0; i < n; i++) {
             const e = enemies[i];
             const mx = (i - (n - 1) * 0.5) * spacing;
-            const mz = -1.15 - Math.abs(i - (n - 1) * 0.5) * 0.32;
+            const mz = -2.35 - Math.abs(i - (n - 1) * 0.5) * 0.32;
             const mesh = monsterCache[e.name];
             if (mesh) {
                 // Normalize every sculpt to its target height so a
@@ -2738,7 +2746,7 @@ function meshBuilder(grid) {
                 let clipIdx = -1;
                 if (mesh.clips && animInstances.length < MAX_ANIM_INSTANCES) {
                     clipIdx = animInstances.length;
-                    animInstances.push({ kind: "battle", name: e.name, mesh, mx, mz, es, phase: i * 1.73 });
+                    animInstances.push({ kind: "battle", name: e.name, mesh, mx, my: 0.5, mz, es, phase: i * 1.73 });
                 }
                 for (let k = 0; k < mv.length; k += 16) {
                     const packed = clipIdx >= 0
@@ -2753,7 +2761,7 @@ function meshBuilder(grid) {
                     }
                     vertices.push(
                         mv[k + 0] * es + mx,
-                        mv[k + 1] * es,
+                        mv[k + 1] * es + 0.5,
                         mv[k + 2] * es + mz,
                         mv[k + 3], mv[k + 4], mv[k + 5],
                         mx, clipIdx >= 0 ? clipIdx : i * 1.73,
@@ -2800,7 +2808,7 @@ function meshBuilder(grid) {
             if (!mesh) { loadMonsterMesh(modelName); continue; }
             const tint = PARTY_TINTS[calling] || [1, 1, 1];
             const mx = (i - (pn - 1) * 0.5) * pspacing;
-            const mz = 1.85;
+            const mz = 2.30;
             const es = 1.75 / mesh.height;
             const base = vertices.length / VERTEX_FLOATS;
             const mv = mesh.verts;
@@ -4453,8 +4461,8 @@ function frameBattleCamera(cam) {
     const partyHalf = (pn - 1) * pspacing * 0.5 + 0.55;
     const enemyHalf = 4.1;
     const z = Math.max(cam.z,
-        1.85 + partyHalf / (tanHalf * aspect),
-        -1.47 + enemyHalf / (tanHalf * aspect));
+        2.30 + partyHalf / (tanHalf * aspect),
+        -2.67 + enemyHalf / (tanHalf * aspect));
     const lift = z - cam.z;
     return {
         ...cam, z,
@@ -4888,7 +4896,7 @@ function updateBoneMats(time) {
         }
         let yaw, C, s;
         if (inst.kind === "battle") {
-            yaw = [1, 0, 0, 0, 1, 0, 0, 0, 1]; C = [inst.mx, 0, inst.mz]; s = inst.es;
+            yaw = [1, 0, 0, 0, 1, 0, 0, 0, 1]; C = [inst.mx, inst.my || 0, inst.mz]; s = inst.es;
         } else {
             const cy = Math.cos(inst.yaw), sy = Math.sin(inst.yaw);
             yaw = [cy, 0, sy, 0, 1, 0, -sy, 0, cy]; C = [inst.wx, 0, inst.wz]; s = inst.scale;

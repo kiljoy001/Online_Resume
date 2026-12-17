@@ -81,7 +81,7 @@ def box(parts, loc, scale, rot=(0, 0, 0), bevel=0.03, color=(0.5, 0.5, 0.5), emi
     return add_part(parts, obj, color, emissive, ANIM_BREATHE, anim_amp)
 
 
-def create_humanoid_armature(name, max_h):
+def create_humanoid_armature(name, max_h, segmap=None):
     """Create a real 8-bone Blender Armature (Pelvis, Spine, Head, L/R Arm, L/R Leg, Cape)."""
     arm = bpy.data.armatures.new(f"{name}_Armature")
     arm_obj = bpy.data.objects.new(f"{name}_Rig", arm)
@@ -104,6 +104,15 @@ def create_humanoid_armature(name, max_h):
         ("Forearm_L", (-0.34, 0.0, h * 0.46), (-0.38, 0.0, h * 0.24), "Arm_L"),
         ("Forearm_R", (0.34, 0.0, h * 0.46),  (0.38, 0.0, h * 0.24),  "Arm_R"),
     ]
+    if segmap is not None:
+        # True joint pivots (game space) measured from a real
+        # rig: clips then rotate about the actual hip, knee,
+        # shoulder and elbow, not proportion guesses.
+        parents = {n: p for n, _hd, _tl, p in specs}
+        specs = []
+        for n in BONE_ORDER:
+            (hx, hy, hz), (tx, ty, tz) = segmap[n]
+            specs.append((n, (hx, -hz, hy), (tx, -tz, ty), parents[n]))
     bones = {}
     for bname, head, tail, parent in specs:
         b = eb.new(bname)
@@ -563,7 +572,59 @@ def _bake_finals(name, finals):
         return None
 
 
-def export_vmesh(name, parts, sculpt=True):
+# MPFB game_engine vertex groups -> our twelve bones.
+GROUP_BONE = {
+    "pelvis": 0, "spine_01": 0,
+    "spine_02": 1, "spine_03": 1,
+    "neck_01": 2, "head": 2,
+    "clavicle_l": 3, "upperarm_l": 3,
+    "lowerarm_l": 10, "hand_l": 10,
+    "clavicle_r": 4, "upperarm_r": 4,
+    "lowerarm_r": 11, "hand_r": 11,
+    "thigh_l": 5, "calf_l": 8, "foot_l": 8,
+    "thigh_r": 6, "calf_r": 9, "foot_r": 9,
+}
+
+def _group_skin(eval_obj, vert):
+    acc = {}
+    for g in vert.groups:
+        b = GROUP_BONE.get(eval_obj.vertex_groups[g.group].name)
+        if b is not None and g.weight > 0.001:
+            acc[b] = acc.get(b, 0.0) + g.weight
+    # Fingers and toes follow the hand / shin they hang from.
+    for g in vert.groups:
+        nm = eval_obj.vertex_groups[g.group].name
+        if nm.startswith(("index_", "middle_", "ring_", "pinky_", "thumb_")):
+            b = 10 if nm.endswith("_l") else 11
+            acc[b] = acc.get(b, 0.0) + g.weight
+    top = sorted(acc.items(), key=lambda kv: -kv[1])[:4]
+    tot = sum(w for _b, w in top)
+    if tot <= 0:
+        return (0, 0, 0, 0), (1.0, 0.0, 0.0, 0.0)
+    idx = [b for b, _w in top] + [0] * (4 - len(top))
+    wts = [w / tot for _b, w in top] + [0.0] * (4 - len(top))
+    return tuple(idx), tuple(wts)
+
+def _transfer_groups(src_obj, dst_obj):
+    # Weight transfer: clothes are fitted to the body surface,
+    # so each clothing vertex takes the rig weights of the
+    # nearest body vertex.
+    from mathutils import kdtree
+    src_vg = src_obj.vertex_groups
+    kd = kdtree.KDTree(len(src_obj.data.vertices))
+    for i, v in enumerate(src_obj.data.vertices):
+        kd.insert(src_obj.matrix_world @ v.co, i)
+    kd.balance()
+    made = {}
+    for i, v in enumerate(dst_obj.data.vertices):
+        _co, si, _d = kd.find(dst_obj.matrix_world @ v.co)
+        for g in src_obj.data.vertices[si].groups:
+            nm = src_vg[g.group].name
+            if nm not in made:
+                made[nm] = dst_obj.vertex_groups.new(name=nm)
+            made[nm].add([i], g.weight, "REPLACE")
+
+def export_vmesh(name, parts, sculpt=True, rigsegs=None):
     depsgraph = bpy.context.evaluated_depsgraph_get()
     verts = []
     indices = []
@@ -581,8 +642,11 @@ def export_vmesh(name, parts, sculpt=True):
         nm = wm.to_3x3().inverted_safe().transposed()
         p_verts = []
         p_tris = []
+        p_skins = None
         part_smooth = any(p.use_smooth for p in me.polygons)
         if part_smooth:
+            if obj.get("usegroups"):
+                p_skins = []
             for vert in me.vertices:
                 vn = (nm @ vert.normal).normalized()
                 v = wm @ vert.co
@@ -592,6 +656,8 @@ def export_vmesh(name, parts, sculpt=True):
                 if wy > max_y:
                     max_y = wy
                 p_verts.append((wx, wy, wz, vn.x, vn.z, -vn.y))
+                if p_skins is not None:
+                    p_skins.append(_group_skin(eval_obj, vert))
             for t in me.loop_triangles:
                 p_tris.append(tuple(t.vertices))
         else:
@@ -610,12 +676,13 @@ def export_vmesh(name, parts, sculpt=True):
                 p_tris.append((tbase, tbase + 1, tbase + 2))
         forced = obj.get("bone")
         part_meshes.append((p_verts, p_tris, color, mat_id, emissive, anim_tag, anim_amp,
-                            int(forced) if forced is not None else -1, part_smooth))
+                            int(forced) if forced is not None else -1, part_smooth,
+                            p_skins))
         eval_obj.to_mesh_clear()
 
     y_shift = -min_y if min_y < 1e8 else 0.0
     total_h = max(0.8, (max_y - min_y) if max_y > min_y else 1.6)
-    arm_obj = create_humanoid_armature(name, total_h)
+    arm_obj = create_humanoid_armature(name, total_h, rigsegs)
     clips = author_clips(arm_obj, "humanoid")
     # Bone segments were authored at Blender ground; exported verts are
     # shifted so the lowest point sits at y=0.
@@ -624,7 +691,7 @@ def export_vmesh(name, parts, sculpt=True):
 
     # Final parts: shifted verts, painted colours, primary bone per vertex.
     finals = []
-    for p_verts, p_tris, color, mat_id, emissive, anim_tag, anim_amp, forced, part_smooth in part_meshes:
+    for p_verts, p_tris, color, mat_id, emissive, anim_tag, anim_amp, forced, part_smooth, p_skins in part_meshes:
         if not p_verts:
             continue
         cx = sum(v[0] for v in p_verts) / len(p_verts)
@@ -640,10 +707,15 @@ def export_vmesh(name, parts, sculpt=True):
             wy += y_shift
             sverts.append((wx, wy, wz, nx, ny, nz))
             rgbs.append(_paint_rgb(color, emissive, wx, wy, wz, ny, total_h))
+        prims = [bone_id] * len(sverts)
+        if p_skins:
+            # Primary bone per vertex from the real weights.
+            prims = [s[0][0] for s in p_skins]
         finals.append({
             "verts": sverts, "tris": p_tris, "rgbs": rgbs,
             "field": (mat_id, emissive, anim_tag, anim_amp),
-            "fields": None, "prims": [bone_id] * len(sverts),
+            "fields": None, "prims": prims,
+            "skins": p_skins,
             "rigid": rigid, "pervert": False,
             "sculpt": part_smooth and dims[2] >= 0.085 and dims[0] >= 0.16 and not rigid,
         })
@@ -670,7 +742,10 @@ def export_vmesh(name, parts, sculpt=True):
                 r, g, b, ao,
                 mat_id, emissive, packed_tag, anim_amp
             ])
-            sidx, swts = skin_weights((wx, wy, wz), bone_id, f["rigid"])
+            if f.get("skins"):
+                sidx, swts = f["skins"][i]
+            else:
+                sidx, swts = skin_weights((wx, wy, wz), bone_id, f["rigid"])
             tu, tv = bake_uvs[fi][i] if bake_uvs else (0.0, 0.0)
             skin.extend([float(sidx[0]), float(sidx[1]), float(sidx[2]), float(sidx[3]),
                          swts[0], swts[1], swts[2], swts[3], tu, tv])
@@ -932,35 +1007,33 @@ def build_keeper():
 # regions so the usual walk/idle clips skin it like the built NPCs.
 MPFB_DATA = "/mnt/bulk/tools/mpfb/user/data"
 
-def _mpfb_region_parts(parts, obj, color, total_h):
-    import bmesh
-    me = obj.data
-    # Bone regions are decided per face in world space (the space the
-    # writer exports), so scaled assets like mhclo clothes split
-    # correctly and no triangle is lost at a region boundary.
-    wm = obj.matrix_world
-    fbids = []
-    for poly in me.polygons:
-        w = wm @ poly.center
-        fbids.append(assign_bone_id(w.x, w.z, -w.y, total_h, ANIM_BREATHE))
-    for bid in sorted(set(fbids)):
-        dup = obj.copy()
-        dup.data = me.copy()
-        bpy.context.collection.objects.link(dup)
-        bm = bmesh.new()
-        bm.from_mesh(dup.data)
-        bm.faces.ensure_lookup_table()
-        dropf = [f for f in bm.faces if fbids[f.index] != bid]
-        bmesh.ops.delete(bm, geom=dropf, context="FACES")
-        dropv = [v for v in bm.verts if not v.link_faces]
-        if dropv:
-            bmesh.ops.delete(bm, geom=dropv, context="VERTS")
-        bm.to_mesh(dup.data)
-        bm.free()
-        if len(dup.data.vertices) == 0:
-            bpy.data.objects.remove(dup, do_unlink=True)
-            continue
-        add_part(parts, dup, color, smooth=True, bone=bid)
+def _mpfb_rigsegs(rig, basemesh, total_h):
+    # Bone segments in game space (x, y-up, z) from the MPFB
+    # game_engine rig's own joints.
+    bones = {}
+    for b in rig.data.bones:
+        h = rig.matrix_world @ b.head_local
+        t = rig.matrix_world @ b.tail_local
+        bones[b.name] = ((h.x, h.z, -h.y), (t.x, t.z, -t.y))
+
+    def seg(head_bone, tail_bone, which=1):
+        return (bones[head_bone][0], bones[tail_bone][which])
+
+    h = total_h
+    return {
+        "Pelvis": seg("pelvis", "spine_01"),
+        "Spine": seg("spine_01", "neck_01", 0),
+        "Head": seg("head", "head"),
+        "Arm_L": seg("upperarm_l", "upperarm_l"),
+        "Arm_R": seg("upperarm_r", "upperarm_r"),
+        "Leg_L": seg("thigh_l", "thigh_l"),
+        "Leg_R": seg("thigh_r", "thigh_r"),
+        "Cape": ((0.0, h * 0.70, -0.18), (0.0, h * 0.20, -0.28)),
+        "Shin_L": seg("calf_l", "foot_l"),
+        "Shin_R": seg("calf_r", "foot_r"),
+        "Forearm_L": seg("lowerarm_l", "hand_l"),
+        "Forearm_R": seg("lowerarm_r", "hand_r"),
+    }
 
 def build_mpfb_npc(name, macro_over, clothes, hair, skin_col):
     # clothes: list of (asset, color); hair: (asset, color) or None.
@@ -974,8 +1047,13 @@ def build_mpfb_npc(name, macro_over, clothes, hair, skin_col):
         extra_vertex_groups=False, feet_on_ground=True,
         scale=0.117, macro_detail_dict=macro)
     total_h = basemesh.dimensions.z
+    # A real rig: true joint pivots for the clip armature and
+    # painted weights for the skin, instead of distance guesses.
+    rig = HumanService.add_builtin_rig(basemesh, "game_engine")
+    rigsegs = _mpfb_rigsegs(rig, basemesh, total_h)
+    basemesh["usegroups"] = 1
     parts = []
-    _mpfb_region_parts(parts, basemesh, skin_col, total_h)
+    add_part(parts, basemesh, skin_col, smooth=True)
     # Mhclo assets are fitted to the basemesh by add_mhclo_asset,
     # so they already share its scale and proportions.
     for asset, col in clothes:
@@ -983,17 +1061,21 @@ def build_mpfb_npc(name, macro_over, clothes, hair, skin_col):
             os.path.join(MPFB_DATA, "clothes", asset, asset + ".mhclo"),
             basemesh, "Clothes", subdiv_levels=0, material_type=None,
             set_up_rigging=False, import_weights=False)
-        _mpfb_region_parts(parts, obj, col, total_h)
+        _transfer_groups(basemesh, obj)
+        obj["usegroups"] = 1
+        add_part(parts, obj, col, smooth=True)
     if hair:
         asset, col = hair
         obj = HumanService.add_mhclo_asset(
             os.path.join(MPFB_DATA, "hair", asset, asset + ".mhclo"),
             basemesh, "Hair", subdiv_levels=0, material_type=None,
             set_up_rigging=False, import_weights=False)
-        _mpfb_region_parts(parts, obj, col, total_h)
+        _transfer_groups(basemesh, obj)
+        obj["usegroups"] = 1
+        add_part(parts, obj, col, smooth=True)
     # No sculpt remesh: it would melt the MPFB face and hands
     # at the voxel size the primitive NPCs are fused with.
-    export_vmesh(name, parts, sculpt=False)
+    export_vmesh(name, parts, sculpt=False, rigsegs=rigsegs)
 
 def build_mpfb_guard():
     build_mpfb_npc("npc_guard",

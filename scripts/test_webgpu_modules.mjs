@@ -405,6 +405,19 @@ test("walk-cycle: humanoid gait uses swing knees, load bend, and pelvis dip", ()
         "walk phase still advances by the authored stride length");
 });
 
+test("webgpu3d: battle arena is bigger and monsters stand raised", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src.includes("const mz = -2.35 - Math.abs(i - (n - 1) * 0.5) * 0.32"),
+        "enemy line stands well back in a bigger arena");
+    assert.ok(src.includes("raised dais"), "monsters stand on a dais");
+    assert.ok(src.includes("my: 0.5"), "monster instances carry the dais height");
+    assert.ok(src.includes("inst.my || 0"), "bone pivots include the dais height");
+    assert.ok(src.includes("const mz = 2.30;"), "party line also steps back");
+    assert.ok(src.includes("-2.67 + enemyHalf / (tanHalf * aspect)"),
+        "camera framing accounts for the deeper enemy line");
+});
+
 test("webgpu3d: battle camera frames party and enemies to the viewport", () => {
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
@@ -447,6 +460,35 @@ test("webgpu3d: the waystone is not dressed as a portal", () => {
         "waystone shows the golden exit ring");
     const pSeg = src.split("c === 'P'")[1].split("else if")[0];
     assert.ok(pSeg.includes("dropRows"), "deep portal still shows its far side");
+});
+
+test("mpfb: every NPC skin comes from the rig, not distance guesses", () => {
+    for (const model of ["npc_guard", "npc_merchant", "npc_townsfolk",
+        "npc_townsfolk_b", "npc_townsfolk_c", "npc_keeper"]) {
+        const buf = fs.readFileSync(path.resolve(import.meta.dirname,
+            `../OnlineResume/wwwroot/webgpu/models/${model}.bin`));
+        const vc = buf.readUInt32LE(8), ic = buf.readUInt32LE(12);
+        const skinOff = 16 + vc * 64 + ic * 4;
+        let blended = 0;
+        for (let i = 0; i < vc; i++) {
+            const x = buf.readFloatLE(16 + i * 64), y = buf.readFloatLE(16 + i * 64 + 4),
+                z = buf.readFloatLE(16 + i * 64 + 8);
+            if (y < 0.38 || y > 0.62 || Math.abs(x) < 0.04 || Math.abs(x) > 0.28 || Math.abs(z) > 0.22)
+                continue;
+            const o = skinOff + i * 40;
+            const idx = [0, 1, 2, 3].map(k => buf.readFloatLE(o + k * 4));
+            const wts = [0, 1, 2, 3].map(k => buf.readFloatLE(o + 16 + k * 4));
+            const pair = (a, b) => idx.some((v, k) => v === a && wts[k] >= 0.2) &&
+                idx.some((v, k) => v === b && wts[k] >= 0.2);
+            if (pair(5, 8) || pair(6, 9)) blended++;
+        }
+        assert.ok(blended >= 8,
+            `${model}: knee verts blend thigh and shin weights (found ${blended})`);
+    }
+    const build = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../scripts/build_npcs.py"), "utf8");
+    assert.ok(build.includes("add_builtin_rig"), "MPFB rig is added");
+    assert.ok(build.includes("usegroups"), "exporter reads vertex groups");
 });
 
 test("mpfb: every town NPC model is MPFB-built and model fetches are cache-busted", () => {

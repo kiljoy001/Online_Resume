@@ -190,11 +190,12 @@ test("spell-vfx: every special move has its own visual", () => {
         assert.ok(!fx.bursts.some((b) => b.mesh === "fx_arc"),
             `${mv} no longer borrows fx_arc`);
     }
-    // Slipstep is a wind move: green Yuan wind, not a sword arc.
+    // Slipstep is a wind move: the green swirl arc.  The Yuan
+    // wind mesh came out as a solid slab, so it is not used.
     fx.bursts = [];
     fx.spawn(1, 0.5, 10.0, "slipstep");
-    assert.ok(fx.bursts.some((b) => b.mesh === "fx_wind"),
-        "slipstep uses the Yuan wind mesh");
+    assert.ok(fx.bursts.some((b) => b.mesh === "fx_arc"),
+        "slipstep uses the wind swirl");
     // Teeth and claws use the fang model.
     for (const mv of ["bite", "rend", "maul"]) {
         fx.bursts = [];

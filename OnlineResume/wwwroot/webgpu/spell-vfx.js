@@ -459,7 +459,7 @@ export class BellNoteSystem {
 // spell; these are a handful of instanced draws.
 
 const MAX_FX = 24;
-const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb", "fx_slash", "fx_spike", "fx_bolt", "fx_fang", "fx_wind"];
+const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb", "fx_slash", "fx_spike", "fx_bolt", "fx_fang"];
 
 // Every special move gets its own visual, in line with its
 // description.  Keys are ability ids (player skills) or enemy
@@ -477,8 +477,8 @@ const MOVE_FX = {
         { m: "fx_ring", y: 0.35, g0: 0.35, g1: 2.3, spin: 0.4, life: 0.6, t: [1.35, 1.15, 0.55] },
     ],
     "slipstep": [
-        { m: "fx_wind", dx: -0.2, y: 1.3, g0: 0.75, g1: 1.5, spin: -11, yaw: 0.2, life: 0.36, t: [0.55, 1.3, 0.6] },
-        { m: "fx_wind", dx: 0.2, y: 1.3, g0: 0.75, g1: 1.5, spin: 11, yaw: 3.34, d: 0.06, life: 0.36, t: [0.55, 1.3, 0.6] },
+        { m: "fx_arc", dx: -0.2, y: 1.3, g0: 0.75, g1: 1.5, spin: -11, yaw: 0.2, life: 0.36, t: [0.55, 1.3, 0.6] },
+        { m: "fx_arc", dx: 0.2, y: 1.3, g0: 0.75, g1: 1.5, spin: 11, yaw: 3.34, d: 0.06, life: 0.36, t: [0.55, 1.3, 0.6] },
     ],
     "phantom-rend": [
         { m: "fx_slash", y: 1.4, g0: 0.9, g1: 1.9, spin: -8, yaw: 0.3, pitch: 0.3, life: 0.6, t: [0.95, 0.6, 1.3] },
@@ -595,12 +595,12 @@ const WEAPON_FX = {
         { m: "fx_ring", y: 1.1, g0: 0.25, g1: 1.2, spin: 0.4, life: 0.45, t: [1.0, 1.05, 0.8] },
     ],
     rapier: [
-        { m: "fx_wind", dx: -0.15, y: 1.3, g0: 0.7, g1: 1.5, spin: -12, life: 0.32, t: [0.6, 1.3, 0.65] },
+        { m: "fx_arc", dx: -0.15, y: 1.3, g0: 0.7, g1: 1.5, spin: -12, life: 0.32, t: [0.6, 1.3, 0.65] },
         { m: "fx_slash", dx: 0.15, y: 1.2, g0: 0.6, g1: 1.3, spin: 12, d: 0.11, life: 0.3, t: [0.6, 1.3, 0.65] },
     ],
     knives: [
-        { m: "fx_wind", dx: -0.2, y: 1.3, g0: 0.75, g1: 1.6, spin: -11, yaw: 0.2, life: 0.36, t: [0.55, 1.3, 0.6] },
-        { m: "fx_wind", dx: 0.2, y: 1.3, g0: 0.75, g1: 1.6, spin: 11, yaw: 3.34, d: 0.07, life: 0.36, t: [0.55, 1.3, 0.6] },
+        { m: "fx_arc", dx: -0.2, y: 1.3, g0: 0.75, g1: 1.6, spin: -11, yaw: 0.2, life: 0.36, t: [0.55, 1.3, 0.6] },
+        { m: "fx_arc", dx: 0.2, y: 1.3, g0: 0.75, g1: 1.6, spin: 11, yaw: 3.34, d: 0.07, life: 0.36, t: [0.55, 1.3, 0.6] },
     ],
     bow: [
         { m: "fx_bolt", at: "party", y: 1.3, g0: 0.4, g1: 1.2, spin: 0, life: 0.3, t: [1.15, 1.1, 0.7] },

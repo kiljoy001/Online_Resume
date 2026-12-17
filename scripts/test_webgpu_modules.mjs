@@ -386,23 +386,22 @@ test("fm-bgm: new title song, and changing screen cuts the old song", () => {
     assert.ok(masters[masters.length - 1].gain.faded, "stop() silences the bus");
 });
 
-test("walk-cycle: humanoid gait uses swing knees, load bend, and pelvis dip", () => {
+test("walk-cycle: planted feet solved with two-bone IK in both builders", () => {
     for (const rel of ["../scripts/build_npcs.py", "../scripts/build_monsters.py"]) {
         const src = fs.readFileSync(path.resolve(import.meta.dirname, rel), "utf8");
-        assert.ok(src.includes("WALK_GAIT"), `${rel} defines pose-based gait keys`);
-        assert.ok(src.includes("(0.25, 0, 52)"), `${rel} passes with the swing knee tucked`);
-        assert.ok(src.includes("(0.50, -25, 4)"), `${rel} contacts with a nearly straight leg`);
-        assert.ok(src.includes("(0.58, -19, 18)"), `${rel} bends the stance knee at down`);
-        assert.ok(!src.includes("-40 * max(0.0, S(ph - 0.8))"),
-            `${rel} no longer bends shins forward through stance`);
-        assert.ok(src.includes("-0.022 * C(ph)"), `${rel} shifts weight over the stance foot`);
-        assert.ok(src.includes("0.014 * C(2 * (ph - 0.35))"),
-            `${rel} dips the pelvis twice per cycle after contact`);
+        assert.ok(src.includes("def leg_ik"), `${rel} solves two-bone leg IK`);
+        assert.ok(src.includes("planted"), `${rel} plants the stance foot`);
+        assert.ok(src.includes("STANCE = 0.58"), `${rel} keys contact-down-pass-up timing`);
+        assert.ok(src.includes("pelvis_ty"), `${rel} dips the pelvis after contact`);
+        assert.ok(src.includes("\"Foot_L\""), `${rel} articulates the feet`);
+        assert.ok(!src.includes("WALK_GAIT"), `${rel} no longer rotates hips on a curve`);
     }
     const renderer = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
-    assert.ok(renderer.includes("1.15 * (inst.scale || 1)"),
-        "walk phase still advances by the authored stride length");
+    assert.ok(renderer.includes("0.42 * (mesh.height || 1)"),
+        "walk phase advances by the authored stride length");
+    assert.ok(!renderer.includes("Math.abs(Math.sin(time * 6.4"),
+        "no second pelvis bob fights the clip's own dip");
 });
 
 test("webgpu3d: battle arena is bigger and monsters stand raised", () => {
@@ -489,6 +488,52 @@ test("mpfb: every NPC skin comes from the rig, not distance guesses", () => {
         "../scripts/build_npcs.py"), "utf8");
     assert.ok(build.includes("add_builtin_rig"), "MPFB rig is added");
     assert.ok(build.includes("usegroups"), "exporter reads vertex groups");
+});
+
+test("walk: every humanoid model articulates its feet (heel strike to toe-off)", () => {
+    for (const model of ["npc_townsfolk", "pilgrim", "sentinel", "warden"]) {
+        const buf = fs.readFileSync(path.resolve(import.meta.dirname,
+            `../OnlineResume/wwwroot/webgpu/models/${model}.bin`));
+        const vc = buf.readUInt32LE(8), ic = buf.readUInt32LE(12);
+        let off = 16 + vc * 64 + ic * 4 + vc * 40;
+        const boneCount = buf.readUInt32LE(off); off += 4;
+        const clipCount = buf.readUInt32LE(off); off += 4;
+        assert.strictEqual(boneCount, 14, `${model}: fourteen bones (feet included)`);
+        let walk = null;
+        for (let c = 0; c < clipCount; c++) {
+            const nl = buf.readUInt8(off); off += 1;
+            const name = buf.toString("utf8", off, off + nl); off += nl;
+            off += 4; // duration
+            const nf = buf.readUInt32LE(off); off += 4;
+            off += 4; // fps
+            if (name === "walk") walk = { off, nf };
+            off += nf * boneCount * 7 * 4;
+        }
+        assert.ok(walk, `${model}: walk clip present`);
+        const pitch = (frame, bone) => {
+            const o = walk.off + (frame * boneCount + bone) * 7 * 4;
+            const w = buf.readFloatLE(o), x = buf.readFloatLE(o + 4);
+            return 2 * Math.atan2(x, w) * 180 / Math.PI;
+        };
+        for (const bone of [12, 13]) {
+            let mn = 1e9, mx = -1e9, flat = 0;
+            for (let f = 0; f < walk.nf; f++) {
+                const p = pitch(f, bone);
+                mn = Math.min(mn, p); mx = Math.max(mx, p);
+                if (Math.abs(p) <= 8) flat++;
+            }
+            assert.ok(mx - mn >= 25,
+                `${model}: foot bone ${bone} swings heel-to-toe (got ${(mx - mn).toFixed(1)} deg)`);
+            assert.ok(mx >= 28,
+                `${model}: foot bone ${bone} pushes off (peak ${mx.toFixed(1)} deg)`);
+            assert.ok(flat >= 3,
+                `${model}: foot bone ${bone} is flat through stance (${flat} frames)`);
+        }
+    }
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src.includes("inst0 * 14 + sidx[bi]"), "shader reads 14-bone stride");
+    assert.ok(src.includes("Math.min(14, bones.length)"), "bone writer uses 14 bones");
 });
 
 test("mpfb: every town NPC model is MPFB-built and model fetches are cache-busted", () => {

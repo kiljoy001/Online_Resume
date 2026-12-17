@@ -451,7 +451,7 @@ const dungeonBlocks = new DungeonBlockCache((biome) => {
 });
 
 // Bump when any model .bin is rebuilt, so browsers drop cached meshes.
-const MODEL_REV = "mpfb1";
+const MODEL_REV = "mpfb2";
 
 async function loadMonsterMesh(name) {
     if (monsterCache[name]) return monsterCache[name];
@@ -917,7 +917,7 @@ struct VSOut {
 };
 
 // Blender clip bone matrices, one mat4 per bone per animated instance.
-@group(1) @binding(0) var<storage, read> boneMats: array<mat4x4f, 384>;
+@group(1) @binding(0) var<storage, read> boneMats: array<mat4x4f, 448>;
 // Baked creature texture atlas (VMSH v5 Smart-UV bakes, one tile per model).
 @group(2) @binding(0) var creatureTex: texture_2d<f32>;
 @group(2) @binding(1) var creatureSamp: sampler;
@@ -942,14 +942,14 @@ fn vs(v: VSIn) -> VSOut {
             let swts = array<f32, 4>(v.skinW.x, v.skinW.y, v.skinW.z, v.skinW.w);
             for (var bi = 0; bi < 4; bi = bi + 1) {
                 if (swts[bi] <= 0.001) { continue; }
-                let bm = boneMats[inst0 * 12 + sidx[bi]];
+                let bm = boneMats[inst0 * 14 + sidx[bi]];
                 sp += swts[bi] * (bm * vec4f(pos, 1.0)).xyz;
                 sn += swts[bi] * (bm * vec4f(nrm, 0.0)).xyz;
             }
             pos = sp;
             nrm = normalize(sn);
         } else {
-            let bm0 = boneMats[inst0 * 12 + boneId0];
+            let bm0 = boneMats[inst0 * 14 + boneId0];
             pos = (bm0 * vec4f(pos, 1.0)).xyz;
             nrm = normalize((bm0 * vec4f(nrm, 0.0)).xyz);
         }
@@ -4145,7 +4145,7 @@ async function init() {
         usage: GPUBufferUsage.VERTEX,
     });
     state.boneBuffer = device.createBuffer({
-        size: 384 * 16 * 4,
+        size: 448 * 16 * 4,
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
     state.boneBindGroup = device.createBindGroup({
@@ -4842,8 +4842,8 @@ function updateCamera(dt) {
 // and upload its 8 bone matrices for the tag-20 vertex path.
 function updateBoneMats(time) {
     if (!state.boneBuffer) return;
-    const data = new Float32Array(384 * 16);
-    for (let i = 0; i < 384; i++) data[i * 16 + 0] = 1, data[i * 16 + 5] = 1, data[i * 16 + 10] = 1, data[i * 16 + 15] = 1;
+    const data = new Float32Array(448 * 16);
+    for (let i = 0; i < 448; i++) data[i * 16 + 0] = 1, data[i * 16 + 5] = 1, data[i * 16 + 10] = 1, data[i * 16 + 15] = 1;
     const fxAge = time - (state.fx ? state.fx.startTime : -10);
     for (let idx = 0; idx < animInstances.length && idx < MAX_ANIM_INSTANCES; idx++) {
         const inst = animInstances[idx];
@@ -4873,11 +4873,11 @@ function updateBoneMats(time) {
             const walkArg = time * 0.42 + inst.phase;
             const disp = Math.sin(walkArg) * inst.walkAmp;
             const facing = Math.cos(walkArg) >= 0 ? 1 : -1;
-            const bob = Math.abs(Math.sin(time * 6.4 + inst.phase * 3.0)) * 0.03;
+            const bob = 0; // the clip's own pelvis dip does this now
             patrol = { disp, facing, bob };
             const dt = Math.min(0.1, Math.max(0, time - (updateBoneMats._last ?? time)));
             const speed = Math.abs(Math.cos(walkArg)) * inst.walkAmp * 0.42;
-            inst._acc = (inst._acc || 0) + dt * speed / (1.15 * (inst.scale || 1));
+            inst._acc = (inst._acc || 0) + dt * speed / (0.42 * (mesh.height || 1) * (inst.scale || 1));
             ct = inst._acc * mesh.clips.walk.duration;
             patrol.blend = Math.min(1, speed / 0.5);
         }
@@ -4901,9 +4901,9 @@ function updateBoneMats(time) {
             const cy = Math.cos(inst.yaw), sy = Math.sin(inst.yaw);
             yaw = [cy, 0, sy, 0, 1, 0, -sy, 0, cy]; C = [inst.wx, 0, inst.wz]; s = inst.scale;
         }
-        const nbones = Math.min(12, bones.length);
+        const nbones = Math.min(14, bones.length);
         for (let b = 0; b < nbones; b++) {
-            const off = (idx * 12 + b) * 16;
+            const off = (idx * 14 + b) * 16;
             writeBoneMatrix(data, off, yaw, C, s, bones[b]);
             if (patrol) {
                 // Turn the whole NPC 180 degrees at patrol ends instead of

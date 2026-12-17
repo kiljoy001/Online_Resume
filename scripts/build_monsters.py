@@ -220,6 +220,8 @@ def create_monster_armature(name, max_h):
         ("Shin_R", (0.19, 0.0, h * 0.22),  (0.20, 0.0, 0.02),       "Leg_R"),
         ("Forearm_L", (-0.52, -0.15, h * 0.44), (-0.58, -0.22, h * 0.22), "Arm_L"),
         ("Forearm_R", (0.52, -0.15, h * 0.44),  (0.58, -0.22, h * 0.22),  "Arm_R"),
+        ("Foot_L", (-0.20, 0.0, h * 0.045), (-0.20, -0.16, h * 0.012), "Shin_L"),
+        ("Foot_R", (0.20, 0.0, h * 0.045),  (0.20, -0.16, h * 0.012),  "Shin_R"),
     ]
     bones = {}
     for bname, head, tail, parent in specs:
@@ -240,7 +242,7 @@ def create_monster_armature(name, max_h):
     return arm_obj
 
 
-BONE_ORDER = ["Pelvis", "Spine", "Head", "Arm_L", "Arm_R", "Leg_L", "Leg_R", "Tail", "Shin_L", "Shin_R", "Forearm_L", "Forearm_R"]
+BONE_ORDER = ["Pelvis", "Spine", "Head", "Arm_L", "Arm_R", "Leg_L", "Leg_R", "Tail", "Shin_L", "Shin_R", "Forearm_L", "Forearm_R", "Foot_L", "Foot_R"]
 CLIP_FPS = 24
 
 
@@ -252,7 +254,7 @@ def _pose(bones):
     return out
 
 
-def clip_keys(archetype, clip):
+def clip_keys(archetype, clip, leggeom=None):
     """Blender-authored keyframes: (duration_seconds, [(time, pose), ...])."""
     S = math.sin
     if clip == "idle":
@@ -299,52 +301,86 @@ def clip_keys(archetype, clip):
                 })))
         return dur, keys
     if clip == "walk":
-        # A gait, not a leg wiggle: each leg runs toe-off -> swing
-        # (knee tucked, peaking at passing) -> contact (nearly
-        # straight) -> down (stance knee bends under the weight)
-        # -> stance -> toe-off.  Hip sign: + is back, - is forward.
-        # Knee sign: + folds the foot back, as a knee must.
+        # Planted-feet gait, keyed the way animators key it:
+        # contact -> down -> passing -> up -> contact.  The
+        # stance foot stays planted on the ground and moves
+        # back at exactly body speed; the swing foot lifts,
+        # passes, and reaches.  Hip, knee and foot angles are
+        # solved per frame with two-bone IK from those foot
+        # targets, so the feet cannot slide or peg-leg.
         C = math.cos
-        WALK_GAIT = [
-            (0.00, 16, 42), (0.08, 8, 58), (0.25, 0, 52),
-            (0.38, -16, 22), (0.50, -25, 4), (0.58, -19, 18),
-            (0.72, -5, 6), (0.86, 8, 8), (0.96, 15, 32),
-            (1.00, 16, 42),
-        ]
+        HIP_H, L1, L2, ANK_H = leggeom or (0.50, 0.25, 0.245, 0.045)
+        AMP = 0.105           # half stride, in body heights
+        STANCE = 0.58         # stance share of one leg's cycle
 
-        def gait(phase):
-            q = (phase / math.tau) % 1.0
-            for i in range(len(WALK_GAIT) - 1):
-                q0, h0, k0 = WALK_GAIT[i]
-                q1, h1, k1 = WALK_GAIT[i + 1]
-                if q <= q1:
-                    u = (q - q0) / max(0.0001, q1 - q0)
-                    u = u * u * (3 - 2 * u)
-                    return h0 + (h1 - h0) * u, k0 + (k1 - k0) * u
-            return WALK_GAIT[-1][1], WALK_GAIT[-1][2]
+        def pelvis_ty(ph):
+            # Lowest just after each contact (the down pose),
+            # highest at passing, twice per cycle.
+            return -0.004 - 0.013 * C(2 * (ph - 0.5))
+
+        def leg_ik(s, hip_h):
+            # s: this leg's cycle, 0 at its contact.  Returns
+            # (hip, knee, foot) euler-x degrees.
+            if s < STANCE:
+                u = s / STANCE
+                ax = AMP * (1 - 2 * u)
+                ay = ANK_H
+                if u > 0.78:      # heel rise into toe-off
+                    r = (u - 0.78) / 0.22
+                    ay = ANK_H + 0.05 * r * r
+                    fw = 40.0 * r ** 1.5
+                elif u < 0.12:    # heel settles flat
+                    fw = -14.0 + 14.0 * (u / 0.12)
+                else:
+                    fw = 0.0
+            else:
+                u = (s - STANCE) / (1 - STANCE)
+                w = u * u * u * (u * (u * 6 - 15) + 10)
+                ax = AMP * (2 * w - 1)
+                ay = ANK_H + 0.05 * (math.sin(math.pi * u) ** 1.2)
+                fw = -6.0 + 2.0 * u
+                if u > 0.8:
+                    fw -= 10.0 * ((u - 0.8) / 0.2)
+            dx, dy = ax, hip_h - ay
+            d0 = max(0.05, math.hypot(dx, dy))
+            d = min(d0, (L1 + L2) * 0.999)
+            dx, dy = dx * d / d0, dy * d / d0
+            beta = math.degrees(math.atan2(dx, dy))
+            cosA = (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)
+            off = math.degrees(math.acos(max(-1.0, min(1.0, cosA))))
+            cosK = (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2)
+            flex = 180.0 - math.degrees(math.acos(max(-1.0, min(1.0, cosK))))
+            hip = -(beta + off)   # + hip euler swings the leg back
+            knee = flex           # + knee folds the foot back
+            foot = fw - hip - knee
+            return hip, knee, foot
 
         dur = 0.92
         keys = []
         for i in range(17):
             t = i * dur / 16
             ph = t / dur * math.tau
-            hip_l, knee_l = gait(ph - math.pi / 2)
-            hip_r, knee_r = gait(ph + math.pi / 2)
+            cyc = (t / dur) % 1.0
+            hip_h = HIP_H + pelvis_ty(ph) / 1.8
+            hip_l, knee_l, foot_l = leg_ik(cyc, hip_h)
+            hip_r, knee_r, foot_r = leg_ik((cyc + 0.5) % 1.0, hip_h)
             keys.append((t, _pose({
                 "Leg_L": ((hip_l, 0, 0), (0, 0, 0)),
                 "Leg_R": ((hip_r, 0, 0), (0, 0, 0)),
                 "Shin_L": ((knee_l, 0, 0), (0, 0, 0)),
                 "Shin_R": ((knee_r, 0, 0), (0, 0, 0)),
-                "Arm_L": ((16 * S(ph + math.pi), 0, 0), (0, 0, 0)),
-                "Arm_R": ((16 * S(ph), 0, 0), (0, 0, 0)),
-                "Forearm_L": ((-(13 + 13 * max(0.0, S(ph - 0.2))), 0, 0), (0, 0, 0)),
-                "Forearm_R": ((-(13 + 13 * max(0.0, S(ph + math.pi - 0.2))), 0, 0), (0, 0, 0)),
+                "Foot_L": ((foot_l, 0, 0), (0, 0, 0)),
+                "Foot_R": ((foot_r, 0, 0), (0, 0, 0)),
+                "Arm_L": ((16 * C(ph), 0, 0), (0, 0, 0)),
+                "Arm_R": ((-16 * C(ph), 0, 0), (0, 0, 0)),
+                "Forearm_L": ((-(12 + 12 * max(0.0, -C(ph))), 0, 0), (0, 0, 0)),
+                "Forearm_R": ((-(12 + 12 * max(0.0, C(ph))), 0, 0), (0, 0, 0)),
                 "Spine": ((3.5, -5 * S(ph), -1.8 * C(ph)), (0, 0, 0)),
                 "Head": ((-4 - 1.5 * C(2 * ph), 2.5 * S(ph), 1.2 * C(ph)), (0, 0, 0)),
                 "Tail": ((7 * S(ph - 0.55), 5 * S(ph - 0.3), 0), (0, 0, 0)),
                 "Pelvis": ((1.5, 4.5 * S(ph), -4.5 * C(ph)),
                            (-0.022 * C(ph),
-                            -0.004 + 0.014 * C(2 * (ph - 0.35)),
+                            pelvis_ty(ph),
                             0.004 * S(2 * ph))),
             })))
         return dur, keys
@@ -410,10 +446,19 @@ def author_clips(arm_obj, archetype):
         arm_obj.animation_data_create()
     rest = {n: arm_obj.data.bones[n].matrix_local.copy() for n in BONE_ORDER if n in arm_obj.data.bones}
     conv = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
+    leggeom = None
+    try:
+        _leg = arm_obj.data.bones["Leg_L"]
+        _shin = arm_obj.data.bones["Shin_L"]
+        _top = max(0.01, arm_obj.data.bones["Head"].tail_local.z)
+        leggeom = (_leg.head_local.z / _top, _leg.length / _top,
+                   _shin.length / _top, _shin.tail_local.z / _top)
+    except Exception:
+        leggeom = None
     clips = {}
     clip_names = ["idle", "attack", "hit"] + (["walk"] if archetype == "humanoid" else [])
     for clip in clip_names:
-        dur, keys = clip_keys(archetype, clip)
+        dur, keys = clip_keys(archetype, clip, leggeom)
         action = bpy.data.actions.new(f"{arm_obj.name}_{clip}")
         arm_obj.animation_data.action = action
         for pb in arm_obj.pose.bones:

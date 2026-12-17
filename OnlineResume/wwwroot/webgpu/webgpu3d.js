@@ -4344,6 +4344,10 @@ function resize() {
     state.aspect = w / h;
     canvas.width = w;
     canvas.height = h;
+    if (state.battleBaseCam && state.targetCamera &&
+        state.kind && state.kind.startsWith("battle")) {
+        state.targetCamera = frameBattleCamera({...state.battleBaseCam});
+    }
     if (state.battleOverlay) state.battleOverlay.resize();
     recreateTargets();
 }
@@ -4416,6 +4420,29 @@ function wrapAngle(a) {
     while (a > Math.PI) a -= Math.PI * 2;
     while (a < -Math.PI) a += Math.PI * 2;
     return a;
+}
+
+// Reactive battle framing: pull the camera back and up, tilted
+// down over the party's backs, until both lines fit the current
+// viewport aspect.  A fixed camera clipped the outer party
+// members on anything narrower than a very wide screen, and
+// hid the monsters behind the party entirely.
+function frameBattleCamera(cam) {
+    const aspect = Math.max(0.5, state.aspect || 1.4);
+    const tanHalf = Math.tan(Math.PI / 6);
+    const pn = Math.max(1, Math.min(5, (state.party || []).length || 1));
+    const pspacing = pn <= 1 ? 0 : pn === 2 ? 1.5 : 1.25;
+    const partyHalf = (pn - 1) * pspacing * 0.5 + 0.55;
+    const enemyHalf = 4.1;
+    const z = Math.max(cam.z,
+        1.85 + partyHalf / (tanHalf * aspect),
+        -1.47 + enemyHalf / (tanHalf * aspect));
+    const lift = z - cam.z;
+    return {
+        ...cam, z,
+        y: cam.y + lift * 0.42,
+        pitch: Math.max(-0.62, cam.pitch - 0.26 - lift * 0.03),
+    };
 }
 
 function updateCamera(dt) {
@@ -4686,13 +4713,20 @@ function updateCamera(dt) {
             }
             if (camera && camera.length >= 5) {
                 const sc = state.worldScale || 1;
-                const nextCam = {
+                let nextCam = {
                     x: camera[0] * sc,
                     y: camera[1],
                     z: camera[2] * sc,
                     yaw: camera[3],
                     pitch: camera[4],
                 };
+                const camKind = typeof kind === "string" ? kind : (state.kind || "");
+                if (camKind.startsWith("battle")) {
+                    state.battleBaseCam = { ...nextCam };
+                    nextCam = frameBattleCamera(nextCam);
+                } else if (camKind) {
+                    state.battleBaseCam = null;
+                }
                 const jump = state.targetCamera
                     ? Math.hypot(nextCam.x - state.camera.x, nextCam.z - state.camera.z)
                     : 999;

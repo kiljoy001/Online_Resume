@@ -320,6 +320,18 @@ test("fm-bgm: Mega Drive FM patches drive the tracks, no NES pulse waves", () =>
     assert.ok(src.includes("hz(nb) * 2"), "FM bass gets an octave snap");
 });
 
+test("webgpu3d: battle camera frames party and enemies to the viewport", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src.includes("function frameBattleCamera"), "framing helper exists");
+    assert.ok(src.includes("state.battleBaseCam"), "raw scene camera is kept for reframing");
+    assert.ok(src.includes("partyHalf / (tanHalf * aspect)"),
+        "pull-back is driven by viewport aspect");
+    assert.ok(src.includes("frameBattleCamera({...state.battleBaseCam})"),
+        "resize reframes the battle camera");
+    assert.ok(src.includes("cam.pitch - 0.26"), "camera tilts down over the party");
+});
+
 test("webgpu3d: victory music resume follows the current scene", () => {
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");

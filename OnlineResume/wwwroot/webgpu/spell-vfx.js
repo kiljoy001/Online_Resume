@@ -459,7 +459,7 @@ export class BellNoteSystem {
 // spell; these are a handful of instanced draws.
 
 const MAX_FX = 24;
-const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb", "fx_slash", "fx_spike", "fx_bolt", "fx_fang"];
+const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb", "fx_slash", "fx_spike", "fx_bolt", "fx_fang", "fx_wind", "fx_flame"];
 
 // Every special move gets its own visual, in line with its
 // description.  Keys are ability ids (player skills) or enemy
@@ -477,8 +477,8 @@ const MOVE_FX = {
         { m: "fx_ring", y: 0.35, g0: 0.35, g1: 2.3, spin: 0.4, life: 0.6, t: [1.35, 1.15, 0.55] },
     ],
     "slipstep": [
-        { m: "fx_slash", dx: -0.2, y: 1.3, g0: 0.7, g1: 1.4, spin: -11, yaw: 0.2, life: 0.35, t: [0.6, 1.1, 1.2] },
-        { m: "fx_slash", dx: 0.2, y: 1.3, g0: 0.7, g1: 1.4, spin: 11, yaw: 3.34, d: 0.06, life: 0.35, t: [0.6, 1.1, 1.2] },
+        { m: "fx_wind", dx: -0.2, y: 1.3, g0: 0.75, g1: 1.5, spin: -11, yaw: 0.2, life: 0.36, t: [0.55, 1.3, 0.6] },
+        { m: "fx_wind", dx: 0.2, y: 1.3, g0: 0.75, g1: 1.5, spin: 11, yaw: 3.34, d: 0.06, life: 0.36, t: [0.55, 1.3, 0.6] },
     ],
     "phantom-rend": [
         { m: "fx_slash", y: 1.4, g0: 0.9, g1: 1.9, spin: -8, yaw: 0.3, pitch: 0.3, life: 0.6, t: [0.95, 0.6, 1.3] },
@@ -571,6 +571,67 @@ const MOVE_FX = {
     ],
     "dust-wing": [
         { m: "fx_canopy", y: 1.1, g0: 0.6, g1: 1.8, spin: 1.1, rise: 0.35, life: 0.85, t: [1.25, 1.15, 0.75] },
+    ],
+};
+
+// Basic attacks read by weapon family, Phantasy Star style:
+// each weapon swings and lands differently, not one same
+// slash for everything.  Keys are weapon types.
+const WEAPON_FX = {
+    blade: [
+        { m: "fx_slash", y: 1.35, g0: 1.1, g1: 2.2, spin: -8, yaw: 0.15, pitch: 0.1, life: 0.5, t: [0.85, 1.05, 1.35] },
+        { m: "fx_ring", y: 0.9, g0: 0.35, g1: 1.7, spin: 0.4, life: 0.55, t: [0.8, 0.95, 1.25] },
+    ],
+    axe: [
+        { m: "fx_slash", y: 1.3, g0: 1.3, g1: 2.5, spin: -4, yaw: 0.0, pitch: -0.9, life: 0.62, t: [1.35, 1.0, 0.55] },
+        { m: "fx_ring", y: 0.4, g0: 0.4, g1: 2.2, spin: 0.4, life: 0.6, t: [1.3, 0.9, 0.45] },
+    ],
+    maul: [
+        { m: "fx_spike", y: 0.7, g0: 0.7, g1: 2.0, spin: 0, life: 0.6, t: [1.3, 0.95, 0.5] },
+        { m: "fx_ring", y: 0.25, g0: 0.5, g1: 2.8, spin: 0.3, life: 0.7, t: [1.25, 0.9, 0.45] },
+    ],
+    spear: [
+        { m: "fx_bolt", y: 1.25, g0: 0.45, g1: 1.6, spin: 0, yaw: 0.2, life: 0.38, t: [1.1, 1.15, 0.85] },
+        { m: "fx_ring", y: 1.1, g0: 0.25, g1: 1.2, spin: 0.4, life: 0.45, t: [1.0, 1.05, 0.8] },
+    ],
+    rapier: [
+        { m: "fx_wind", dx: -0.15, y: 1.3, g0: 0.7, g1: 1.5, spin: -12, life: 0.32, t: [0.6, 1.3, 0.65] },
+        { m: "fx_slash", dx: 0.15, y: 1.2, g0: 0.6, g1: 1.3, spin: 12, d: 0.11, life: 0.3, t: [0.6, 1.3, 0.65] },
+    ],
+    knives: [
+        { m: "fx_wind", dx: -0.2, y: 1.3, g0: 0.75, g1: 1.6, spin: -11, yaw: 0.2, life: 0.36, t: [0.55, 1.3, 0.6] },
+        { m: "fx_wind", dx: 0.2, y: 1.3, g0: 0.75, g1: 1.6, spin: 11, yaw: 3.34, d: 0.07, life: 0.36, t: [0.55, 1.3, 0.6] },
+    ],
+    bow: [
+        { m: "fx_bolt", at: "party", y: 1.3, g0: 0.4, g1: 1.2, spin: 0, life: 0.3, t: [1.15, 1.1, 0.7] },
+        { m: "fx_bolt", y: 1.25, g0: 0.5, g1: 1.7, spin: 0, d: 0.1, life: 0.34, t: [1.2, 1.15, 0.75] },
+        { m: "fx_ring", y: 1.1, g0: 0.25, g1: 1.3, spin: 0.4, d: 0.1, life: 0.45, t: [1.15, 1.1, 0.7] },
+    ],
+    staff: [
+        { m: "fx_flame", y: 1.35, g0: 0.6, g1: 1.6, spin: 2.5, life: 0.7, t: [1.3, 0.7, 0.4] },
+        { m: "fx_burst", y: 1.25, g0: 0.5, g1: 1.9, spin: 4, life: 0.7, t: [1.2, 0.6, 0.35] },
+    ],
+    wand: [
+        { m: "fx_bolt", y: 1.35, g0: 0.4, g1: 1.3, spin: 0, life: 0.4, t: [0.85, 0.6, 1.3] },
+    ],
+    orb: [
+        { m: "fx_orb", y: 1.3, g0: 0.6, g1: 1.7, spin: -3, life: 0.75, t: [0.55, 0.95, 1.3] },
+        { m: "fx_ring", y: 0.8, g0: 0.3, g1: 1.6, spin: 0.5, life: 0.6, t: [0.5, 0.9, 1.25] },
+    ],
+    handbell: [
+        { m: "fx_canopy", y: 1.1, g0: 0.55, g1: 1.9, spin: 1.2, rise: 0.3, life: 0.8, t: [1.3, 0.95, 1.1] },
+    ],
+    censer: [
+        { m: "fx_canopy", y: 1.1, g0: 0.55, g1: 1.9, spin: 1.2, rise: 0.3, life: 0.8, t: [0.75, 1.2, 0.65] },
+    ],
+    "chime-staff": [
+        { m: "fx_canopy", y: 1.2, g0: 0.6, g1: 2.0, spin: 1.4, rise: 0.3, life: 0.85, t: [1.15, 0.9, 1.3] },
+    ],
+    scalpel: [
+        { m: "fx_slash", y: 1.2, g0: 0.65, g1: 1.4, spin: -13, life: 0.3, t: [0.8, 1.25, 0.95] },
+    ],
+    beads: [
+        { m: "fx_canopy", y: 1.05, g0: 0.5, g1: 1.7, spin: 1.0, rise: 0.35, life: 0.8, t: [0.7, 1.2, 0.75] },
     ],
 };
 
@@ -677,6 +738,10 @@ export class FxBurstSystem {
         const key = String(move || "").toLowerCase().replace(/\s+/g, "-");
         if (key && MOVE_FX[key]) {
             this._spawnSpec(MOVE_FX[key], targetX, time);
+            return;
+        }
+        if (key && WEAPON_FX[key]) {
+            this._spawnSpec(WEAPON_FX[key], targetX, time);
             return;
         }
         const Z = -1.15;

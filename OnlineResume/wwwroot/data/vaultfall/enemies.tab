@@ -180,7 +180,7 @@ id=bone-stalker
 	shape=beast
 
 id=cinder-wisp
-	name=Cinder wisp
+	name=Coal wisp
 	physical=10
 	agility=21
 	willpower=16
@@ -230,7 +230,7 @@ id=drowned-cantor
 	xp=28
 	gold=random:[10,18]
 	boss=0
-	text="It hums a bell-tone through waterlogged lungs."
+	text="It hums a low tone through waterlogged lungs."
 	shape=pilgrim
 
 id=iron-reaver
@@ -266,7 +266,7 @@ id=ash-drake
 	xp=54
 	gold=random:[22,36]
 	boss=0
-	text="Winged soot and ember coiled beneath the iron vault."
+	text="Winged soot and soot coiled beneath the iron vault."
 	shape=flyer
 
 # end

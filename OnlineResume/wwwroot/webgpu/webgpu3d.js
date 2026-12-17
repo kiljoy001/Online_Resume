@@ -4556,7 +4556,8 @@ function updateCamera(dt) {
                             }
                         }
                         const shaderFxType = ftype === 7 ? 4 : (ftype === 8 ? 3 : ftype);
-                        state.fx = { type: shaderFxType, startTime: state.time, tx, tz, attackers };
+                        state.fx = { type: shaderFxType, startTime: state.time, tx, tz, attackers, move: fxAbility, name: fxName,
+                            pslot: parts.length > 6 ? (parseInt(parts[6], 10) || 0) : -1 };
                         if (ftype === 8) sfx.play("shrine");
                         else sfx.fx(shaderFxType);
                         // Spawn pre-made effect models (Blender +
@@ -4845,12 +4846,29 @@ function updateBoneMats(time) {
     const data = new Float32Array(448 * 16);
     for (let i = 0; i < 448; i++) data[i * 16 + 0] = 1, data[i * 16 + 5] = 1, data[i * 16 + 10] = 1, data[i * 16 + 15] = 1;
     const fxAge = time - (state.fx ? state.fx.startTime : -10);
+    let partySeen = -1;
     for (let idx = 0; idx < animInstances.length && idx < MAX_ANIM_INSTANCES; idx++) {
         const inst = animInstances[idx];
         const mesh = inst.mesh;
         if (!mesh || !mesh.clips) continue;
         let clipName = "idle", ct = time + (inst.phase || 0), loop = true;
         let patrol = null;
+        if (inst.kind === "party") {
+            partySeen++;
+            // The acting member swings on the battle stage:
+            // weapon clips by family, a cast raise for arts.
+            if (state.fx && state.fx.pslot === partySeen && fxAge >= 0 && fxAge < 0.48 && mesh.clips.attack) {
+                const fam = String(state.fx.move || "").toLowerCase();
+                clipName = ({ maul: "smash", axe: "smash",
+                    spear: "thrust", rapier: "thrust", knives: "thrust",
+                    bow: "shoot", staff: "cast", wand: "cast",
+                    orb: "cast", handbell: "cast", censer: "cast",
+                    "chime-staff": "cast" })[fam] ||
+                    (state.fx.type === 1 ? "attack" : "cast");
+                if (!mesh.clips[clipName]) clipName = "attack";
+                ct = (fxAge / 0.48) * mesh.clips[clipName].duration; loop = false;
+            }
+        }
         if (inst.kind === "battle") {
             if (state.fx && state.fx.type > 0 && fxAge >= 0) {
                 if (fxAge < 0.42 && Math.abs(inst.mx - state.fx.tx) < 0.01 && mesh.clips.hit) {
@@ -4860,7 +4878,17 @@ function updateBoneMats(time) {
                     const slot = Math.floor(rel / 0.50), slotAge = rel - slot * 0.50;
                     if (rel >= 0 && slot < state.fx.attackers.length && slotAge < 0.48 &&
                         Math.abs(inst.mx - state.fx.attackers[slot]) < 0.01 && mesh.clips.attack) {
-                        clipName = "attack"; ct = (slotAge / 0.48) * mesh.clips.attack.duration; loop = false;
+                        // The swing matches the weapon family:
+                        // blades slash, spears thrust, mauls
+                        // smash, bows shoot, staves cast.
+                        const fam = String(state.fx.move || "").toLowerCase();
+                        clipName = ({ maul: "smash", axe: "smash",
+                            spear: "thrust", rapier: "thrust", knives: "thrust",
+                            bow: "shoot", staff: "cast", wand: "cast",
+                            orb: "cast", handbell: "cast", censer: "cast",
+                            "chime-staff": "cast" })[fam] || "attack";
+                        if (!mesh.clips[clipName]) clipName = "attack";
+                        ct = (slotAge / 0.48) * mesh.clips[clipName].duration; loop = false;
                     }
                 }
             }

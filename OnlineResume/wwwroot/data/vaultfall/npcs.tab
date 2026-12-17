@@ -43,7 +43,7 @@ id=town-merchant
 
 id=town-villager
 	name=Maren of Threshold
-	voice="You are a perceptive villager near the Threshold inn. Speak in hushed, atmospheric whispers about bells heard underground and travelers who vanished after dusk."
+	voice="You are a perceptive villager near the Threshold inn. Speak in hushed, atmospheric whispers about tones heard underground and travelers who vanished after dusk."
 	where=town-inn
 	text="A hooded villager with a walking staff."
 

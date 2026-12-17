@@ -41,7 +41,7 @@ id=ash-tonic
 	text="Bitter.  Restores the psycho pool."
 
 id=cracked-bell
-	name=Cracked bell
+	name=Cracked horn
 	slot=charm
 	charisma=3
 	stackable=0
@@ -145,7 +145,7 @@ id=chain-hauberk
 	text="Rings sewn onto a heavy coat."
 
 id=ember-charm
-	name=Ember charm
+	name=Arc charm
 	slot=charm
 	intelligence=3
 	stackable=0
@@ -268,7 +268,7 @@ id=hand-bow
 	text="Short, quiet, and quick to loose."
 
 id=ember-staff
-	name=Ember staff
+	name=Arc staff
 	slot=weapon
 	power=6
 	scale=55
@@ -292,7 +292,7 @@ id=spark-wand
 	text="A sliver of copper-bound ashwood.  It answers fast."
 
 id=cinder-orb
-	name=Cinder orb
+	name=Coal orb
 	slot=weapon
 	power=7
 	scale=50
@@ -304,7 +304,7 @@ id=cinder-orb
 	text="A coal that never cooled, ground round as an eye."
 
 id=knell-bell
-	name=Knell bell
+	name=Low horn
 	slot=weapon
 	power=5
 	scale=52

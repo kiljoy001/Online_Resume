@@ -41,7 +41,7 @@ id=warding
 
 id=ember
 	kind=prefix
-	text=Ember
+	text=Arc
 	stat=intelligence
 	delta=2
 	scale=1
@@ -81,7 +81,7 @@ id=of-the-cistern
 
 id=of-the-ember
 	kind=suffix
-	text=of the Ember
+	text=of the Arc
 	stat=intelligence
 	delta=2
 	scale=1

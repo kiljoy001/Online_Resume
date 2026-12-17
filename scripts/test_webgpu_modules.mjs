@@ -182,7 +182,7 @@ test("spell-vfx: every special move has its own visual", () => {
     assert.equal(seen.size, moves.length,
         "no two special moves share the same visual");
     // Sword moves slash with the sword model, not the arcane arc.
-    for (const mv of ["cleave", "sunder", "slipstep", "phantom-rend", "throat-cut"]) {
+    for (const mv of ["cleave", "sunder", "phantom-rend", "throat-cut"]) {
         fx.bursts = [];
         fx.spawn(1, 0.5, 10.0, mv);
         assert.ok(fx.bursts.some((b) => b.mesh === "fx_slash"),
@@ -190,6 +190,11 @@ test("spell-vfx: every special move has its own visual", () => {
         assert.ok(!fx.bursts.some((b) => b.mesh === "fx_arc"),
             `${mv} no longer borrows fx_arc`);
     }
+    // Slipstep is a wind move: green Yuan wind, not a sword arc.
+    fx.bursts = [];
+    fx.spawn(1, 0.5, 10.0, "slipstep");
+    assert.ok(fx.bursts.some((b) => b.mesh === "fx_wind"),
+        "slipstep uses the Yuan wind mesh");
     // Teeth and claws use the fang model.
     for (const mv of ["bite", "rend", "maul"]) {
         fx.bursts = [];
@@ -534,6 +539,95 @@ test("walk: every humanoid model articulates its feet (heel strike to toe-off)",
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
     assert.ok(src.includes("inst0 * 14 + sidx[bi]"), "shader reads 14-bone stride");
     assert.ok(src.includes("Math.min(14, bones.length)"), "bone writer uses 14 bones");
+});
+
+test("walk: exported clip does not squat (knee near-straight at contact)", () => {
+    const buf = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/models/npc_townsfolk.bin"));
+    const vc = buf.readUInt32LE(8), ic = buf.readUInt32LE(12);
+    const skinOff = 16 + vc * 64 + ic * 4;
+    let off = skinOff + vc * 40;
+    const boneCount = buf.readUInt32LE(off); off += 4;
+    const clipCount = buf.readUInt32LE(off); off += 4;
+    let walk = null;
+    for (let c = 0; c < clipCount; c++) {
+        const nl = buf.readUInt8(off); off += 1;
+        const name = buf.toString("utf8", off, off + nl); off += nl;
+        off += 4;
+        const nf = buf.readUInt32LE(off); off += 4;
+        off += 4;
+        if (name === "walk") walk = { off, nf };
+        off += nf * boneCount * 7 * 4;
+    }
+    assert.ok(walk, "walk clip present");
+    const cents = (frame) => {
+        const acc = new Map();
+        for (let i = 0; i < vc; i++) {
+            const so = skinOff + i * 40;
+            let dom = 0, dw = -1;
+            for (let k = 0; k < 4; k++) {
+                const w = buf.readFloatLE(so + 16 + k * 4);
+                if (w > dw) { dw = w; dom = buf.readFloatLE(so + k * 4); }
+            }
+            if (![0, 8, 12].includes(dom)) continue;
+            const px = buf.readFloatLE(16 + i * 64), py = buf.readFloatLE(16 + i * 64 + 4),
+                pz = buf.readFloatLE(16 + i * 64 + 8);
+            let ax = 0, ay = 0, az = 0;
+            for (let k = 0; k < 4; k++) {
+                const w = buf.readFloatLE(so + 16 + k * 4);
+                if (w <= 0.001) continue;
+                const bo = walk.off + (frame * boneCount + buf.readFloatLE(so + k * 4)) * 28;
+                const qw = buf.readFloatLE(bo), qx = buf.readFloatLE(bo + 4),
+                    qy = buf.readFloatLE(bo + 8), qz = buf.readFloatLE(bo + 12);
+                const tx = buf.readFloatLE(bo + 16), ty = buf.readFloatLE(bo + 20),
+                    tz = buf.readFloatLE(bo + 24);
+                ax += w * ((1 - 2 * (qy * qy + qz * qz)) * px + 2 * (qx * qy - qw * qz) * py + 2 * (qx * qz + qw * qy) * pz + tx);
+                ay += w * (2 * (qx * qy + qw * qz) * px + (1 - 2 * (qx * qx + qz * qz)) * py + 2 * (qy * qz - qw * qx) * pz + ty);
+                az += w * (2 * (qx * qz - qw * qy) * px + 2 * (qy * qz + qw * qx) * py + (1 - 2 * (qx * qx + qy * qy)) * pz + tz);
+            }
+            const a = acc.get(dom) || [0, 0, 0, 0];
+            a[0] += ax; a[1] += ay; a[2] += az; a[3]++;
+            acc.set(dom, a);
+        }
+        const out = {};
+        for (const [b, a] of acc) out[b] = [a[0] / a[3], a[1] / a[3], a[2] / a[3]];
+        return out;
+    };
+    const c = cents(0);
+    const hip = c[0], knee = c[8], ankle = c[12];
+    assert.ok(hip && knee && ankle, "joint clusters found");
+    const v1 = [hip[0] - knee[0], hip[1] - knee[1], hip[2] - knee[2]];
+    const v2 = [ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]];
+    const dot = v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2];
+    const m1 = Math.hypot(...v1), m2 = Math.hypot(...v2);
+    const flex = 180 - Math.acos(Math.max(-1, Math.min(1, dot / (m1 * m2)))) * 180 / Math.PI;
+    assert.ok(flex < 35,
+        `contact knee flex is ${flex.toFixed(1)} deg (squat would be 50+)`);
+});
+
+test("attacks: every weapon family has its own visual and swing", () => {
+    const vfx = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/spell-vfx.js"), "utf8");
+    assert.ok(vfx.includes("WEAPON_FX"), "weapon-family fx table exists");
+    for (const fam of ["blade", "axe", "maul", "spear", "rapier", "knives",
+        "bow", "staff", "wand", "orb", "handbell", "scalpel"])
+        assert.ok(vfx.includes(`${fam}:`), `fx spec for ${fam}`);
+    assert.ok(vfx.includes("WEAPON_FX[key]"), "spawn consults the weapon table");
+    const renderer = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(renderer.includes("move: fxAbility"), "fx state carries the weapon family");
+    assert.ok(renderer.includes("\"smash\"") && renderer.includes("\"thrust\""),
+        "renderer picks smash and thrust clips by family");
+    assert.ok(renderer.includes("\"shoot\"") && renderer.includes("\"cast\""),
+        "renderer picks shoot and cast clips by family");
+    for (const rel of ["../scripts/build_npcs.py", "../scripts/build_monsters.py"]) {
+        const src = fs.readFileSync(path.resolve(import.meta.dirname, rel), "utf8");
+        for (const clip of ["thrust", "smash", "shoot", "cast"])
+            assert.ok(src.includes(`"${clip}"`), `${rel} authors the ${clip} clip`);
+    }
+    const game = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../../dungeon_crawler/appl/cmd/vaultfall.b"), "utf8");
+    assert.ok(game.includes("battlemod->weapontype"), "game sends the attacker's weapon family");
 });
 
 test("mpfb: every town NPC model is MPFB-built and model fetches are cache-busted", () => {

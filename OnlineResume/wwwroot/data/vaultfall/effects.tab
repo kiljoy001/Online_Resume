@@ -59,6 +59,46 @@ id=bleed
 	chance=45
 	text="Loses blood at the start of each turn."
 
+id=drain
+	name=Draining
+	kind=drain
+	stat=
+	delta=0
+	magnitude=0
+	turns=0
+	chance=100
+	text="The caster feeds on the damage dealt."
+
+id=backlash
+	name=Backlashed
+	kind=backfire
+	stat=
+	delta=0
+	magnitude=4
+	turns=3
+	chance=80
+	text="Takes damage whenever it acts."
+
+id=enervate
+	name=Enervated
+	kind=stat
+	stat=charisma
+	delta=-6
+	magnitude=0
+	turns=3
+	chance=85
+	text="Presence is reduced; psycho arts weaken."
+
+id=maimed
+	name=Maimed
+	kind=stat
+	stat=
+	delta=0
+	magnitude=6
+	turns=4
+	chance=100
+	text="Wounds run deep; maximum health is reduced."
+
 id=knockout
 	name=Knocked out
 	kind=skip

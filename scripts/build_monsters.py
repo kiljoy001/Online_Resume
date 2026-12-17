@@ -316,7 +316,7 @@ def clip_keys(archetype, clip, leggeom=None):
         def pelvis_ty(ph):
             # Lowest just after each contact (the down pose),
             # highest at passing, twice per cycle.
-            return -0.004 - 0.013 * C(2 * (ph - 0.5))
+            return -0.021 - 0.011 * C(2 * (ph - 0.5))
 
         def leg_ik(s, hip_h):
             # s: this leg's cycle, 0 at its contact.  Returns
@@ -409,6 +409,108 @@ def clip_keys(archetype, clip, leggeom=None):
             (0.75, _pose({})),
         ]
         return 0.75, keys
+    if clip == "thrust":
+        # Spear, rapier and knives: a lunge and a point, not a swing.
+        keys = [
+            (0.00, _pose({})),
+            (0.18, _pose({
+                "Arm_R": ((-38, 0, -10), (0, 0, 0)),
+                "Arm_L": ((24, 0, 8), (0, 0, 0)),
+                "Spine": ((-6, -10, 0), (0, 0, 0)),
+                "Leg_L": ((-14, 0, 0), (0, 0, 0)),
+                "Leg_R": ((16, 0, 0), (0, 0, 0)),
+                "Shin_R": ((18, 0, 0), (0, 0, 0)),
+                "Pelvis": ((0, 0, 0), (0, -0.04, -0.02)),
+            })),
+            (0.34, _pose({
+                "Arm_R": ((34, 0, 4), (0, 0, 0)),
+                "Forearm_R": ((-6, 0, 0), (0, 0, 0)),
+                "Arm_L": ((-16, 0, -8), (0, 0, 0)),
+                "Spine": ((14, 10, 0), (0, 0, 0)),
+                "Head": ((8, 0, 0), (0, 0, 0)),
+                "Leg_L": ((18, 0, 0), (0, 0, 0)),
+                "Leg_R": ((-8, 0, 0), (0, 0, 0)),
+                "Shin_L": ((10, 0, 0), (0, 0, 0)),
+                "Tail": ((-8, 0, 0), (0, 0, 0)),
+                "Pelvis": ((0, 0, 0), (0, -0.01, 0.14)),
+            })),
+            (0.60, _pose({})),
+        ]
+        return 0.60, keys
+    if clip == "smash":
+        # Axe and maul: everything goes up, then everything comes down.
+        keys = [
+            (0.00, _pose({})),
+            (0.30, _pose({
+                "Arm_R": ((-165, 0, -12), (0, 0, 0)),
+                "Arm_L": ((-40, 0, 10), (0, 0, 0)),
+                "Spine": ((-16, -6, 0), (0, 0, 0)),
+                "Head": ((-14, 0, 0), (0, 0, 0)),
+                "Leg_L": ((-6, 0, 0), (0, 0, 0)),
+                "Leg_R": ((8, 0, 0), (0, 0, 0)),
+                "Pelvis": ((0, 0, 0), (0, 0.02, -0.02)),
+            })),
+            (0.50, _pose({
+                "Arm_R": ((68, 0, 8), (0, 0, 0)),
+                "Arm_L": ((20, 0, -6), (0, 0, 0)),
+                "Spine": ((22, 6, 0), (0, 0, 0)),
+                "Head": ((14, 0, 0), (0, 0, 0)),
+                "Leg_L": ((10, 0, 0), (0, 0, 0)),
+                "Leg_R": ((-6, 0, 0), (0, 0, 0)),
+                "Shin_L": ((14, 0, 0), (0, 0, 0)),
+                "Shin_R": ((14, 0, 0), (0, 0, 0)),
+                "Tail": ((-12, 0, 0), (0, 0, 0)),
+                "Pelvis": ((0, 0, 0), (0, -0.085, 0.05)),
+            })),
+            (0.80, _pose({})),
+        ]
+        return 0.80, keys
+    if clip == "shoot":
+        # Bow: left arm aims, right hand draws and lets go.
+        keys = [
+            (0.00, _pose({})),
+            (0.28, _pose({
+                "Arm_L": ((-82, 0, -6), (0, 0, 0)),
+                "Arm_R": ((-30, 0, 42), (0, 0, 0)),
+                "Forearm_R": ((-68, 0, 0), (0, 0, 0)),
+                "Spine": ((0, -16, 0), (0, 0, 0)),
+                "Head": ((0, -14, 0), (0, 0, 0)),
+                "Leg_L": ((-10, 0, 0), (0, 0, 0)),
+                "Leg_R": ((12, 0, 0), (0, 0, 0)),
+            })),
+            (0.42, _pose({
+                "Arm_L": ((-84, 0, -6), (0, 0, 0)),
+                "Arm_R": ((12, 0, 10), (0, 0, 0)),
+                "Forearm_R": ((-4, 0, 0), (0, 0, 0)),
+                "Spine": ((2, -12, 0), (0, 0, 0)),
+                "Head": ((0, -12, 0), (0, 0, 0)),
+            })),
+            (0.68, _pose({})),
+        ]
+        return 0.68, keys
+    if clip == "cast":
+        # Staff, wand and voice: the art goes up and out.
+        keys = [
+            (0.00, _pose({})),
+            (0.26, _pose({
+                "Arm_R": ((-148, 0, -14), (0, 0, 0)),
+                "Forearm_R": ((-24, 0, 0), (0, 0, 0)),
+                "Arm_L": ((14, 0, 10), (0, 0, 0)),
+                "Spine": ((-10, -6, 0), (0, 0, 0)),
+                "Head": ((-14, 0, 0), (0, 0, 0)),
+                "Tail": ((8, 0, 0), (0, 0, 0)),
+                "Pelvis": ((0, 0, 0), (0, 0.015, -0.02)),
+            })),
+            (0.46, _pose({
+                "Arm_R": ((-96, 0, -6), (0, 0, 0)),
+                "Forearm_R": ((-10, 0, 0), (0, 0, 0)),
+                "Spine": ((8, 5, 0), (0, 0, 0)),
+                "Head": ((-4, 0, 0), (0, 0, 0)),
+                "Pelvis": ((0, 0, 0), (0, -0.01, 0.06)),
+            })),
+            (0.72, _pose({})),
+        ]
+        return 0.72, keys
     if clip == "hit":
         keys = [
             (0.00, _pose({})),
@@ -446,17 +548,23 @@ def author_clips(arm_obj, archetype):
         arm_obj.animation_data_create()
     rest = {n: arm_obj.data.bones[n].matrix_local.copy() for n in BONE_ORDER if n in arm_obj.data.bones}
     conv = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
+    # Leg geometry from the exported bone segments (game
+    # space, y-up): measuring armature-local bones instead
+    # solved the IK for a hip near the ground and the walk
+    # came out as a deep squat.
     leggeom = None
     try:
-        _leg = arm_obj.data.bones["Leg_L"]
-        _shin = arm_obj.data.bones["Shin_L"]
-        _top = max(0.01, arm_obj.data.bones["Head"].tail_local.z)
-        leggeom = (_leg.head_local.z / _top, _leg.length / _top,
-                   _shin.length / _top, _shin.tail_local.z / _top)
+        _g = min(p[1] for _s in BONE_SEGS for p in _s) - 0.05
+        _top = BONE_SEGS[2][1][1] - _g
+        if _top > 0.1:
+            leggeom = ((BONE_SEGS[5][0][1] - _g) / _top,
+                       math.dist(BONE_SEGS[5][0], BONE_SEGS[5][1]) / _top,
+                       math.dist(BONE_SEGS[8][0], BONE_SEGS[8][1]) / _top,
+                       (BONE_SEGS[8][1][1] - _g) / _top)
     except Exception:
         leggeom = None
     clips = {}
-    clip_names = ["idle", "attack", "hit"] + (["walk"] if archetype == "humanoid" else [])
+    clip_names = ["idle", "attack", "thrust", "smash", "shoot", "cast", "hit"] + (["walk"] if archetype == "humanoid" else [])
     for clip in clip_names:
         dur, keys = clip_keys(archetype, clip, leggeom)
         action = bpy.data.actions.new(f"{arm_obj.name}_{clip}")
@@ -801,6 +909,21 @@ def export_vmesh(name, parts):
     clips = {}
     if ARCHETYPE.get(name) not in (None, "eel"):
         clips = author_clips(arm_obj, ARCHETYPE[name])
+    # The verts are grounded by y_shift below; the clip bone
+    # deltas must be grounded the same way, or every rotation
+    # pivots around the unshifted origin near the ground and
+    # the legs fold into a squat.
+    if y_shift and clips:
+        from mathutils import Vector as _V, Quaternion as _Q
+        _sv = _V((0.0, y_shift, 0.0))
+        for _dur, _frames in clips.values():
+            for _row in _frames:
+                for _b in range(len(BONE_ORDER)):
+                    _o = _b * 7
+                    _R = _Q((_row[_o], _row[_o + 1], _row[_o + 2],
+                             _row[_o + 3])).to_matrix()
+                    _loc = _V((_row[_o + 4], _row[_o + 5], _row[_o + 6])) + _sv - _R @ _sv
+                    _row[_o + 4], _row[_o + 5], _row[_o + 6] = _loc.x, _loc.y, _loc.z
     # Bone segments were authored at Blender ground; exported verts are
     # shifted so the lowest point sits at y=0.
     for i, (a, b) in enumerate(BONE_SEGS):

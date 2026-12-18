@@ -9,59 +9,239 @@ id=floor-true
 	truth=1
 	text="{name} is real.  {hint}.  Mind how you go."
 
+id=floor-true-2
+	kind=floor
+	truth=1
+	text="I have walked {name} myself.  {hint}.  It does not get kinder deeper down."
+
+id=floor-true-3
+	kind=floor
+	truth=1
+	text="Ask anyone who came back from {name}.  {hint}.  The ones who did not come back say nothing."
+
+id=floor-true-4
+	kind=floor
+	truth=1
+	text="{name}?  Aye, it is down there.  {hint}.  Go slow and count your turns."
+
 id=floor-false
 	kind=floor
 	truth=0
 	text="They say there is more below {name}.  I never found it, but I did not look long."
+
+id=floor-false-2
+	kind=floor
+	truth=0
+	text="Some swear {name} hides a way further down.  Swearing is cheap.  I saw no such way."
+
+id=floor-false-3
+	kind=floor
+	truth=0
+	text="There is a tale about {name} you will hear at any fire.  Tales grow in the telling.  That one grew."
+
+id=floor-false-4
+	kind=floor
+	truth=0
+	text="A drunk in the next town told me wonders about {name}.  He had not been sober, or down there, in years."
 
 id=feature-true
 	kind=feature
 	truth=1
 	text="{name} waits {hint} of here.  I saw the marks of it and left them alone."
 
+id=feature-true-2
+	kind=feature
+	truth=1
+	text="Head {hint} and keep your eyes open.  {name} is there, plain as a scar."
+
+id=feature-true-3
+	kind=feature
+	truth=1
+	text="I found {name} once, {hint}.  I did not touch it then.  I would not touch it now."
+
+id=feature-true-4
+	kind=feature
+	truth=1
+	text="You want {name}?  It sits {hint}.  Others have marked the way with their leavings."
+
 id=feature-false
 	kind=feature
 	truth=0
 	text="They whisper about {name}.  No one who went looking came back with proof."
+
+id=feature-false-2
+	kind=feature
+	truth=0
+	text="{name}, {hint}?  So they say.  I say a wall is a wall, however long you stare at it."
+
+id=feature-false-3
+	kind=feature
+	truth=0
+	text="Half the town swears by {name}.  The other half has actually been down there."
+
+id=feature-false-4
+	kind=feature
+	truth=0
+	text="I chased the story of {name} for a day and a night.  I found dust and my own footprints."
 
 id=item-true
 	kind=item
 	truth=1
 	text="A {name} is down there.  Someone carried one in and did not carry it out."
 
+id=item-true-2
+	kind=item
+	truth=1
+	text="The old lists name a {name} among the lost goods.  The lists were kept by careful hands."
+
+id=item-true-3
+	kind=item
+	truth=1
+	text="I saw a {name} below, years back.  It will still be there.  Things wait well in the dark."
+
+id=item-true-4
+	kind=item
+	truth=1
+	text="If a {name} is what you are after, you are not the first.  The last one left it where it lay."
+
 id=item-false
 	kind=item
 	truth=0
 	text="They tell of a {name} below.  I think the teller wanted it to be true."
+
+id=item-false-2
+	kind=item
+	truth=0
+	text="A {name}?  Every crew that went down swearing to fetch one came back with empty hands and a longer story."
+
+id=item-false-3
+	kind=item
+	truth=0
+	text="Traders will sell you a map to a {name}.  Traders will sell you a map to anything.  That is the trade."
+
+id=item-false-4
+	kind=item
+	truth=0
+	text="I have heard the {name} story three times, from three men, in three towns.  It changed a little every time."
 
 id=enemy-true
 	kind=enemy
 	truth=1
 	text="A {name} keeps to this floor.  {hint}  Real enough to leave alone."
 
+id=enemy-true-2
+	kind=enemy
+	truth=1
+	text="Mind the {name}.  {hint}  It does not mind you back.  It just comes."
+
+id=enemy-true-3
+	kind=enemy
+	truth=1
+	text="I lost a good boot to a {name} on this floor.  {hint}  Boots are easier to replace than feet."
+
+id=enemy-true-4
+	kind=enemy
+	truth=1
+	text="The {name} hunts here.  {hint}  You will hear it before you see it, if you are lucky."
+
 id=enemy-false
 	kind=enemy
 	truth=0
 	text="A {name} is said to haunt floors like this one.  I have only heard the saying, and I do not believe it."
+
+id=enemy-false-2
+	kind=enemy
+	truth=0
+	text="They warn of a {name} down here.  I have walked these floors and met nothing of the kind."
+
+id=enemy-false-3
+	kind=enemy
+	truth=0
+	text="A {name} makes a fine story for scaring new hands.  That is all it has ever made, to my knowing."
+
+id=enemy-false-4
+	kind=enemy
+	truth=0
+	text="Old Marta swore a {name} took her brother.  Her brother is in the next town, selling rope.  Ask him."
 
 id=stair-true
 	kind=stair
 	truth=1
 	text="{name} lies {hint} of here.  That much I know."
 
+id=stair-true-2
+	kind=stair
+	truth=1
+	text="The way down is {hint}.  {name} does not move, whatever else down here does."
+
+id=stair-true-3
+	kind=stair
+	truth=1
+	text="I took {name} myself, {hint} of here.  My knees remember it better than I do."
+
+id=stair-true-4
+	kind=stair
+	truth=1
+	text="Follow the worn stone {hint} and you will find {name}.  Worn means walked.  Walked means real."
+
 id=stair-false
 	kind=stair
 	truth=0
 	text="There is talk of {name}, {hint}.  I would not swear to it.  No one has seen it."
+
+id=stair-false-2
+	kind=stair
+	truth=0
+	text="{name}, {hint}?  A shortcut, they say.  Down here, shortcuts are just longer ways to die tired."
+
+id=stair-false-3
+	kind=stair
+	truth=0
+	text="Every crew dreams of {name}.  Dreaming is free.  The stone charges full price."
+
+id=stair-false-4
+	kind=stair
+	truth=0
+	text="I looked for {name} where the tale says it stands.  The tale now owes me a day."
 
 id=gold-true
 	kind=gold
 	truth=1
 	text="There is {name} in the vault.  Not a fortune, but enough to weigh a pack."
 
+id=gold-true-2
+	kind=gold
+	truth=1
+	text="Old crews salted away {name} below and never came back for it.  Salt keeps.  So does gold."
+
+id=gold-true-3
+	kind=gold
+	truth=1
+	text="I have held {name} that came up from these floors.  Cold, heavy, and honestly come by."
+
+id=gold-true-4
+	kind=gold
+	truth=1
+	text="Where there are sealed doors there is usually {name} behind one of them.  Usually.  Not always."
+
 id=gold-false
 	kind=gold
 	truth=0
 	text="They say {name} is cursed.  I have never seen a coin of it."
+
+id=gold-false-2
+	kind=gold
+	truth=0
+	text="{name}, cursed and plentiful?  A thing cannot be both, yet the tale manages it every night."
+
+id=gold-false-3
+	kind=gold
+	truth=0
+	text="If the {name} below were real, the men telling of it would be down there, not telling."
+
+id=gold-false-4
+	kind=gold
+	truth=0
+	text="I bought a share in a {name} claim once.  I now own a fine story and nothing else."
 
 # end

@@ -443,10 +443,15 @@ let pendingTownGrid = null;
 let pendingDungeonGrid = null;
 const dungeonBlocks = new DungeonBlockCache((biome) => {
     if (!state.device) return;
-    if (pendingBattleGrid && biomeFromKind(state.kind) === biome && state.kind.startsWith("battle")) {
-        setMesh(meshBuilder(pendingBattleGrid));
-    } else if (pendingDungeonGrid && biomeFromKind(state.kind) === biome && !state.kind.startsWith("battle")) {
-        setMesh(meshBuilder(pendingDungeonGrid));
+    try {
+        if (pendingBattleGrid && biomeFromKind(state.kind) === biome && state.kind.startsWith("battle")) {
+            setMesh(meshBuilder(pendingBattleGrid));
+        } else if (pendingDungeonGrid && biomeFromKind(state.kind) === biome && !state.kind.startsWith("battle")) {
+            setMesh(meshBuilder(pendingDungeonGrid));
+        }
+    } catch (buildErr) {
+        console.error("vaultfall: block rebuild failed", buildErr);
+        state.mapKey = "";
     }
 });
 
@@ -3034,6 +3039,26 @@ function meshBuilder(grid) {
                 facade(x, y, wallDir(x, y), false, false, [0.68, 0.20, 0.14], seed);
             else if (c === 'W')
                 facade(x, y, wallDir(x, y), false, false, [0.30, 0.26, 0.24], seed);
+            else if (c === 'A' && !town) {
+                // A dungeon shrine stands in the room, not on a
+                // wall: a stone altar under a small arch, with a
+                // warm light burning between the pillars.  It is
+                // stepped on, so nothing here is a door, a window,
+                // a signboard, or an awning.
+                addBox(x + 0.5, 0.11, y + 0.5, 0.88, 0.22, 0.88, [0.46, 0.44, 0.40], MAT_STONE, 0, 0.9, seed);
+                addBox(x + 0.5, 0.30, y + 0.5, 0.66, 0.16, 0.66, [0.52, 0.50, 0.45], MAT_STONE, 0, 0.9, seed);
+                addBox(x + 0.5, 0.62, y + 0.5, 0.52, 0.48, 0.40, [0.48, 0.46, 0.42], MAT_STONE, 0, 0.9, seed);
+                addBox(x + 0.22, 1.30, y + 0.5, 0.13, 1.85, 0.13, [0.50, 0.48, 0.43], MAT_STONE, 0, 0.9, seed);
+                addBox(x + 0.78, 1.30, y + 0.5, 0.13, 1.85, 0.13, [0.50, 0.48, 0.43], MAT_STONE, 0, 0.9, seed);
+                addBox(x + 0.5, 2.28, y + 0.5, 0.78, 0.14, 0.18, [0.54, 0.52, 0.47], MAT_STONE, 0, 0.95, seed);
+                addBox(x + 0.5, 0.94, y + 0.5, 0.16, 0.18, 0.10, [1.0, 0.78, 0.34], MAT_WINDOW, 1.8, 1.0, seed);
+                addBox(x + 0.30, 0.90, y + 0.38, 0.06, 0.10, 0.06, [1.0, 0.72, 0.30], MAT_WINDOW, 1.5, 1.0, seed);
+                addBox(x + 0.70, 0.90, y + 0.38, 0.06, 0.10, 0.06, [1.0, 0.72, 0.30], MAT_WINDOW, 1.5, 1.0, seed);
+                addQuad([x + 0.10, 0.03, y + 0.90], [x + 0.90, 0.03, y + 0.90],
+                    [x + 0.90, 0.03, y + 0.10], [x + 0.10, 0.03, y + 0.10],
+                    [0, 1, 0], 1.0, [1.0, 0.78, 0.34], MAT_PORTAL, 1.1, 1.0, seed);
+                lanterns.push([x + 0.5, 1.35, y + 0.5, 1.0, 0.78, 0.34, 2.4]);
+            }
             else if (c === 'A')
                 facade(x, y, wallDir(x, y), false, false, [0.16, 0.45, 0.38], seed);
             else if (c === 'R')
@@ -3620,6 +3645,7 @@ function meshBuilder(grid) {
         // It is not in the map because it pays no mind to walls.
         if (Array.isArray(grid.leaks)) {
             for (const [lx, lz] of grid.leaks) {
+                const seed = hb(Math.floor(lx * 7 + 3), Math.floor(lz * 7 + 5)) / 255.0;
                 addBox(lx, 1.15, lz, 0.46, 2.3, 0.46, [0.48, 0.34, 0.92], MAT_PORTAL, 1.6, 1.0, seed);
                 addQuad([lx - 0.4, 0.05, lz], [lx + 0.4, 0.05, lz],
                     [lx + 0.4, 2.3, lz], [lx - 0.4, 2.3, lz],
@@ -4540,12 +4566,20 @@ function updateCamera(dt) {
                         pendingBattleGrid = null;
                         if (state.battleOverlay) state.battleOverlay.clear();
                     }
-                    setMesh(meshBuilder({
-                        rows, kind: state.kind,
-                        dropRows: state.dropRows,
-                        dropKind: state.dropKind,
-                        leaks: state.leaks
-                    }));
+                    try {
+                        setMesh(meshBuilder({
+                            rows, kind: state.kind,
+                            dropRows: state.dropRows,
+                            dropKind: state.dropKind,
+                            leaks: state.leaks
+                        }));
+                    } catch (buildErr) {
+                        // A failed build must not strand the
+                        // renderer on the previous scene: clear
+                        // the key so the next scene rebuilds.
+                        console.error("vaultfall: scene build failed", buildErr);
+                        state.mapKey = "";
+                    }
                     if (state.nedo && (baseKind !== prevKind || !state.nedo.scene)) {
                         if (state.kind === "town") {
                             const C = 2.8;
@@ -4672,13 +4706,17 @@ function updateCamera(dt) {
             // shimmer columns move with the drift.
             if (state.device && state.currentRows &&
                 leakKey !== (state.leakKey || "")) {
-                state.leakKey = leakKey;
-                setMesh(meshBuilder({
-                    rows: state.currentRows, kind: state.kind,
-                    dropRows: state.dropRows,
-                    dropKind: state.dropKind,
-                    leaks: state.leaks
-                }));
+                try {
+                    setMesh(meshBuilder({
+                        rows: state.currentRows, kind: state.kind,
+                        dropRows: state.dropRows,
+                        dropKind: state.dropKind,
+                        leaks: state.leaks
+                    }));
+                    state.leakKey = leakKey;
+                } catch (buildErr) {
+                    console.error("vaultfall: leak rebuild failed", buildErr);
+                }
             }
         }
         if (state.targetCamera) {

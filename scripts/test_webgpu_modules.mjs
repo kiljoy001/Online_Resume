@@ -336,7 +336,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=30"),
+    assert.ok(app.includes("webgpu3d.js?v=31"),
         "renderer module URL carries the new cache version");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
@@ -357,6 +357,41 @@ test("webgpu3d: specialized shop doors and the dungeon camp stall render", () =>
     assert.ok(src.includes("c === 'A'"), "relief door gets a facade");
     assert.ok(src.includes("c === 'S' && !town"), "dungeon stall is not a town facade");
     assert.ok(src.includes("camp trader's stall"), "dungeon trader renders as a stall");
+});
+
+test("webgpu3d: the dungeon shrine is a shrine, not a shop front", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src.includes("c === 'A' && !town"),
+        "dungeon shrine has its own non-town branch");
+    const seg = src.split("c === 'A' && !town")[1].split("else if")[0];
+    assert.ok(!seg.includes("facade("),
+        "dungeon shrine must not use the Tudor shop facade");
+    assert.ok(!seg.includes("MAT_SIGN"),
+        "dungeon shrine has no shop signboard");
+    assert.ok(seg.includes("MAT_STONE"), "shrine is built of stone");
+    assert.ok(seg.includes("lanterns.push"), "shrine carries its own warm light");
+    assert.ok(src.includes("c === 'A')"),
+        "the town relief door keeps its shop facade");
+});
+
+test("webgpu3d: wandering leaks build without an out-of-scope seed", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const seg = src.split("Wandering leaks")[1].split("Cave dressing")[0];
+    assert.ok(seg.includes("const seed ="),
+        "the leak column defines its own seed (a bare seed throws and strands the renderer)");
+    assert.ok(seg.includes("MAT_PORTAL"), "the leak column still draws");
+});
+
+test("webgpu3d: a failed floor build does not strand the battle layout", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const seg = src.split("setMesh(meshBuilder({")[1].split("state.nedo")[0];
+    assert.ok(seg.includes("catch"),
+        "mesh build errors are caught instead of escaping the frame loop");
+    assert.ok(seg.includes('state.mapKey = ""'),
+        "a failed build clears the map key so the next scene retries");
 });
 
 test("fm-bgm: new title song, and changing screen cuts the old song", () => {

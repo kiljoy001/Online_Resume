@@ -244,4 +244,55 @@ id=gold-false-4
 	truth=0
 	text="I bought a share in a {name} claim once.  I now own a fine story and nothing else."
 
+
+id=coda-1
+	kind=coda
+	truth=1
+	text="That is all I know, and more than most will tell you."
+
+id=coda-2
+	kind=coda
+	truth=1
+	text="Keep it under your hat.  Half the town failed to."
+
+id=coda-3
+	kind=coda
+	truth=1
+	text="Ask at the shrine if you want it twice-told."
+
+id=coda-4
+	kind=coda
+	truth=1
+	text="You did not hear it from me, mind."
+
+id=coda-5
+	kind=coda
+	truth=1
+	text="Go and see with your own eyes.  Then we will both know."
+
+id=coda-6
+	kind=coda
+	truth=1
+	text="I would stake a meal on it, not a foot."
+
+id=coda-7
+	kind=coda
+	truth=1
+	text="The road remembers, even when the town forgets."
+
+id=coda-8
+	kind=coda
+	truth=1
+	text="Tell no one I sent you.  They will charge you double."
+
+id=coda-9
+	kind=coda
+	truth=1
+	text="That is the size of it, as near as I can measure."
+
+id=coda-10
+	kind=coda
+	truth=1
+	text="Mind the lamps on your way back up."
+
 # end

@@ -4794,6 +4794,10 @@ function updateBoneMats(time) {
         }
         const bones = sampleClipBones(mesh, clipName, ct, loop);
         if (!bones) continue;
+        if (inst.kind === "npc") {
+            state.animDebug.samples = state.animDebug.samples || [];
+            if (state.animDebug.samples.length < 12) state.animDebug.samples.push({ idx, name: inst.name, clipName, ct, walkTag: inst.walkTag, blend: patrol && patrol.blend, acc: inst._acc, q5: bones[5] && bones[5].q, t5: bones[5] && bones[5].t, q3: bones[3] && bones[3].q });
+        }
         if (patrol && patrol.blend !== undefined && patrol.blend < 1) {
             const f = patrol.blend;
             for (const bn of bones) {

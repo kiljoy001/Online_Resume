@@ -92,8 +92,9 @@ public sealed class VaultfallTests
         var nedoBin = Path.Combine(WwwRoot, "webgpu", "nedo_weights.bin");
         var draw9Js = Path.Combine(WwwRoot, "js", "draw9-webgpu.js");
 
-        Assert.True(File.Exists(llmJs), "Missing vault-npc-llm.js");
-        Assert.True(File.Exists(workerJs), "Missing vault-npc-worker.js");
+        // The browser LLM was removed; rumors come from the game's own templates.
+        Assert.False(File.Exists(llmJs), "vault-npc-llm.js should be gone");
+        Assert.False(File.Exists(workerJs), "vault-npc-worker.js should be gone");
         Assert.True(File.Exists(gpuJs), "Missing webgpu3d.js");
         Assert.True(File.Exists(bgmJs), "Missing nes-bgm.js");
         Assert.True(File.Exists(nedoJs), "Missing nedo-cloth.js");

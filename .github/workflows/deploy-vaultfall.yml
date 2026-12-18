@@ -63,8 +63,6 @@ jobs:
           node --check OnlineResume/wwwroot/webgpu/webgpu3d.js
           node --check OnlineResume/wwwroot/webgpu/nedo-cloth.js
           node --check OnlineResume/wwwroot/webgpu/nes-bgm.js
-          node --check OnlineResume/wwwroot/js/vault-npc-llm.js
-          node --check OnlineResume/wwwroot/js/vault-npc-worker.js
 
       - name: Run theme script tests
         run: node --test web/tests/theme.test.cjs

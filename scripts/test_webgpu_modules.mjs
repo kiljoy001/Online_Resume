@@ -332,7 +332,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=23"),
+    assert.ok(app.includes("webgpu3d.js?v=24"),
         "renderer module URL carries the new cache version");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");

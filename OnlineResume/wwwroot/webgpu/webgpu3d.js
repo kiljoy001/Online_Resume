@@ -1151,6 +1151,10 @@ fn vs(v: VSIn) -> VSOut {
     o.normal = nrm;
     o.world = pos;
     o.color = v.color;
+    if (i32(v.mat.z + 0.5) % 100 == 20) {
+        let ii = f32(i32(v.uv.y + 0.5));
+        o.color = vec4f(ii / 9.0, 1.0 - ii / 9.0, 0.25, 1.0);
+    }
     o.mat = v.mat;
     return o;
 }

@@ -1,6 +1,6 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=8";
 import { createNesBgm } from "./nes-bgm.js?v=5";
-import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=6";
+import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=7";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=4";
 import {
@@ -451,7 +451,7 @@ const dungeonBlocks = new DungeonBlockCache((biome) => {
 });
 
 // Bump when any model .bin is rebuilt, so browsers drop cached meshes.
-const MODEL_REV = "mpfb3";
+const MODEL_REV = "mpfb4";
 
 async function loadMonsterMesh(name) {
     if (monsterCache[name]) return monsterCache[name];

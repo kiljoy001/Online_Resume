@@ -467,14 +467,14 @@ const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb", "fx_sl
 // "ember-lance").  Each entry is a list of burst templates;
 // "at: party" centres the effect on the party instead of the
 // targeted enemy.
-const MOVE_FX = {
+export const MOVE_FX = {
     "cleave": [
         { m: "fx_slash", y: 1.35, g0: 1.2, g1: 2.3, spin: -7, yaw: 0.15, pitch: 0.1, life: 0.55, t: [1.35, 1.30, 1.15] },
         { m: "fx_ring", y: 1.0, g0: 0.4, g1: 2.0, spin: 0.5, life: 0.55, t: [1.2, 1.1, 0.9] },
     ],
     "sunder": [
-        { m: "fx_slash", y: 1.5, g0: 1.1, g1: 2.0, spin: 6, yaw: -0.2, pitch: -0.4, life: 0.5, t: [1.3, 1.2, 0.8] },
-        { m: "fx_ring", y: 0.35, g0: 0.35, g1: 2.3, spin: 0.4, life: 0.6, t: [1.35, 1.15, 0.55] },
+        { m: "fx_slash", y: 1.5, g0: 1.1, g1: 2.0, spin: 6, yaw: -0.2, pitch: -0.9, life: 0.5, t: [1.3, 1.2, 0.8] },
+        { m: "fx_spike", y: 0.45, g0: 0.5, g1: 1.6, spin: 0, life: 0.55, t: [1.3, 0.95, 0.5] },
     ],
     "slipstep": [
         { m: "fx_arc", dx: -0.2, y: 1.3, g0: 0.75, g1: 1.5, spin: -11, yaw: 0.2, life: 0.36, t: [0.55, 1.3, 0.6] },
@@ -482,11 +482,11 @@ const MOVE_FX = {
     ],
     "phantom-rend": [
         { m: "fx_slash", y: 1.4, g0: 0.9, g1: 1.9, spin: -8, yaw: 0.3, pitch: 0.3, life: 0.6, t: [0.95, 0.6, 1.3] },
-        { m: "fx_slash", dx: 0.25, y: 1.3, g0: 0.8, g1: 1.7, spin: -8, yaw: 0.3, pitch: 0.3, d: 0.13, life: 0.6, t: [0.7, 0.85, 1.3] },
+        { m: "fx_slash", dx: 0.25, y: 1.3, g0: 0.8, g1: 1.7, spin: 8, yaw: -0.4, pitch: -0.2, d: 0.13, life: 0.6, t: [0.7, 0.85, 1.3] },
     ],
     "throat-cut": [
-        { m: "fx_slash", y: 1.05, g0: 0.8, g1: 1.5, spin: -10, yaw: 0.1, life: 0.4, t: [1.35, 0.55, 0.45] },
-        { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.2, spin: 0.4, life: 0.7, t: [1.3, 0.4, 0.3] },
+        { m: "fx_slash", y: 1.05, g0: 0.8, g1: 1.5, spin: -13, yaw: 0.1, life: 0.4, t: [1.35, 0.55, 0.45] },
+        { m: "fx_fang", y: 0.95, g0: 0.5, g1: 1.0, spin: -2, d: 0.1, life: 0.45, t: [1.3, 0.4, 0.3] },
     ],
     "ash-ward": [
         { m: "fx_canopy", at: "party", y: 0.9, g0: 0.6, g1: 1.6, spin: 0.5, rise: 0.4, life: 0.95, t: [0.75, 0.95, 1.3] },
@@ -497,19 +497,19 @@ const MOVE_FX = {
     ],
     "last-stand": [
         { m: "fx_canopy", at: "party", y: 0.8, g0: 0.5, g1: 1.3, spin: 0.6, rise: 0.6, life: 0.95, t: [0.8, 1.25, 0.7] },
+        { m: "fx_spike", at: "party", y: 0.4, g0: 0.4, g1: 1.2, spin: 0, life: 0.7, t: [0.8, 1.25, 0.7] },
     ],
     "ember-lance": [
-        { m: "fx_spike", y: 1.25, g0: 0.5, g1: 1.5, spin: 0, life: 0.55, t: [1.3, 1.1, 0.9] },
-        { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.6, spin: 0.4, life: 0.6, t: [1.25, 0.7, 0.3] },
+        { m: "fx_bolt", y: 1.25, g0: 0.45, g1: 1.7, spin: 0, yaw: 0.2, life: 0.42, t: [1.3, 0.85, 0.4] },
+        { m: "fx_ring", y: 1.1, g0: 0.25, g1: 1.3, spin: 0.4, d: 0.08, life: 0.5, t: [1.25, 0.7, 0.3] },
     ],
     "cinder-burst": [
         { m: "fx_burst", y: 1.25, g0: 0.6, g1: 2.2, spin: 5.5, rise: 0.25, life: 0.9, t: [1.2, 1.05, 0.9] },
-        { m: "fx_orb", y: 1.25, g0: 0.4, g1: 1.5, spin: -4, rise: 0.25, life: 0.9, t: [1.25, 1.1, 0.95] },
         { m: "fx_ring", y: 0.45, g0: 0.4, g1: 2.8, spin: 0.4, life: 0.9, t: [1.2, 0.75, 0.35] },
     ],
     "immolate": [
-        { m: "fx_burst", y: 1.25, g0: 0.5, g1: 1.9, spin: 6, rise: 0.3, life: 0.85, t: [1.35, 1.25, 1.05] },
         { m: "fx_orb", y: 1.25, g0: 0.4, g1: 1.4, spin: -5, rise: 0.3, life: 0.85, t: [1.35, 1.3, 1.1] },
+        { m: "fx_burst", y: 1.25, g0: 0.5, g1: 1.9, spin: 6, rise: 0.3, life: 0.85, t: [1.35, 1.25, 1.05] },
     ],
     "soulfire-ruin": [
         { m: "fx_burst", y: 1.3, g0: 0.6, g1: 2.3, spin: 5, rise: 0.3, life: 0.95, t: [1.2, 0.95, 1.3] },
@@ -518,27 +518,29 @@ const MOVE_FX = {
     ],
     "dread-note": [
         { m: "fx_canopy", y: 1.05, g0: 0.6, g1: 1.9, spin: 0.8, rise: 0.45, life: 0.95, t: [1.3, 0.75, 1.15] },
+        { m: "fx_arc", y: 1.4, g0: 0.8, g1: 1.6, spin: -5, yaw: 0.3, pitch: 0.3, d: 0.1, life: 0.7, t: [1.3, 0.75, 1.15] },
     ],
     "hollow-chime": [
-        { m: "fx_canopy", y: 1.0, g0: 0.7, g1: 2.3, spin: 0.35, rise: 0.3, life: 1.0, t: [0.65, 1.1, 1.2] },
+        { m: "fx_orb", y: 1.2, g0: 1.3, g1: 0.25, spin: -4, life: 0.8, t: [0.65, 1.1, 1.2] },
     ],
     "requiem": [
-        { m: "fx_canopy", y: 1.05, g0: 0.55, g1: 1.7, spin: 0.3, rise: 0.35, life: 1.05, t: [0.95, 0.7, 1.3] },
-        { m: "fx_arc", y: 1.4, g0: 0.8, g1: 1.6, spin: -5, yaw: 0.3, pitch: 0.3, d: 0.1, life: 0.7, t: [0.95, 0.7, 1.3] },
+        { m: "fx_arc", y: 1.4, g0: 0.8, g1: 1.6, spin: 5, yaw: -0.3, pitch: -0.3, life: 0.7, t: [0.95, 0.7, 1.3] },
+        { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.7, spin: -0.4, d: 0.08, life: 0.75, t: [0.95, 0.7, 1.3] },
     ],
     "sanctuary-bell": [
-        { m: "fx_canopy", at: "party", y: 0.9, g0: 0.7, g1: 2.0, spin: 0.5, rise: 0.55, life: 1.0, t: [0.75, 1.3, 0.85] },
+        { m: "fx_canopy", y: 0.9, g0: 0.7, g1: 2.0, spin: 0.5, rise: 0.55, life: 1.0, t: [0.75, 1.3, 0.85] },
+        { m: "fx_ring", y: 0.4, g0: 0.4, g1: 2.4, spin: 0.4, d: 0.06, life: 0.85, t: [0.75, 1.3, 0.85] },
     ],
     "mend": [
-        { m: "fx_canopy", at: "party", y: 0.85, g0: 0.45, g1: 1.1, spin: 0.6, rise: 0.5, life: 0.9, t: [0.6, 1.3, 0.8] },
+        { m: "fx_orb", at: "party", y: 0.9, g0: 0.35, g1: 1.0, spin: -3, rise: 0.7, life: 0.9, t: [0.6, 1.3, 0.8] },
     ],
     "field-dressing": [
         { m: "fx_canopy", at: "party", y: 0.9, g0: 0.6, g1: 1.8, spin: 0.45, rise: 0.4, life: 0.95, t: [0.65, 1.25, 0.8] },
-        { m: "fx_ring", at: "party", y: 0.4, g0: 0.35, g1: 2.0, spin: 0.4, life: 0.8, t: [0.65, 1.25, 0.8] },
+        { m: "fx_arc", at: "party", y: 1.3, g0: 0.7, g1: 1.4, spin: 5, yaw: -0.3, d: 0.08, life: 0.7, t: [0.65, 1.25, 0.8] },
     ],
     "threshold-grace": [
-        { m: "fx_canopy", at: "party", y: 0.85, g0: 0.5, g1: 1.5, spin: 0.7, rise: 0.8, life: 1.1, t: [1.1, 1.3, 0.75] },
-        { m: "fx_arc", at: "party", y: 1.3, g0: 0.8, g1: 1.6, spin: -5, yaw: 0.3, pitch: 0.3, life: 0.8, t: [1.1, 1.3, 0.75] },
+        { m: "fx_ring", at: "party", y: 0.35, g0: 0.3, g1: 2.0, spin: 1.0, life: 1.0, t: [1.1, 1.3, 0.75] },
+        { m: "fx_arc", at: "party", y: 1.5, g0: 0.8, g1: 1.6, spin: 6, yaw: 0.4, pitch: 0.4, rise: 0.5, d: 0.1, life: 0.9, t: [1.1, 1.3, 0.75] },
     ],
     "recall-chant": [
         { m: "fx_ring", at: "party", y: 0.3, g0: 0.3, g1: 2.2, spin: 1.2, life: 1.1, t: [1.2, 1.05, 0.55] },
@@ -546,31 +548,35 @@ const MOVE_FX = {
         { m: "fx_arc", at: "party", y: 1.8, g0: 0.7, g1: 1.4, spin: 6, yaw: 0.4, pitch: 0.4, life: 0.9, t: [1.2, 1.05, 0.55] },
     ],
     "windspirit": [
-        { m: "fx_canopy", at: "party", y: 0.85, g0: 0.6, g1: 1.7, spin: 0.9, rise: 0.5, life: 0.95, t: [0.6, 1.2, 0.95] },
+        { m: "fx_arc", at: "party", dx: -0.2, y: 1.2, g0: 0.7, g1: 1.5, spin: -9, yaw: 0.2, life: 0.6, t: [0.6, 1.2, 0.95] },
+        { m: "fx_arc", at: "party", dx: 0.2, y: 1.2, g0: 0.7, g1: 1.5, spin: 9, yaw: 3.34, d: 0.06, life: 0.6, t: [0.6, 1.2, 0.95] },
     ],
     "bite": [
         { m: "fx_fang", y: 1.25, g0: 0.7, g1: 1.3, spin: -2, yaw: 0.2, life: 0.35, t: [1.1, 1.0, 0.85] },
     ],
     "rend": [
-        { m: "fx_fang", y: 1.2, g0: 0.85, g1: 1.6, spin: -3, yaw: 0.2, life: 0.45, t: [1.35, 0.5, 0.4] },
-        { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.3, spin: 0.4, life: 0.7, t: [1.3, 0.4, 0.3] },
+        { m: "fx_fang", y: 1.2, g0: 0.85, g1: 1.6, spin: 3, yaw: -0.2, life: 0.45, t: [1.35, 0.5, 0.4] },
+        { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.3, spin: 0.4, d: 0.12, life: 0.7, t: [1.3, 0.4, 0.3] },
     ],
     "maul": [
-        { m: "fx_fang", y: 1.45, g0: 1.1, g1: 2.1, spin: -2, yaw: -0.15, pitch: -0.3, life: 0.55, t: [1.3, 1.15, 0.85] },
-        { m: "fx_ring", y: 0.4, g0: 0.35, g1: 2.2, spin: 0.4, life: 0.6, t: [1.3, 1.1, 0.7] },
+        { m: "fx_spike", y: 0.7, g0: 0.7, g1: 2.0, spin: 0, life: 0.6, t: [1.3, 0.95, 0.5] },
+        { m: "fx_ring", y: 0.25, g0: 0.5, g1: 2.8, spin: 0.3, life: 0.7, t: [1.25, 0.9, 0.45] },
     ],
     "coil": [
         { m: "fx_arc", y: 1.2, g0: 0.9, g1: 1.7, spin: 7, yaw: 0.4, life: 0.6, t: [0.6, 1.2, 0.6] },
-        { m: "fx_arc", y: 1.2, g0: 0.9, g1: 1.7, spin: -7, yaw: 3.54, d: 0.08, life: 0.6, t: [0.55, 1.1, 0.55] },
+        { m: "fx_ring", y: 1.0, g0: 2.0, g1: 0.6, spin: -0.5, d: 0.1, life: 0.7, t: [0.55, 1.1, 0.55] },
     ],
     "latch": [
         { m: "fx_burst", y: 1.1, g0: 0.35, g1: 1.1, spin: 4, life: 0.6, t: [1.25, 0.6, 0.45] },
+        { m: "fx_fang", y: 1.1, g0: 0.4, g1: 0.9, spin: -2, d: 0.14, life: 0.45, t: [1.25, 0.6, 0.45] },
     ],
     "screech": [
-        { m: "fx_canopy", y: 1.15, g0: 0.6, g1: 2.0, spin: 1.6, rise: 0.3, life: 0.8, t: [1.15, 0.8, 1.3] },
+        { m: "fx_canopy", y: 1.15, g0: 0.6, g1: 2.0, spin: 2.2, rise: 0.3, life: 0.8, t: [1.15, 0.8, 1.3] },
+        { m: "fx_burst", y: 1.2, g0: 0.4, g1: 1.4, spin: -5, d: 0.08, life: 0.6, t: [1.15, 0.8, 1.3] },
     ],
     "dust-wing": [
-        { m: "fx_canopy", y: 1.1, g0: 0.6, g1: 1.8, spin: 1.1, rise: 0.35, life: 0.85, t: [1.25, 1.15, 0.75] },
+        { m: "fx_arc", y: 1.1, g0: 0.8, g1: 1.6, spin: -6, yaw: 0.5, life: 0.65, t: [1.25, 1.15, 0.75] },
+        { m: "fx_burst", y: 1.0, g0: 0.5, g1: 1.5, spin: 3, d: 0.07, life: 0.7, t: [1.25, 1.15, 0.75] },
     ],
 };
 

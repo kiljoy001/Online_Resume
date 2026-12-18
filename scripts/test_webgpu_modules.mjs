@@ -197,18 +197,22 @@ test("spell-vfx: every special move has its own visual", () => {
     fx.spawn(1, 0.5, 10.0, "slipstep");
     assert.ok(fx.bursts.some((b) => b.mesh === "fx_arc"),
         "slipstep uses the wind swirl");
-    // Teeth and claws use the fang model.
-    for (const mv of ["bite", "rend", "maul"]) {
+    // Teeth and claws use the fang model; a maul crushes.
+    for (const mv of ["bite", "rend"]) {
         fx.bursts = [];
         fx.spawn(1, 0.5, 10.0, mv);
         assert.ok(fx.bursts.some((b) => b.mesh === "fx_fang"),
             `${mv} uses fx_fang`);
     }
-    // The lance is a thrust, not a floating orb.
+    fx.bursts = [];
+    fx.spawn(1, 0.5, 10.0, "maul");
+    assert.ok(fx.bursts.some((b) => b.mesh === "fx_spike"),
+        "maul crushes with fx_spike");
+    // The lance is a line of heat, not a floating orb.
     fx.bursts = [];
     fx.spawn(2, 0.5, 10.0, "ember-lance");
-    assert.ok(fx.bursts.some((b) => b.mesh === "fx_spike"),
-        "ember-lance uses fx_spike");
+    assert.ok(fx.bursts.some((b) => b.mesh === "fx_bolt"),
+        "ember-lance strikes with fx_bolt");
     // Enemy attack names land on the same table.
     fx.bursts = [];
     fx.spawn(3, 0.5, 10.0, "Rend");
@@ -332,7 +336,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=28"),
+    assert.ok(app.includes("webgpu3d.js?v=29"),
         "renderer module URL carries the new cache version");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
@@ -586,6 +590,26 @@ test("webgpu3d: patrols walk at a constant speed and never collapse to bind pose
         "bone translations must not be scaled toward bind pose at lane ends");
     assert.ok(!src.includes("patrol.blend"),
         "the walk pose must not fade out as the patrol turns");
+});
+
+test("spell-vfx: every ability has its own effect signature", async () => {
+    const { MOVE_FX } = await import(
+        "../OnlineResume/wwwroot/webgpu/spell-vfx.js");
+    const tab = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../../dungeon_crawler/data/abilities.tab"), "utf8");
+    const ids = [...tab.matchAll(/^id=(\S+)/gm)].map((m) => m[1]);
+    assert.ok(ids.length >= 28, "ability list read from the game data");
+    const sig = (spec) => spec.map((b) => [
+        b.m, b.at || "enemy", b.g1 < b.g0 ? "shrink" : "grow",
+    ].join(":")).sort().join("|");
+    const seen = new Map();
+    for (const id of ids) {
+        assert.ok(MOVE_FX[id], `ability ${id} has an effect recipe`);
+        const s = sig(MOVE_FX[id]);
+        assert.ok(!seen.has(s),
+            `ability ${id} repeats the effect of ${seen.get(s)}`);
+        seen.set(s, id);
+    }
 });
 
 test("mpfb: every NPC skin comes from the rig, not distance guesses", () => {
@@ -859,4 +883,77 @@ test("dungeon-blocks: appendBlockToMesh rotates N->E clockwise, scales normals, 
     assert.equal(torches.length, 1);
     assert.equal(lanterns.length, 1);
     assert.ok(Math.abs(torches[0][0] - 11) < 1e-5 && Math.abs(torches[0][2] - 20) < 1e-5);
+});
+
+test("walk: human feet stay in their lanes and arms swing fore-aft", () => {
+    // Clip keys swing limbs about each bone's local X; that only works
+    // when every bone is rolled so local X is the body's lateral axis.
+    // Blender's auto roll on the MPFB joints tilted it, and the feet
+    // scissored ~0.3 m across each other while the arms twisted.
+    const npcs = ["npc_guard", "npc_merchant", "npc_townsfolk",
+        "npc_townsfolk_b", "npc_townsfolk_c", "npc_keeper"];
+    for (const name of npcs) {
+        const buf = fs.readFileSync(path.resolve(import.meta.dirname,
+            `../OnlineResume/wwwroot/webgpu/models/${name}.bin`));
+        const vc = buf.readUInt32LE(8), ic = buf.readUInt32LE(12);
+        const skinOff = 16 + vc * 64 + ic * 4;
+        let off = skinOff + vc * 40;
+        const boneCount = buf.readUInt32LE(off); off += 4;
+        const clipCount = buf.readUInt32LE(off); off += 4;
+        let walk = null;
+        for (let c = 0; c < clipCount; c++) {
+            const nl = buf.readUInt8(off); off += 1;
+            const cname = buf.toString("utf8", off, off + nl); off += nl;
+            off += 4;
+            const nf = buf.readUInt32LE(off); off += 4;
+            off += 4;
+            if (cname === "walk") walk = { off, nf };
+            off += nf * boneCount * 7 * 4;
+        }
+        assert.ok(walk, `${name}: walk clip present`);
+        // Bind centroid of the verts each bone dominates.
+        const bind = {};
+        for (let i = 0; i < vc; i++) {
+            const so = skinOff + i * 40;
+            let dom = 0, dw = -1;
+            for (let k = 0; k < 4; k++) {
+                const w = buf.readFloatLE(so + 16 + k * 4);
+                if (w > dw) { dw = w; dom = Math.round(buf.readFloatLE(so + k * 4)); }
+            }
+            const a = bind[dom] || (bind[dom] = [0, 0, 0, 0]);
+            for (let k = 0; k < 3; k++) a[k] += buf.readFloatLE(16 + i * 64 + k * 4);
+            a[3]++;
+        }
+        const posed = (bone, frame) => {
+            const a = bind[bone], p = [a[0] / a[3], a[1] / a[3], a[2] / a[3]];
+            const bo = walk.off + (frame * boneCount + bone) * 28;
+            const [qw, qx, qy, qz, tx, ty, tz] = [0, 1, 2, 3, 4, 5, 6].map((k) => buf.readFloatLE(bo + k * 4));
+            return [
+                (1 - 2 * (qy * qy + qz * qz)) * p[0] + 2 * (qx * qy - qw * qz) * p[1] + 2 * (qx * qz + qw * qy) * p[2] + tx,
+                2 * (qx * qy + qw * qz) * p[0] + (1 - 2 * (qx * qx + qz * qz)) * p[1] + 2 * (qy * qz - qw * qx) * p[2] + ty,
+                2 * (qx * qz - qw * qy) * p[0] + 2 * (qy * qz + qw * qx) * p[1] + (1 - 2 * (qx * qx + qy * qy)) * p[2] + tz,
+            ];
+        };
+        for (const foot of [12, 13]) {
+            let mnx = Infinity, mxx = -Infinity, mnz = Infinity, mxz = -Infinity;
+            for (let f = 0; f < walk.nf; f++) {
+                const [x, , z] = posed(foot, f);
+                mnx = Math.min(mnx, x); mxx = Math.max(mxx, x);
+                mnz = Math.min(mnz, z); mxz = Math.max(mxz, z);
+            }
+            assert.ok(mxx - mnx < 0.06,
+                `${name}: foot ${foot} drifts ${(mxx - mnx).toFixed(2)} m sideways in the walk`);
+            assert.ok(mxz - mnz > 0.4, `${name}: foot ${foot} strides fore-aft`);
+        }
+        for (const hand of [10, 11]) {
+            let mnx = Infinity, mxx = -Infinity, mnz = Infinity, mxz = -Infinity;
+            for (let f = 0; f < walk.nf; f++) {
+                const [x, , z] = posed(hand, f);
+                mnx = Math.min(mnx, x); mxx = Math.max(mxx, x);
+                mnz = Math.min(mnz, z); mxz = Math.max(mxz, z);
+            }
+            assert.ok(mxz - mnz > 2 * (mxx - mnx),
+                `${name}: hand ${hand} swings across the body instead of fore-aft`);
+        }
+    }
 });

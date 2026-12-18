@@ -1151,6 +1151,9 @@ fn vs(v: VSIn) -> VSOut {
     o.normal = nrm;
     o.world = pos;
     o.color = v.color;
+    // TEMP gate debug: green = tag-20 clip verts, magenta = skinned but not tag 20.
+    if (i32(v.mat.z + 0.5) % 100 == 20) { o.color = vec4f(0.0, 1.0, 0.0, 1.0); }
+    else if (v.skinW.x + v.skinW.y + v.skinW.z + v.skinW.w > 0.01) { o.color = vec4f(1.0, 0.0, 1.0, 1.0); }
     o.mat = v.mat;
     return o;
 }

@@ -120,6 +120,16 @@ def create_humanoid_armature(name, max_h, segmap=None):
         b = eb.new(bname)
         b.head = head
         b.tail = tail
+        # Roll every bone so its local X is the body's side-to-side
+        # axis: the clip keys swing limbs with Euler X.  Blender's
+        # automatic roll on the measured MPFB joints tilted local X
+        # (the arms' by ~60 degrees), so the walk swung legs across
+        # each other and twisted arms about the vertical.
+        ydir = (Vector(tail) - Vector(head)).normalized()
+        xdir = Vector((1.0, 0.0, 0.0))
+        xdir = xdir - ydir * xdir.dot(ydir)
+        if xdir.length > 1e-4:
+            b.align_roll(xdir.normalized().cross(ydir))
         if parent and parent in bones:
             b.parent = bones[parent]
         bones[bname] = b
@@ -176,6 +186,56 @@ def rb_walk_sample(cyc, key):
     f = x - int(x)
     return tab[i] * (1.0 - f) + tab[(i + 1) % n] * f
 
+def walk_limb_geom():
+    """Per-model limb corrections for the walk, in degrees of Euler Z.
+
+    The MPFB bind pose stands wide with the arms held ~43 degrees out,
+    and the walk inherited that: feet landed ~0.4 m apart and the arms
+    swung like wings, a waddle.  Euler Z on a limb (after the roll fix
+    its local Z is the body's back axis) swings it about that axis, so
+    these angles bring the legs in until the feet land just inside the
+    hips, level the feet again, and let the arms hang relaxed.
+    """
+    try:
+        segs = BONE_SEGS
+    except NameError:
+        return None
+    if not segs or len(segs) < 14:
+        return None
+
+    def tilt(a, b):
+        # Signed angle of a->b from straight down, + toward +x.
+        return math.degrees(math.atan2(b[0] - a[0], a[1] - b[1]))
+
+    def leg_add(hip, ank):
+        # Feet land at ~45% of the hip-joint offset from the midline:
+        # a natural ~0.1 m step width instead of a straddle.
+        want = math.degrees(math.atan2(hip[0] * 0.45 - hip[0], hip[1] - ank[1]))
+        return tilt(hip, ank) - want
+
+    def arm_add(sho, elb, rest=18.0):
+        a = tilt(sho, elb)
+        return a - math.copysign(rest, a) if abs(a) > rest else 0.0
+
+    def foot_level(seg, add):
+        # Undo the leg's roll at the foot: rotate -add about the body's
+        # back axis (Blender +Y), written in the foot bone's rest frame.
+        (hx, hy, hz), (tx, ty, tz) = seg
+        d = Vector((tx - hx, -(tz - hz), ty - hy)).normalized()
+        x = Vector((1.0, 0.0, 0.0))
+        x = (x - d * x.dot(d)).normalized()
+        z = x.cross(d)
+        return (0.0, -add * d.y, -add * z.y)
+
+    out = {}
+    for side, leg, shin, foot, arm in (("L", 5, 8, 12, 3), ("R", 6, 9, 13, 4)):
+        add = leg_add(segs[leg][0], segs[shin][1])
+        out["leg" + side] = add
+        out["foot" + side] = foot_level(segs[foot], add)
+        out["arm" + side] = arm_add(segs[arm][0], segs[arm][1])
+    return out
+
+
 def clip_keys(archetype="humanoid", clip="idle", leggeom=None):
     """Blender-authored keyframes: (duration_seconds, [(time, pose), ...])."""
     S = math.sin
@@ -221,7 +281,21 @@ def clip_keys(archetype="humanoid", clip="idle", leggeom=None):
         # cannot slide or peg-leg.  Phase 0 is left contact;
         # the right-side curves carry their own offset.
         C = math.cos
-        HIP_H, L1, L2, ANK_H = leggeom or (0.50, 0.25, 0.245, 0.045)
+        _lg = leggeom or (0.50, 0.25, 0.245, 0.045)
+        HIP_H, L1, L2, ANK_H = _lg[:4]
+        # Shoe toe / heel reach ahead of / behind the ankle.
+        TOE_L, HEEL_L = _lg[4:6] if len(_lg) >= 6 else (0.0, 0.0)
+
+        def ankle_floor(fw):
+            # Lowest ankle height at which the shoe clears the floor
+            # with the foot pitched fw degrees (+ toe down): the toe
+            # binds at push-off, the heel at heel strike.  The ankle
+            # used to be let down to 70% of its height and the toes
+            # buried 3-7 cm in the ground; raising it lifts the heel
+            # and bends the knee, a real toe-off.
+            a = math.radians(fw)
+            return max(ANK_H * math.cos(a) + TOE_L * math.sin(a),
+                       ANK_H * math.cos(a) - HEEL_L * math.sin(a))
 
         def leg_solve(ax, ay, hip_h, fw):
             dx, dy = ax, hip_h - ay
@@ -241,39 +315,58 @@ def clip_keys(archetype="humanoid", clip="idle", leggeom=None):
         def leg_from_table(cyc, side, hip_h):
             ax = rb_walk_sample(cyc, "foot" + side + "_z") * HIP_H
             ay = hip_h + rb_walk_sample(cyc, "foot" + side + "_y") * HIP_H
-            ay = max(ANK_H * 0.7, ay)
-            fw = (rb_walk_sample(cyc, "foot" + side + "_pitch") - 30.0) * 0.7
+            # Rocketbox stance (foot flat) reads 34.7-36.5 degrees, so
+            # 35 is flat: heel strike then lands ~15 degrees toe-up.
+            fw = (rb_walk_sample(cyc, "foot" + side + "_pitch") - 35.0) * 0.7
             fw = max(-20.0, min(45.0, fw))
+            ay = max(ankle_floor(fw), ay)
             return leg_solve(ax, ay, hip_h, fw)
 
         dur = RB_WALK_DUR
+        lg = walk_limb_geom() or {"legL": 0.0, "legR": 0.0, "armL": 0.0, "armR": 0.0,
+                                  "footL": (0.0, 0.0, 0.0), "footR": (0.0, 0.0, 0.0)}
+        print("walk limb geom:", {k: (round(v, 1) if isinstance(v, float) else tuple(round(a, 1) for a in v)) for k, v in lg.items()})
         keys = []
         for i in range(33):
             t = i * dur / 32
             ph = t / dur * math.tau
             cyc = (t / dur) % 1.0
-            peff = rb_walk_sample(cyc, "pelvis_dy") * 0.875 - 0.021
-            hip_h = HIP_H + peff / 1.8
+            # No constant pelvis drop: against the real floor it only
+            # bent both knees through stance (the crouched walk).
+            peff = rb_walk_sample(cyc, "pelvis_dy") * 0.875
+            # The IK hip height must match the pelvis bone's
+            # own dip exactly; solving for a shallower hip
+            # than the bone delivers drove the shoes ~2 cm
+            # into the floor at the dip.
+            hip_h = HIP_H + peff
             hip_l, knee_l, foot_l = leg_from_table(cyc, "L", hip_h)
             hip_r, knee_r, foot_r = leg_from_table(cyc, "R", hip_h)
             keys.append((t, _pose({
-                "Leg_L": ((hip_l, 0, 0), (0, 0, 0)),
-                "Leg_R": ((hip_r, 0, 0), (0, 0, 0)),
-                "Shin_L": ((knee_l, 0, 0), (0, 0, 0)),
-                "Shin_R": ((knee_r, 0, 0), (0, 0, 0)),
+                # The thigh angles in so the feet land inside
+                # the hips, and the shin counter-rolls by the
+                # same amount: the foot keeps a clean pitch
+                # axis and a constant lane instead of inheriting
+                # the tilt (which scissored the feet and hid
+                # the toe-off).
+                "Leg_L": ((hip_l, 0, lg["legL"] * 1.6), (0, 0, 0)),
+                "Leg_R": ((hip_r, 0, lg["legR"] * 1.6), (0, 0, 0)),
+                "Shin_L": ((knee_l, 0, -lg["legL"] * 1.6), (0, 0, 0)),
+                "Shin_R": ((knee_r, 0, -lg["legR"] * 1.6), (0, 0, 0)),
                 "Foot_L": ((foot_l, 0, 0), (0, 0, 0)),
                 "Foot_R": ((foot_r, 0, 0), (0, 0, 0)),
-                "Arm_L": ((-rb_walk_sample(cyc, "armL"), 0, 0), (0, 0, 0)),
-                "Arm_R": ((-rb_walk_sample(cyc, "armR"), 0, 0), (0, 0, 0)),
+                "Arm_L": ((-rb_walk_sample(cyc, "armL"), 0, lg["armL"]), (0, 0, 0)),
+                "Arm_R": ((-rb_walk_sample(cyc, "armR"), 0, lg["armR"]), (0, 0, 0)),
                 "Forearm_L": ((-rb_walk_sample(cyc, "foreL"), 0, 0), (0, 0, 0)),
                 "Forearm_R": ((-rb_walk_sample(cyc, "foreR"), 0, 0), (0, 0, 0)),
-                "Spine": ((3.5, -5 * S(ph), -1.8 * C(ph)), (0, 0, 0)),
+                # The pelvis only bobs: the leg IK is solved in the
+                # sagittal plane, so any pelvis roll, yaw or side
+                # shift is inherited by both legs and slides the
+                # planted feet sideways (they scissored across
+                # each other).  The body sway rides on the spine.
+                "Spine": ((5.0, -0.5 * S(ph), -6.3 * C(ph)), (-0.022 * C(ph), 0, 0)),
                 "Head": ((-4 - 1.5 * C(2 * ph), 2.5 * S(ph), 1.2 * C(ph)), (0, 0, 0)),
                 "Cape": ((7 * S(ph - 0.55), 5 * S(ph - 0.3), 0), (0, 0, 0)),
-                "Pelvis": ((1.5, 4.5 * S(ph), -4.5 * C(ph)),
-                           (-0.022 * C(ph),
-                            peff,
-                            0.004 * S(2 * ph))),
+                "Pelvis": ((0, 0, 0), (0, peff, 0.004 * S(2 * ph))),
             })))
         return dur, keys
     if clip == "attack":
@@ -422,7 +515,7 @@ def clip_keys(archetype="humanoid", clip="idle", leggeom=None):
 
 
 
-def author_clips(arm_obj, archetype):
+def author_clips(arm_obj, archetype, ground=None, foot=None):
     """Author real Blender Actions on the armature and sample bone deltas.
 
     Returns {clip: (duration, frames)} where each frame holds 8 bones x
@@ -440,13 +533,17 @@ def author_clips(arm_obj, archetype):
     # came out as a deep squat.
     leggeom = None
     try:
-        _g = min(p[1] for _s in BONE_SEGS for p in _s) - 0.05
+        # The real floor (lowest mesh point) when the exporter knows
+        # it; the old guess sat 5-8 cm below it.
+        _g = ground if ground is not None else min(p[1] for _s in BONE_SEGS for p in _s) - 0.05
         _top = BONE_SEGS[2][1][1] - _g
         if _top > 0.1:
             leggeom = ((BONE_SEGS[5][0][1] - _g) / _top,
                        math.dist(BONE_SEGS[5][0], BONE_SEGS[5][1]) / _top,
                        math.dist(BONE_SEGS[8][0], BONE_SEGS[8][1]) / _top,
                        (BONE_SEGS[8][1][1] - _g) / _top)
+            if foot:
+                leggeom = leggeom + (foot[0] / _top, foot[1] / _top)
     except Exception:
         leggeom = None
     clips = {}
@@ -746,6 +843,9 @@ GROUP_BONE = {
     "lowerarm_r": 11, "hand_r": 11,
     "thigh_l": 5, "calf_l": 8, "foot_l": 12,
     "thigh_r": 6, "calf_r": 9, "foot_r": 13,
+    # Toes ride the foot.  Unmapped, toe-only verts fell back to the
+    # pelvis and stayed on the ground, a sliver from the lifted shoe.
+    "ball_l": 12, "ball_r": 13,
 }
 
 def _group_skin(eval_obj, vert):
@@ -786,6 +886,85 @@ def _transfer_groups(src_obj, dst_obj):
             if nm not in made:
                 made[nm] = dst_obj.vertex_groups.new(name=nm)
             made[nm].add([i], g.weight, "REPLACE")
+
+def _plant_feet(clips, finals, clip="walk", foot_bones=(12, 13), tol=0.004):
+    """Keep the shoes on the floor through the walk.
+
+    The leg IK places the ankle, but the foot angle comes from a
+    table, and in stance the toes dug 3-7 cm under the floor.  Per
+    frame, tilt each foot bone about its posed ankle by the smallest
+    angle (about the lateral axis) that brings its lowest vertex up
+    to the ground (y = 0 after grounding).  Feet are leaf bones, so
+    nothing else moves.
+    """
+    import numpy as np
+    from mathutils import Quaternion
+    if clip not in clips:
+        return
+    pos, idx, wts = [], [], []
+    for f in finals:
+        for i, (wx, wy, wz, _nx, _ny, _nz) in enumerate(f["verts"]):
+            if f.get("skins"):
+                sidx, swts = f["skins"][i]
+            else:
+                sidx, swts = skin_weights((wx, wy, wz), f["prims"][i], f["rigid"])
+            if not any(b in foot_bones and w > 0.001 for b, w in zip(sidx, swts)):
+                continue
+            pos.append((wx, wy, wz))
+            idx.append(sidx)
+            wts.append(swts)
+    if not pos:
+        return
+    P = np.array(pos)
+    IDX = np.array(idx).round().astype(int)
+    W = np.array(wts)
+    nb = len(BONE_ORDER)
+
+    def mats(row):
+        out = []
+        for b in range(nb):
+            o = b * 7
+            R = np.array(Quaternion(row[o:o + 4]).to_matrix())
+            out.append((R, np.array(row[o + 4:o + 7])))
+        return out
+
+    def posed_y(M):
+        y = np.zeros(len(P))
+        for k in range(4):
+            Rs = np.array([M[b][0][1] for b in IDX[:, k]])
+            ts = np.array([M[b][1][1] for b in IDX[:, k]])
+            y += W[:, k] * (np.einsum("ij,ij->i", Rs, P) + ts)
+        return y
+
+    _dur, frames = clips[clip]
+    angles = sorted((a for a in range(-40, 41)), key=abs)
+    for row in frames:
+        M = mats(row)
+        for fb in foot_bones:
+            mine = (IDX == fb) & (W > 0.5)
+            mine = mine.any(axis=1)
+            if not mine.any() or posed_y(M)[mine].min() >= -tol:
+                continue
+            R, t = M[fb]
+            ank = R @ np.array(BONE_SEGS[fb][0]) + t
+            best = None
+            for a in angles:
+                c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
+                A = np.array([[1, 0, 0], [0, c, -s_], [0, s_, c]])
+                M2 = list(M)
+                M2[fb] = (A @ R, A @ (t - ank) + ank)
+                low = posed_y(M2)[mine].min()
+                if best is None or low > best[1] + 1e-4:
+                    best = (a, low, M2[fb])
+                if low >= -tol:
+                    best = (a, low, M2[fb])
+                    break
+            R2, t2 = best[2]
+            q = Matrix(R2.tolist()).to_quaternion()
+            o = fb * 7
+            row[o:o + 7] = [q.w, q.x, q.y, q.z, float(t2[0]), float(t2[1]), float(t2[2])]
+            M[fb] = (R2, t2)
+
 
 def export_vmesh(name, parts, sculpt=True, rigsegs=None):
     depsgraph = bpy.context.evaluated_depsgraph_get()
@@ -846,7 +1025,24 @@ def export_vmesh(name, parts, sculpt=True, rigsegs=None):
     y_shift = -min_y if min_y < 1e8 else 0.0
     total_h = max(0.8, (max_y - min_y) if max_y > min_y else 1.6)
     arm_obj = create_humanoid_armature(name, total_h, rigsegs)
-    clips = author_clips(arm_obj, "humanoid")
+    # Shoe extent around the ankle (game z is forward), from the
+    # verts the rig gives to the feet.
+    foot = None
+    try:
+        toes, heels = [], []
+        for fb in (12, 13):
+            ank = BONE_SEGS[fb][0]
+            zs = [v[2] for pm in part_meshes if pm[9]
+                  for v, sk in zip(pm[0], pm[9]) if sk[0][0] == fb and v[1] < ank[1]]
+            if zs:
+                toes.append(max(zs) - ank[2])
+                heels.append(ank[2] - min(zs))
+        if toes:
+            foot = (sum(toes) / len(toes), sum(heels) / len(heels))
+            print(f"{name}: shoe toe {foot[0]:.3f} m, heel {foot[1]:.3f} m")
+    except Exception:
+        foot = None
+    clips = author_clips(arm_obj, "humanoid", ground=min_y if min_y < 1e8 else None, foot=foot)
     # The verts are grounded by y_shift below; the clip bone
     # deltas must be grounded the same way, or every rotation
     # pivots around the unshifted origin near the ground and
@@ -901,6 +1097,7 @@ def export_vmesh(name, parts, sculpt=True, rigsegs=None):
     if sculpt:
         finals = _sculpt_finals(name, finals)
     bake_uvs = _bake_finals(name, finals)
+    _plant_feet(clips, finals)
 
     for fi, f in enumerate(finals):
         base = len(verts) // 16
@@ -1224,7 +1421,12 @@ def _mpfb_meshsegs(basemesh, total_h):
     # a point near the ground, folding the walk into a squat.
     from mathutils import Vector
     groups = {g.name: g.index for g in basemesh.vertex_groups}
-    verts = basemesh.data.vertices
+    # The evaluated mesh, the one export_vmesh writes: MPFB's
+    # macro targets (gender, height, weight) are shape keys, and
+    # the raw data.vertices are the unshaped base body, whose
+    # knees and ankles sat 6-9 cm outside the exported legs.
+    dg = bpy.context.evaluated_depsgraph_get()
+    verts = basemesh.evaluated_get(dg).to_mesh().vertices
     mw = basemesh.matrix_world
 
     def blend(a, b, minw=0.12):

@@ -451,7 +451,7 @@ const dungeonBlocks = new DungeonBlockCache((biome) => {
 });
 
 // Bump when any model .bin is rebuilt, so browsers drop cached meshes.
-const MODEL_REV = "mpfb5";
+const MODEL_REV = "mpfb6";
 
 async function loadMonsterMesh(name) {
     if (monsterCache[name]) return monsterCache[name];

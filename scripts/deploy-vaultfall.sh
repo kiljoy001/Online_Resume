@@ -48,8 +48,7 @@ for f in \
     "$ROOT/OnlineResume/wwwroot/webgpu/battle-overlay.js" \
     "$ROOT/OnlineResume/wwwroot/webgpu/nedo-cloth.js" \
     "$ROOT/OnlineResume/wwwroot/webgpu/nes-bgm.js" \
-    "$ROOT/OnlineResume/wwwroot/js/vault-npc-llm.js" \
-    "$ROOT/OnlineResume/wwwroot/js/vault-npc-worker.js"; do
+    ; do
     node --check "$f"
 done
 

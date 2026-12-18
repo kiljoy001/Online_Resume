@@ -22,7 +22,7 @@ public sealed class VaultfallSession : IAsyncDisposable
         "rng", "vtab", "rules", "data", "battle", "explore", "material",
         "room", "view", "creature", "trail", "loot", "save", "input",
         "draw9", "ui", "screen", "game", "flow", "dialog", "battleui",
-        "rumor", "rumor9p", "history",
+        "rumor", "history",
     ];
 
     private static readonly string[] Tables =
@@ -39,19 +39,16 @@ public sealed class VaultfallSession : IAsyncDisposable
     private readonly DisVm _vm;
     private readonly StringWriter _output;
     private readonly bool _use3d;
-    private readonly Func<string, string, string, CancellationToken, Task<string>>? _npcGenerator;
     private Task? _run;
     private bool _disposed;
 
     private VaultfallSession(Draw9Device device, DisVm vm, StringWriter output,
-        bool use3d,
-        Func<string, string, string, CancellationToken, Task<string>>? npcGenerator)
+        bool use3d)
     {
         _device = device;
         _vm = vm;
         _output = output;
         _use3d = use3d;
-        _npcGenerator = npcGenerator;
         _device.FrameReady += session => FrameReady?.Invoke(session);
         _device.SceneChanged += scene => SceneChanged?.Invoke(scene);
     }
@@ -93,12 +90,10 @@ public sealed class VaultfallSession : IAsyncDisposable
     public int ExitCode { get; private set; }
 
     public bool Running => _run is { IsCompleted: false };
-    public bool NpcLlmReady { get; set; }
 
     public static async Task<VaultfallSession> StartAsync(HttpClient http,
         StringWriter output, int width = Width, int height = Height,
         bool use3d = false,
-        Func<string, string, string, CancellationToken, Task<string>>? npcGenerator = null,
         CancellationToken cancellationToken = default)
     {
         var device = new Draw9Device(width, height,
@@ -106,7 +101,7 @@ public sealed class VaultfallSession : IAsyncDisposable
         var vm = new DisVm(WordSize.Bits64, output);
         vm.RegisterNativeModule(SysNative.Create(output, "/", new MemoryStream()));
 
-        var session = new VaultfallSession(device, vm, output, use3d, npcGenerator);
+        var session = new VaultfallSession(device, vm, output, use3d);
         await session.MountDevicesAsync(http, cancellationToken).ConfigureAwait(false);
         await session.LoadModulesAsync(http, cancellationToken).ConfigureAwait(false);
         return session;
@@ -149,128 +144,9 @@ public sealed class VaultfallSession : IAsyncDisposable
         var saveClient = new NinePClient(saveClientStream);
         await _vm.Mount9PAsync("/n/private/vaultfall", saveClient)
             .ConfigureAwait(false);
-
-        if (_npcGenerator is not null)
-        {
-            var envFile = new NinePMemoryFile("VAULT_RUMOR9P", 0xC001,
-                Encoding.UTF8.GetBytes("local\n"));
-            var envRoot = new NinePDirectory("env", 0xC000, envFile);
-            var (envClientStream, envServerStream) = DuplexPipeStream.CreatePair();
-            var envServer = new NinePFileServer(envServerStream, envRoot);
-            _servers.Add(envServer.RunAsync(_cancellation.Token));
-            var envClient = new NinePClient(envClientStream);
-            await _vm.Mount9PAsync("/env", envClient).ConfigureAwait(false);
-
-            var rumorState = new RumorBridgeState(this, _npcGenerator, _cancellation.Token);
-            var rumorRoot = new NinePDirectory("vaultrumor", 0xCFFF,
-                new RumorWriteNode("world", 0xD001, rumorState.SetWorld),
-                new RumorWriteNode("ctl", 0xD002, rumorState.SetCtl),
-                new RumorWriteNode("prompt", 0xD003, rumorState.SetPrompt),
-                new RumorReadNode("info", 0xD004, rumorState.GetInfo),
-                new RumorReadNode("stream", 0xD005, rumorState.GetStream));
-            var (rumorClientStream, rumorServerStream) = DuplexPipeStream.CreatePair();
-            var rumorServer = new NinePFileServer(rumorServerStream, rumorRoot);
-            _servers.Add(rumorServer.RunAsync(_cancellation.Token));
-            var rumorClient = new NinePClient(rumorClientStream);
-            await _vm.Mount9PAsync("/n/vaultrumor", rumorClient).ConfigureAwait(false);
-        }
     }
 
-    private sealed class RumorBridgeState
-    {
-        private readonly VaultfallSession _session;
-        private readonly Func<string, string, string, CancellationToken, Task<string>> _gen;
-        private readonly CancellationToken _ct;
-        private string _world = "";
-        private string _persona = "";
-        private string _stream = "";
-        private volatile bool _generating;
-
-        public RumorBridgeState(
-            VaultfallSession session,
-            Func<string, string, string, CancellationToken, Task<string>> gen,
-            CancellationToken ct)
-        {
-            _session = session;
-            _gen = gen;
-            _ct = ct;
-        }
-
-        public void SetWorld(string text) => _world = text;
-
-        public void SetCtl(string text)
-        {
-            var t = text.Trim();
-            if (t.StartsWith("sys ", StringComparison.Ordinal))
-                _persona = t[4..].Trim();
-        }
-
-        public void SetPrompt(string prompt)
-        {
-            if (!_session.NpcLlmReady)
-            {
-                _generating = false;
-                _stream = "";
-                return;
-            }
-            _generating = true;
-            _stream = "";
-            string w = _world, p = _persona;
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    var reply = await _gen(w, p, prompt, _ct).ConfigureAwait(false);
-                    _stream = reply ?? "";
-                }
-                catch
-                {
-                    _stream = "";
-                }
-                finally
-                {
-                    _generating = false;
-                }
-            }, _ct);
-        }
-
-        public string GetInfo() => !_session.NpcLlmReady
-            ? "Status: OFFLINE\n"
-            : _generating ? "Status: GENERATING\n" : "Status: IDLE\n";
-        public string GetStream() => _stream;
-    }
-
-    private sealed class RumorWriteNode(string name, ulong qidPath, Action<string> onWrite)
-        : NinePNode(name, qidPath)
-    {
-        public override uint Mode => 0x1B6u;
-
-        public override Task<uint> WriteAsync(NinePFid fid, ulong offset,
-            ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
-        {
-            onWrite(Encoding.UTF8.GetString(data.Span));
-            return Task.FromResult((uint)data.Length);
-        }
-    }
-
-    private sealed class RumorReadNode(string name, ulong qidPath, Func<string> onRead)
-        : NinePNode(name, qidPath)
-    {
-        public override uint Mode => 0x124u;
-
-        public override Task<ReadOnlyMemory<byte>> ReadAsync(NinePFid fid, ulong offset,
-            uint count, CancellationToken cancellationToken)
-        {
-            var bytes = Encoding.UTF8.GetBytes(onRead());
-            if (offset >= (ulong)bytes.Length)
-                return Task.FromResult(ReadOnlyMemory<byte>.Empty);
-            int at = (int)offset;
-            int n = (int)Math.Min(count, (uint)(bytes.Length - at));
-            return Task.FromResult<ReadOnlyMemory<byte>>(bytes.AsMemory(at, n));
-        }
-    }
-
-    private const string AssetVersion = "3";
+    private const string AssetVersion = "4";
 
     private async Task LoadModulesAsync(HttpClient http, CancellationToken cancellationToken)
     {

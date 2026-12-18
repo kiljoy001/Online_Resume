@@ -57,9 +57,7 @@
             lastSceneMapKey = "";
 
             session = await VaultfallSession.StartAsync(Http, new StringWriter(),
-                Width, Height, use3d: true,
-                npcGenerator: (world, persona, prompt, ct) =>
-                    JS.InvokeAsync<string>("vaultNpcLlm.generate", ct, world, persona, prompt).AsTask());
+                Width, Height, use3d: true);
             session.FrameReady += s => _ = InvokeAsync(() => PresentAsync(s));
             session.SceneChanged += OnScene;
 
@@ -80,7 +78,6 @@
             }
             session.Run();
             _ = MonitorAsync(session);
-            _ = DeferredStartNpcLlmAsync(session);
             status = gpu
                 ? "Vaultfall · 1024×600 · WebGPU"
                 : "Vaultfall · 1024×600 · CPU fallback";
@@ -92,36 +89,13 @@
         StateHasChanged();
     }
 
-    private async Task DeferredStartNpcLlmAsync(VaultfallSession current)
-    {
-        await Task.Delay(1500);
-        if (!ReferenceEquals(session, current) || !current.Running) return;
-        try
-        {
-            await JS.InvokeVoidAsync("vaultNpcLlm.init");
-        }
-        catch
-        {
-        }
-    }
-
     private async Task MonitorAsync(VaultfallSession current)
     {
         while (ReferenceEquals(session, current) && current.Running)
         {
             await Task.Delay(1000);
-            var llmStatus = "";
-            try
-            {
-                current.NpcLlmReady = await JS.InvokeAsync<bool>("vaultNpcLlm.isReady");
-                llmStatus = await JS.InvokeAsync<string>("vaultNpcLlm.status") ?? "";
-            }
-            catch
-            {
-                current.NpcLlmReady = false;
-            }
             var text = current.Diagnostics;
-            var suffix = string.IsNullOrEmpty(llmStatus) ? "" : " · " + llmStatus;
+            var suffix = "";
             await InvokeAsync(() =>
             {
                 if (!ReferenceEquals(session, current)) return;

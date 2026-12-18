@@ -22,14 +22,14 @@ public sealed class VaultfallSession : IAsyncDisposable
         "rng", "vtab", "rules", "data", "battle", "explore", "material",
         "room", "view", "creature", "trail", "loot", "save", "input",
         "draw9", "ui", "screen", "game", "flow", "dialog", "battleui",
-        "rumor", "history",
+        "rumor", "spice", "history",
     ];
 
     private static readonly string[] Tables =
     [
         "abilities.tab", "affixes.tab", "callings.tab", "dialog.tab",
         "effects.tab", "encounters.tab", "enemies.tab", "floors.tab",
-        "items.tab", "materials.tab", "names.tab", "npcs.tab",
+        "items.tab", "materials.tab", "names.tab", "npcs.tab", "spice.tab",
         "rarities.tab", "rumors.tab", "town.tab",
     ];
 
@@ -146,7 +146,7 @@ public sealed class VaultfallSession : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
-    private const string AssetVersion = "5";
+    private const string AssetVersion = "6";
 
     private async Task LoadModulesAsync(HttpClient http, CancellationToken cancellationToken)
     {

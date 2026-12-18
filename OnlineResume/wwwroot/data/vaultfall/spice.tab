@@ -1,0 +1,1028 @@
+schema=spice
+	col=id
+	col=category
+	col=text
+
+id=adj-1
+	category=adjectives
+	text="salt-worn"
+
+id=adj-2
+	category=adjectives
+	text="lamp-black"
+
+id=adj-3
+	category=adjectives
+	text="deep-kept"
+
+id=adj-4
+	category=adjectives
+	text="iron-tongued"
+
+id=adj-5
+	category=adjectives
+	text="patient"
+
+id=judge-1
+	category=judgement
+	text="honest"
+
+id=judge-2
+	category=judgement
+	text="greedy"
+
+id=judge-3
+	category=judgement
+	text="careful"
+
+id=judge-4
+	category=judgement
+	text="unlucky"
+
+id=noun-1
+	category=nouns
+	text="ledger"
+
+id=noun-2
+	category=nouns
+	text="stair"
+
+id=noun-3
+	category=nouns
+	text="seal"
+
+id=noun-4
+	category=nouns
+	text="lamp"
+
+id=noun-5
+	category=nouns
+	text="debt"
+
+id=onoun-1
+	category=objectnouns
+	text="a brass key cut for no living door"
+
+id=onoun-2
+	category=objectnouns
+	text="a cup that rings when the deep is restless"
+
+id=onoun-3
+	category=objectnouns
+	text="a rope measured in graves"
+
+id=onoun-4
+	category=objectnouns
+	text="a map with one road left blank"
+
+id=pnoun-1
+	category=personnouns
+	text="the lamplighter's widow"
+
+id=pnoun-2
+	category=personnouns
+	text="a clerk of the lower court"
+
+id=pnoun-3
+	category=personnouns
+	text="the last toll-keeper"
+
+id=pnoun-4
+	category=personnouns
+	text="a carter who never sleeps in town"
+
+id=plnoun-1
+	category=placenouns
+	text="the cistern chapel"
+
+id=plnoun-2
+	category=placenouns
+	text="the toll barn"
+
+id=plnoun-3
+	category=placenouns
+	text="the sealed stair"
+
+id=plnoun-4
+	category=placenouns
+	text="the counting house"
+
+id=charm-1
+	category=charms
+	text="a knot of red wire"
+
+id=charm-2
+	category=charms
+	text="a tooth from the first stair"
+
+id=charm-3
+	category=charms
+	text="a bead of pressed salt"
+
+id=charm-4
+	category=charms
+	text="a ring worn thin as paper"
+
+id=actor-1
+	category=actornouns
+	text="the watch"
+
+id=actor-2
+	category=actornouns
+	text="the lower court"
+
+id=actor-3
+	category=actornouns
+	text="the toll crews"
+
+id=actor-4
+	category=actornouns
+	text="the seal-keepers"
+
+id=day-1
+	category=dayparts
+	text="at lamp-lighting"
+
+id=day-2
+	category=dayparts
+	text="in the small hours"
+
+id=day-3
+	category=dayparts
+	text="at the first stair hour"
+
+id=day-4
+	category=dayparts
+	text="when the lamps are trimmed"
+
+id=tepi-1
+	category=townepithets
+	text="the town that counts twice"
+
+id=tepi-2
+	category=townepithets
+	text="the last lit place"
+
+id=tepi-3
+	category=townepithets
+	text="the town above the seal"
+
+id=tepi-4
+	category=townepithets
+	text="the toll at the top of the world"
+
+id=col-1
+	category=colors
+	text="cistern green"
+
+id=col-2
+	category=colors
+	text="lamp amber"
+
+id=col-3
+	category=colors
+	text="deep blue"
+
+id=col-4
+	category=colors
+	text="iron grey"
+
+id=col-5
+	category=colors
+	text="salt white"
+
+id=colb-1
+	category=colors.basic
+	text="red"
+
+id=colb-2
+	category=colors.basic
+	text="black"
+
+id=colb-3
+	category=colors.basic
+	text="white"
+
+id=colb-4
+	category=colors.basic
+	text="blue"
+
+id=ord-1
+	category=ordinal
+	text="first"
+
+id=ord-2
+	category=ordinal
+	text="second"
+
+id=ord-3
+	category=ordinal
+	text="third"
+
+id=ord-4
+	category=ordinal
+	text="fourth"
+
+id=ord-5
+	category=ordinal
+	text="fifth"
+
+id=ord-6
+	category=ordinal
+	text="sixth"
+
+id=body-1
+	category=bodyparts
+	text="the left hand"
+
+id=body-2
+	category=bodyparts
+	text="the right eye"
+
+id=body-3
+	category=bodyparts
+	text="the shoulder"
+
+id=body-4
+	category=bodyparts
+	text="the knee"
+
+id=bpre-1
+	category=bodyprefixes
+	text="one-eyed"
+
+id=bpre-2
+	category=bodyprefixes
+	text="iron-fingered"
+
+id=bpre-3
+	category=bodyprefixes
+	text="lamp-eyed"
+
+id=bpre-4
+	category=bodyprefixes
+	text="salt-handed"
+
+id=shf-1
+	category=shapesflat
+	text="a ring"
+
+id=shf-2
+	category=shapesflat
+	text="a stair-step"
+
+id=shf-3
+	category=shapesflat
+	text="a half-moon"
+
+id=shf-4
+	category=shapesflat
+	text="a cross"
+
+id=shs-1
+	category=shapessolid
+	text="a cone"
+
+id=shs-2
+	category=shapessolid
+	text="a cube"
+
+id=shs-3
+	category=shapessolid
+	text="a spindle"
+
+id=shs-4
+	category=shapessolid
+	text="a hollow dome"
+
+id=metal-1
+	category=metals
+	text="stair iron"
+
+id=metal-2
+	category=metals
+	text="cistern brass"
+
+id=metal-3
+	category=metals
+	text="salt silver"
+
+id=metal-4
+	category=metals
+	text="deep copper"
+
+id=pat-1
+	category=patterns
+	text="rings within rings"
+
+id=pat-2
+	category=patterns
+	text="a stair that turns left"
+
+id=pat-3
+	category=patterns
+	text="teeth along a rim"
+
+id=pat-4
+	category=patterns
+	text="lines that meet at no point"
+
+id=tkind-1
+	category=townkinds
+	text="a toll town"
+
+id=tkind-2
+	category=townkinds
+	text="a lamp town"
+
+id=tkind-3
+	category=townkinds
+	text="a counting town"
+
+id=tkind-4
+	category=townkinds
+	text="a town that farms the dark"
+
+id=prof-1
+	category=professions
+	text="lamplighter"
+
+id=prof-2
+	category=professions
+	text="toll clerk"
+
+id=prof-3
+	category=professions
+	text="rope maker"
+
+id=prof-4
+	category=professions
+	text="cistern diver"
+
+id=prof-5
+	category=professions
+	text="map keeper"
+
+id=prof-6
+	category=professions
+	text="salt carter"
+
+id=pdeed-1
+	category=professions.deeds
+	text="kept the lamps in order for forty years"
+
+id=pdeed-2
+	category=professions.deeds
+	text="counted every cart that left and most that returned"
+
+id=pdeed-3
+	category=professions.deeds
+	text="mended the stair road without once being paid in coin"
+
+id=pdeed-4
+	category=professions.deeds
+	text="carried water up from the cistern in the dry year"
+
+id=ger-1
+	category=gerunds
+	text="counting"
+
+id=ger-2
+	category=gerunds
+	text="listening"
+
+id=ger-3
+	category=gerunds
+	text="sealing"
+
+id=ger-4
+	category=gerunds
+	text="carrying"
+
+id=prov-1
+	category=proverbs
+	text="A seal is only a promise the stone makes back."
+
+id=prov-2
+	category=proverbs
+	text="Count your turns going down, or the dark will count them for you."
+
+id=prov-3
+	category=proverbs
+	text="Every debt in the deep collects itself."
+
+id=prov-4
+	category=proverbs
+	text="The lamp that is never trimmed goes out in company."
+
+id=prov-5
+	category=proverbs
+	text="What the stair takes down, the stair keeps."
+
+id=prov-6
+	category=proverbs
+	text="A quiet floor is a floor that is saving its noise."
+
+id=phr-s-1
+	category=phrases.sealing
+	text="set the seal and spoke the price aloud"
+
+id=phr-s-2
+	category=phrases.sealing
+	text="bound it under the floor with iron and patience"
+
+id=phr-s-3
+	category=phrases.sealing
+	text="closed the deep the way you close a ledger: slowly, and twice"
+
+id=phr-s-4
+	category=phrases.sealing
+	text="put the stone between the town and the dark"
+
+id=phr-b-1
+	category=phrases.breaking
+	text="the seal gave out the way ice gives: all at once, after years of warning"
+
+id=phr-b-2
+	category=phrases.breaking
+	text="the stone kept its promise until it could not"
+
+id=phr-b-3
+	category=phrases.breaking
+	text="what was bound came loose in the small hours"
+
+id=phr-b-4
+	category=phrases.breaking
+	text="the deep collected its debt"
+
+id=phr-f-1
+	category=phrases.founding
+	text="raised the town over the stair and named it for what it watched"
+
+id=phr-f-2
+	category=phrases.founding
+	text="built the first counting house where the road comes up"
+
+id=phr-f-3
+	category=phrases.founding
+	text="set lamps along the upper road and charged a toll to pass them"
+
+id=phr-f-4
+	category=phrases.founding
+	text="drove the first stake where the deep air turns sweet"
+
+id=phr-d-1
+	category=phrases.dying
+	text="died holding the stair"
+
+id=phr-d-2
+	category=phrases.dying
+	text="was carried up one last time, lighter than the lamp oil"
+
+id=phr-d-3
+	category=phrases.dying
+	text="went down in the morning and was a story by supper"
+
+id=phr-d-4
+	category=phrases.dying
+	text="is counted now among the names the town reads aloud"
+
+id=phr-dr-1
+	category=phrases.dreaming
+	text="dreamed of water standing an inch too high"
+
+id=phr-dr-2
+	category=phrases.dreaming
+	text="dreamed the lamps went out in order, down the stair"
+
+id=phr-dr-3
+	category=phrases.dreaming
+	text="dreamed a voice counting in the walls"
+
+id=phr-dr-4
+	category=phrases.dreaming
+	text="dreamed the town from underneath, and woke up careful"
+
+id=phr-w-1
+	category=phrases.warring
+	text="made war on the lower court over the toll"
+
+id=phr-w-2
+	category=phrases.warring
+	text="held the stair road for nine days against its own cousins"
+
+id=phr-w-3
+	category=phrases.warring
+	text="burned the toll barn and blamed the deep, and the deep took the blame"
+
+id=phr-w-4
+	category=phrases.warring
+	text="fought the quiet war: no songs, only ledgers"
+
+id=phr-t-1
+	category=phrases.trading
+	text="traded in salt, iron, and secondhand maps"
+
+id=phr-t-2
+	category=phrases.trading
+	text="bought quiet seasons from the deep at deep prices"
+
+id=phr-t-3
+	category=phrases.trading
+	text="sold rope to both sides and prayed for neither"
+
+id=phr-t-4
+	category=phrases.trading
+	text="kept the only honest scale in three towns"
+
+id=gos-1
+	category=gossip.leadins
+	text="Lean in.  "
+
+id=gos-2
+	category=gossip.leadins
+	text="I should not be the one to tell you, but "
+
+id=gos-3
+	category=gossip.leadins
+	text="You did not hear this at my counter, and "
+
+id=gos-4
+	category=gossip.leadins
+	text="Ask anyone.  "
+
+id=gos-5
+	category=gossip.leadins
+	text="It is common talk now, and "
+
+id=gfac-1
+	category=gossip.factions
+	text="the lower court blames the toll crews, and the toll crews blame the water"
+
+id=gfac-2
+	category=gossip.factions
+	text="the watch says one thing at the gate and another at the fire"
+
+id=gfac-3
+	category=gossip.factions
+	text="the seal-keepers count the cost, and the counters seal the count"
+
+id=gfac-4
+	category=gossip.factions
+	text="half the town owes the other half, and both halves know it"
+
+id=mythd-1
+	category=myth.days
+	text="the Day the Lamps Stood Still"
+
+id=mythd-2
+	category=myth.days
+	text="the Night of Counting"
+
+id=mythd-3
+	category=myth.days
+	text="the Morning the Water Stood High"
+
+id=mythd-4
+	category=myth.days
+	text="the Year Without a Summer"
+
+id=mythp-1
+	category=myth.places
+	text="the room where nothing is kept"
+
+id=mythp-2
+	category=myth.places
+	text="the stair that ends at a wall with a door painted on it"
+
+id=mythp-3
+	category=myth.places
+	text="the cistern chapel, where the water listens"
+
+id=mythp-4
+	category=myth.places
+	text="the last lit place before the dark takes over"
+
+id=deep-1
+	category=deepnames
+	text="the Counting Dark"
+
+id=deep-2
+	category=deepnames
+	text="the Undertow Court"
+
+id=deep-3
+	category=deepnames
+	text="the Salt Choir"
+
+id=deep-4
+	category=deepnames
+	text="the Patient Engine"
+
+id=tomb-1
+	category=tombstones
+	text="went down counting and did not finish"
+
+id=tomb-2
+	category=tombstones
+	text="kept the lamps.  The lamps keep the memory."
+
+id=tomb-3
+	category=tombstones
+	text="owed nothing at the end, which surprised the town"
+
+id=tomb-4
+	category=tombstones
+	text="the stair has the rest of the story"
+
+id=quest-1
+	category=questhooks
+	text="There is a thing below that the town needs back, and a price on its return."
+
+id=quest-2
+	category=questhooks
+	text="Someone below is keeping what the town lost.  Ask the old maps where."
+
+id=quest-3
+	category=questhooks
+	text="The seal-keepers will pay for news of the lower floors, honestly come by."
+
+id=quest-4
+	category=questhooks
+	text="A name in the ledger has no ending written after it.  Endings are worth gold."
+
+id=greet-1
+	category=towngreetings
+	text="Mind the lamps and the lamps will mind you."
+
+id=greet-2
+	category=towngreetings
+	text="New faces.  The deep notices new faces."
+
+id=greet-3
+	category=towngreetings
+	text="Coin up front, stories after.  That is the order here."
+
+id=greet-4
+	category=towngreetings
+	text="If you are going down, leave your name at the gate."
+
+id=el-rust-materials-1
+	category=elements.rust.materials
+	text="struck iron"
+
+id=el-rust-materials-2
+	category=elements.rust.materials
+	text="red sealing wax"
+
+id=el-rust-materials-3
+	category=elements.rust.materials
+	text="chain solder"
+
+id=el-rust-adjectives-4
+	category=elements.rust.adjectives
+	text="rusted"
+
+id=el-rust-adjectives-5
+	category=elements.rust.adjectives
+	text="ringing"
+
+id=el-rust-adjectives-6
+	category=elements.rust.adjectives
+	text="iron-throated"
+
+id=el-rust-nouns-7
+	category=elements.rust.nouns
+	text="the struck choir"
+
+id=el-rust-nouns-8
+	category=elements.rust.nouns
+	text="a choir-loft of wall iron"
+
+id=el-rust-nouns-9
+	category=elements.rust.nouns
+	text="the answering tools"
+
+id=el-rust-practices-10
+	category=elements.rust.practices
+	text="silencing struck iron"
+
+id=el-rust-practices-11
+	category=elements.rust.practices
+	text="damping every ring at dusk"
+
+id=el-rust-practices-12
+	category=elements.rust.practices
+	text="burying loud machines deep"
+
+id=el-rust-endways-13
+	category=elements.rust.endways
+	text="the wax wore thin and the voices carried"
+
+id=el-rust-endways-14
+	category=elements.rust.endways
+	text="the iron remembered its note"
+
+id=el-rust-endways-15
+	category=elements.rust.endways
+	text="the tools began answering again"
+
+id=el-pale-materials-16
+	category=elements.pale.materials
+	text="bone lime"
+
+id=el-pale-materials-17
+	category=elements.pale.materials
+	text="pen salt"
+
+id=el-pale-materials-18
+	category=elements.pale.materials
+	text="white chalk"
+
+id=el-pale-adjectives-19
+	category=elements.pale.adjectives
+	text="pale"
+
+id=el-pale-adjectives-20
+	category=elements.pale.adjectives
+	text="wrong-born"
+
+id=el-pale-adjectives-21
+	category=elements.pale.adjectives
+	text="trackless"
+
+id=el-pale-nouns-22
+	category=elements.pale.nouns
+	text="the pale brood"
+
+id=el-pale-nouns-23
+	category=elements.pale.nouns
+	text="the litters that knew the stairs"
+
+id=el-pale-nouns-24
+	category=elements.pale.nouns
+	text="tracks that begin at no door"
+
+id=el-pale-practices-25
+	category=elements.pale.practices
+	text="culling the pens by night"
+
+id=el-pale-practices-26
+	category=elements.pale.practices
+	text="marking litters in chalk"
+
+id=el-pale-practices-27
+	category=elements.pale.practices
+	text="sealing the breeding dark"
+
+id=el-pale-endways-28
+	category=elements.pale.endways
+	text="the sealed dark bred through a crack"
+
+id=el-pale-endways-29
+	category=elements.pale.endways
+	text="the chalk marks wore off the walls"
+
+id=el-pale-endways-30
+	category=elements.pale.endways
+	text="something small learned the stairs"
+
+id=el-drowned-materials-31
+	category=elements.drowned.materials
+	text="cistern chain"
+
+id=el-drowned-materials-32
+	category=elements.drowned.materials
+	text="tarred rope"
+
+id=el-drowned-materials-33
+	category=elements.drowned.materials
+	text="saint lead"
+
+id=el-drowned-adjectives-34
+	category=elements.drowned.adjectives
+	text="drowned"
+
+id=el-drowned-adjectives-35
+	category=elements.drowned.adjectives
+	text="standing"
+
+id=el-drowned-adjectives-36
+	category=elements.drowned.adjectives
+	text="grate-voiced"
+
+id=el-drowned-nouns-37
+	category=elements.drowned.nouns
+	text="the drowned saint"
+
+id=el-drowned-nouns-38
+	category=elements.drowned.nouns
+	text="water an inch too high"
+
+id=el-drowned-nouns-39
+	category=elements.drowned.nouns
+	text="the voice under the grate"
+
+id=el-drowned-practices-40
+	category=elements.drowned.practices
+	text="draining the deep cisterns"
+
+id=el-drowned-practices-41
+	category=elements.drowned.practices
+	text="chaining the grate saints"
+
+id=el-drowned-practices-42
+	category=elements.drowned.practices
+	text="salting the standing water"
+
+id=el-drowned-endways-43
+	category=elements.drowned.endways
+	text="the chains sank and the water rose"
+
+id=el-drowned-endways-44
+	category=elements.drowned.endways
+	text="the cistern works rotted at the joints"
+
+id=el-drowned-endways-45
+	category=elements.drowned.endways
+	text="the rain began falling upward again"
+
+id=el-ash-materials-46
+	category=elements.ash.materials
+	text="cold charcoal"
+
+id=el-ash-materials-47
+	category=elements.ash.materials
+	text="dream-soot"
+
+id=el-ash-materials-48
+	category=elements.ash.materials
+	text="buried parchment"
+
+id=el-ash-adjectives-49
+	category=elements.ash.adjectives
+	text="ashen"
+
+id=el-ash-adjectives-50
+	category=elements.ash.adjectives
+	text="council-minded"
+
+id=el-ash-adjectives-51
+	category=elements.ash.adjectives
+	text="burned and voting"
+
+id=el-ash-nouns-52
+	category=elements.ash.nouns
+	text="the ash parliament"
+
+id=el-ash-nouns-53
+	category=elements.ash.nouns
+	text="the burned dead in dreams"
+
+id=el-ash-nouns-54
+	category=elements.ash.nouns
+	text="a smell of councils"
+
+id=el-ash-practices-55
+	category=elements.ash.practices
+	text="sweeping ash against the wind"
+
+id=el-ash-practices-56
+	category=elements.ash.practices
+	text="outvoting the burned in dreams"
+
+id=el-ash-practices-57
+	category=elements.ash.practices
+	text="burying councils face down"
+
+id=el-ash-endways-58
+	category=elements.ash.endways
+	text="the buried councils worked their ash upward"
+
+id=el-ash-endways-59
+	category=elements.ash.endways
+	text="the dream-vote turned and the ash followed"
+
+id=el-ash-endways-60
+	category=elements.ash.endways
+	text="the parliament seated itself again"
+
+id=el-hollow-materials-61
+	category=elements.hollow.materials
+	text="flywheel timber"
+
+id=el-hollow-materials-62
+	category=elements.hollow.materials
+	text="bolt iron"
+
+id=el-hollow-materials-63
+	category=elements.hollow.materials
+	text="gear grease"
+
+id=el-hollow-adjectives-64
+	category=elements.hollow.adjectives
+	text="hollow"
+
+id=el-hollow-adjectives-65
+	category=elements.hollow.adjectives
+	text="patient"
+
+id=el-hollow-adjectives-66
+	category=elements.hollow.adjectives
+	text="once-turning"
+
+id=el-hollow-nouns-67
+	category=elements.hollow.nouns
+	text="the hollow engine"
+
+id=el-hollow-nouns-68
+	category=elements.hollow.nouns
+	text="a dead machine that turned once"
+
+id=el-hollow-nouns-69
+	category=elements.hollow.nouns
+	text="warmth in cold floors"
+
+id=el-hollow-practices-70
+	category=elements.hollow.practices
+	text="stopping flywheels with timber"
+
+id=el-hollow-practices-71
+	category=elements.hollow.practices
+	text="unmaking engines bolt by bolt"
+
+id=el-hollow-practices-72
+	category=elements.hollow.practices
+	text="cooling the warm floors"
+
+id=el-hollow-endways-73
+	category=elements.hollow.endways
+	text="a stopped flywheel shook its timber loose"
+
+id=el-hollow-endways-74
+	category=elements.hollow.endways
+	text="the unmade engines waited out the bolts"
+
+id=el-hollow-endways-75
+	category=elements.hollow.endways
+	text="the floors warmed again, by degrees"
+
+id=el-unlit-materials-76
+	category=elements.unlit.materials
+	text="lamp oil"
+
+id=el-unlit-materials-77
+	category=elements.unlit.materials
+	text="wick hemp"
+
+id=el-unlit-materials-78
+	category=elements.unlit.materials
+	text="smoked glass"
+
+id=el-unlit-adjectives-79
+	category=elements.unlit.adjectives
+	text="unlit"
+
+id=el-unlit-adjectives-80
+	category=elements.unlit.adjectives
+	text="flock-settled"
+
+id=el-unlit-adjectives-81
+	category=elements.unlit.adjectives
+	text="early-arriving (of shadows)"
+
+id=el-unlit-nouns-82
+	category=elements.unlit.nouns
+	text="the unlit flock"
+
+id=el-unlit-nouns-83
+	category=elements.unlit.nouns
+	text="lamps going out in order"
+
+id=el-unlit-nouns-84
+	category=elements.unlit.nouns
+	text="shadows before their casters"
+
+id=el-unlit-practices-85
+	category=elements.unlit.practices
+	text="keeping lamps in strict order"
+
+id=el-unlit-practices-86
+	category=elements.unlit.practices
+	text="counting shadows at dusk"
+
+id=el-unlit-practices-87
+	category=elements.unlit.practices
+	text="walling the unlit roosts"
+
+id=el-unlit-endways-88
+	category=elements.unlit.endways
+	text="the lamp order broke one night too many"
+
+id=el-unlit-endways-89
+	category=elements.unlit.endways
+	text="the roost walls settled and the dark poured"
+
+id=el-unlit-endways-90
+	category=elements.unlit.endways
+	text="the shadows stopped waiting for their casters"

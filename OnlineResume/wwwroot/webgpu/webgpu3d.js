@@ -494,7 +494,11 @@ async function loadMonsterMesh(name) {
                     const dur = dv.getFloat32(off, true);
                     const nf = dv.getUint32(off + 4, true);
                     const fps = dv.getUint32(off + 8, true); off += 12;
-                    const frames = new Float32Array(buf, off, nf * stride); off += nf * stride * 4;
+                    // Copy, not a view: the clip header leaves
+                    // this offset unaligned, and a Float32Array
+                    // view there throws, which used to null out
+                    // every clip and freeze all models in bind pose.
+                    const frames = new Float32Array(buf.slice(off, off + nf * stride * 4)); off += nf * stride * 4;
                     clips[cname] = { duration: dur, nframes: nf, fps, frames };
                 }
             } catch (e) {

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import vm from "node:vm";
 import path from "node:path";
 
 import {
@@ -331,7 +332,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=18"),
+    assert.ok(app.includes("webgpu3d.js?v=19"),
         "renderer module URL carries the new cache version");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
@@ -404,6 +405,44 @@ test("walk-cycle: planted feet solved with two-bone IK in both builders", () => 
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
     assert.ok(!renderer.includes("Math.abs(Math.sin(time * 6.4"),
         "no second pelvis bob fights the clip's own dip");
+});
+
+test("models: the browser parser actually reads clips from a bin", async () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const a = src.indexOf("async function loadMonsterMesh");
+    const b = src.indexOf("// ---------------------------------------------------------------- shaders");
+    assert.ok(a > 0 && b > a, "parser found");
+    let code = src.slice(a, b).replaceAll("import.meta.url", '"file:///x/"');
+    const modelsDir = path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/models");
+    const sandbox = {
+        monsterCache: {},
+        pendingBattleGrid: null, pendingTownGrid: null,
+        pendingDungeonGrid: null,
+        state: { device: null, kind: "" },
+        setMesh: () => {},
+        TextDecoder,
+        MODEL_REV: "test",
+        URL: class { constructor(u) { this.u = u; } },
+        fetch: async (url) => {
+            const m = /models\/([\w-]+\.bin)/.exec(url.u);
+            const file = path.join(modelsDir, m[1]);
+            const data = fs.readFileSync(file);
+            return { ok: true, arrayBuffer: async () =>
+                data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) };
+        },
+        console,
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(code + "\nthis.__load = loadMonsterMesh;", sandbox);
+    const mesh = await sandbox.__load("npc_townsfolk");
+    assert.ok(mesh, "mesh parsed");
+    assert.ok(mesh.clips, "clips parsed (unaligned clip data must not throw)");
+    assert.ok(mesh.clips.walk, "walk clip present");
+    assert.ok(Math.abs(mesh.clips.walk.duration - 1.2) < 0.01,
+        "walk duration is the learned 1.2 s");
+    assert.ok(mesh.skin && mesh.skin.length > 0, "skin weights parsed");
 });
 
 test("walk-cycle: patrols move at walking speed, not a sprint", () => {

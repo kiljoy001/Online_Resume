@@ -332,7 +332,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=24"),
+    assert.ok(app.includes("webgpu3d.js?v=27"),
         "renderer module URL carries the new cache version");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
@@ -468,15 +468,13 @@ test("walk-cycle: gait learned from the Rocketbox walk clip", () => {
         "walk phase advances by the learned stride length");
 });
 
-test("webgpu3d: battle uses the Phantasy Star II grid view", () => {
+test("webgpu3d: battle uses the Phantasy Star II framing", () => {
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
-    assert.ok(src.includes("Phantasy Star II battle view"),
-        "battle backdrop is the PS2 void and grid");
-    assert.ok(src.includes("blue perspective grid"),
-        "grid floor is drawn under both lines");
+    assert.ok(src.includes("Phantasy Star II framing, Vaultfall ground"),
+        "only the view angle is borrowed, not the backdrop");
     assert.ok(!src.includes("raised dais"), "no stone dais under the enemies");
-    assert.ok(!src.includes("my: 0.5"), "monsters stand on the grid, not raised");
+    assert.ok(!src.includes("my: 0.5"), "monsters stand on the ground, not raised");
     assert.ok(src.includes("const mz = -2.35 - Math.abs(i - (n - 1) * 0.5) * 0.32"),
         "enemy line stays centred and well back");
     assert.ok(src.includes("const mz = 2.30;"), "party line stays in the foreground");
@@ -526,6 +524,54 @@ test("webgpu3d: the waystone is not dressed as a portal", () => {
         "waystone shows the golden exit ring");
     const pSeg = src.split("c === 'P'")[1].split("else if")[0];
     assert.ok(pSeg.includes("dropRows"), "deep portal still shows its far side");
+});
+
+test("webgpu3d: the portal vortex wears its tint, not a hardcoded blue", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const seg = src.split("matId == 13")[1].split("matId == 14")[0];
+    assert.ok(!seg.includes("0.12, 0.30, 0.95"),
+        "vortex must not hardcode the washed-out blue");
+    assert.ok(seg.includes("tint *"), "vortex colour comes from the cell tint");
+    assert.ok(!seg.includes("1.2 + rim * 1.4"),
+        "vortex emissive must not blow out to a white slab");
+});
+
+test("webgpu3d: the far-side miniature straddles the portal plane and glows", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const pSeg = src.split("c === 'P'")[1].split("else if")[0];
+    assert.ok(pSeg.includes("y + 0.50"),
+        "miniature sits on the portal plane, visible from both sides");
+    assert.ok(pSeg.includes("MAT_IRON, 0.55"),
+        "miniature blocks carry emissive so they read in the dark");
+});
+
+test("webgpu3d: battles keep our biome backdrops, not the borrowed grid void", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const seg = src.split("grid.kind.startsWith(\"battle\")")[1]
+        .split("// Place each living Blender 3D monster")[0];
+    assert.ok(!seg.includes("black void"),
+        "battle backdrop must not be the Phantasy Star void");
+    assert.ok(!seg.includes("0.10, 0.30, 0.95"),
+        "battle floor must not be the blue perspective grid");
+    assert.ok(seg.includes("isTrail") && seg.includes("MAT_DIRT"),
+        "trail battles fight on dirt under a tree line");
+    assert.ok(seg.includes("isCistern") && seg.includes("MAT_WATER"),
+        "cistern battles fight beside the water channel");
+    assert.ok(seg.includes("isVault") && seg.includes("MAT_IRON"),
+        "vault battles fight against the metal wall");
+});
+
+test("webgpu3d: party bone matrices use the party bake, not NPC fields", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const seg = src.split("function updateBoneMats")[1].split("updateBoneMats._last = time")[0];
+    assert.ok(seg.includes("inst.kind === \"party\""),
+        "party instances get their own bone placement branch");
+    assert.ok(seg.includes("C = [inst.mx, 0, inst.mz]; s = inst.es"),
+        "party bones are placed at the stage slot with the stage scale");
 });
 
 test("mpfb: every NPC skin comes from the rig, not distance guesses", () => {

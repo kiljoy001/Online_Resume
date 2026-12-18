@@ -1151,10 +1151,6 @@ fn vs(v: VSIn) -> VSOut {
     o.normal = nrm;
     o.world = pos;
     o.color = v.color;
-    if (i32(v.mat.z + 0.5) % 100 == 20) {
-        let ii = f32(i32(v.uv.y + 0.5));
-        o.color = vec4f(ii / 9.0, 1.0 - ii / 9.0, 0.25, 1.0);
-    }
     o.mat = v.mat;
     return o;
 }
@@ -1417,9 +1413,11 @@ fn evalMaterial(matId: i32, uv: vec2f, world: vec3f, n: vec3f, tint: vec3f,
             let swirl = sin(ang * 4.0 - r * 7.5 + time * 3.4) * 0.5 + 0.5;
             let n = fbm3(vec2f(ang * 1.5, r * 3.0 - time * 1.2));
             let rim = smoothstep(0.95, 0.65, r) * smoothstep(0.18, 0.75, r);
-            let col = mix(vec3f(0.12, 0.30, 0.95), vec3f(0.55, 0.85, 1.4), swirl * 0.6 + n * 0.4);
+            let deep = tint * vec3f(0.30, 0.30, 0.38);
+            let glow = tint * 1.15 + vec3f(0.08, 0.05, 0.20);
+            let col = mix(deep, glow, swirl * 0.55 + n * 0.45);
             m.albedo = col;
-            m.emissive = col * (1.2 + rim * 1.4);
+            m.emissive = col * (0.55 + rim * 0.75);
             m.rough = 1.0;
         }
     } else if (matId == 14) {
@@ -2577,25 +2575,47 @@ function meshBuilder(grid) {
         const battleBlockUsed = false;
 
         {
-            // Phantasy Star II battle view: a black void over a
-            // blue perspective grid floor.  The party stands in
-            // the foreground with its backs to the camera and
-            // the enemies stand large and centred on the grid.
+            // Phantasy Star II framing, Vaultfall ground: the
+            // party's backs in the foreground and the enemy line
+            // centred and raised, but the floor and backdrop are
+            // the biome the fight started in.
+            const floorCol = isTrail ? [0.30, 0.26, 0.16]
+                : isCistern ? [0.22, 0.30, 0.34]
+                : isVault ? [0.30, 0.17, 0.13]
+                : [0.34, 0.31, 0.28];
             addQuad([-16, 0, 7], [16, 0, 7], [16, 0, -18], [-16, 0, -18],
-                [0, 1, 0], 0.45, [0.015, 0.02, 0.06], MAT_STONE, 0, 1.0, 0.1);
-            for (let gx = -16; gx <= 16; gx += 1) {
-                addQuad([gx - 0.022, 0.012, 7], [gx + 0.022, 0.012, 7],
-                    [gx + 0.022, 0.012, -18], [gx - 0.022, 0.012, -18],
-                    [0, 1, 0], 1, [0.10, 0.30, 0.95], MAT_PORTAL, 1.05, 1.0, 0.2, true);
+                [0, 1, 0], 0.45, floorCol, isTrail ? MAT_DIRT : MAT_FLAGSTONE, 0, 1.0, 0.1);
+            if (isTrail) {
+                // A dusk sky band over a tree line.
+                addQuad([-16, 2.0, -9.8], [16, 2.0, -9.8], [16, 7.5, -10], [-16, 7.5, -10],
+                    [0, 0, 1], 1, [0.20, 0.16, 0.34], MAT_STONE, 0, 1.0, 0.4);
+                for (let tx = -14; tx <= 14; tx += 3.5) {
+                    addBox(tx, 1.5, -9.6, 0.34, 3.0, 0.34, [0.24, 0.16, 0.10], MAT_BARK, 0, 0.9, tx);
+                    addBox(tx, 3.4, -9.6, 2.3, 1.7, 1.7, [0.15, 0.29, 0.13], MAT_FOLIAGE, 0, 0.9, tx + 1);
+                }
+            } else if (isCistern) {
+                // The water channel behind the enemy line, under
+                // a wet stone wall with torches.
+                addQuad([-16, 0.02, -5], [16, 0.02, -5], [16, 0.02, -9.5], [-16, 0.02, -9.5],
+                    [0, 1, 0], 0.6, [0.15, 0.35, 0.50], MAT_WATER, 0, 1.0, 0.3);
+                addQuad([-16, 0, -9.4], [16, 0, -9.4], [16, 5, -9.5], [-16, 5, -9.5],
+                    [0, 0, 1], 0.45, [0.36, 0.42, 0.44], MAT_STONE, 0, 1.0, 0.5);
+                torches.push([-5, 2.4, -9.0], [5, 2.4, -9.0]);
+                lanterns.push([-5, 2.4, -8.6, 0.45, 0.75, 1.0, 3.2], [5, 2.4, -8.6, 0.45, 0.75, 1.0, 3.2]);
+            } else if (isVault) {
+                // A dark metal wall with hot cracks.
+                addQuad([-16, 0, -9.4], [16, 0, -9.4], [16, 5, -9.5], [-16, 5, -9.5],
+                    [0, 0, 1], 0.45, [0.23, 0.19, 0.20], MAT_IRON, 0, 1.0, 0.5);
+                for (const cx of [-9, -3, 4, 10])
+                    addBox(cx, 1.1, -9.2, 0.10, 2.2, 0.06, [1.0, 0.42, 0.14], MAT_IRON, 1.4, 0.9, cx);
+                lanterns.push([-6, 2.2, -8.6, 1.0, 0.45, 0.16, 3.0], [6, 2.2, -8.6, 1.0, 0.45, 0.16, 3.0]);
+            } else {
+                // Dungeon stone: a coursed back wall with torches.
+                addQuad([-16, 0, -9.4], [16, 0, -9.4], [16, 5, -9.5], [-16, 5, -9.5],
+                    [0, 0, 1], 0.45, [0.42, 0.38, 0.33], MAT_STONE, 0, 1.0, 0.5);
+                torches.push([-5, 2.4, -9.0], [0, 2.6, -9.0], [5, 2.4, -9.0]);
+                lanterns.push([-5, 2.4, -8.6, 1.0, 0.72, 0.34, 3.2], [0, 2.6, -8.6, 1.0, 0.72, 0.34, 3.2], [5, 2.4, -8.6, 1.0, 0.72, 0.34, 3.2]);
             }
-            for (let gz = 6; gz >= -18; gz -= 1) {
-                addQuad([-16, 0.012, gz - 0.022], [16, 0.012, gz - 0.022],
-                    [16, 0.012, gz + 0.022], [-16, 0.012, gz + 0.022],
-                    [0, 1, 0], 1, [0.10, 0.30, 0.95], MAT_PORTAL, 1.05, 1.0, 0.3, true);
-            }
-            // A faint glow where the grid meets the void.
-            addQuad([-16, 0.02, -17.8], [16, 0.02, -17.8], [16, 2.4, -18], [-16, 2.4, -18],
-                [0, 0, 1], 1, [0.05, 0.12, 0.50], MAT_PORTAL, 0.85, 1.0, 0.4, true);
         }
 
         // Place each living Blender 3D monster on the arena floor facing +Z (toward camera)
@@ -3083,8 +3103,8 @@ function meshBuilder(grid) {
                         for (let dx2 = 0; dx2 < dRows[dy2].length; dx2++)
                             if (dRows[dy2][dx2] === '#')
                                 addBox(x + 0.5 + (dx2 - dw / 2 + 0.5) * sc,
-                                    1.25 + (dh / 2 - dy2 - 0.5) * sc, y + 0.49,
-                                    sc * 0.95, sc * 0.95, 0.03, wallCol, MAT_STONE, 0, 0.9, seed);
+                                    1.25 + (dh / 2 - dy2 - 0.5) * sc, y + 0.50,
+                                    sc * 0.95, sc * 0.95, 0.03, wallCol, MAT_IRON, 0.55, 0.9, seed);
                 }
             } else if (c === '>') {
                 // A real descending flight: 8 treads with 19 cm risers drop
@@ -4731,13 +4751,11 @@ function updateBoneMats(time) {
     const data = new Float32Array(448 * 16);
     for (let i = 0; i < 448; i++) data[i * 16 + 0] = 1, data[i * 16 + 5] = 1, data[i * 16 + 10] = 1, data[i * 16 + 15] = 1;
     const fxAge = time - (state.fx ? state.fx.startTime : -10);
-    state.animDebug = { instances: animInstances.length, withClips: 0, written: 0 };
     let partySeen = -1;
     for (let idx = 0; idx < animInstances.length && idx < MAX_ANIM_INSTANCES; idx++) {
         const inst = animInstances[idx];
         const mesh = inst.mesh;
         if (!mesh || !mesh.clips) continue;
-        state.animDebug.withClips++;
         let clipName = "idle", ct = time + (inst.phase || 0), loop = true;
         let patrol = null;
         if (inst.kind === "party") {
@@ -4798,10 +4816,6 @@ function updateBoneMats(time) {
         }
         const bones = sampleClipBones(mesh, clipName, ct, loop);
         if (!bones) continue;
-        if (inst.kind === "npc") {
-            state.animDebug.samples = state.animDebug.samples || [];
-            if (state.animDebug.samples.length < 12) state.animDebug.samples.push({ idx, name: inst.name, clipName, ct, walkTag: inst.walkTag, blend: patrol && patrol.blend, acc: inst._acc, q5: bones[5] && bones[5].q, t5: bones[5] && bones[5].t, q3: bones[3] && bones[3].q });
-        }
         if (patrol && patrol.blend !== undefined && patrol.blend < 1) {
             const f = patrol.blend;
             for (const bn of bones) {
@@ -4816,6 +4830,10 @@ function updateBoneMats(time) {
         let yaw, C, s;
         if (inst.kind === "battle") {
             yaw = [1, 0, 0, 0, 1, 0, 0, 0, 1]; C = [inst.mx, inst.my || 0, inst.mz]; s = inst.es;
+        } else if (inst.kind === "party") {
+            // The party bake turns each member 180 degrees to
+            // face the enemy line: the same turn about the slot.
+            yaw = [-1, 0, 0, 0, 1, 0, 0, 0, -1]; C = [inst.mx, 0, inst.mz]; s = inst.es;
         } else {
             const cy = Math.cos(inst.yaw), sy = Math.sin(inst.yaw);
             yaw = [cy, 0, sy, 0, 1, 0, -sy, 0, cy]; C = [inst.wx, 0, inst.wz]; s = inst.scale;
@@ -4824,7 +4842,6 @@ function updateBoneMats(time) {
         for (let b = 0; b < nbones; b++) {
             const off = (idx * 14 + b) * 16;
             writeBoneMatrix(data, off, yaw, C, s, bones[b]);
-            state.animDebug.written++;
             if (patrol) {
                 // Turn the whole NPC 180 degrees at patrol ends instead of
                 // mirroring: a mirror matrix inverts normals and lighting.

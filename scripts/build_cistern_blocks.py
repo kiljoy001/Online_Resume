@@ -1508,8 +1508,9 @@ def b_bridge_chasm():
     for z in (-2.4, 2.4):
         base.arch_rib((-3.30, 3.50, z), (3.30, 3.50, z), rise=0.38,
                       radius=0.055, mat=MAT_TRIM, color=PAL["trim"])
-    for (x, z) in ((0.0, 3.42),):
-        lantern(x, 1.95, z - 0.08)
+    # The south lantern hangs above the arch it lights: centred in
+    # the doorway at head height it blocked the opening it marks.
+    lantern(0.0, 3.35, 3.34, hang_to=4.16)
     lantern(-2.90, 2.75, -2.80, hang_to=4.16)
     lantern(2.90, 2.75, 2.80, hang_to=4.16)
 

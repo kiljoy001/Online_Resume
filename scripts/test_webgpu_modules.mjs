@@ -96,6 +96,71 @@ test("dungeon-blocks: parseBlocksTab + matchBlock covers all 15 non-empty N/S/E/
     }
 });
 
+test("dungeon-blocks: built arches match declared sockets on every block", () => {
+    // Cast nine rays inward through each side's arch rectangle from
+    // outside the boundary.  A declared socket must be open in the
+    // built geometry (at most trim and door hardware in the way);
+    // an undeclared side must be walled.  A block that declares an
+    // opening its geometry blocks reads in game as a clear passage
+    // the party cannot use, or a wall where the map says open.
+    const hitTri = (V, I, k, ox, oy, oz, dx, dy, dz) => {
+        const a = I[k] * 16, b = I[k + 1] * 16, c = I[k + 2] * 16;
+        const ax = V[a], ay = V[a + 1], az = V[a + 2];
+        const e1x = V[b] - ax, e1y = V[b + 1] - ay, e1z = V[b + 2] - az;
+        const e2x = V[c] - ax, e2y = V[c + 1] - ay, e2z = V[c + 2] - az;
+        const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
+        const det = e1x * px + e1y * py + e1z * pz;
+        if (Math.abs(det) < 1e-12) return -1;
+        const inv = 1 / det;
+        const tx = ox - ax, ty = oy - ay, tz = oz - az;
+        const u = (tx * px + ty * py + tz * pz) * inv;
+        if (u < -1e-9 || u > 1 + 1e-9) return -1;
+        const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+        const v = (dx * qx + dy * qy + dz * qz) * inv;
+        if (v < -1e-9 || u + v > 1 + 1e-9) return -1;
+        const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+        return t > 1e-6 ? t : -1;
+    };
+    const blockedCount = (mesh, side) => {
+        const V = mesh.verts, I = mesh.indices;
+        let blocked = 0;
+        for (const off of [-0.7, 0, 0.7]) {
+            for (const y of [0.7, 1.5, 2.3]) {
+                let o, d;
+                if (side === "N") { o = [off, y, -5.2]; d = [0, 0, 1]; }
+                else if (side === "S") { o = [off, y, 5.2]; d = [0, 0, -1]; }
+                else if (side === "E") { o = [5.2, y, off]; d = [-1, 0, 0]; }
+                else { o = [-5.2, y, off]; d = [1, 0, 0]; }
+                let best = Infinity;
+                for (let k = 0; k < I.length; k += 3) {
+                    const t = hitTri(V, I, k, o[0], o[1], o[2], d[0], d[1], d[2]);
+                    if (t > 0 && t < best) best = t;
+                }
+                if (best < 2.2) blocked++;
+            }
+        }
+        return blocked;
+    };
+    for (const subdir of ["", "cistern", "ash-vault"]) {
+        const dir = subdir ? path.join(BLOCKS_DIR, subdir) : BLOCKS_DIR;
+        const blocks = parseBlocksTab(fs.readFileSync(path.join(dir, "blocks.tab"), "utf8"));
+        for (const b of blocks) {
+            const raw = fs.readFileSync(path.join(dir, `${b.slug}.bin`));
+            const mesh = parseVmsh(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+            for (const side of ["N", "E", "S", "W"]) {
+                const blocked = blockedCount(mesh, side);
+                if (b.sockets.includes(side)) {
+                    assert.ok(blocked <= 2,
+                        `${subdir || "upper-stair"}/${b.slug}: declared ${side} arch is blocked in geometry (${blocked}/9 rays)`);
+                } else {
+                    assert.ok(blocked >= 7,
+                        `${subdir || "upper-stair"}/${b.slug}: undeclared ${side} side is open in geometry (${blocked}/9 rays blocked)`);
+                }
+            }
+        }
+    }
+});
+
 test("dungeon-blocks: parseVmsh validates all 48 exported .bin blocks on disk", () => {
     let totalBlocks = 0;
     for (const subdir of ["", "cistern", "ash-vault"]) {
@@ -336,7 +401,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=31"),
+    assert.ok(app.includes("webgpu3d.js?v=32"),
         "renderer module URL carries the new cache version");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");

@@ -146,7 +146,7 @@ public sealed class VaultfallSession : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
-    private const string AssetVersion = "6";
+    private const string AssetVersion = "7";
 
     private async Task LoadModulesAsync(HttpClient http, CancellationToken cancellationToken)
     {

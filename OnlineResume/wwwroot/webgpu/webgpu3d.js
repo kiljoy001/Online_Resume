@@ -451,7 +451,7 @@ const dungeonBlocks = new DungeonBlockCache((biome) => {
 });
 
 // Bump when any model .bin is rebuilt, so browsers drop cached meshes.
-const MODEL_REV = "mpfb4";
+const MODEL_REV = "mpfb5";
 
 async function loadMonsterMesh(name) {
     if (monsterCache[name]) return monsterCache[name];
@@ -4398,13 +4398,11 @@ function updateCamera(dt) {
             const leakKey = Array.isArray(state.leaks)
                 ? state.leaks.map((p) => p.join(",")).join("|") : "";
             if (kind === "title") {
-                if (state.victoryTimer) { clearTimeout(state.victoryTimer); state.victoryTimer = null; }
                 state.kind = "title";
                 sfx.setTrack("title");
                 continue;
             }
             if (typeof kind === "string" && (kind === "victory" || kind.startsWith("victory:"))) {
-                if (state.victoryTimer) { clearTimeout(state.victoryTimer); state.victoryTimer = null; }
                 sfx.setTrack("victory");
                 if (kind === "victory" && state.lastVictoryTag !== "victory") {
                     state.lastVictoryTag = "victory";
@@ -4507,35 +4505,19 @@ function updateCamera(dt) {
                     state.kind = baseKind;
                     const isBattle = state.kind.startsWith("battle");
                     if (!wasBattle && isBattle) {
-                        if (state.victoryTimer) { clearTimeout(state.victoryTimer); state.victoryTimer = null; }
                         sfx.setTrack(baseKind);
                         sfx.battleStart();
                         state.trauma = Math.min(1.0, state.trauma + 0.30);
                     } else if (wasBattle && !isBattle) {
-                        // Play the FF-style Victory Fanfare after battle, then return to biome music!
-                        if (state.victoryTimer) clearTimeout(state.victoryTimer);
-                        sfx.setTrack("victory");
+                        // The fanfare is a one-shot jingle; the
+                        // world scene restarts its own music at
+                        // once.  A timed resume here stranded
+                        // the victory loop whenever anything
+                        // cleared the timer first.
                         sfx.victory();
-                        const resumeKind = baseKind;
-                        state.victoryTimer = setTimeout(() => {
-                            state.victoryTimer = null;
-                            // Resume to wherever the player is NOW:
-                            // checking against resumeKind failed
-                            // when they crossed a gate or stair
-                            // inside the fanfare window, and the
-                            // victory track then played forever.
-                            if (!String(state.kind || "").startsWith("battle"))
-                                sfx.setTrack(state.kind || resumeKind);
-                        }, 3600);
+                        sfx.setTrack(baseKind);
                     } else {
-                        // Leaving the victory screen for a new one
-                        // ends the fanfare: cancel its resume timer
-                        // and switch with the screen, not after it.
-                        if (state.victoryTimer && baseKind !== prevKind) {
-                            clearTimeout(state.victoryTimer);
-                            state.victoryTimer = null;
-                        }
-                        if (!state.victoryTimer) sfx.setTrack(baseKind);
+                        sfx.setTrack(baseKind);
                         if (!isBattle && baseKind === prevKind && state.prevChestCount >= 0 && chestCount < state.prevChestCount) {
                             // A chest was just opened on this floor — chime + golden sparkle burst!
                             sfx.chest();

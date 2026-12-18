@@ -336,7 +336,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=29"),
+    assert.ok(app.includes("webgpu3d.js?v=30"),
         "renderer module URL carries the new cache version");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
@@ -500,8 +500,11 @@ test("webgpu3d: battle camera frames party and enemies to the viewport", () => {
 test("webgpu3d: victory music resume follows the current scene", () => {
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
-    assert.ok(src.includes("sfx.setTrack(state.kind || resumeKind)"),
-        "resume switches to where the player is now, not where the battle ended");
+    assert.ok(!src.includes("victoryTimer"),
+        "no fanfare timer: a cleared timer strands the victory loop");
+    const seg = src.split("wasBattle && !isBattle")[1].split("} else {")[0];
+    assert.ok(seg.includes("sfx.setTrack(baseKind)"),
+        "the first scene back in the world restarts its own music");
 });
 
 test("webgpu3d: battle stands the party with backs to camera", () => {
@@ -944,6 +947,34 @@ test("walk: human feet stay in their lanes and arms swing fore-aft", () => {
             assert.ok(mxx - mnx < 0.06,
                 `${name}: foot ${foot} drifts ${(mxx - mnx).toFixed(2)} m sideways in the walk`);
             assert.ok(mxz - mnz > 0.4, `${name}: foot ${foot} strides fore-aft`);
+        }
+        // Step width: the MPFB bind straddles ~0.35-0.4 m; a walk lands
+        // the feet just inside the hips, not a waddle.
+        let width = 0;
+        for (let f = 0; f < walk.nf; f++) width += Math.abs(posed(12, f)[0] - posed(13, f)[0]);
+        width /= walk.nf;
+        assert.ok(width < 0.2, `${name}: feet land ${width.toFixed(2)} m apart (waddle)`);
+        // Shoes stay on the floor: no foot vertex sinks below the
+        // grounded bind (y = 0) by more than a centimetre.
+        for (let f = 0; f < walk.nf; f++) {
+            let low = Infinity;
+            for (let i = 0; i < vc; i++) {
+                const so = skinOff + i * 40;
+                let y = 0, onFoot = false;
+                for (let k = 0; k < 4; k++) {
+                    const w = buf.readFloatLE(so + 16 + k * 4);
+                    if (w <= 0.001) continue;
+                    const bone = Math.round(buf.readFloatLE(so + k * 4));
+                    if (bone === 12 || bone === 13) onFoot = true;
+                    const bo = walk.off + (f * boneCount + bone) * 28;
+                    const [qw, qx, qy, qz, , ty] = [0, 1, 2, 3, 4, 5].map((j) => buf.readFloatLE(bo + j * 4));
+                    const px = buf.readFloatLE(16 + i * 64), py = buf.readFloatLE(16 + i * 64 + 4),
+                        pz = buf.readFloatLE(16 + i * 64 + 8);
+                    y += w * (2 * (qx * qy + qw * qz) * px + (1 - 2 * (qx * qx + qz * qz)) * py + 2 * (qy * qz - qw * qx) * pz + ty);
+                }
+                if (onFoot && y < low) low = y;
+            }
+            assert.ok(low > -0.01, `${name}: frame ${f} shoe sinks ${(-low).toFixed(3)} m into the floor`);
         }
         for (const hand of [10, 11]) {
             let mnx = Infinity, mxx = -Infinity, mnz = Infinity, mxz = -Infinity;

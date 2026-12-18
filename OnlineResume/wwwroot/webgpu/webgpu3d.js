@@ -4799,34 +4799,25 @@ function updateBoneMats(time) {
             }
         } else if (inst.kind === "npc" && inst.walkTag > 0 && mesh.clips.walk) {
             clipName = "walk";
-            // Replicate the patrol translation the old shader walk used, and
-            // advance the walk cycle by distance travelled so feet do not
-            // slide: cycle phase = distance / stride length, settling to
-            // rest as the patrol slows at each end.
-            const walkArg = time * inst.walkRate + inst.phase;
-            const disp = Math.sin(walkArg) * inst.walkAmp;
-            const facing = Math.cos(walkArg) >= 0 ? 1 : -1;
-            const bob = 0; // the clip's own pelvis dip does this now
-            patrol = { disp, facing, bob };
+            // Constant-speed patrol: distance drives both the
+            // lane position (a triangle wave between the ends)
+            // and the clip phase, so feet and ground stay in
+            // step and the pose never collapses at the turn.
             const dt = Math.min(0.1, Math.max(0, time - (updateBoneMats._last ?? time)));
-            const speed = Math.abs(Math.cos(walkArg)) * inst.walkAmp * inst.walkRate;
+            const speed = 0.9 * (inst.scale || 1);
+            const lane = Math.max(0.01, inst.walkAmp);
+            if (inst._dist === undefined) inst._dist = (inst.phase || 0) * lane;
+            inst._dist += dt * speed;
+            const cyc = (inst._dist / (2 * lane)) % 2;
+            const tri = cyc < 1 ? cyc : 2 - cyc;
+            const disp = (tri * 2 - 1) * lane;
+            const facing = cyc < 1 ? 1 : -1;
+            patrol = { disp, facing, bob: 0 };
             inst._acc = (inst._acc || 0) + dt * speed / (0.73 * (mesh.height || 1) * (inst.scale || 1));
             ct = inst._acc * mesh.clips.walk.duration;
-            patrol.blend = Math.min(1, speed / 0.5);
         }
         const bones = sampleClipBones(mesh, clipName, ct, loop);
         if (!bones) continue;
-        if (patrol && patrol.blend !== undefined && patrol.blend < 1) {
-            const f = patrol.blend;
-            for (const bn of bones) {
-                // Ease the pose toward rest as patrol speed fades at lane ends.
-                let w = bn.q[0], x = bn.q[1], y = bn.q[2], z = bn.q[3];
-                w = 1 + (w - 1) * f; x *= f; y *= f; z *= f;
-                const il = 1 / Math.hypot(w, x, y, z);
-                bn.q = [w * il, x * il, y * il, z * il];
-                bn.t = [bn.t[0] * f, bn.t[1] * f, bn.t[2] * f];
-            }
-        }
         let yaw, C, s;
         if (inst.kind === "battle") {
             yaw = [1, 0, 0, 0, 1, 0, 0, 0, 1]; C = [inst.mx, inst.my || 0, inst.mz]; s = inst.es;

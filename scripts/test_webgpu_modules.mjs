@@ -332,7 +332,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=27"),
+    assert.ok(app.includes("webgpu3d.js?v=28"),
         "renderer module URL carries the new cache version");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
@@ -448,11 +448,10 @@ test("models: the browser parser actually reads clips from a bin", async () => {
 test("walk-cycle: patrols move at walking speed, not a sprint", () => {
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
-    assert.ok(src.includes("walkRate"), "patrol rate is set per NPC");
-    assert.ok(src.includes("1.15 / Math.max(1, walkCells * CELL)"),
-        "patrol peak speed is capped near a natural walk");
-    assert.ok(src.includes("inst.walkAmp * inst.walkRate"),
-        "leg phase follows the capped patrol speed");
+    assert.ok(src.includes("const speed = 0.9 * (inst.scale || 1)"),
+        "patrol speed is a constant natural walk");
+    assert.ok(src.includes("dt * speed / (0.73 * (mesh.height || 1)"),
+        "leg phase follows the distance actually travelled");
 });
 
 test("walk-cycle: gait learned from the Rocketbox walk clip", () => {
@@ -572,6 +571,21 @@ test("webgpu3d: party bone matrices use the party bake, not NPC fields", () => {
         "party instances get their own bone placement branch");
     assert.ok(seg.includes("C = [inst.mx, 0, inst.mz]; s = inst.es"),
         "party bones are placed at the stage slot with the stage scale");
+});
+
+test("webgpu3d: patrols walk at a constant speed and never collapse to bind pose", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const seg = src.split("inst.kind === \"npc\" && inst.walkTag > 0")[1]
+        .split("const bones = sampleClipBones")[0];
+    assert.ok(!seg.includes("Math.sin(walkArg)"),
+        "patrol position must not ride a sine (fast middle, dead ends)");
+    assert.ok(seg.includes("inst._dist"),
+        "patrol advances by distance at a constant speed");
+    assert.ok(!src.includes("bn.t = [bn.t[0] * f"),
+        "bone translations must not be scaled toward bind pose at lane ends");
+    assert.ok(!src.includes("patrol.blend"),
+        "the walk pose must not fade out as the patrol turns");
 });
 
 test("mpfb: every NPC skin comes from the rig, not distance guesses", () => {

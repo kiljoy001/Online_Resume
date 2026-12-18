@@ -4727,11 +4727,13 @@ function updateBoneMats(time) {
     const data = new Float32Array(448 * 16);
     for (let i = 0; i < 448; i++) data[i * 16 + 0] = 1, data[i * 16 + 5] = 1, data[i * 16 + 10] = 1, data[i * 16 + 15] = 1;
     const fxAge = time - (state.fx ? state.fx.startTime : -10);
+    state.animDebug = { instances: animInstances.length, withClips: 0, written: 0 };
     let partySeen = -1;
     for (let idx = 0; idx < animInstances.length && idx < MAX_ANIM_INSTANCES; idx++) {
         const inst = animInstances[idx];
         const mesh = inst.mesh;
         if (!mesh || !mesh.clips) continue;
+        state.animDebug.withClips++;
         let clipName = "idle", ct = time + (inst.phase || 0), loop = true;
         let patrol = null;
         if (inst.kind === "party") {
@@ -4814,6 +4816,7 @@ function updateBoneMats(time) {
         for (let b = 0; b < nbones; b++) {
             const off = (idx * 14 + b) * 16;
             writeBoneMatrix(data, off, yaw, C, s, bones[b]);
+            state.animDebug.written++;
             if (patrol) {
                 // Turn the whole NPC 180 degrees at patrol ends instead of
                 // mirroring: a mirror matrix inverts normals and lighting.

@@ -2621,6 +2621,28 @@ function meshBuilder(grid) {
                 torches.push([-5, 2.4, -9.0], [0, 2.6, -9.0], [5, 2.4, -9.0]);
                 lanterns.push([-5, 2.4, -8.6, 1.0, 0.72, 0.34, 3.2], [0, 2.6, -8.6, 1.0, 0.72, 0.34, 3.2], [5, 2.4, -8.6, 1.0, 0.72, 0.34, 3.2]);
             }
+            if (!isTrail) {
+                // A closed ceiling over the arena, so indoor
+                // battles sit in a room and not under a void.
+                const ceilCol = isVault ? [0.16, 0.13, 0.13] : isCistern ? [0.20, 0.26, 0.29] : [0.30, 0.27, 0.24];
+                addQuad([-16, 5, -18], [16, 5, -18], [16, 5, 7], [-16, 5, 7],
+                    [0, -1, 0], 0.45, ceilCol, isVault ? MAT_IRON : MAT_STONE, 0, 0.9, 0.6);
+                for (const bz of [-12, -6, 0, 5])
+                    addBox(0, 4.78, bz, 32, 0.4, 0.55, [0.13, 0.09, 0.06], MAT_WOOD, 0, 0.85, bz);
+                // Lanterns over the enemy line, near enough to
+                // the camera to count as real lights.
+                const lampCol = isCistern ? [0.45, 0.75, 1.0] : isVault ? [1.0, 0.45, 0.16] : [1.0, 0.72, 0.34];
+                for (const lx of [-3.2, 3.2]) {
+                    lanterns.push([lx, 2.6, -4.4, lampCol[0], lampCol[1], lampCol[2], 3.4]);
+                    addBox(lx, 3.8, -4.4, 0.05, 2.4, 0.05, [0.10, 0.10, 0.11], MAT_IRON, 0, 0.9, lx);
+                    addBox(lx, 2.6, -4.4, 0.30, 0.36, 0.30, lampCol, MAT_WINDOW, 1.9, 1.0, lx + 2);
+                }
+                // Wall torches drawn as fixtures on the back wall.
+                for (const t of torches) {
+                    addBox(t[0], t[1] - 0.15, -9.26, 0.16, 0.42, 0.14, [0.12, 0.11, 0.11], MAT_IRON, 0, 0.95, t[0]);
+                    addBox(t[0], t[1] + 0.12, -9.22, 0.20, 0.30, 0.12, [1.0, 0.62, 0.20], MAT_FLAME, 2.4, 1.0, t[0] + 5);
+                }
+            }
         }
 
         // Place each living Blender 3D monster on the arena floor facing +Z (toward camera)
@@ -5027,9 +5049,9 @@ function writeUniforms(time) {
                 : [1.0, 0.60, 0.24];
             lights.push({
                 pos: [l[0] * sc, l[1] - 0.35, l[2] * sc],
-                range: isBattle ? 10.0 : 6.5,
+                range: isBattle ? 12.0 : 6.5,
                 color: playerCol,
-                intensity: isBattle ? 2.4 : 1.05,
+                intensity: isBattle ? 3.0 : 1.05,
                 flicker: true,
             });
         }
@@ -5173,17 +5195,28 @@ function frame(now) {
     if (state.nedo && state.nedo.scene) {
         state.nedoTick = (state.nedoTick || 0) + 1;
         const isTownBanners = state.kind === "town";
-        if ((state.nedoTick & 1) === 0) {
-            const fxAge = state.time - (state.fx ? state.fx.startTime : -10);
-            const fxBlast = (state.fx && state.fx.type > 0 && fxAge >= 0 && fxAge < 0.42)
-                ? 85.0 * Math.sin((fxAge / 0.42) * Math.PI)
-                : 0.0;
+        const isOutdoor = isTownBanners || state.kind === "trail" ||
+            state.kind.startsWith("battle-trail");
+        const fxAge = state.time - (state.fx ? state.fx.startTime : -10);
+        const fxBlast = (state.fx && state.fx.type > 0 && fxAge >= 0 && fxAge < 0.42)
+            ? 85.0 * Math.sin((fxAge / 0.42) * Math.PI)
+            : 0.0;
+        // Wind belongs outdoors.  Underground there is no wind
+        // to step for: still cloth steps at quarter rate, and
+        // only a spell blast hurries it back up.
+        const stepDue = isOutdoor || fxBlast > 0
+            ? (state.nedoTick & 1) === 0
+            : state.nedoTick % 4 === 0;
+        if (stepDue) {
             const gustSweep = 1.0 + 0.55 * Math.sin(state.time * 0.72);
             const wind = isTownBanners
                 ? [9.2 * gustSweep, 0.85, 7.6 * gustSweep]
-                : [5.4 * gustSweep, 0.55, -7.8 * gustSweep];
+                : isOutdoor
+                    ? [5.4 * gustSweep, 0.55, -7.8 * gustSweep]
+                    : [0, 0, 0];
             const blast = [state.fx ? state.fx.tx : 0, 1.4, state.fx ? state.fx.tz : -1.2, fxBlast];
-            state.nedo.step(encoder, dt * 2, state.time, wind, blast, isTownBanners ? 2 : 3);
+            state.nedo.step(encoder, dt * (isOutdoor || fxBlast > 0 ? 2 : 4),
+                state.time, wind, blast, isTownBanners ? 2 : 3);
         }
     }
 

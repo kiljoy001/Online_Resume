@@ -401,7 +401,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=32"),
+    assert.ok(app.includes("webgpu3d.js?v=33"),
         "renderer module URL carries the new cache version");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
@@ -457,6 +457,28 @@ test("webgpu3d: a failed floor build does not strand the battle layout", () => {
         "mesh build errors are caught instead of escaping the frame loop");
     assert.ok(seg.includes('state.mapKey = ""'),
         "a failed build clears the map key so the next scene retries");
+});
+
+test("webgpu3d: indoor battle stages are closed rooms with light over the enemy line", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const seg = src.split("Phantasy Star II framing")[1].split("Place each living")[0];
+    assert.ok(seg.includes("closed ceiling"),
+        "indoor battles get a ceiling, not a void over the back wall");
+    assert.ok(seg.includes("-4.4"),
+        "lanterns hang over the enemy line, inside light range of the camera");
+    assert.ok(seg.includes("MAT_FLAME"),
+        "wall torches are drawn fixtures, not bare light positions");
+});
+
+test("webgpu3d: cloth hangs still underground and steps cheap", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const seg = src.split("NeDO (113K-param")[1].split("Directional shadow map")[0];
+    assert.ok(seg.includes("[0, 0, 0]"),
+        "no wind indoors: only spell blasts move dungeon cloth");
+    assert.ok(seg.includes("nedoTick % 4"),
+        "still indoor cloth steps at quarter rate, not every other frame");
 });
 
 test("fm-bgm: new title song, and changing screen cuts the old song", () => {

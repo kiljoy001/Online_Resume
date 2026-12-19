@@ -1,5 +1,5 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=8";
-import { createNesBgm } from "./nes-bgm.js?v=6";
+import { createNesBgm, planMoodLayers } from "./nes-bgm.js?v=6";
 import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=7";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=4";
@@ -158,6 +158,7 @@ const sfx = (() => {
 
     return {
         setTrack(kind) { bgm.setTrack(kind); },
+        setMood(input) { bgm.setMood(input); },
         step(kind) {
             const j = 0.92 + Math.random() * 0.16;
             if (kind === "trail") {
@@ -4723,7 +4724,8 @@ function updateCamera(dt) {
                         state.battleStart = null;
                         state.lastMood = { screen: "field", party: partyN };
                     }
-                    bgm.setMood(state.lastMood);
+                    sfx.setMood(state.lastMood);
+                    state.moodLayers = planMoodLayers(state.lastMood);
                 }
             }
             if (camera && camera.length >= 5) {

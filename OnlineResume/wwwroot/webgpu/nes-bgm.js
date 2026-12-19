@@ -698,6 +698,9 @@ export function createNesBgm({ ensure, tone, noise }) {
     }
 
     function fmVoice(freq, dur, patch, vol, pluck = true, delay = 0, vibrato = false, pan = 0) {
+        // A silenced mood layer schedules nothing: at zero the
+        // exponential envelope ramps would throw.
+        if (!(vol > 0.0001)) return;
         const c = ensure();
         if (!c) return;
         const t0 = c.currentTime + delay;

@@ -526,8 +526,14 @@ test("fm-bgm: battle layers follow how the fight is going", () => {
 test("webgpu3d: scenes feed party size and battle status to the music", () => {
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
-    assert.ok(src.includes("bgm.setMood"), "renderer hands mood to the music engine");
+    assert.ok(src.includes("sfx.setMood(state.lastMood)"), "renderer hands mood to the music facade");
+    assert.ok(src.includes("setMood(input) { bgm.setMood(input); }"),
+        "the facade forwards mood to the engine (bgm itself is factory-scoped)");
     assert.ok(src.includes("battleStart"), "the renderer remembers how the fight began");
+    const bgm = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/nes-bgm.js"), "utf8");
+    assert.ok(bgm.includes("silenced mood layer"),
+        "a zero mood layer schedules no voice (zero would break the FM envelope)");
 });
 
 test("fm-bgm: new title song, and changing screen cuts the old song", () => {

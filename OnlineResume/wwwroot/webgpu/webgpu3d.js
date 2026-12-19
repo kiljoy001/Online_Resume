@@ -1,5 +1,5 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=8";
-import { createNesBgm } from "./nes-bgm.js?v=5";
+import { createNesBgm } from "./nes-bgm.js?v=6";
 import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=7";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=4";
@@ -4703,6 +4703,27 @@ function updateCamera(dt) {
                         resize();
                     }
                     mapChanged = true;
+                }
+                // Adaptive band, Phantasy Star III style: the
+                // field song fills in as the party grows, and
+                // the battle song follows the fight.  battleStart
+                // remembers how each fight began.
+                {
+                    const partyN = Array.isArray(state.party) ? state.party.length : 0;
+                    if (state.kind && state.kind.startsWith("battle")) {
+                        const foes = ((rows[0] || "").trim().match(/[A-Za-z]/g) || []).length;
+                        if (!state.battleStart)
+                            state.battleStart = { foes, party: partyN };
+                        state.lastMood = {
+                            screen: "battle", party: partyN,
+                            partyAtStart: state.battleStart.party,
+                            foes, foesAtStart: state.battleStart.foes,
+                        };
+                    } else {
+                        state.battleStart = null;
+                        state.lastMood = { screen: "field", party: partyN };
+                    }
+                    bgm.setMood(state.lastMood);
                 }
             }
             if (camera && camera.length >= 5) {

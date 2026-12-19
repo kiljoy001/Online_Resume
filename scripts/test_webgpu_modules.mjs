@@ -31,7 +31,7 @@ import {
 } from "../OnlineResume/wwwroot/webgpu/dungeon-blocks.js";
 
 import { triggerSpellCloth, FxBurstSystem } from "../OnlineResume/wwwroot/webgpu/spell-vfx.js";
-import { createNesBgm, FM_PATCHES, TRACKS } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
+import { createNesBgm, FM_PATCHES, TRACKS, planMoodLayers } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
 
 const BLOCKS_DIR = path.resolve(
     import.meta.dirname,
@@ -401,7 +401,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=34"),
+    assert.ok(app.includes("webgpu3d.js?v=35"),
         "renderer module URL carries the new cache version");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
@@ -494,6 +494,40 @@ test("webgpu3d: cloth has a cheap play tier and a full-solver intro showcase", (
         "the showcase runs the full solver at five iterations");
     assert.ok(stepSeg.includes("nedoTick % 3"),
         "ordinary outdoor play steps cloth at a cheaper third rate");
+});
+
+test("fm-bgm: field layers grow with the party, Phantasy Star III style", () => {
+    const solo = planMoodLayers({ screen: "field", party: 1 });
+    assert.ok(solo.lead > 0 && solo.bass === 0 && solo.harm === 0 && solo.drum === 0,
+        "a lone walker hears the lead alone");
+    const duo = planMoodLayers({ screen: "field", party: 2 });
+    assert.ok(duo.bass > 0 && duo.harm === 0, "the second member adds the bass");
+    const trio = planMoodLayers({ screen: "field", party: 3 });
+    assert.ok(trio.harm > 0 && trio.drum === 0, "the third adds harmony");
+    const full = planMoodLayers({ screen: "field", party: 4 });
+    assert.ok(full.drum > 0, "a full party marches with drums");
+    const unknown = planMoodLayers({ screen: "field", party: 0 });
+    assert.ok(unknown.bass > 0 && unknown.drum > 0,
+        "with no party known (the title), the song plays whole");
+});
+
+test("fm-bgm: battle layers follow how the fight is going", () => {
+    const start = planMoodLayers({ screen: "battle", party: 3, partyAtStart: 3, foes: 3, foesAtStart: 3 });
+    assert.ok(start.lead > 0 && start.bass > 0 && start.harm > 0 && start.drum > 0,
+        "an even fight plays the full band");
+    const winning = planMoodLayers({ screen: "battle", party: 3, partyAtStart: 3, foes: 1, foesAtStart: 3 });
+    assert.ok(winning.drum >= start.drum && winning.harm > 0,
+        "foes falling lifts the drums and keeps the harmony");
+    const losing = planMoodLayers({ screen: "battle", party: 2, partyAtStart: 3, foes: 1, foesAtStart: 3 });
+    assert.equal(losing.harm, 0, "a fallen member thins the song to lead and bass");
+    assert.ok(losing.drum < start.drum, "losing softens the drums even while winning on foes");
+});
+
+test("webgpu3d: scenes feed party size and battle status to the music", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.ok(src.includes("bgm.setMood"), "renderer hands mood to the music engine");
+    assert.ok(src.includes("battleStart"), "the renderer remembers how the fight began");
 });
 
 test("fm-bgm: new title song, and changing screen cuts the old song", () => {

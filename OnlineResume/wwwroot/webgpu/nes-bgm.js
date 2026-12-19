@@ -638,7 +638,38 @@ export const FM_PATCHES = {
     bass:  { ratios: [1, 1, 2],    index: [6.0, 1.5], sustain: 0.22, detune: 0 },
 };
 
+// Adaptive layers, after Phantasy Star III: in the field the
+// band fills in as the party grows, and in battle the song
+// thins when a member falls and lifts as foes fall.  Pure, so
+// the mapping itself can be tested without an audio context.
+export function planMoodLayers(mood) {
+    const m = mood || {};
+    const party = m.party | 0;
+    if (m.screen === "battle") {
+        const foes = Math.max(0, m.foes | 0);
+        const foes0 = Math.max(foes, m.foesAtStart | 0);
+        const party0 = Math.max(party, m.partyAtStart | 0);
+        const losing = party < party0;
+        const winning = foes0 > 0 && foes <= Math.ceil(foes0 / 2);
+        return {
+            lead: 1.0,
+            harm: losing ? 0 : 0.9,
+            bass: 1.0,
+            drum: losing ? 0.4 : winning ? 1.0 : 0.7,
+        };
+    }
+    if (party <= 0)
+        return { lead: 1.0, harm: 0.9, bass: 1.0, drum: 0.8 };
+    return {
+        lead: 1.0,
+        harm: party >= 3 ? 0.9 : 0,
+        bass: party >= 2 ? 1.0 : 0,
+        drum: party >= 4 ? 0.8 : 0,
+    };
+}
+
 export function createNesBgm({ ensure, tone, noise }) {
+    let mood = { lead: 1, harm: 1, bass: 1, drum: 1 };
     // Master bus: every voice feeds one gain.  Changing the song
     // cuts the bus, so notes the lookahead scheduler already
     // queued die at once instead of ringing over the new screen.
@@ -798,29 +829,29 @@ export function createNesBgm({ ensure, tone, noise }) {
         if (n1 > 0) {
             const held = countSustain(tr.lead, i, loopStart);
             const dur = stepDur * (held - 0.08);
-            fmVoice(hz(n1), dur, leadPatch, 0.11, tr.pluck && held === 1, delay, held >= 2, 0.12);
+            fmVoice(hz(n1), dur, leadPatch, 0.11 * mood.lead, tr.pluck && held === 1, delay, held >= 2, 0.12);
             // Dotted-eighth FM echo off to the other side.
-            fmVoice(hz(n1), stepDur * 0.9, leadPatch, 0.030, true,
+            fmVoice(hz(n1), stepDur * 0.9, leadPatch, 0.030 * mood.lead, true,
                 delay + stepDur * 3, false, -0.25);
         }
         if (n2 > 0) {
             const held = countSustain(tr.harm, i, loopStart);
             const dur = stepDur * (held - 0.16);
-            fmVoice(hz(n2), dur, FM_PATCHES.harm, 0.045, held === 1, delay, false, -0.30);
+            fmVoice(hz(n2), dur, FM_PATCHES.harm, 0.045 * mood.harm, held === 1, delay, false, -0.30);
         }
         if (nb > 0) {
             const held = countSustain(tr.bass, i, loopStart);
             const dur = stepDur * (held - 0.06);
-            fmVoice(hz(nb), dur, FM_PATCHES.bass, 0.13, true, delay, false, 0);
+            fmVoice(hz(nb), dur, FM_PATCHES.bass, 0.13 * mood.bass, true, delay, false, 0);
             // Octave snap on the attack, Genesis bass style.
-            fmVoice(hz(nb) * 2, stepDur * 0.5, FM_PATCHES.pluck, 0.028, true, delay, false, 0);
+            fmVoice(hz(nb) * 2, stepDur * 0.5, FM_PATCHES.pluck, 0.028 * mood.bass, true, delay, false, 0);
         }
-        if (nd === 1) tone(118, 40, 0.055, "triangle", 0.075, delay);
+        if (nd === 1) tone(118, 40, 0.055, "triangle", 0.075 * mood.drum, delay);
         else if (nd === 2) {
-            noise(0.055, 2100, 0.050, delay);
-            fmVoice(220, 0.06, FM_PATCHES.harm, 0.035, true, delay, false, 0.05);
+            noise(0.055, 2100, 0.050 * mood.drum, delay);
+            fmVoice(220, 0.06, FM_PATCHES.harm, 0.035 * mood.drum, true, delay, false, 0.05);
         }
-        else if (nd === 3) noise(0.022, 5200, 0.022, delay);
+        else if (nd === 3) noise(0.022, 5200, 0.022 * mood.drum, delay);
     }
 
     // Hardware-clock lookahead scheduler (700ms buffer) so main-thread WASM frames
@@ -874,6 +905,10 @@ export function createNesBgm({ ensure, tone, noise }) {
             step = 0;
             reschedule();
         },
+        setMood(input) {
+            mood = planMoodLayers(input);
+        },
+        moodLayers() { return { ...mood }; },
         stop() {
             started = false;
             if (timer) { clearInterval(timer); timer = null; }

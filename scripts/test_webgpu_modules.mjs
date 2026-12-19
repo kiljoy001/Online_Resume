@@ -401,7 +401,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=33"),
+    assert.ok(app.includes("webgpu3d.js?v=34"),
         "renderer module URL carries the new cache version");
     const src = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
@@ -479,6 +479,21 @@ test("webgpu3d: cloth hangs still underground and steps cheap", () => {
         "no wind indoors: only spell blasts move dungeon cloth");
     assert.ok(seg.includes("nedoTick % 4"),
         "still indoor cloth steps at quarter rate, not every other frame");
+});
+
+test("webgpu3d: cloth has a cheap play tier and a full-solver intro showcase", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const townSeg = src.split("state.clothPlayPieces = townPieces")[1] || "";
+    assert.ok(townSeg.includes("showcaseUntil"),
+        "entering town from the title opens a timed cloth showcase");
+    assert.ok(townSeg.includes("cols: 11, rows: 15"),
+        "the showcase adds one high-resolution hero banner at the gate");
+    const stepSeg = src.split("NeDO (113K-param")[1].split("Directional shadow map")[0];
+    assert.ok(stepSeg.includes("showcase ? 5"),
+        "the showcase runs the full solver at five iterations");
+    assert.ok(stepSeg.includes("nedoTick % 3"),
+        "ordinary outdoor play steps cloth at a cheaper third rate");
 });
 
 test("fm-bgm: new title song, and changing screen cuts the old song", () => {

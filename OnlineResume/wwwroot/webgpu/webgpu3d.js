@@ -4605,7 +4605,7 @@ function updateCamera(dt) {
                     if (state.nedo && (baseKind !== prevKind || !state.nedo.scene)) {
                         if (state.kind === "town") {
                             const C = 2.8;
-                            state.nedo.setClothPieces([
+                            const townPieces = [
                                 // Flanking crimson-gold Threshold Gatehouse banners (0.34m proud of wall, 0.28m clearance plane)
                                 { x: 6.50 * C, y: 3.05, z: 2.0 * C + 0.34, w: 0.78, h: 1.55, yaw: 0.0, color: [0.68, 0.16, 0.14], cols: 5, rows: 7, seed: 0.1, wall: [0, 1, 2.0 * C + 0.28] },
                                 { x: 8.50 * C, y: 3.05, z: 2.0 * C + 0.34, w: 0.78, h: 1.55, yaw: 0.0, color: [0.68, 0.16, 0.14], cols: 5, rows: 7, seed: 0.2, wall: [0, 1, 2.0 * C + 0.28] },
@@ -4623,7 +4623,21 @@ function updateCamera(dt) {
                                 { x: 7.50 * C, y: 1.38, z: 6.25 * C - 0.26, w: 0.54, h: 0.96, yaw: 0.0, color: [0.24, 0.20, 0.44], cols: 5, rows: 7, seed: 0.31 },
                                 { x: 2.28 * C - 0.24, y: 1.12, z: 4.35 * C - 0.11, w: 0.50, h: 0.76, yaw: 1.15, color: [0.50, 0.15, 0.20], cols: 5, rows: 7, seed: 0.41 },
                                 { x: 12.72 * C + 0.25, y: 1.04, z: 6.55 * C - 0.08, w: 0.50, h: 0.80, yaw: -1.25, color: [0.24, 0.36, 0.28], cols: 5, rows: 7, seed: 0.51 },
-                            ]);
+                            ];
+                            state.clothPlayPieces = townPieces;
+                            if (prevKind === "title") {
+                                // The intro: coming off the
+                                // title, the gate gets one
+                                // high-resolution hero banner and
+                                // twelve seconds of the full
+                                // solver.  Play after that runs
+                                // the cheap tier below.
+                                state.showcaseUntil = state.time + 12;
+                                state.nedo.setClothPieces([...townPieces,
+                                    { x: 7.50 * C, y: 3.25, z: 2.0 * C + 0.36, w: 1.50, h: 2.30, yaw: 0.0, color: [0.68, 0.16, 0.14], cols: 11, rows: 15, seed: 0.9, wall: [0, 1, 2.0 * C + 0.28] }]);
+                            } else {
+                                state.nedo.setClothPieces(townPieces);
+                            }
                         } else if (isBattle) {
                             const colA = state.kind.startsWith("battle-cistern") ? [0.16, 0.42, 0.56]
                                 : state.kind.startsWith("battle-vault") ? [0.64, 0.14, 0.10]
@@ -4664,8 +4678,10 @@ function updateCamera(dt) {
                                     color: capeCol, cols: 6, rows: 8, seed: 0.15 + i * 0.07,
                                 });
                             }
+                            state.showcaseUntil = 0;
                             state.nedo.setClothPieces(pieces);
                         } else {
+                            state.showcaseUntil = 0;
                             state.nedo.setClothPieces([]);
                         }
                     }
@@ -5201,11 +5217,23 @@ function frame(now) {
         const fxBlast = (state.fx && state.fx.type > 0 && fxAge >= 0 && fxAge < 0.42)
             ? 85.0 * Math.sin((fxAge / 0.42) * Math.PI)
             : 0.0;
-        // Wind belongs outdoors.  Underground there is no wind
-        // to step for: still cloth steps at quarter rate, and
-        // only a spell blast hurries it back up.
-        const stepDue = isOutdoor || fxBlast > 0
-            ? (state.nedoTick & 1) === 0
+        // Two cloth tiers.  The intro showcase (first town
+        // entry off the title) runs the full solver every frame
+        // on the hero banner.  Ordinary play is the cheap tier:
+        // fewer iterations, and a third-rate step outdoors.
+        // Underground there is no wind to step for at all:
+        // still cloth steps at quarter rate, and only a spell
+        // blast hurries it back up.
+        const showcase = state.kind === "town" &&
+            state.time < (state.showcaseUntil || 0);
+        if (state.showcaseUntil && !showcase && state.kind === "town") {
+            state.showcaseUntil = 0;
+            if (state.clothPlayPieces)
+                state.nedo.setClothPieces(state.clothPlayPieces);
+        }
+        const stepDue = showcase ? true
+            : fxBlast > 0 ? (state.nedoTick & 1) === 0
+            : isOutdoor ? state.nedoTick % 3 === 0
             : state.nedoTick % 4 === 0;
         if (stepDue) {
             const gustSweep = 1.0 + 0.55 * Math.sin(state.time * 0.72);
@@ -5215,8 +5243,10 @@ function frame(now) {
                     ? [5.4 * gustSweep, 0.55, -7.8 * gustSweep]
                     : [0, 0, 0];
             const blast = [state.fx ? state.fx.tx : 0, 1.4, state.fx ? state.fx.tz : -1.2, fxBlast];
-            state.nedo.step(encoder, dt * (isOutdoor || fxBlast > 0 ? 2 : 4),
-                state.time, wind, blast, isTownBanners ? 2 : 3);
+            const iters = showcase ? 5 : fxBlast > 0 ? 3 : 2;
+            state.nedo.step(encoder,
+                dt * (showcase ? 1 : fxBlast > 0 ? 2 : isOutdoor ? 3 : 4),
+                state.time, wind, blast, iters);
         }
     }
 

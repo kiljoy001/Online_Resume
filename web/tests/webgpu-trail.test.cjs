@@ -1,33 +1,8 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const { join } = require("node:path");
-const vm = require("node:vm");
-
-// Load the real meshBuilder (and its nested ez-tree port) out of
-// webgpu3d.js without running the browser/WebGPU bootstrap code.
-const source = readFileSync(
-  join(__dirname, "..", "..", "OnlineResume", "wwwroot", "webgpu", "webgpu3d.js"),
-  "utf8");
-
-function sliceBetween(startMarker, endMarker) {
-  const a = source.indexOf(startMarker);
-  const b = source.indexOf(endMarker, a);
-  assert.ok(a >= 0 && b > a, `markers found: ${startMarker} .. ${endMarker}`);
-  return source.slice(a, b);
-}
-
-const harness =
-  sliceBetween("const MAT_STONE = 0;", "const MAT_WATER = 17;") +
-  "const MAT_WATER = 17;\n" +
-  "let animInstances = [];\n" +
-  sliceBetween("function vec3Normalize", "function setMesh") +
-  "\nglobalThis.__meshBuilder = meshBuilder;\n";
-
-const context = vm.createContext({ console });
-vm.runInContext(harness, context);
-const meshBuilder = context.__meshBuilder;
-assert.equal(typeof meshBuilder, "function");
+// The real scene mesh builder, imported as the page imports it. The page
+// salts tree seeds with crypto.getRandomValues; Node has the same crypto.
+const scene = import("../../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=7");
 
 // The actual outside-path map from the game (trail.b generate, mode 0).
 const TRAIL_ROWS = [
@@ -67,16 +42,20 @@ function checkMesh(mesh, label) {
   return mesh.vertices.length / 16;
 }
 
-test("outside path mesh builds and stays inside the vertex budget", () => {
+test("outside path mesh builds and stays inside the vertex budget", async () => {
+  const { meshBuilder } = await scene;
   const mesh = meshBuilder({ rows: TRAIL_ROWS, kind: "trail" });
   const verts = checkMesh(mesh, "trail");
-  assert.ok(verts <= 300_000,
-    `trail verts ${verts} <= 300000 (was 1.35M: scene never rendered)`);
-  assert.ok(mesh.indices.length <= 800_000,
-    `trail indices ${mesh.indices.length} <= 800000`);
+  // ez-tree's full presets by the path cost more than the old cut-down ones;
+  // the budget stays well under the 1.35M at which the scene never rendered.
+  assert.ok(verts <= 500_000,
+    `trail verts ${verts} <= 500000 (was 1.35M: scene never rendered)`);
+  assert.ok(mesh.indices.length <= 1_350_000,
+    `trail indices ${mesh.indices.length} <= 1350000`);
 });
 
-test("outside path trees tower over the walls, not shrub height", () => {
+test("outside path trees tower over the walls, not shrub height", async () => {
+  const { meshBuilder } = await scene;
   const mesh = meshBuilder({ rows: TRAIL_ROWS, kind: "trail" });
   let maxY = 0;
   let aboveWall = 0;
@@ -91,9 +70,10 @@ test("outside path trees tower over the walls, not shrub height", () => {
   assert.ok(aboveWall > 5000, `verts above wall height ${aboveWall} > 5000`);
 });
 
-test("dense 21x15 outdoor maze stays inside the vertex budget", () => {
+test("dense 21x15 outdoor maze stays inside the vertex budget", async () => {
+  const { meshBuilder } = await scene;
   const mesh = meshBuilder({ rows: stressRows(), kind: "trail" });
   const verts = checkMesh(mesh, "stress");
-  assert.ok(verts <= 700_000,
-    `stress verts ${verts} <= 700000`);
+  assert.ok(verts <= 1_000_000,
+    `stress verts ${verts} <= 1000000`);
 });

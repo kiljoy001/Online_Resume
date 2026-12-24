@@ -1,0 +1,199 @@
+// Blender-built models (.bin, VMSH v1-v5): the letter each enemy takes in a
+// battle row, the town and party models, the loader and cache, and the
+// sampling of their animation clips into bone matrices.
+
+// Preloaded Blender 3D monster meshes (.bin)
+export const MONSTER_MAP = {
+    r: "rat",
+    h: "hound",
+    m: "moth",
+    c: "crow",
+    e: "eel",
+    p: "pilgrim",
+    s: "sentinel",
+    w: "warden",
+    b: "rat",
+    f: "moth",
+};
+
+// Instances animated by Blender clips (tag 20) at most, per scene mesh;
+// the vertex shader reads bone matrices for instance index in uv.y.
+export const MAX_ANIM_INSTANCES = 32;
+
+export function sampleClipBones(mesh, clipName, time, loop = true) {
+    const clip = mesh && mesh.clips ? mesh.clips[clipName] : null;
+    if (!clip) return null;
+    let ft = time * clip.fps;
+    if (loop) ft = ((ft % clip.nframes) + clip.nframes) % clip.nframes;
+    else ft = Math.min(Math.max(ft, 0), clip.nframes - 1);
+    const f0 = Math.floor(ft) % clip.nframes;
+    const f1 = loop ? (f0 + 1) % clip.nframes : Math.min(f0 + 1, clip.nframes - 1);
+    const fr = ft - Math.floor(ft);
+    const nb = mesh.boneCount || 8, stride = nb * 7;
+    const out = [];
+    for (let b = 0; b < nb; b++) {
+        const o0 = f0 * stride + b * 7, o1 = f1 * stride + b * 7;
+        const F = clip.frames;
+        // Quaternion slerp (shortest arc)
+        let [w0, x0, y0, z0] = [F[o0], F[o0 + 1], F[o0 + 2], F[o0 + 3]];
+        let [w1, x1, y1, z1] = [F[o1], F[o1 + 1], F[o1 + 2], F[o1 + 3]];
+        let dot = w0 * w1 + x0 * x1 + y0 * y1 + z0 * z1;
+        if (dot < 0) { w1 = -w1; x1 = -x1; y1 = -y1; z1 = -z1; dot = -dot; }
+        let w, x, y, z;
+        if (dot > 0.9995) {
+            w = w0 + (w1 - w0) * fr; x = x0 + (x1 - x0) * fr; y = y0 + (y1 - y0) * fr; z = z0 + (z1 - z0) * fr;
+            const il = 1 / Math.hypot(w, x, y, z); w *= il; x *= il; y *= il; z *= il;
+        } else {
+            const th = Math.acos(Math.min(1, dot)), st = Math.sin(th);
+            const a = Math.sin((1 - fr) * th) / st, c = Math.sin(fr * th) / st;
+            w = a * w0 + c * w1; x = a * x0 + c * x1; y = a * y0 + c * y1; z = a * z0 + c * z1;
+        }
+        out.push({
+            q: [w, x, y, z],
+            t: [F[o0 + 4] + (F[o1 + 4] - F[o0 + 4]) * fr, F[o0 + 5] + (F[o1 + 5] - F[o0 + 5]) * fr, F[o0 + 6] + (F[o1 + 6] - F[o0 + 6]) * fr],
+        });
+    }
+    return out;
+}
+
+function quatToMat3(q) {
+    const [w, x, y, z] = q;
+    return [
+        1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y),
+        2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x),
+        2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y),
+    ];
+}
+
+// Bone world matrix (column-major mat4 into dst at float offset) for an
+// instance whose bake transform is rotation Yaw (3x3 row-major) + centre C,
+// with uniform model scale s: world = Yaw * S * Bone * S^-1 * Yaw^-1 about C.
+export function writeBoneMatrix(dst, off, yaw, C, s, bone) {
+    const R = quatToMat3(bone.q);
+    // R' = Yaw * R * Yaw^T
+    const Rp = new Array(9);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+        let v = 0;
+        for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) v += yaw[r * 3 + k] * R[k * 3 + j] * yaw[c * 3 + j];
+        Rp[r * 3 + c] = v;
+    }
+    const st = [s * bone.t[0], s * bone.t[1], s * bone.t[2]];
+    const yt = [
+        yaw[0] * st[0] + yaw[1] * st[1] + yaw[2] * st[2],
+        yaw[3] * st[0] + yaw[4] * st[1] + yaw[5] * st[2],
+        yaw[6] * st[0] + yaw[7] * st[1] + yaw[8] * st[2],
+    ];
+    const tr = [
+        C[0] - (Rp[0] * C[0] + Rp[1] * C[1] + Rp[2] * C[2]) + yt[0],
+        C[1] - (Rp[3] * C[0] + Rp[4] * C[1] + Rp[5] * C[2]) + yt[1],
+        C[2] - (Rp[6] * C[0] + Rp[7] * C[1] + Rp[8] * C[2]) + yt[2],
+    ];
+    for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) dst[off + c * 4 + r] = Rp[r * 3 + c];
+    dst[off + 3] = 0; dst[off + 7] = 0; dst[off + 11] = 0;
+    dst[off + 12] = tr[0]; dst[off + 13] = tr[1]; dst[off + 14] = tr[2]; dst[off + 15] = 1;
+}
+const NPC_MODELS = [
+    "npc_guard", "npc_merchant", "npc_townsfolk", "npc_townsfolk_b", "npc_townsfolk_c", "npc_keeper",
+    "party_warden", "party_wayfarer", "party_arcwright", "party_cantor", "party_mender",
+    "prop_portal",
+];
+
+// Bump when any model .bin is rebuilt, so browsers drop cached meshes.
+export const MODEL_REV = "mazat8";
+
+// The model cache. onLoaded(name) runs once a model is in, so a scene
+// built while it was loading can be built again with it.
+export function createModelCache(onLoaded = () => {}) {
+    const cache = Object.create(null);
+
+    async function load(name) {
+        if (cache[name]) return cache[name];
+        try {
+            const url = new URL(`./models/${name}.bin?v=${MODEL_REV}`, import.meta.url);
+            const resp = await fetch(url);
+            if (!resp.ok) return null;
+            const buf = await resp.arrayBuffer();
+            const hdr = new DataView(buf, 0, 16);
+            const vcount = hdr.getUint32(8, true);
+            const icount = hdr.getUint32(12, true);
+            const verts = new Float32Array(buf, 16, vcount * 16);
+            const indices = new Uint32Array(buf, 16 + vcount * 16 * 4, icount);
+            let mnY = Infinity, mxY = -Infinity;
+            for (let k = 1; k < verts.length; k += 16) {
+                if (verts[k] < mnY) mnY = verts[k];
+                if (verts[k] > mxY) mxY = verts[k];
+            }
+            // VMSH v2: Blender-authored animation clips after the index block.
+            // VMSH v4: per-vertex skin indices+weights sit between indices and clips.
+            let clips = null, boneCount = 8, skin = null;
+            const version = hdr.getUint32(4, true);
+            if (version >= 2) {
+                try {
+                    const dv = new DataView(buf);
+                    let off = 16 + vcount * 16 * 4 + icount * 4;
+                    if (version >= 5) {
+                        skin = new Float32Array(buf, off, vcount * 10); off += vcount * 10 * 4;
+                        if (["rat", "hound", "crow", "moth", "eel", "pilgrim", "sentinel", "warden"].includes(name)) {
+                            for (let vi = 0; vi < vcount; vi++) skin[vi * 10 + 9] *= 0.6;
+                        }
+                    }
+                    else if (version >= 4) {
+                        const s8 = new Float32Array(buf, off, vcount * 8); off += vcount * 8 * 4;
+                        skin = new Float32Array(vcount * 10);
+                        for (let vi = 0; vi < vcount; vi++) skin.set(s8.subarray(vi * 8, vi * 8 + 8), vi * 10);
+                    }
+                    if (version >= 3) { boneCount = dv.getUint32(off, true); off += 4; }
+                    const nclip = dv.getUint32(off, true); off += 4;
+                    const stride = boneCount * 7;
+                    clips = {};
+                    for (let ci = 0; ci < nclip; ci++) {
+                        const nl = dv.getUint8(off); off += 1;
+                        const cname = new TextDecoder().decode(new Uint8Array(buf, off, nl)); off += nl;
+                        const dur = dv.getFloat32(off, true);
+                        const nf = dv.getUint32(off + 4, true);
+                        const fps = dv.getUint32(off + 8, true); off += 12;
+                        // Copy, not a view: the clip header leaves
+                        // this offset unaligned, and a Float32Array
+                        // view there throws, which used to null out
+                        // every clip and freeze all models in bind pose.
+                        const frames = new Float32Array(buf.slice(off, off + nf * stride * 4)); off += nf * stride * 4;
+                        clips[cname] = { duration: dur, nframes: nf, fps, frames };
+                    }
+                } catch (e) {
+                    clips = null;
+                }
+            }
+            // Wing pivot: the mean height of the innermost wing
+            // vertices (tags 2/3), in model units.  The flap shader
+            // rotates around this root; a fixed pivot sits above a
+            // short flyer and turns the flap into a pendulum swing.
+            let wingPivotY = 0;
+            {
+                const wings = [];
+                for (let k = 0; k < verts.length; k += 16) {
+                    const tg = Math.round(verts[k + 14]) % 100;
+                    if (tg === 2 || tg === 3)
+                        wings.push([Math.abs(verts[k]), verts[k + 1]]);
+                }
+                if (wings.length > 0) {
+                    wings.sort((a, b) => a[0] - b[0]);
+                    const roots = wings.slice(0, Math.max(4, wings.length >> 4));
+                    wingPivotY = roots.reduce((s, w) => s + w[1], 0) / roots.length;
+                }
+            }
+            cache[name] = { verts, indices, vcount, icount, height: Math.max(0.1, mxY - mnY), clips, boneCount, skin, wingPivotY };
+            onLoaded(name);
+            return cache[name];
+        } catch (e) {
+            console.warn("vmesh load failed:", name, e);
+            return null;
+        }
+    }
+
+    return {
+        get: (name) => cache[name],
+        load,
+        // Load every enemy, town and party model; resolves when all are in.
+        preload: () => Promise.all([...Object.values(MONSTER_MAP), ...NPC_MODELS].map(load)),
+    };
+}

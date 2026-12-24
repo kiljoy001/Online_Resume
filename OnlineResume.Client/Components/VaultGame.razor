@@ -14,7 +14,8 @@
                 @onpointerleave="OnPointerUp"
                 @onpointercancel="OnPointerUp"
                 @onpointermove="OnPointerMove"
-                @onkeydown="OnKey"></canvas>
+                @onkeydown="OnKey"
+                @onkeydown:preventDefault="true"></canvas>
     </div>
     <div class="vault-hud">
         <span>@status</span>
@@ -141,6 +142,10 @@
                         .Select(l => new[] { l.X / 1000f, l.Z / 1000f })
                         .ToArray(),
                     party = scene.Party,
+                    hp = new[] { scene.PartyHp, scene.PartyHpMax },
+                    burden = scene.Burden,
+                    town = scene.Town,
+                    places = scene.Places.Select(p => new object[] { p.Name, p.X, p.Y, p.X2, p.Y2 }).ToArray(),
                     mapW = scene.MapW,
                     mapH = scene.MapH,
                     camera = new[] { scene.X, scene.Y, scene.Z,

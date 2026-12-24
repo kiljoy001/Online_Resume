@@ -1163,6 +1163,47 @@ li {
     background: color-mix(in srgb, var(--paper) 92%, var(--ink));
 }
 
+.dis-js-editor {
+    margin: 0.6rem 0;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+}
+
+.dis-js-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--rule);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.8rem;
+}
+
+.dis-js-header button {
+    border: 1px solid var(--border-idle);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    padding: 0.15rem 0.45rem;
+    cursor: pointer;
+}
+
+.dis-js-textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    border: 0;
+    padding: 0.6rem;
+    background: var(--surface);
+    color: #111314;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    resize: vertical;
+}
+
 .dis-canvas-frame .disvm-display {
     width: min(640px, 100%);
     height: auto;

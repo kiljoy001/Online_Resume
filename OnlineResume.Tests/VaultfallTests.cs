@@ -84,16 +84,12 @@ public sealed class VaultfallTests
     [Fact]
     public void VaultfallJsAssetsAndMusicThemesArePresent()
     {
-        var llmJs = Path.Combine(WwwRoot, "js", "vault-npc-llm.js");
-        var workerJs = Path.Combine(WwwRoot, "js", "vault-npc-worker.js");
         var gpuJs = Path.Combine(WwwRoot, "webgpu", "webgpu3d.js");
         var bgmJs = Path.Combine(WwwRoot, "webgpu", "nes-bgm.js");
         var nedoJs = Path.Combine(WwwRoot, "webgpu", "nedo-cloth.js");
         var nedoBin = Path.Combine(WwwRoot, "webgpu", "nedo_weights.bin");
         var draw9Js = Path.Combine(WwwRoot, "js", "draw9-webgpu.js");
 
-        Assert.True(File.Exists(llmJs), "Missing vault-npc-llm.js");
-        Assert.True(File.Exists(workerJs), "Missing vault-npc-worker.js");
         Assert.True(File.Exists(gpuJs), "Missing webgpu3d.js");
         Assert.True(File.Exists(bgmJs), "Missing nes-bgm.js");
         Assert.True(File.Exists(nedoJs), "Missing nedo-cloth.js");

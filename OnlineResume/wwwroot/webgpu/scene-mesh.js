@@ -1,0 +1,1953 @@
+// Builds the scene mesh for a scene record's grid: a battle stage, a map
+// (town, trail, dungeon floors) or, with no grid, the standalone corridor.
+//
+// env: models, the model cache (get(name), load(name)); blocks, the
+// dungeon block cache; party, the party's callings; treeSalt, to fix the
+// trees' seeds. The mesh carries anim, the animated instances placed, and
+// pending: the grid of each kind built before every model or block it
+// wanted was in (town: null when the grid is no town), so the renderer can
+// build it again when they arrive.
+
+import { MONSTER_MAP, MAX_ANIM_INSTANCES } from "./models.js?v=1";
+import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
+import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
+import {
+    ladderEnds, layoutKey, rotatePoint, LEVER_SECONDS, SEAL_SECONDS, DOOR_SECONDS,
+} from "./mechanisms.js?v=2";
+import { burdenDresser } from "./burdens.js?v=2";
+import { troubleDresser } from "./town-trouble.js?v=2";
+import {
+    createMeshWriter, VERTEX_FLOATS, GRID_CELL,
+    MAT_STONE, MAT_FLAGSTONE, MAT_PLASTER, MAT_WOOD, MAT_COBBLE, MAT_ROOF, MAT_IRON, MAT_WINDOW,
+    MAT_SIGN, MAT_DIRT, MAT_BARK, MAT_FOLIAGE, MAT_FLAME, MAT_PORTAL, MAT_TRIM, MAT_ORGANIC,
+    MAT_LEAF_CARD, MAT_WATER,
+} from "./mesh-writer.js?v=2";
+
+const NO_MODELS = { get: () => undefined, load: () => null };
+const NO_BLOCKS = { getManifest: () => null, requestBiome() {}, getMesh: () => null };
+
+function begin(env) {
+    return {
+        models: env.models || NO_MODELS,
+        blocks: env.blocks || NO_BLOCKS,
+        anim: [],
+        pending: {},
+        w: createMeshWriter(env.treeSalt === undefined ? {} : { treeSalt: env.treeSalt }),
+    };
+}
+
+export function meshBuilder(grid, env = {}) {
+    if (grid && typeof grid.kind === "string" && grid.kind.startsWith("battle"))
+        return battleMesh(grid, env);
+    if (grid)
+        return mapMesh(grid, env);
+    return corridorMesh(env);
+}
+
+// Phantasy Star framing: the party's backs in the foreground, the enemy line
+// beyond, on the ground of the biome the fight started in.
+function battleMesh(grid, env) {
+    const { models, anim, pending, w } = begin(env);
+    const { vertices, skin, indices, addQuad, addBox, finish } = w;
+    pending.battle = grid;
+    const isTrail = grid.kind.startsWith("battle-trail");
+    const isCistern = grid.kind.startsWith("battle-cistern");
+    const isVault = grid.kind.startsWith("battle-vault");
+    const rows = Array.isArray(grid.rows) ? grid.rows : String(grid.rows || "").split(/\r?\n/);
+    const erow = (rows[0] || "").trim();
+    const torches = [];
+    const lanterns = [];
+
+    {
+        // Phantasy Star II framing, Vaultfall ground: the
+        // party's backs in the foreground and the enemy line
+        // centred and raised, but the floor and backdrop are
+        // the biome the fight started in.
+        const floorCol = isTrail ? [0.30, 0.26, 0.16]
+            : isCistern ? [0.22, 0.30, 0.34]
+            : isVault ? [0.30, 0.17, 0.13]
+            : [0.34, 0.31, 0.28];
+        addQuad([-16, 0, 7], [16, 0, 7], [16, 0, -18], [-16, 0, -18],
+            [0, 1, 0], 0.45, floorCol, isTrail ? MAT_DIRT : MAT_FLAGSTONE, 0, 1.0, 0.1);
+        if (isTrail) {
+            // A dusk sky band over a tree line.
+            addQuad([-16, 2.0, -9.8], [16, 2.0, -9.8], [16, 7.5, -10], [-16, 7.5, -10],
+                [0, 0, 1], 1, [0.20, 0.16, 0.34], MAT_STONE, 0, 1.0, 0.4);
+            for (let tx = -14; tx <= 14; tx += 3.5) {
+                addBox(tx, 1.5, -9.6, 0.34, 3.0, 0.34, [0.24, 0.16, 0.10], MAT_BARK, 0, 0.9, tx);
+                addBox(tx, 3.4, -9.6, 2.3, 1.7, 1.7, [0.15, 0.29, 0.13], MAT_FOLIAGE, 0, 0.9, tx + 1);
+            }
+        } else if (isCistern) {
+            // The water channel behind the enemy line, under
+            // a wet stone wall with torches.
+            addQuad([-16, 0.02, -5], [16, 0.02, -5], [16, 0.02, -9.5], [-16, 0.02, -9.5],
+                [0, 1, 0], 0.6, [0.15, 0.35, 0.50], MAT_WATER, 0, 1.0, 0.3);
+            addQuad([-16, 0, -9.4], [16, 0, -9.4], [16, 5, -9.5], [-16, 5, -9.5],
+                [0, 0, 1], 0.45, [0.36, 0.42, 0.44], MAT_STONE, 0, 1.0, 0.5);
+            torches.push([-5, 2.4, -9.0], [5, 2.4, -9.0]);
+            lanterns.push([-5, 2.4, -8.6, 0.45, 0.75, 1.0, 3.2], [5, 2.4, -8.6, 0.45, 0.75, 1.0, 3.2]);
+        } else if (isVault) {
+            // A dark metal wall with hot cracks.
+            addQuad([-16, 0, -9.4], [16, 0, -9.4], [16, 5, -9.5], [-16, 5, -9.5],
+                [0, 0, 1], 0.45, [0.23, 0.19, 0.20], MAT_IRON, 0, 1.0, 0.5);
+            for (const cx of [-9, -3, 4, 10])
+                addBox(cx, 1.1, -9.2, 0.10, 2.2, 0.06, [1.0, 0.42, 0.14], MAT_IRON, 1.4, 0.9, cx);
+            lanterns.push([-6, 2.2, -8.6, 1.0, 0.45, 0.16, 3.0], [6, 2.2, -8.6, 1.0, 0.45, 0.16, 3.0]);
+        } else {
+            // Dungeon stone: a coursed back wall with torches.
+            addQuad([-16, 0, -9.4], [16, 0, -9.4], [16, 5, -9.5], [-16, 5, -9.5],
+                [0, 0, 1], 0.45, [0.42, 0.38, 0.33], MAT_STONE, 0, 1.0, 0.5);
+            torches.push([-5, 2.4, -9.0], [0, 2.6, -9.0], [5, 2.4, -9.0]);
+            lanterns.push([-5, 2.4, -8.6, 1.0, 0.72, 0.34, 3.2], [0, 2.6, -8.6, 1.0, 0.72, 0.34, 3.2], [5, 2.4, -8.6, 1.0, 0.72, 0.34, 3.2]);
+        }
+        if (!isTrail) {
+            // A closed ceiling over the arena, so indoor
+            // battles sit in a room and not under a void.
+            const ceilCol = isVault ? [0.16, 0.13, 0.13] : isCistern ? [0.20, 0.26, 0.29] : [0.30, 0.27, 0.24];
+            addQuad([-16, 5, -18], [16, 5, -18], [16, 5, 7], [-16, 5, 7],
+                [0, -1, 0], 0.45, ceilCol, isVault ? MAT_IRON : MAT_STONE, 0, 0.9, 0.6);
+            for (const bz of [-12, -6, 0, 5])
+                addBox(0, 4.78, bz, 32, 0.4, 0.55, [0.13, 0.09, 0.06], MAT_WOOD, 0, 0.85, bz);
+            // Lanterns over the enemy line, near enough to
+            // the camera to count as real lights.
+            const lampCol = isCistern ? [0.45, 0.75, 1.0] : isVault ? [1.0, 0.45, 0.16] : [1.0, 0.72, 0.34];
+            for (const lx of [-3.2, 3.2]) {
+                lanterns.push([lx, 2.6, -4.4, lampCol[0], lampCol[1], lampCol[2], 3.4]);
+                addBox(lx, 3.8, -4.4, 0.05, 2.4, 0.05, [0.10, 0.10, 0.11], MAT_IRON, 0, 0.9, lx);
+                addBox(lx, 2.6, -4.4, 0.30, 0.36, 0.30, lampCol, MAT_WINDOW, 1.9, 1.0, lx + 2);
+            }
+            // Wall torches drawn as fixtures on the back wall.
+            for (const t of torches) {
+                addBox(t[0], t[1] - 0.15, -9.26, 0.16, 0.42, 0.14, [0.12, 0.11, 0.11], MAT_IRON, 0, 0.95, t[0]);
+                addBox(t[0], t[1] + 0.12, -9.22, 0.20, 0.30, 0.12, [1.0, 0.62, 0.20], MAT_FLAME, 2.4, 1.0, t[0] + 5);
+            }
+        }
+    }
+
+    // Place each living Blender 3D monster on the arena floor facing +Z (toward camera)
+    const enemies = [];
+    for (let i = 0; i < erow.length; i++) {
+        const ch = erow[i];
+        const lo = ch.toLowerCase();
+        if (MONSTER_MAP[lo]) {
+            enemies.push({ name: MONSTER_MAP[lo], targeted: ch !== lo });
+        }
+    }
+    const n = enemies.length;
+    const spacing = n <= 1 ? 0 : n === 2 ? 2.1 : 1.75;
+    const scale = n <= 1 ? 1.5 : n === 2 ? 1.28 : 1.1;
+    for (let i = 0; i < n; i++) {
+        const e = enemies[i];
+        const mx = (i - (n - 1) * 0.5) * spacing;
+        const mz = -2.35 - Math.abs(i - (n - 1) * 0.5) * 0.32;
+        const mesh = models.get(e.name);
+        if (mesh) {
+            // Normalize every sculpt to its target height so a
+            // 3.1m warden and a 0.9m rat keep their right sizes
+            // instead of one raw export scale for all.
+            const TARGET_H = { rat: 0.55, hound: 0.95, moth: 1.0, crow: 0.75, eel: 1.1, pilgrim: 1.75, sentinel: 1.95, warden: 2.45 };
+            const es = scale * ((TARGET_H[e.name] || 1.4) / mesh.height);
+            const base = vertices.length / VERTEX_FLOATS;
+            const mv = mesh.verts;
+            // Blender clip playback (tag 20) when this model has clips.
+            let clipIdx = -1;
+            if (mesh.clips && anim.length < MAX_ANIM_INSTANCES) {
+                clipIdx = anim.length;
+                anim.push({ kind: "battle", name: e.name, mesh, mx, mz, es, phase: i * 1.73 });
+            }
+            for (let k = 0; k < mv.length; k += 16) {
+                const packed = clipIdx >= 0
+                    ? Math.floor(Math.round(mv[k + 14]) / 100) * 100 + 20
+                    : mv[k + 14];
+                if (mesh.skin) {
+                    const so = (k / 16) * 10;
+                    skin.push(mesh.skin[so], mesh.skin[so + 1], mesh.skin[so + 2], mesh.skin[so + 3],
+                        mesh.skin[so + 4], mesh.skin[so + 5], mesh.skin[so + 6], mesh.skin[so + 7],
+                        mesh.skin[so + 8], mesh.skin[so + 9]);
+                } else {
+                    skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, (mesh.wingPivotY || 0) * es, 0, 0, 0, 0);
+                }
+                vertices.push(
+                    mv[k + 0] * es + mx,
+                    mv[k + 1] * es,
+                    mv[k + 2] * es + mz,
+                    mv[k + 3], mv[k + 4], mv[k + 5],
+                    mx, clipIdx >= 0 ? clipIdx : i * 1.73,
+                    mv[k + 8], mv[k + 9], mv[k + 10], mv[k + 11],
+                    mv[k + 12], mv[k + 13], packed, mv[k + 15]
+                );
+            }
+            const mi = mesh.indices;
+            for (let k = 0; k < mi.length; k++) {
+                indices.push(base + mi[k]);
+            }
+        }
+        // Subtle glowing golden ground ring beneath targeted enemy
+        if (e.targeted) {
+            const r = 0.72 * scale;
+            addQuad([mx - r, 0.03, mz - r], [mx + r, 0.03, mz - r],
+                [mx + r, 0.03, mz + r], [mx - r, 0.03, mz + r],
+                [0, 1, 0], 1, [1.0, 0.80, 0.25], MAT_PORTAL, 1.4, 1.0, 0.5, true);
+        }
+    }
+
+    // The party stands in the foreground with its backs to
+    // the camera, Phantasy Star style: NPC bodies tinted by
+    // calling, rotated to face the enemy line.  Winding is
+    // reversed with the rotation so faces stay outward.
+    const PARTY_MODELS = {
+        warden: "party_warden", wayfarer: "party_wayfarer",
+        arcwright: "party_arcwright", cantor: "party_cantor",
+        mender: "party_mender",
+    };
+    const PARTY_TINTS = {
+        warden: [1, 1, 1], wayfarer: [1, 1, 1],
+        arcwright: [1, 1, 1], cantor: [1, 1, 1],
+        mender: [1, 1, 1],
+    };
+    const party = Array.isArray(env.party) ? env.party : [];
+    const pn = Math.min(party.length, 5);
+    const pspacing = pn <= 1 ? 0 : pn === 2 ? 1.5 : 1.25;
+    for (let i = 0; i < pn; i++) {
+        const calling = String(party[i]).toLowerCase();
+        const modelName = PARTY_MODELS[calling];
+        if (!modelName) continue;
+        const mesh = models.get(modelName);
+        if (!mesh) { models.load(modelName); continue; }
+        const tint = PARTY_TINTS[calling] || [1, 1, 1];
+        const mx = (i - (pn - 1) * 0.5) * pspacing;
+        const mz = 2.30;
+        const es = 1.75 / mesh.height;
+        const base = vertices.length / VERTEX_FLOATS;
+        const mv = mesh.verts;
+        let clipIdx = -1;
+        if (mesh.clips && anim.length < MAX_ANIM_INSTANCES) {
+            clipIdx = anim.length;
+            anim.push({ kind: "party", name: "", mesh, mx, mz, es, phase: i * 2.13 });
+        }
+        for (let k = 0; k < mv.length; k += 16) {
+            const packed = clipIdx >= 0
+                ? Math.floor(Math.round(mv[k + 14]) / 100) * 100 + 20
+                : mv[k + 14];
+            if (mesh.skin) {
+                const so = (k / 16) * 10;
+                skin.push(mesh.skin[so], mesh.skin[so + 1], mesh.skin[so + 2], mesh.skin[so + 3],
+                    mesh.skin[so + 4], mesh.skin[so + 5], mesh.skin[so + 6], mesh.skin[so + 7],
+                    mesh.skin[so + 8], mesh.skin[so + 9]);
+            } else {
+                skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, 0, 0, 0, 0, 0);
+            }
+            vertices.push(
+                mx - mv[k + 0] * es,
+                mv[k + 1] * es,
+                mz - mv[k + 2] * es,
+                -mv[k + 3], mv[k + 4], -mv[k + 5],
+                mx, clipIdx >= 0 ? clipIdx : i * 2.13,
+                mv[k + 8] * tint[0], mv[k + 9] * tint[1], mv[k + 10] * tint[2], mv[k + 11],
+                mv[k + 12], mv[k + 13], packed, mv[k + 15]
+            );
+        }
+        const mi = mesh.indices;
+        for (let k = 0; k + 2 < mi.length; k += 3) {
+            indices.push(base + mi[k], base + mi[k + 2], base + mi[k + 1]);
+        }
+    }
+
+    return finish(torches, lanterns, { anim, pending });
+}
+
+function mapMesh(grid, env) {
+    const { models, blocks, anim, pending, w } = begin(env);
+    const { vertices, skin, indices, addQuad, addBox,
+        addCylinder, addFernCluster, addEzTree, addBoulder, setTreeOpen, rig, finish } = w;
+    let rows = grid.rows || [];
+    if (typeof rows === "string")
+        rows = rows.split(/\r?\n/);
+    rows = rows.map((r) => String(r)).filter((r) => r.length > 0);
+    if (rows.length === 0)
+        return corridorMesh(env);
+
+    const gh = rows.length;
+    const gw = Math.max(...rows.map((r) => r.length));
+    const CELL = GRID_CELL;
+    const town = grid.kind === "town";
+    const trail = grid.kind === "trail";
+    const cistern = grid.kind === "cistern";
+    const abyss = grid.kind === "abyss";
+    const vault = grid.kind === "vault" || abyss;
+    const outdoor = town || trail;
+    const H = town ? 3.4 : 3.2;
+
+    const torches = [];
+    const lanterns = [];
+
+    const at = (x, y) =>
+        x >= 0 && y >= 0 && y < gh && x < rows[y].length
+            ? rows[y][x] : '#';
+    const isWall = (x, y) => at(x, y) === '#' || at(x, y) === '~' || at(x, y) === 'D';
+    const isOpen = (x, y) => !isWall(x, y);
+    setTreeOpen(isOpen);
+    const hb = (a, b) => (((a * 73856093) ^ (b * 19349663)) >>> 0) & 255;
+
+    // The floor's mechanisms: its rune-levers (L, turned l), whose count
+    // seals the stair, and its ladder's two ends.
+    const floorKey = layoutKey(rows);
+    let leversAll = 0, leversLeft = 0;
+    for (const r of rows)
+        for (const ch of r) {
+            if (ch === 'L') { leversAll++; leversLeft++; }
+            else if (ch === 'l') leversAll++;
+        }
+    const ladder = outdoor ? null : ladderEnds(rows);
+    // The dungeon wall's look for this biome: wall faces, and the stone of
+    // a secret door, are one stone.
+    const dungeonWallMat = vault ? MAT_IRON : MAT_STONE;
+    const dungeonWallBase = abyss ? [0.09, 0.13, 0.11]
+        : cistern ? [0.30, 0.40, 0.48]
+        : vault ? [0.24, 0.20, 0.22]
+        : [0.54, 0.50, 0.45];
+    // What the chronicle sealed on this floor dresses it (burdens.js): its
+    // stone tinted, and its own marks on the walls and floors.
+    const dress = outdoor ? null : burdenDresser(grid.burden, {
+        addBox, addCylinder, isOpen, hb, H, lanterns, CELL, rig, omen,
+        wallBox: (...a) => wallBox(...a),
+    });
+    // The floor's torches, when its burden puts them out (omens.js snuff):
+    // each flame drawn as a bone that shrinks to nothing.
+    let snuffInst = null, snuffN = 0;
+    function snuffRig(torch, cx, cz) {
+        if (!dress || !dress.torchOmen) return false;
+        if (!snuffInst || snuffInst.parts.length >= 14) snuffInst = omen("snuff", "torches#" + snuffN++);
+        if (!snuffInst) return false;
+        const bone = snuffInst.parts.push({ pos: [cx * CELL, cz * CELL], y: 1.79, torch }) - 1;
+        rig(snuffInst.slot, bone);
+        return true;
+    }
+    const dungeonWallCol = dress
+        ? dungeonWallBase.map((v, i) => Math.min(1, v * dress.wallTint[i]))
+        : dungeonWallBase;
+
+    // A point given in a wall-face frame (u along the wall, v up, d out
+    // into the open cell, as faceBox takes them), in world metres; and the
+    // world direction d points in, by face.
+    function faceWorld(x, y, dir, u, v, d) {
+        let cx, cz;
+        if (dir === 0) { cx = x + u; cz = y + d; }
+        else if (dir === 2) { cx = x + 1 - u; cz = y + 1 - d; }
+        else if (dir === 3) { cx = x + d; cz = y + u; }
+        else { cx = x + 1 - d; cz = y + 1 - u; }
+        return [cx * CELL, v, cz * CELL];
+    }
+    const FACE_D = [[0, 0, 1], [-1, 0, 0], [0, 0, -1], [1, 0, 0]];
+
+    // A mechanism at cell (x, y): its animation slot, or -1 when every slot
+    // is taken (then its parts are drawn still). Bones are added once its
+    // parts are drawn.
+    // An omen of the floor's burden (omens.js): its animation slot, or null
+    // when every slot is taken. Its parts are added as they are drawn.
+    function omen(type, id) {
+        if (anim.length >= MAX_ANIM_INSTANCES) return null;
+        const inst = { kind: "omen", type, key: floorKey + ":omen:" + type + ":" + id, parts: [] };
+        inst.slot = anim.push(inst) - 1;
+        return inst;
+    }
+    function mechanism(type, x, y, open, dur) {
+        if (anim.length >= MAX_ANIM_INSTANCES) return { slot: -1, bones: [] };
+        const inst = { kind: "mech", type, key: floorKey + ":" + type + ":" + x + "," + y,
+            open, dur, bones: [] };
+        return { slot: anim.push(inst) - 1, bones: inst.bones };
+    }
+    // Mechanisms on the floor still shut that have nothing to draw yet: an
+    // unfound secret door is wall. Their keys let one found later be seen
+    // opening rather than shown open.
+    const shut = [];
+    for (let y = 0; y < gh; y++)
+        for (let x = 0; x < rows[y].length; x++)
+            if (rows[y][x] === 'D') shut.push(floorKey + ":door:" + x + "," + y);
+
+    // Modular Blender dungeon blocks enhance (never replace) procedural dungeon geometry
+    const dungeonBiome = !outdoor ? biomeFromKind(grid.kind) : null;
+    let blockPlan = null;
+    if (dungeonBiome) {
+        pending.dungeon = grid;
+        const manifest = blocks.getManifest(dungeonBiome);
+        if (!manifest) {
+            blocks.requestBiome(dungeonBiome);
+        } else {
+            const biomeSeed = cistern ? 202 : vault ? 303 : 101;
+            blockPlan = planDungeonBlocks(rows, isOpen, manifest, biomeSeed);
+            const needed = new Set();
+            for (const p of blockPlan.values()) needed.add(p.block.slug);
+            blocks.requestBiome(dungeonBiome, Array.from(needed));
+        }
+    }
+    const blockCovered = (x, y) => {
+        if (!blockPlan || !dungeonBiome) return false;
+        const p = blockPlan.get(`${x},${y}`);
+        return !!(p && blocks.getMesh(dungeonBiome, p.block.slug));
+    };
+
+    // Place a box in local (u, v, depth) coordinates on the interior face of wall-adjacent cell (x,y)
+    // dir: 0=North wall (z=y), 1=East wall (x=x+1), 2=South wall (z=y+1), 3=West wall (x=x)
+    // depth > 0 protrudes into the open cell (x,y).
+    function faceBox(x, y, dir, u0, u1, v0, v1, d0, d1, col,
+                     matId = MAT_STONE, emissive = 0, ao = 1.0, seed = 0, uvScale = 1.0) {
+        const um = (u0 + u1) * 0.5, us = Math.abs(u1 - u0);
+        const vm = (v0 + v1) * 0.5, vs = Math.abs(v1 - v0);
+        const dm = (d0 + d1) * 0.5, ds = Math.abs(d1 - d0);
+        if (dir === 0)
+            addBox(x + um, vm, y + dm, us, vs, ds, col, matId, emissive, ao, seed, uvScale);
+        else if (dir === 2)
+            addBox(x + (1 - um), vm, y + 1 - dm, us, vs, ds, col, matId, emissive, ao, seed, uvScale);
+        else if (dir === 3)
+            addBox(x + dm, vm, y + um, ds, vs, us, col, matId, emissive, ao, seed, uvScale);
+        else
+            addBox(x + 1 - dm, vm, y + (1 - um), ds, vs, us, col, matId, emissive, ao, seed, uvScale);
+    }
+
+    // Quad on the wall face of an open cell (x,y) facing into the cell.
+    function faceQuad(x, y, dir, u0, u1, v0, v1, col,
+                      off = 0.02, matId = MAT_STONE, emissive = 0, ao = 1.0, seed = 0, unitUV = false) {
+        if (dir === 0) {
+            addQuad([x + u0, v0, y + off], [x + u1, v0, y + off],
+                [x + u1, v1, y + off], [x + u0, v1, y + off],
+                [0, 0, 1], 0.65, col, matId, emissive, ao, seed, unitUV);
+        } else if (dir === 2) {
+            addQuad([x + (1 - u0), v0, y + 1 - off], [x + (1 - u1), v0, y + 1 - off],
+                [x + (1 - u1), v1, y + 1 - off], [x + (1 - u0), v1, y + 1 - off],
+                [0, 0, -1], 0.65, col, matId, emissive, ao, seed, unitUV);
+        } else if (dir === 3) {
+            addQuad([x + off, v0, y + u0], [x + off, v0, y + u1],
+                [x + off, v1, y + u1], [x + off, v1, y + u0],
+                [1, 0, 0], 0.65, col, matId, emissive, ao, seed, unitUV);
+        } else {
+            addQuad([x + 1 - off, v0, y + (1 - u0)], [x + 1 - off, v0, y + (1 - u1)],
+                [x + 1 - off, v1, y + (1 - u1)], [x + 1 - off, v1, y + (1 - u0)],
+                [-1, 0, 0], 0.65, col, matId, emissive, ao, seed, unitUV);
+        }
+    }
+
+    // Quad on the exterior face of wall cell (x,y) facing toward neighbor in direction dir.
+    // dir: 0=-Z (north), 1=+X (east), 2=+Z (south), 3=-X (west)
+    function wallQuad(x, y, dir, u0, u1, v0, v1, col,
+                      off = 0, matId = MAT_STONE, emissive = 0, ao = 1.0, seed = 0, unitUV = false) {
+        if (dir === 0) {
+            addQuad([x + u0, v0, y - off], [x + u1, v0, y - off],
+                [x + u1, v1, y - off], [x + u0, v1, y - off],
+                [0, 0, -1], 0.65, col, matId, emissive, ao, seed, unitUV);
+        } else if (dir === 1) {
+            addQuad([x + 1 + off, v0, y + u0], [x + 1 + off, v0, y + u1],
+                [x + 1 + off, v1, y + u1], [x + 1 + off, v1, y + u0],
+                [1, 0, 0], 0.65, col, matId, emissive, ao, seed, unitUV);
+        } else if (dir === 2) {
+            addQuad([x + u0, v0, y + 1 + off], [x + u1, v0, y + 1 + off],
+                [x + u1, v1, y + 1 + off], [x + u0, v1, y + 1 + off],
+                [0, 0, 1], 0.65, col, matId, emissive, ao, seed, unitUV);
+        } else {
+            addQuad([x - off, v0, y + u0], [x - off, v0, y + u1],
+                [x - off, v1, y + u1], [x - off, v1, y + u0],
+                [-1, 0, 0], 0.65, col, matId, emissive, ao, seed, unitUV);
+        }
+    }
+
+    function wallBox(x, y, dir, u0, u1, v0, v1, d0, d1, col,
+                     matId = MAT_STONE, emissive = 0, ao = 1.0, seed = 0, uvScale = 1.0) {
+        const um = (u0 + u1) * 0.5, us = Math.abs(u1 - u0);
+        const vm = (v0 + v1) * 0.5, vs = Math.abs(v1 - v0);
+        const dm = (d0 + d1) * 0.5, ds = Math.abs(d1 - d0);
+        if (dir === 0)
+            addBox(x + um, vm, y - dm, us, vs, ds, col, matId, emissive, ao, seed, uvScale);
+        else if (dir === 1)
+            addBox(x + 1 + dm, vm, y + um, ds, vs, us, col, matId, emissive, ao, seed, uvScale);
+        else if (dir === 2)
+            addBox(x + um, vm, y + 1 + dm, us, vs, ds, col, matId, emissive, ao, seed, uvScale);
+        else
+            addBox(x - dm, vm, y + um, ds, vs, us, col, matId, emissive, ao, seed, uvScale);
+    }
+
+    // Crossed billboard-style animated procedural torch flame
+    function addTorch(x, y, dir, seed) {
+        // Wrought iron wall bracket + cup + wooden handle
+        wallBox(x, y, dir, 0.46, 0.54, 1.48, 1.72, 0.0, 0.04, [0.16, 0.15, 0.15], MAT_IRON, 0, 0.9, seed);
+        wallBox(x, y, dir, 0.48, 0.52, 1.56, 1.62, 0.03, 0.14, [0.16, 0.15, 0.15], MAT_IRON, 0, 0.9, seed);
+        wallBox(x, y, dir, 0.475, 0.525, 1.45, 1.78, 0.11, 0.16, [0.32, 0.20, 0.10], MAT_WOOD, 0, 0.95, seed);
+        wallBox(x, y, dir, 0.455, 0.545, 1.74, 1.81, 0.095, 0.175, [0.22, 0.20, 0.19], MAT_IRON, 0, 0.95, seed);
+
+        let cx = x + 0.5, cz = y + 0.5;
+        if (dir === 0) cz = y - 0.135;
+        else if (dir === 1) cx = x + 1.135;
+        else if (dir === 2) cz = y + 1.135;
+        else cx = x - 0.135;
+
+        const r = 0.085;
+        const y0 = 1.79, y1 = 2.18;
+        const snuffed = snuffRig(torches.length, cx, cz);
+        // Two crossed vertical quads for 3D volumetric flame from any angle
+        addQuad([cx - r, y0, cz], [cx + r, y0, cz], [cx + r, y1, cz], [cx - r, y1, cz],
+            [0, 0, 1], 1, [1.0, 0.65, 0.2], MAT_FLAME, 2.2, 1.0, seed, true);
+        addQuad([cx, y0, cz - r], [cx, y0, cz + r], [cx, y1, cz + r], [cx, y1, cz - r],
+            [1, 0, 0], 1, [1.0, 0.65, 0.2], MAT_FLAME, 2.2, 1.0, seed + 0.37, true);
+        if (snuffed) rig();
+        torches.push([cx, 1.98, cz]);
+    }
+
+    function wallDir(x, y) {
+        if (isWall(x, y - 1)) return 0;
+        if (isWall(x + 1, y)) return 1;
+        if (isWall(x, y + 1)) return 2;
+        if (isWall(x - 1, y)) return 3;
+        return 0;
+    }
+
+    function openCount(x, y) {
+        let n = 0;
+        if (isOpen(x, y - 1)) n++;
+        if (isOpen(x + 1, y)) n++;
+        if (isOpen(x, y + 1)) n++;
+        if (isOpen(x - 1, y)) n++;
+        return n;
+    }
+
+    function facade(x, y, dir, gate, portal, awningCol, seed) {
+        const timber = [0.15, 0.095, 0.055];
+        const stoneTrim = [0.42, 0.38, 0.33];
+        const iron = [0.12, 0.13, 0.15];
+
+        if (gate) {
+            // Heavy stone gatehouse archway + battlements + 3D iron portcullis
+            faceBox(x, y, dir, 0.0, 0.18, 0.0, 2.75, 0.0, 0.12, stoneTrim, MAT_TRIM, 0, 0.92, seed);
+            faceBox(x, y, dir, 0.82, 1.0, 0.0, 2.75, 0.0, 0.12, stoneTrim, MAT_TRIM, 0, 0.92, seed);
+            faceBox(x, y, dir, 0.0, 1.0, 2.22, 2.78, 0.0, 0.13, stoneTrim, MAT_TRIM, 0, 0.95, seed);
+            // Keystone + crenellated parapet
+            faceBox(x, y, dir, 0.42, 0.58, 2.15, 2.52, 0.0, 0.16, [0.50, 0.45, 0.39], MAT_TRIM, 0, 1.0, seed);
+            for (let m = 0; m < 4; m++) {
+                faceBox(x, y, dir, 0.05 + m * 0.25, 0.20 + m * 0.25, 2.78, 3.06, 0.0, 0.14,
+                    stoneTrim, MAT_TRIM, 0, 0.98, seed + m);
+            }
+            // Deep dark gateway passage (in front of backing wall mid-rail)
+            faceQuad(x, y, dir, 0.17, 0.83, 0.0, 2.22, [0.015, 0.015, 0.02], 0.06, MAT_STONE, 0, 0.25, seed);
+            // 3D wrought-iron portcullis bars
+            for (let b = 0; b < 5; b++) {
+                const u = 0.23 + b * 0.135;
+                faceBox(x, y, dir, u - 0.014, u + 0.014, 0.0, 2.22, 0.075, 0.11, iron, MAT_IRON, 0, 0.95, seed);
+            }
+            for (let b = 0; b < 3; b++) {
+                const v = 0.52 + b * 0.56;
+                faceBox(x, y, dir, 0.17, 0.83, v - 0.018, v + 0.018, 0.07, 0.105, iron, MAT_IRON, 0, 0.95, seed);
+            }
+            // Flanking gate lanterns
+            for (const lu of [0.10, 0.90]) {
+                faceBox(x, y, dir, lu - 0.02, lu + 0.02, 1.80, 1.85, 0.08, 0.22, iron, MAT_IRON, 0, 0.9, seed);
+                faceBox(x, y, dir, lu - 0.045, lu + 0.045, 1.60, 1.80, 0.15, 0.24, [1.0, 0.72, 0.28], MAT_WINDOW, 1.6, 1.0, seed);
+            }
+            let lx = x + 0.5, lz = y + 0.5;
+            if (dir === 0) lz = y + 0.25;
+            else if (dir === 2) lz = y + 0.75;
+            else if (dir === 3) lx = x + 0.25;
+            else lx = x + 0.75;
+            lanterns.push([lx, 1.8, lz]);
+        } else if (portal) {
+            // Carved stone portal archway with animated arcane vortex
+            faceBox(x, y, dir, 0.08, 0.20, 0.0, 2.45, 0.0, 0.12, [0.36, 0.38, 0.48], MAT_TRIM, 0, 0.9, seed);
+            faceBox(x, y, dir, 0.80, 0.92, 0.0, 2.45, 0.0, 0.12, [0.36, 0.38, 0.48], MAT_TRIM, 0, 0.9, seed);
+            faceBox(x, y, dir, 0.06, 0.94, 2.35, 2.58, 0.0, 0.14, [0.40, 0.42, 0.54], MAT_TRIM, 0, 0.95, seed);
+            faceQuad(x, y, dir, 0.19, 0.81, 0.04, 2.36, [0.25, 0.55, 1.0], 0.04, MAT_PORTAL, 1.8, 1.0, seed, true);
+            let px = x + 0.5, pz = y + 0.5;
+            if (dir === 0) pz = y + 0.35;
+            else if (dir === 2) pz = y + 0.65;
+            else if (dir === 3) px = x + 0.35;
+            else px = x + 0.65;
+            lanterns.push([px, 1.3, pz, 0.35, 0.62, 1.0, 3.2]);
+        } else {
+            // Shop / Inn Tudor storefront facade
+            // Stone base plinth + timber frame posts
+            faceBox(x, y, dir, 0.0, 1.0, 0.0, 0.36, 0.0, 0.05, stoneTrim, MAT_TRIM, 0, 0.85, seed);
+            faceBox(x, y, dir, 0.02, 0.08, 0.0, 2.75, 0.0, 0.07, timber, MAT_WOOD, 0, 0.92, seed);
+            faceBox(x, y, dir, 0.92, 0.98, 0.0, 2.75, 0.0, 0.07, timber, MAT_WOOD, 0, 0.92, seed);
+            faceBox(x, y, dir, 0.0, 1.0, 1.72, 1.80, 0.0, 0.065, timber, MAT_WOOD, 0, 0.95, seed);
+
+            // Recessed wooden door with heavy timber surround & step
+            faceBox(x, y, dir, 0.34, 0.66, 0.0, 0.08, 0.0, 0.12, stoneTrim, MAT_TRIM, 0, 0.85, seed);
+            faceBox(x, y, dir, 0.35, 0.40, 0.08, 1.74, 0.0, 0.07, timber, MAT_WOOD, 0, 0.9, seed);
+            faceBox(x, y, dir, 0.60, 0.65, 0.08, 1.74, 0.0, 0.07, timber, MAT_WOOD, 0, 0.9, seed);
+            faceQuad(x, y, dir, 0.39, 0.61, 0.08, 1.72, [0.16, 0.10, 0.06], 0.02, MAT_WOOD, 0, 0.65, seed);
+
+            // Framed mullioned warm lit windows with sills & shutters
+            for (const [wu0, wu1] of [[0.10, 0.30], [0.70, 0.90]]) {
+                faceBox(x, y, dir, wu0 - 0.02, wu1 + 0.02, 0.84, 0.90, 0.0, 0.09, timber, MAT_WOOD, 0, 0.9, seed);
+                faceBox(x, y, dir, wu0 - 0.02, wu1 + 0.02, 1.48, 1.54, 0.0, 0.07, timber, MAT_WOOD, 0, 0.9, seed);
+                faceQuad(x, y, dir, wu0, wu1, 0.90, 1.48, [1.0, 0.78, 0.42], 0.035, MAT_WINDOW, 1.35, 1.0, seed + wu0 * 10, true);
+            }
+
+            // Carved framed wooden signboard above doorway
+            faceBox(x, y, dir, 0.16, 0.84, 1.88, 2.34, 0.02, 0.07, timber, MAT_WOOD, 0, 0.95, seed);
+            faceQuad(x, y, dir, 0.18, 0.82, 1.91, 2.31, [0.85, 0.62, 0.28], 0.075, MAT_SIGN, 0.65, 1.0, seed, true);
+
+            // Protruding colorful fabric/timber awning + brackets
+            faceBox(x, y, dir, 0.02, 0.98, 2.52, 2.68, 0.0, 0.34, awningCol, MAT_ROOF, 0, 0.96, seed);
+            faceBox(x, y, dir, 0.08, 0.13, 2.32, 2.52, 0.0, 0.26, timber, MAT_WOOD, 0, 0.85, seed);
+            faceBox(x, y, dir, 0.87, 0.92, 2.32, 2.52, 0.0, 0.26, timber, MAT_WOOD, 0, 0.85, seed);
+
+            // Warm glowing shop lantern
+            faceBox(x, y, dir, 0.48, 0.52, 2.36, 2.42, 0.05, 0.26, iron, MAT_IRON, 0, 0.9, seed);
+            faceBox(x, y, dir, 0.455, 0.545, 2.18, 2.36, 0.18, 0.27, [1.0, 0.74, 0.32], MAT_WINDOW, 1.75, 1.0, seed);
+            let lx = x + 0.5, lz = y + 0.5;
+            if (dir === 0) lz = y + 0.28;
+            else if (dir === 2) lz = y + 0.72;
+            else if (dir === 3) lx = x + 0.28;
+            else lx = x + 0.72;
+            lanterns.push([lx, 2.25, lz]);
+        }
+    }
+
+    function feature(x, y, c) {
+        const seed = hb(x, y) / 255.0;
+        if (c === 'S' && !town) {
+            // A camp trader's stall in the dungeon: a plank
+            // counter, a striped awning, a hanging lantern.
+            addBox(x + 0.5, 0.55, y + 0.62, 0.92, 1.1, 0.30, [0.42, 0.28, 0.14], MAT_WOOD, 0, 0.9, seed);
+            addBox(x + 0.5, 1.14, y + 0.60, 0.98, 0.08, 0.36, [0.66, 0.50, 0.26], MAT_WOOD, 0, 0.95, seed);
+            addBox(x + 0.16, 1.55, y + 0.55, 0.07, 1.9, 0.07, [0.30, 0.19, 0.09], MAT_WOOD, 0, 0.9, seed);
+            addBox(x + 0.84, 1.55, y + 0.55, 0.07, 1.9, 0.07, [0.30, 0.19, 0.09], MAT_WOOD, 0, 0.9, seed);
+            addBox(x + 0.5, 2.52, y + 0.55, 1.06, 0.10, 0.62, [0.68, 0.20, 0.14], MAT_PLASTER, 0, 1.0, seed);
+            addBox(x + 0.30, 0.92, y + 0.44, 0.16, 0.20, 0.16, [1.0, 0.80, 0.35], MAT_IRON, 1.4, 1.0, seed);
+            addBox(x + 0.68, 0.98, y + 0.44, 0.22, 0.12, 0.18, [0.55, 0.42, 0.20], MAT_WOOD, 0, 0.9, seed);
+            lanterns.push([x + 0.5, 2.0, y + 0.5, 1.0, 0.76, 0.34, 2.0]);
+        }
+        else if (c === 'S')
+            facade(x, y, wallDir(x, y), false, false, [0.68, 0.20, 0.14], seed);
+        else if (c === 'W')
+            facade(x, y, wallDir(x, y), false, false, [0.30, 0.26, 0.24], seed);
+        else if (c === 'A' && !town) {
+            // A dungeon shrine stands in the room, not on a
+            // wall: a stone altar under a small arch, with a
+            // warm light burning between the pillars.  It is
+            // stepped on, so nothing here is a door, a window,
+            // a signboard, or an awning.
+            addBox(x + 0.5, 0.11, y + 0.5, 0.88, 0.22, 0.88, [0.46, 0.44, 0.40], MAT_STONE, 0, 0.9, seed);
+            addBox(x + 0.5, 0.30, y + 0.5, 0.66, 0.16, 0.66, [0.52, 0.50, 0.45], MAT_STONE, 0, 0.9, seed);
+            addBox(x + 0.5, 0.62, y + 0.5, 0.52, 0.48, 0.40, [0.48, 0.46, 0.42], MAT_STONE, 0, 0.9, seed);
+            addBox(x + 0.22, 1.30, y + 0.5, 0.13, 1.85, 0.13, [0.50, 0.48, 0.43], MAT_STONE, 0, 0.9, seed);
+            addBox(x + 0.78, 1.30, y + 0.5, 0.13, 1.85, 0.13, [0.50, 0.48, 0.43], MAT_STONE, 0, 0.9, seed);
+            addBox(x + 0.5, 2.28, y + 0.5, 0.78, 0.14, 0.18, [0.54, 0.52, 0.47], MAT_STONE, 0, 0.95, seed);
+            addBox(x + 0.5, 0.94, y + 0.5, 0.16, 0.18, 0.10, [1.0, 0.78, 0.34], MAT_WINDOW, 1.8, 1.0, seed);
+            addBox(x + 0.30, 0.90, y + 0.38, 0.06, 0.10, 0.06, [1.0, 0.72, 0.30], MAT_WINDOW, 1.5, 1.0, seed);
+            addBox(x + 0.70, 0.90, y + 0.38, 0.06, 0.10, 0.06, [1.0, 0.72, 0.30], MAT_WINDOW, 1.5, 1.0, seed);
+            addQuad([x + 0.10, 0.03, y + 0.90], [x + 0.90, 0.03, y + 0.90],
+                [x + 0.90, 0.03, y + 0.10], [x + 0.10, 0.03, y + 0.10],
+                [0, 1, 0], 1.0, [1.0, 0.78, 0.34], MAT_PORTAL, 1.1, 1.0, seed);
+            lanterns.push([x + 0.5, 1.35, y + 0.5, 1.0, 0.78, 0.34, 2.4]);
+        }
+        else if (c === 'A')
+            facade(x, y, wallDir(x, y), false, false, [0.16, 0.45, 0.38], seed);
+        else if (c === 'O') {
+            // The town's well: a stone ring, its water, the frame and
+            // bucket over it. town-trouble.js may spoil the water.
+            const cx = x + 0.5, cz = y + 0.5;
+            addCylinder(cx, 0, 0.75, cz, 0.26, 0.26, 14, [0.46, 0.44, 0.40], MAT_STONE, seed);
+            addCylinder(cx, 0.70, 0.78, cz, 0.28, 0.28, 14, [0.36, 0.34, 0.31], MAT_STONE, seed);
+            addBox(cx, 0.64, cz, 0.38, 0.01, 0.38, [0.16, 0.22, 0.24], MAT_WATER, 0.04, 1.0, seed);
+            for (const dx of [-0.24, 0.24])
+                addBox(cx + dx, 1.25, cz, 0.05, 1.0, 0.05, [0.30, 0.20, 0.10], MAT_WOOD, 0, 0.9, seed);
+            addBox(cx, 1.75, cz, 0.54, 0.06, 0.06, [0.30, 0.20, 0.10], MAT_WOOD, 0, 0.9, seed);
+            addBox(cx, 1.62, cz, 0.62, 0.04, 0.30, [0.28, 0.18, 0.10], MAT_ROOF, 0, 0.9, seed);
+            addBox(cx, 1.35, cz, 0.07, 0.13, 0.07, [0.25, 0.24, 0.22], MAT_IRON, 0, 0.9, seed);
+        }
+        else if (c === 'K') {
+            // The town board: a roofed timber board on the wall, papered
+            // with the faction's notices, and beside it the memorial stone
+            // cut with the keepers' names. What they say is the game's
+            // (history.b board).
+            const dir = wallDir(x, y);
+            const wood = [0.34, 0.23, 0.12], paper = [0.70, 0.64, 0.50], ink = [0.10, 0.08, 0.07];
+            faceBox(x, y, dir, 0.08, 0.62, 0.95, 2.05, 0.0, 0.05, [0.26, 0.18, 0.10], MAT_WOOD, 0, 0.9, seed);
+            faceBox(x, y, dir, 0.05, 0.65, 2.05, 2.13, 0.0, 0.20, wood, MAT_WOOD, 0, 0.9, seed);	// its little roof
+            for (const u of [0.10, 0.60]) faceBox(x, y, dir, u - 0.02, u + 0.02, 0, 0.95, 0.0, 0.05, wood, MAT_WOOD, 0, 0.9, seed);
+            // the notices, five of them, overlapping, a seal on the faction's
+            for (const [u0, u1, v0, v1, d] of [[0.12, 0.30, 1.50, 1.98, 0.052], [0.32, 0.58, 1.58, 1.98, 0.054],
+                [0.14, 0.36, 1.00, 1.46, 0.056], [0.34, 0.50, 1.10, 1.52, 0.058], [0.48, 0.60, 1.02, 1.40, 0.060]]) {
+                faceBox(x, y, dir, u0, u1, v0, v1, d, d + 0.004, paper, MAT_PLASTER, 0, 0.9, seed);
+                for (let i = 0; v1 - 0.06 - i * 0.05 > v0 + 0.04; i++)
+                    faceBox(x, y, dir, u0 + 0.02, u1 - 0.02 - (i % 3) * 0.02, v1 - 0.07 - i * 0.05, v1 - 0.058 - i * 0.05,
+                        d + 0.004, d + 0.006, ink, MAT_PLASTER, 0, 0.8, seed);
+            }
+            faceBox(x, y, dir, 0.40, 0.46, 1.62, 1.68, 0.058, 0.064, [0.55, 0.08, 0.06], MAT_PLASTER, 0, 0.9, seed);
+            // the memorial stone, its names cut in lines, the last part smooth
+            faceBox(x, y, dir, 0.70, 0.94, 0.0, 1.35, 0.02, 0.22, [0.50, 0.49, 0.46], MAT_STONE, 0, 0.9, seed);
+            faceBox(x, y, dir, 0.68, 0.96, 1.35, 1.42, 0.0, 0.24, [0.44, 0.43, 0.40], MAT_STONE, 0, 0.9, seed);
+            for (let i = 0; i < 5; i++)
+                faceBox(x, y, dir, 0.73, 0.91 - (i % 2) * 0.03, 1.20 - i * 0.12, 1.215 - i * 0.12, 0.22, 0.224,
+                    [0.20, 0.19, 0.18], MAT_STONE, 0, 0.8, seed);
+        }
+        else if (c === 'R')
+            facade(x, y, wallDir(x, y), false, false, [0.18, 0.34, 0.62], seed);
+        else if (c === 'G' || c === 'H')
+            facade(x, y, wallDir(x, y), true, false, [0.58, 0.24, 0.16], seed);
+        else if (c === 'X') {
+            // A waystone, not a portal: a grey standing stone
+            // with a carved golden ring.  The vortex look
+            // belongs to the deep portal ('P') alone; dressing
+            // the exit as one taught players that every portal
+            // leads outside.
+            addBox(x + 0.5, 1.05, y + 0.5, 0.34, 2.1, 0.16, [0.46, 0.48, 0.54], MAT_TRIM, 0, 0.9, seed);
+            addBox(x + 0.5, 2.16, y + 0.5, 0.44, 0.14, 0.20, [0.38, 0.40, 0.46], MAT_TRIM, 0, 0.9, seed);
+            addBox(x + 0.5, 0.10, y + 0.5, 0.60, 0.20, 0.34, [0.34, 0.36, 0.42], MAT_TRIM, 0, 0.9, seed);
+            addQuad([x + 0.30, 0.85, y + 0.40], [x + 0.70, 0.85, y + 0.40],
+                [x + 0.70, 1.65, y + 0.40], [x + 0.30, 1.65, y + 0.40],
+                [0, 0, 1], 1.0, [1.0, 0.80, 0.30], MAT_PORTAL, 1.6, 1.0, seed);
+            addQuad([x + 0.08, 0.04, y + 0.92], [x + 0.92, 0.04, y + 0.92],
+                [x + 0.92, 0.04, y + 0.08], [x + 0.08, 0.04, y + 0.08],
+                [0, 1, 0], 1.0, [1.0, 0.80, 0.30], MAT_PORTAL, 1.2, 1.0, seed);
+            lanterns.push([x + 0.5, 1.6, y + 0.5, 1.0, 0.78, 0.30, 2.4]);
+        }
+        else if (c === 'C' || c === 'T') {
+            // Iron-bound wooden treasure chest with lid, brass bands & warm golden glint
+            addBox(x + 0.5, 0.24, y + 0.5, 0.60, 0.48, 0.42, [0.40, 0.24, 0.12], MAT_WOOD, 0, 0.9, seed);
+            addBox(x + 0.5, 0.53, y + 0.5, 0.62, 0.14, 0.44, [0.50, 0.31, 0.15], MAT_WOOD, 0, 1.0, seed);
+            addBox(x + 0.28, 0.32, y + 0.5, 0.05, 0.58, 0.45, [0.78, 0.62, 0.24], MAT_IRON, 0.35, 0.95, seed);
+            addBox(x + 0.72, 0.32, y + 0.5, 0.05, 0.58, 0.45, [0.78, 0.62, 0.24], MAT_IRON, 0.35, 0.95, seed);
+            addBox(x + 0.5, 0.41, y + 0.72, 0.10, 0.12, 0.03, [1.0, 0.84, 0.30], MAT_IRON, 1.25, 1.0, seed);
+            addBox(x + 0.5, 0.41, y + 0.28, 0.10, 0.12, 0.03, [1.0, 0.84, 0.30], MAT_IRON, 1.25, 1.0, seed);
+            // Subtle pulsing golden interactive ring on the ground around unopened chests
+            addQuad([x + 0.06, 0.03, y + 0.94], [x + 0.94, 0.03, y + 0.94],
+                [x + 0.94, 0.03, y + 0.06], [x + 0.06, 0.03, y + 0.06],
+                [0, 1, 0], 1.0, [1.0, 0.80, 0.24], MAT_PORTAL, 1.6, 1.0, seed);
+        } else if (c === 'U') {
+            // A ladder: two rails and rungs. Climbing is slow and exposed,
+            // so it reads as iron and old wood, not as part of the floor.
+            // The end on the floor you enter by climbs to a hatch in the
+            // ceiling; the gallery end comes up through a hatch in its floor.
+            const rail = [0.36, 0.22, 0.11], rung = [0.55, 0.52, 0.48];
+            const hole = [0.012, 0.012, 0.018], rim = [0.30, 0.21, 0.13];
+            const high = ladder && ladder.high[0] === x && ladder.high[1] === y;
+            const low = ladder && ladder.low[0] === x && ladder.low[1] === y;
+            const top = high ? 1.1 : low ? H : 2.3;
+            const hatchY = high ? 0.0 : H;
+            if (high || low) {
+                // The hatch: a dark square with a timber rim round it.
+                addBox(x + 0.5, hatchY + (high ? 0.004 : -0.004), y + 0.5, 0.56, 0.006, 0.56, hole, MAT_STONE, 0, 0.2, seed);
+                for (const [ox, oz, sx, sz] of [[0, -0.31, 0.68, 0.06], [0, 0.31, 0.68, 0.06],
+                    [-0.31, 0, 0.06, 0.56], [0.31, 0, 0.06, 0.56]])
+                    addBox(x + 0.5 + ox, hatchY + (high ? 0.03 : -0.03), y + 0.5 + oz, sx, 0.06, sz, rim, MAT_WOOD, 0, 0.85, seed);
+            }
+            addBox(x + 0.32, top * 0.5, y + 0.5, 0.07, top, 0.07, rail, MAT_WOOD, 0, 0.9, seed);
+            addBox(x + 0.68, top * 0.5, y + 0.5, 0.07, top, 0.07, rail, MAT_WOOD, 0, 0.9, seed);
+            for (let rY = 0.25; rY < top - 0.1; rY += 0.3)
+                addBox(x + 0.5, rY, y + 0.5, 0.4, 0.05, 0.05, rung, MAT_IRON, 0.2, 0.9, seed);
+        } else if ((c === 'L' || c === 'l') && !town) {
+            // A rune-lever: a stone pedestal with a glowing rune band, an
+            // iron slot, and an arm with a rune knob. Turned, the arm is
+            // thrown over and the rune is spent. The pedestal is metres
+            // across X and Z, so it is divided by CELL before the map is
+            // scaled back up.
+            const turned = c === 'l';
+            const m = 1 / CELL;
+            const cx = x + 0.5, cz = y + 0.5;
+            const stone = cistern ? [0.26, 0.34, 0.38] : vault ? [0.30, 0.20, 0.19] : [0.44, 0.40, 0.36];
+            const runeCol = cistern ? [0.35, 0.85, 1.0] : vault ? [1.0, 0.45, 0.18] : [1.0, 0.72, 0.30];
+            const spent = [0.10, 0.09, 0.08], iron = [0.20, 0.19, 0.21];
+            const PIV = 0.98;
+            addBox(cx, 0.45, cz, 0.56 * m, 0.90, 0.42 * m, stone, MAT_TRIM, 0, 0.9, seed);
+            addBox(cx, 0.06, cz, 0.70 * m, 0.12, 0.56 * m, stone, MAT_TRIM, 0, 0.8, seed);
+            addBox(cx, 0.62, cz, 0.58 * m, 0.05, 0.44 * m, turned ? spent : runeCol, MAT_IRON,
+                turned ? 0 : 1.4, 1.0, seed);
+            addBox(cx, PIV - 0.02, cz, 0.62 * m, 0.04, 0.48 * m, iron, MAT_IRON, 0, 0.9, seed);
+            const mech = mechanism("lever", x, y, turned, LEVER_SECONDS);
+            if (mech.slot >= 0) rig(mech.slot, 0);
+            addBox(cx, PIV + 0.40, cz, 0.05 * m, 0.80, 0.05 * m, iron, MAT_IRON, 0, 0.95, seed);
+            addBox(cx, PIV + 0.84, cz, 0.12 * m, 0.12, 0.12 * m, turned ? spent : runeCol, MAT_IRON,
+                turned ? 0.1 : 1.6, 1.0, seed);
+            rig();
+            // Up and leaning one way while it sleeps; thrown over the slot
+            // when turned.
+            mech.bones.push({ pivot: [cx * CELL, PIV, cz * CELL], axis: [0, 0, 1], from: 0.6, to: -0.6 });
+            if (!turned)
+                lanterns.push([cx, 1.6, cz, runeCol[0], runeCol[1], runeCol[2], 1.4]);
+        } else if (c === 'd') {
+            // A secret door found: the stone that was the wall sinks into a
+            // slot across the passage. Watched, it sinks; found before, it
+            // is already down out of sight.
+            const alongX = isOpen(x - 1, y) || isOpen(x + 1, y);
+            const sx = alongX ? 0.17 : 1.0, sz = alongX ? 1.0 : 0.17;
+            addBox(x + 0.5, 0.003, y + 0.5, sx + 0.03, 0.006, sz + 0.03, [0.02, 0.02, 0.025], MAT_STONE, 0, 0.3, seed);
+            const mech = mechanism("door", x, y, true, DOOR_SECONDS);
+            if (mech.slot >= 0) {
+                rig(mech.slot, 0);
+                addBox(x + 0.5, H * 0.5, y + 0.5, sx, H, sz, dungeonWallCol, dungeonWallMat, 0, 1.0, seed);
+                rig();
+                mech.bones.push({ move: [0, -(H + 0.1), 0] });
+            }
+        } else if (c === 'P') {
+            // A deep portal: carved stone archway (prop_portal.bin) with the
+            // far-side destination floor preview framed inside the arch.
+            const pmesh = models.get("prop_portal");
+            if (pmesh) {
+                const ps = 2.45 / pmesh.height;
+                const pbase = vertices.length / VERTEX_FLOATS;
+                const pv = pmesh.verts;
+                for (let k = 0; k < pv.length; k += 16) {
+                    skin.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+                    vertices.push(
+                        x + 0.5 + pv[k + 0] * ps, pv[k + 1] * ps, y + 0.5 + pv[k + 2] * ps,
+                        pv[k + 3], pv[k + 4], pv[k + 5],
+                        pv[k + 6], pv[k + 7],
+                        pv[k + 8], pv[k + 9], pv[k + 10], pv[k + 11],
+                        MAT_ORGANIC, 0, seed, 0.0
+                    );
+                }
+                const pi = pmesh.indices;
+                for (let k = 0; k + 2 < pi.length; k += 3)
+                    indices.push(pbase + pi[k], pbase + pi[k + 1], pbase + pi[k + 2]);
+            } else {
+                models.load("prop_portal");
+                addBox(x + 0.12, 1.2, y + 0.5, 0.12, 2.4, 0.12, [0.20, 0.16, 0.26], MAT_TRIM, 0, 0.8, seed);
+                addBox(x + 0.88, 1.2, y + 0.5, 0.12, 2.4, 0.12, [0.20, 0.16, 0.26], MAT_TRIM, 0, 0.8, seed);
+                addBox(x + 0.5, 2.42, y + 0.5, 0.88, 0.12, 0.12, [0.20, 0.16, 0.26], MAT_TRIM, 0, 0.8, seed);
+            }
+            addQuad([x + 0.18, 0.05, y + 0.5], [x + 0.82, 0.05, y + 0.5],
+                [x + 0.82, 2.35, y + 0.5], [x + 0.18, 2.35, y + 0.5],
+                [0, 0, 1], 1.0, [0.45, 0.30, 0.85], MAT_PORTAL, 1.8, 1.0, seed);
+            // The far side, in miniature: the drop-target
+            // floor's own walls, tinted by its kind, framed
+            // inside the portal so the drop can be read
+            // before it is taken.
+            if (Array.isArray(grid.dropRows) && grid.dropRows.length > 0) {
+                const dRows = grid.dropRows;
+                const dw = Math.max(...dRows.map((r) => r.length));
+                const dh = dRows.length;
+                const sc = Math.min(0.6 / dw, 1.9 / dh);
+                const wallCol = grid.dropKind === "cistern" ? [0.4, 0.65, 0.85]
+                    : grid.dropKind === "vault" ? [0.95, 0.5, 0.25]
+                    : [0.65, 0.6, 0.55];
+                for (let dy2 = 0; dy2 < dh; dy2++)
+                    for (let dx2 = 0; dx2 < dRows[dy2].length; dx2++)
+                        if (dRows[dy2][dx2] === '#')
+                            addBox(x + 0.5 + (dx2 - dw / 2 + 0.5) * sc,
+                                1.25 + (dh / 2 - dy2 - 0.5) * sc, y + 0.50,
+                                sc * 0.95, sc * 0.95, 0.03, wallCol, MAT_IRON, 0.55, 0.9, seed);
+            }
+        } else if (c === '>') {
+            // A real descending flight: 8 treads with 19 cm risers drop
+            // 1.5 m into an open pit toward the nearest wall, flanked by
+            // stepped stone balustrades under a stepped stone arch (the
+            // old prop was a 22 cm ribbed slab with a flat lintel).
+            const stoneDark = cistern ? [0.16, 0.24, 0.30] : vault ? [0.22, 0.14, 0.14] : [0.34, 0.31, 0.28];
+            const stoneTrim = cistern ? [0.26, 0.38, 0.44] : vault ? [0.42, 0.22, 0.18] : [0.48, 0.44, 0.39];
+            const glowCol = cistern ? [0.30, 0.85, 1.0] : vault ? [1.0, 0.42, 0.14] : [1.0, 0.76, 0.32];
+            const dir = wallDir(x, y);
+            const STEPS = 8, RISE = 0.19, PIT = -1.62;
+            // Pit floor (glowing depths) and pit side walls in face-local space
+            faceBox(x, y, dir, 0.10, 0.90, PIT, PIT + 0.06, 0.0, 0.96, [0.015, 0.015, 0.025], MAT_STONE, 0, 0.25, seed);
+            faceBox(x, y, dir, 0.16, 0.84, PIT + 0.03, PIT + 0.09, 0.08, 0.60, glowCol, MAT_PORTAL, 1.9, 1.0, seed);
+            faceBox(x, y, dir, 0.02, 0.10, PIT, 0.0, 0.0, 0.96, stoneDark, MAT_STONE, 0, 0.55, seed);
+            faceBox(x, y, dir, 0.90, 0.98, PIT, 0.0, 0.0, 0.96, stoneDark, MAT_STONE, 0, 0.55, seed);
+            // Treads: lowest at the wall, rising to floor level at the open edge
+            for (let s = 0; s < STEPS; s++) {
+                const top = PIT + 0.10 + RISE * (s + 1);
+                const shade = 0.55 + 0.06 * s;
+                const d0 = 0.04 + s * 0.115, d1 = d0 + 0.125;
+                faceBox(x, y, dir, 0.10, 0.90, PIT, top, d0, d1,
+                    [stoneTrim[0] * shade, stoneTrim[1] * shade, stoneTrim[2] * shade], MAT_TRIM, 0, 0.95, seed);
+                // Stepped balustrade cheeks following the flight down
+                for (const u of [[0.10, 0.20], [0.80, 0.90]]) {
+                    faceBox(x, y, dir, u[0], u[1], top, top + 0.52, d0, d1, stoneDark, MAT_TRIM, 0, 0.92, seed);
+                }
+            }
+            // Threshold slab at floor level where the flight begins
+            faceBox(x, y, dir, 0.10, 0.90, -0.07, 0.0, 0.90, 1.0, stoneTrim, MAT_TRIM, 0, 1.0, seed);
+            // Newel posts with iron braziers at the top of the flight
+            for (const u of [[0.10, 0.22], [0.78, 0.90]]) {
+                faceBox(x, y, dir, u[0], u[1], 0.0, 0.62, 0.86, 0.98, stoneTrim, MAT_TRIM, 0, 0.95, seed);
+                faceBox(x, y, dir, u[0] + 0.02, u[1] - 0.02, 0.62, 0.70, 0.88, 0.96, [0.18, 0.18, 0.20], MAT_IRON, 0, 0.95, seed);
+            }
+            // Stepped stone arch over the low (wall) end, replacing the flat lintel
+            faceBox(x, y, dir, 0.06, 0.20, 0.0, 2.05, 0.0, 0.14, stoneTrim, MAT_TRIM, 0, 0.95, seed);
+            faceBox(x, y, dir, 0.80, 0.94, 0.0, 2.05, 0.0, 0.14, stoneTrim, MAT_TRIM, 0, 0.95, seed);
+            faceBox(x, y, dir, 0.06, 0.94, 2.05, 2.24, 0.0, 0.14, stoneTrim, MAT_TRIM, 0, 0.95, seed);
+            faceBox(x, y, dir, 0.20, 0.80, 2.24, 2.42, 0.0, 0.14, stoneTrim, MAT_TRIM, 0, 0.95, seed);
+            faceBox(x, y, dir, 0.38, 0.62, 2.42, 2.62, 0.0, 0.14, glowCol, MAT_IRON, 1.1, 1.0, seed);
+            lanterns.push([x + 0.5, 1.15, y + 0.55, glowCol[0], glowCol[1], glowCol[2], 2.2]);
+            if (leversAll > 0) {
+                // The seal: two stone leaves over the flight, with a rune stud
+                // for every lever on the floor, lit while that lever sleeps.
+                // The leaves lie between the balustrades; when the last lever
+                // turns they swing down into the pit on hinges along them.
+                const open = leversLeft === 0;
+                const mech = mechanism("seal", x, y, open, SEAL_SECONDS);
+                const leaf = [stoneTrim[0] * 0.78, stoneTrim[1] * 0.78, stoneTrim[2] * 0.78];
+                const band = [0.20, 0.19, 0.21], dead = [0.09, 0.08, 0.08];
+                if (mech.slot >= 0 || !open) {
+                    for (const [bone, u0, u1, hingeU] of [[0, 0.20, 0.50, 0.20], [1, 0.50, 0.80, 0.80]]) {
+                        if (mech.slot >= 0) rig(mech.slot, bone);
+                        faceBox(x, y, dir, u0 + 0.004, u1 - 0.004, -0.02, 0.09, 0.02, 0.84, leaf, MAT_TRIM, 0, 0.9, seed);
+                        faceBox(x, y, dir, u0 + 0.03, u1 - 0.03, 0.09, 0.11, 0.38, 0.48, band, MAT_IRON, 0, 0.9, seed);
+                        // Studs along the seam, alternating leaves.
+                        for (let i = bone; i < leversAll; i += 2) {
+                            const d = 0.10 + 0.66 * (i + 0.5) / leversAll;
+                            const lit = i < leversLeft;
+                            const su = bone === 0 ? 0.43 : 0.51;
+                            faceBox(x, y, dir, su, su + 0.06, 0.09, 0.14, d - 0.03, d + 0.03,
+                                lit ? glowCol : dead, MAT_IRON, lit ? 1.8 : 0, 1.0, seed);
+                        }
+                        rig();
+                        // The inner edge falls: turn the way that takes it down.
+                        const pivot = faceWorld(x, y, dir, hingeU, 0.0, 0.43);
+                        const axis = FACE_D[dir];
+                        const inner = faceWorld(x, y, dir, 0.50, 0.0, 0.43);
+                        const sign = rotatePoint(inner, pivot, axis, 0.3)[1] < 0 ? 1 : -1;
+                        mech.bones.push({ pivot, axis, from: 0, to: sign * 1.7 });
+                    }
+                }
+            }
+        } else if (c === 'A') {
+            // Wizardry Ancient Shrine: stepped stone altar dais, flanking candelabras, hovering glowing relic
+            const altarStone = cistern ? [0.28, 0.38, 0.44] : vault ? [0.34, 0.22, 0.20] : [0.46, 0.43, 0.38];
+            const goldTrim = [0.86, 0.70, 0.28];
+            addBox(x + 0.5, 0.08, y + 0.5, 0.78, 0.16, 0.62, altarStone, MAT_TRIM, 0, 0.90, seed);
+            addBox(x + 0.5, 0.46, y + 0.5, 0.56, 0.60, 0.36, altarStone, MAT_STONE, 0, 0.94, seed);
+            addBox(x + 0.5, 0.80, y + 0.5, 0.64, 0.09, 0.42, goldTrim, MAT_IRON, 0.35, 0.98, seed);
+            // Hovering glowing sanctuary relic crystal above altar
+            addBox(x + 0.5, 1.18, y + 0.5, 0.14, 0.28, 0.14, [1.0, 0.86, 0.44], MAT_PORTAL, 2.2, 1.0, seed);
+            // Flanking altar candles with flickering flames
+            for (const cx of [x + 0.26, x + 0.74]) {
+                addBox(cx, 0.92, y + 0.5, 0.05, 0.16, 0.05, [0.92, 0.88, 0.76], MAT_PLASTER, 0.2, 0.95, seed);
+                addQuad([cx - 0.04, 1.00, y + 0.5], [cx + 0.04, 1.00, y + 0.5],
+                    [cx + 0.04, 1.18, y + 0.5], [cx - 0.04, 1.18, y + 0.5],
+                    [0, 0, 1], 1, [1.0, 0.78, 0.30], MAT_FLAME, 2.4, 1.0, seed, true);
+            }
+            lanterns.push([x + 0.5, 1.25, y + 0.5, 1.0, 0.82, 0.40, 2.4]);
+        } else if (c === 'F') {
+            // Wizardry Stone Fountain (blessings & curses): stepped basin, central spout, shimmering water
+            const basinCol = [0.42, 0.46, 0.50];
+            const rimCol = [0.54, 0.58, 0.62];
+            // Outer stone basin walls (4 sides around water pool)
+            addBox(x + 0.5, 0.10, y + 0.5, 0.78, 0.20, 0.78, basinCol, MAT_TRIM, 0, 0.88, seed);
+            addBox(x + 0.5, 0.34, y + 0.15, 0.76, 0.28, 0.10, rimCol, MAT_STONE, 0, 0.94, seed);
+            addBox(x + 0.5, 0.34, y + 0.85, 0.76, 0.28, 0.10, rimCol, MAT_STONE, 0, 0.94, seed);
+            addBox(x + 0.15, 0.34, y + 0.5, 0.10, 0.28, 0.62, rimCol, MAT_STONE, 0, 0.94, seed);
+            addBox(x + 0.85, 0.34, y + 0.5, 0.10, 0.28, 0.62, rimCol, MAT_STONE, 0, 0.94, seed);
+            // Shimmering animated water pool inside basin
+            addQuad([x + 0.19, 0.42, y + 0.81], [x + 0.81, 0.42, y + 0.81],
+                [x + 0.81, 0.42, y + 0.19], [x + 0.19, 0.42, y + 0.19],
+                [0, 1, 0], 1.0, [0.22, 0.78, 0.98], MAT_PORTAL, 1.9, 1.0, seed);
+            // Central carved stone spout & glowing water jet
+            addBox(x + 0.5, 0.64, y + 0.5, 0.16, 0.54, 0.16, rimCol, MAT_TRIM, 0, 0.95, seed);
+            addBox(x + 0.5, 0.94, y + 0.5, 0.26, 0.08, 0.26, basinCol, MAT_TRIM, 0, 0.95, seed);
+            addBox(x + 0.5, 1.10, y + 0.5, 0.08, 0.24, 0.08, [0.40, 0.92, 1.0], MAT_PORTAL, 2.2, 1.0, seed);
+            lanterns.push([x + 0.5, 0.95, y + 0.5, 0.30, 0.84, 1.0, 2.1]);
+        } else if (c === 'N') {
+            // A notice nailed to the wall: a sheet gone brown, lines of a
+            // careful hand on it, a wax seal, four nails, and a candle stub
+            // on a peg below it so that it can be read. What it says is
+            // the game's to tell (history.b notice).
+            const dir = wallDir(x, y);
+            const paper = [0.62, 0.56, 0.42], ink = [0.10, 0.08, 0.07], iron = [0.14, 0.13, 0.13];
+            faceBox(x, y, dir, 0.34, 0.66, 1.12, 1.78, 0.002, 0.010, paper, MAT_PLASTER, 0, 0.9, seed);
+            // a corner curling away from the wall
+            faceBox(x, y, dir, 0.60, 0.66, 1.12, 1.20, 0.010, 0.030, [paper[0] * 0.8, paper[1] * 0.8, paper[2] * 0.8], MAT_PLASTER, 0, 0.8, seed);
+            for (let i = 0; i < 8; i++) {
+                const v = 1.68 - i * 0.065;
+                const u1 = 0.62 - ((hb(x + i, y * 7) >> 3) % 4) * 0.03 - (i === 0 ? 0.08 : 0);
+                faceBox(x, y, dir, 0.38, u1, v, v + 0.014, 0.010, 0.012, ink, MAT_PLASTER, 0, 0.8, seed);
+            }
+            faceBox(x, y, dir, 0.40, 0.46, 1.16, 1.21, 0.010, 0.018, [0.50, 0.08, 0.06], MAT_PLASTER, 0, 0.9, seed);
+            for (const [u, v] of [[0.36, 1.76], [0.64, 1.76], [0.36, 1.14], [0.64, 1.14]])
+                faceBox(x, y, dir, u - 0.008, u + 0.008, v - 0.008, v + 0.008, 0.008, 0.022, iron, MAT_IRON, 0, 0.9, seed);
+            faceBox(x, y, dir, 0.46, 0.54, 0.96, 0.99, 0.0, 0.10, [0.30, 0.20, 0.10], MAT_WOOD, 0, 0.9, seed);
+            const [cx, , cz] = faceWorld(x, y, dir, 0.5, 0, 0.06).map((v, i) => i === 1 ? v : v / CELL);
+            addCylinder(cx, 0.99, 1.06, cz, 0.010, 0.010, 6, [0.88, 0.84, 0.70], MAT_PLASTER, seed);
+            addQuad([cx - 0.012, 1.06, cz], [cx + 0.012, 1.06, cz], [cx + 0.012, 1.12, cz], [cx - 0.012, 1.12, cz],
+                [0, 0, 1], 1, [1.0, 0.75, 0.32], MAT_FLAME, 2.0, 1.0, seed, true);
+            const [lx, , lz] = faceWorld(x, y, dir, 0.5, 0, 0.30).map((v, i) => i === 1 ? v : v / CELL);
+            lanterns.push([lx, 1.35, lz, 1.0, 0.78, 0.42, 1.1]);
+        } else if (c === '^') {
+            // Subtle recessed iron pressure-plate trap flush to the dungeon floor
+            addBox(x + 0.5, 0.015, y + 0.5, 0.52, 0.03, 0.52, [0.20, 0.18, 0.17], MAT_IRON, 0, 0.75, seed);
+            addBox(x + 0.5, 0.025, y + 0.5, 0.36, 0.02, 0.36, [0.28, 0.22, 0.18], MAT_IRON, 0.15, 0.85, seed);
+        }
+    }
+
+    // The town's houses: each block of house cells split into houses of
+    // one to three cells, each its own style, height, roof and dressing.
+    const houses = town ? townHouses(at, gw, gh, hb, H) : null;
+    const houseAt = (x, y) => (houses ? houses.at(x, y) : null);
+
+    // A small house window at sill height v0: frame, glass lit or dark,
+    // shutters in the house's colour.
+    function houseWindow(x, y, dir, v0, shut, seed) {
+        const frame = [0.15, 0.095, 0.055];
+        wallBox(x, y, dir, 0.36, 0.64, v0, v0 + 0.05, 0, 0.09, frame, MAT_WOOD, 0, 0.92, seed);
+        wallBox(x, y, dir, 0.36, 0.64, v0 + 0.55, v0 + 0.60, 0, 0.07, frame, MAT_WOOD, 0, 0.92, seed);
+        wallBox(x, y, dir, 0.35, 0.39, v0 + 0.05, v0 + 0.55, 0, 0.065, frame, MAT_WOOD, 0, 0.92, seed);
+        wallBox(x, y, dir, 0.61, 0.65, v0 + 0.05, v0 + 0.55, 0, 0.065, frame, MAT_WOOD, 0, 0.92, seed);
+        const lit = hb(Math.floor(v0 * 10) + x * 11 + dir, y * 17 + 3) % 3 === 0;
+        wallQuad(x, y, dir, 0.39, 0.61, v0 + 0.05, v0 + 0.55, lit ? [1.0, 0.74, 0.34] : [0.14, 0.18, 0.24],
+            0.032, MAT_WINDOW, lit ? 1.15 : 0.0, 1.0, seed, true);
+        wallBox(x, y, dir, 0.27, 0.355, v0 + 0.03, v0 + 0.58, 0, 0.05, shut, MAT_WOOD, 0, 0.9, seed);
+        wallBox(x, y, dir, 0.645, 0.73, v0 + 0.03, v0 + 0.58, 0, 0.05, shut, MAT_WOOD, 0, 0.9, seed + 0.1);
+    }
+
+    function wallFace(x, y, dir) {
+        const seed = hb(x * 7 + dir, y * 13) / 255.0;
+        if (!outdoor) {
+            // Biome-styled dungeon wall + plinth + cornice + pilasters + wall torches
+            const wallMat = dungeonWallMat;
+            const wallCol = dungeonWallCol;
+            const plinthCol = abyss ? [0.14, 0.20, 0.15]
+                : cistern ? [0.18, 0.28, 0.32]
+                : vault ? [0.34, 0.18, 0.15]
+                : [0.34, 0.31, 0.29];
+            const trimCol = abyss ? [0.30, 0.85, 0.45]
+                : cistern ? [0.22, 0.32, 0.38]
+                : vault ? [0.38, 0.22, 0.18]
+                : [0.36, 0.33, 0.31];
+            wallQuad(x, y, dir, 0, 1, 0, H, wallCol, 0, wallMat, 0, 1.0, seed);
+            wallBox(x, y, dir, 0, 1, 0, 0.24, 0, 0.04, plinthCol, MAT_TRIM, 0, 0.80, seed);
+            wallBox(x, y, dir, 0, 1, H - 0.18, H, 0, 0.05, trimCol, MAT_TRIM, 0, 0.84, seed);
+
+            if ((x + y) % 2 === 0) {
+                // Protruding pilaster with base and capital
+                wallBox(x, y, dir, 0.0, 0.11, 0.0, H, 0.0, 0.085, trimCol, MAT_TRIM, 0, 0.90, seed);
+                wallBox(x, y, dir, 0.0, 0.13, 0.0, 0.30, 0.0, 0.11, plinthCol, MAT_TRIM, 0, 0.82, seed);
+                wallBox(x, y, dir, 0.0, 0.13, H - 0.24, H, 0.0, 0.11, trimCol, MAT_TRIM, 0, 0.90, seed);
+            }
+            // Abyss mosaic: cut gems set into the dark wall in a
+            // seeded band, some stones long since picked out.
+            if (abyss) {
+                const gemCols = [[0.30, 0.85, 0.45], [0.95, 0.30, 0.55],
+                    [0.95, 0.70, 0.25], [0.45, 0.55, 0.95]];
+                const mh = hb(x * 17 + dir * 3, y * 29 + 7);
+                if (mh % 3 !== 0) {
+                    for (let gy = 0; gy < 2; gy++)
+                        for (let gx = 0; gx < 4; gx++) {
+                            if ((mh + gx * 7 + gy * 13) % 5 === 0)
+                                continue;
+                            const gc = gemCols[(mh + gx + gy * 2) % 4];
+                            wallBox(x, y, dir, 0.14 + gx * 0.19, 0.27 + gx * 0.19,
+                                1.15 + gy * 0.22, 1.30 + gy * 0.22, 0, 0.035,
+                                gc, MAT_IRON, 0.75, 1.0, seed + gx * 0.1 + gy);
+                        }
+                }
+            }
+            // A secret door ('D') is wall to look at: no frame, no glint.
+            // Only close up does it show, as a hairline joint round one
+            // door-sized stone, a shade darker than the wall.
+            if (at(x, y) === 'D') {
+                const joint = [wallCol[0] * 0.62, wallCol[1] * 0.62, wallCol[2] * 0.62];
+                wallBox(x, y, dir, 0.205, 0.212, 0.24, 2.26, 0, 0.003, joint, wallMat, 0, 0.9, seed);
+                wallBox(x, y, dir, 0.788, 0.795, 0.24, 2.26, 0, 0.003, joint, wallMat, 0, 0.9, seed);
+                wallBox(x, y, dir, 0.205, 0.795, 2.253, 2.26, 0, 0.003, joint, wallMat, 0, 0.9, seed);
+            }
+            // Place torches at spaced intervals (alternating sides, not every wall)
+            if (((x * 3 + y * 5 + dir) & 3) === 0) {
+                if (!dress || dress.keepTorch(x, y, dir))
+                    addTorch(x, y, dir, seed);
+                else // a cold bracket where the torch was
+                    wallBox(x, y, dir, 0.47, 0.53, 1.62, 1.80, 0, 0.12, [0.16, 0.15, 0.15], MAT_IRON, 0, 0.8, seed);
+            }
+
+        } else if (town) {
+            const nx = dir === 1 ? x + 1 : dir === 3 ? x - 1 : x;
+            const ny = dir === 0 ? y - 1 : dir === 2 ? y + 1 : y;
+            const adj = at(nx, ny);
+            const hasFeature = adj === 'S' || adj === 'R' || adj === 'G' || adj === 'H';
+            const isPerimeter = x === 0 || x === gw - 1 || y === 0 || y === gh - 1;
+
+            if (isPerimeter && !hasFeature) {
+                // Wall Type 0: Fortified Crenellated Stone Town Rampart (outer perimeter)
+                const rampart = [0.46 + (seed - 0.5) * 0.05, 0.43 + (seed - 0.5) * 0.05, 0.39 + (seed - 0.5) * 0.04];
+                const trim = [0.36, 0.33, 0.30];
+                wallQuad(x, y, dir, 0, 1, 0, H, rampart, 0, MAT_STONE, 0, 1.0, seed);
+                wallBox(x, y, dir, 0, 1, 0, 0.48, 0, 0.06, trim, MAT_TRIM, 0, 0.85, seed);
+                wallBox(x, y, dir, 0, 1, H - 0.24, H, 0, 0.08, trim, MAT_TRIM, 0, 0.90, seed);
+                // Stone buttresses on alternating bays
+                if ((x + y) % 2 === 0) {
+                    wallBox(x, y, dir, 0.0, 0.14, 0, H, 0, 0.10, trim, MAT_TRIM, 0, 0.92, seed);
+                    wallBox(x, y, dir, 0.86, 1.0, 0, H, 0, 0.10, trim, MAT_TRIM, 0, 0.92, seed);
+                }
+                // Battlement merlons along the top of the rampart
+                for (let m = 0; m < 3; m++) {
+                    wallBox(x, y, dir, 0.06 + m * 0.34, 0.24 + m * 0.34, H, H + 0.34, 0, 0.10, trim, MAT_TRIM, 0, 0.96, seed + m);
+                }
+                // Arrow slit or hanging rampart lantern
+                if (((x * 5 + y * 7 + dir) % 5) === 0) {
+                    wallBox(x, y, dir, 0.48, 0.52, 2.08, 2.13, 0, 0.22, [0.14, 0.14, 0.16], MAT_IRON, 0, 0.9, seed);
+                    wallBox(x, y, dir, 0.43, 0.57, 1.85, 2.07, 0.12, 0.26, [1.0, 0.78, 0.36], MAT_WINDOW, 1.85, 1.0, seed);
+                    const lx = dir === 1 ? x + 1.24 : dir === 3 ? x - 0.24 : x + 0.5;
+                    const lz = dir === 0 ? y - 0.24 : dir === 2 ? y + 1.24 : y + 0.5;
+                    lanterns.push([lx, 1.96, lz]);
+                } else if ((x + y) % 3 === 1) {
+                    wallBox(x, y, dir, 0.46, 0.54, 1.45, 2.10, 0, 0.03, [0.05, 0.05, 0.06], MAT_STONE, 0, 0.4, seed);
+                }
+            } else {
+                // Four kinds of medieval house, each house its own (townHouses):
+                // its style, its height in storeys, its tint and shutters.
+                const house = houseAt(x, y);
+                const style = hasFeature ? 0 : house ? house.style : (hb(Math.floor(x / 3) * 7 + 3, Math.floor(y / 3) * 11 + 5) % 4);
+                const hh = house ? house.h : H;
+                const tint = house ? house.tint : [1, 1, 1];
+                const tinted = (c) => [c[0] * tint[0], c[1] * tint[1], c[2] * tint[2]];
+                const timber = [0.15, 0.095, 0.055];
+                const plinth = [0.40, 0.36, 0.31];
+                let hasWin = false;
+
+                if (style === 0) {
+                    // Style 0: Classic Cream Tudor Half-Timbered Cottage
+                    const plaster = [0.64 + (seed - 0.5) * 0.06, 0.58 + (seed - 0.5) * 0.05, 0.49 + (seed - 0.5) * 0.05];
+                    const roof = TOWN_ROOFS[0];
+                    wallQuad(x, y, dir, 0, 1, 0, hh, tinted(plaster), 0, MAT_PLASTER, 0, 1.0, seed);
+                    wallBox(x, y, dir, 0, 1, 0, 0.44, 0, 0.045, plinth, MAT_TRIM, 0, 0.86, seed);
+                    wallBox(x, y, dir, 0.0, 0.07, 0.42, hh, 0, 0.05, timber, MAT_WOOD, 0, 0.94, seed);
+                    wallBox(x, y, dir, 0.93, 1.0, 0.42, hh, 0, 0.05, timber, MAT_WOOD, 0, 0.94, seed);
+                    wallBox(x, y, dir, 0, 1, 1.48, 1.58, 0, 0.055, timber, MAT_WOOD, 0, 0.94, seed);
+                    wallBox(x, y, dir, 0, 1, hh - 0.14, hh, 0, 0.06, timber, MAT_WOOD, 0, 0.88, seed);
+                    wallBox(x, y, dir, -0.02, 1.02, hh - 0.04, hh + 0.16, 0.0, 0.24, roof, MAT_ROOF, 0, 0.96, seed);
+                    wallBox(x, y, dir, 0.22, 0.28, hh - 0.14, hh - 0.02, 0.04, 0.20, timber, MAT_WOOD, 0, 0.82, seed);
+                    wallBox(x, y, dir, 0.72, 0.78, hh - 0.14, hh - 0.02, 0.04, 0.20, timber, MAT_WOOD, 0, 0.82, seed);
+                } else if (style === 1) {
+                    // Style 1: Warm Ochre Stucco Merchant House with Sandstone Quoins & Slate Eaves
+                    const ochre = [0.58 + (seed - 0.5) * 0.06, 0.46 + (seed - 0.5) * 0.05, 0.33 + (seed - 0.5) * 0.04];
+                    const quoin = [0.52, 0.48, 0.41];
+                    const slate = TOWN_ROOFS[1];
+                    wallQuad(x, y, dir, 0, 1, 0, hh, tinted(ochre), 0, MAT_PLASTER, 0, 1.0, seed);
+                    wallBox(x, y, dir, 0, 1, 0, 0.50, 0, 0.05, quoin, MAT_TRIM, 0, 0.88, seed);
+                    for (let q = 0; q < 5; q++) {
+                        const qw = (q % 2 === 0) ? 0.12 : 0.08;
+                        wallBox(x, y, dir, 0.0, qw, 0.50 + q * 0.48, 0.90 + q * 0.48, 0, 0.05, quoin, MAT_TRIM, 0, 0.92, seed + q);
+                        wallBox(x, y, dir, 1.0 - qw, 1.0, 0.50 + q * 0.48, 0.90 + q * 0.48, 0, 0.05, quoin, MAT_TRIM, 0, 0.92, seed + q);
+                    }
+                    wallBox(x, y, dir, 0, 1, 1.56, 1.66, 0, 0.055, quoin, MAT_TRIM, 0, 0.92, seed);
+                    wallBox(x, y, dir, -0.02, 1.02, hh - 0.04, hh + 0.16, 0.0, 0.24, slate, MAT_ROOF, 0, 0.96, seed);
+                } else if (style === 2) {
+                    // Style 2: Dressed Ashlar Stone Guildhall / Manor
+                    const ashlarCol = [0.52 + (seed - 0.5) * 0.05, 0.50 + (seed - 0.5) * 0.05, 0.47 + (seed - 0.5) * 0.04];
+                    const trimCol = [0.38, 0.36, 0.34];
+                    const roofCol = TOWN_ROOFS[2];
+                    wallQuad(x, y, dir, 0, 1, 0, hh, tinted(ashlarCol), 0, MAT_STONE, 0, 1.0, seed);
+                    wallBox(x, y, dir, 0, 1, 0, 0.48, 0, 0.06, trimCol, MAT_TRIM, 0, 0.86, seed);
+                    wallBox(x, y, dir, 0.0, 0.10, 0.46, hh, 0, 0.065, trimCol, MAT_TRIM, 0, 0.92, seed);
+                    wallBox(x, y, dir, 0.90, 1.0, 0.46, hh, 0, 0.065, trimCol, MAT_TRIM, 0, 0.92, seed);
+                    wallBox(x, y, dir, 0, 1, 1.50, 1.62, 0, 0.07, trimCol, MAT_TRIM, 0, 0.92, seed);
+                    wallBox(x, y, dir, -0.02, 1.02, hh - 0.06, hh + 0.16, 0.0, 0.22, roofCol, MAT_ROOF, 0, 0.96, seed);
+                } else {
+                    // Style 3: Timber-Plank Lower Story + Sage-Cream Upper Story Tavern
+                    const plankCol = [0.30, 0.20, 0.12];
+                    const sagePlaster = [0.55 + (seed - 0.5) * 0.05, 0.54 + (seed - 0.5) * 0.05, 0.46 + (seed - 0.5) * 0.04];
+                    const roofCol = TOWN_ROOFS[3];
+                    wallQuad(x, y, dir, 0, 1, 0, 1.52, plankCol, 0, MAT_WOOD, 0, 0.92, seed);
+                    wallQuad(x, y, dir, 0, 1, 1.52, hh, tinted(sagePlaster), 0, MAT_PLASTER, 0, 1.0, seed);
+                    wallBox(x, y, dir, 0, 1, 0, 0.26, 0, 0.05, plinth, MAT_TRIM, 0, 0.86, seed);
+                    wallBox(x, y, dir, 0, 1, 1.46, 1.58, 0, 0.08, timber, MAT_WOOD, 0, 0.95, seed);
+                    wallBox(x, y, dir, 0.0, 0.08, 1.56, hh, 0, 0.06, timber, MAT_WOOD, 0, 0.94, seed);
+                    wallBox(x, y, dir, 0.92, 1.0, 1.56, hh, 0, 0.06, timber, MAT_WOOD, 0, 0.94, seed);
+                    wallBox(x, y, dir, -0.02, 1.02, hh - 0.04, hh + 0.16, 0.0, 0.25, roofCol, MAT_ROOF, 0, 0.96, seed);
+                }
+
+                // Shared kit cornice under the eaves (all styles)
+                wallBox(x, y, dir, -0.03, 1.03, hh - 0.20, hh - 0.07, 0, 0.17, [0.35, 0.29, 0.23], MAT_TRIM, 0, 0.90, seed);
+
+                // Upper-story mullioned window (never collides with lanterns or storefronts)
+                // A house of one storey has its window low; a house of three
+                // a second row above (houseWindow).
+                if (!hasFeature && hh < 3.0 && hb(x * 3 + dir, y * 5) % 3 !== 0) {
+                    hasWin = true;
+                    houseWindow(x, y, dir, 0.86, house ? house.shutter : timber, seed);
+                }
+                if (!hasFeature && hh >= 4.0 && hb(x * 7 + dir, y * 3 + 1) % 3 !== 0)
+                    houseWindow(x, y, dir, 2.92, house ? house.shutter : timber, seed + 0.3);
+                // A plain house has its own front door on some of its fronts.
+                if (!hasFeature && house && house.door && hb(x * 17 + dir, y * 13) % 3 === 0) {
+                    const doorCol = [house.shutter[0] * 0.8, house.shutter[1] * 0.8, house.shutter[2] * 0.8];
+                    wallBox(x, y, dir, 0.32, 0.68, 0, 1.62, 0, 0.07, [0.16, 0.11, 0.07], MAT_WOOD, 0, 0.9, seed);
+                    wallBox(x, y, dir, 0.36, 0.64, 0, 1.56, 0.02, 0.09, doorCol, MAT_WOOD, 0, 0.88, seed);
+                    wallBox(x, y, dir, 0.56, 0.60, 0.78, 0.84, 0.09, 0.12, [0.20, 0.19, 0.18], MAT_IRON, 0, 0.9, seed);
+                    wallBox(x, y, dir, 0.28, 0.72, 0, 0.06, 0, 0.18, [0.40, 0.37, 0.33], MAT_STONE, 0, 0.9, seed);
+                }
+                if (!hasFeature && hh >= 3.0 && hb(x * 3 + dir, y * 5) % 2 === 0) {
+                    hasWin = true;
+                    const wTrim = style === 2 ? [0.34, 0.32, 0.30] : timber;
+                    wallBox(x, y, dir, 0.34, 0.66, 1.72, 1.78, 0, 0.08, wTrim, MAT_WOOD, 0, 0.92, seed);
+                    wallBox(x, y, dir, 0.34, 0.66, 2.38, 2.44, 0, 0.07, wTrim, MAT_WOOD, 0, 0.92, seed);
+                    wallBox(x, y, dir, 0.33, 0.37, 1.78, 2.38, 0, 0.065, wTrim, MAT_WOOD, 0, 0.92, seed);
+                    wallBox(x, y, dir, 0.63, 0.67, 1.78, 2.38, 0, 0.065, wTrim, MAT_WOOD, 0, 0.92, seed);
+                    const litWin = hb(x * 11 + dir, y * 17) % 3 !== 0;
+                    wallQuad(x, y, dir, 0.37, 0.63, 1.78, 2.38,
+                        litWin ? [1.0, 0.74, 0.34] : [0.16, 0.22, 0.30],
+                        0.032, MAT_WINDOW, litWin ? 1.15 : 0.0, 1.0, seed, true);
+                    // Kit window dressing: sill, shutters, and a
+                    // flower box on some bays (seeded per face).
+                    const shutCol = house ? house.shutter : style === 2 ? [0.34, 0.32, 0.30]
+                        : [timber[0] * 0.75, timber[1] * 0.75, timber[2] * 0.75];
+                    wallBox(x, y, dir, 0.30, 0.70, 1.66, 1.74, 0, 0.10, shutCol, MAT_WOOD, 0, 0.92, seed);
+                    if (hb(x * 7 + dir, y * 3) % 3 !== 0) {
+                        wallBox(x, y, dir, 0.235, 0.325, 1.76, 2.40, 0, 0.055, shutCol, MAT_WOOD, 0, 0.90, seed);
+                        wallBox(x, y, dir, 0.675, 0.765, 1.76, 2.40, 0, 0.055, shutCol, MAT_WOOD, 0, 0.90, seed + 0.1);
+                    }
+                    if (hb(x * 5 + dir, y * 19) % 4 === 0) {
+                        wallBox(x, y, dir, 0.33, 0.67, 1.50, 1.64, 0, 0.13, [0.30, 0.19, 0.10], MAT_WOOD, 0, 0.9, seed);
+                        wallBox(x, y, dir, 0.35, 0.65, 1.60, 1.72, 0.02, 0.11, [0.20, 0.38, 0.12], MAT_FOLIAGE, 0, 1.0, seed + 0.2);
+                    }
+                }
+                // Wrought-iron wall lantern placed cleanly on non-window bays or side posts
+                if (!hasFeature && !hasWin && ((x * 5 + y * 7 + dir) % 5) === 0) {
+                    wallBox(x, y, dir, 0.48, 0.52, 2.08, 2.13, 0, 0.22, [0.14, 0.14, 0.16], MAT_IRON, 0, 0.9, seed);
+                    wallBox(x, y, dir, 0.43, 0.57, 1.85, 2.07, 0.12, 0.26, [1.0, 0.78, 0.36], MAT_WINDOW, 1.85, 1.0, seed);
+                    const lx = dir === 1 ? x + 1.24 : dir === 3 ? x - 0.24 : x + 0.5;
+                    const lz = dir === 0 ? y - 0.24 : dir === 2 ? y + 1.24 : y + 0.5;
+                    lanterns.push([lx, 1.96, lz]);
+                } else if (!hasFeature && ((x * 13 + y * 3 + dir) % 9) === 0) {
+                    // Stacked market crate/barrel tucked against building plinth
+                    wallBox(x, y, dir, 0.14, 0.40, 0.0, 0.34, 0.04, 0.28, [0.36, 0.23, 0.12], MAT_WOOD, 0, 0.9, seed);
+                    wallBox(x, y, dir, 0.42, 0.62, 0.0, 0.24, 0.04, 0.24, [0.30, 0.19, 0.10], MAT_WOOD, 0, 0.88, seed + 0.2);
+                }
+            }
+        } else {
+            // Forest trail: no flat rectangular wall planes—let multi-species trees,
+            // bushes, boulders, and the procedural horizon ridge form an organic treeline.
+        }
+    }
+
+    if (trail) {
+        // Seamless forest floor skirt stretching into the mist beyond the grid edges
+        addQuad([-8, -0.02, -8], [-8, -0.02, gh + 8], [gw + 8, -0.02, gh + 8], [gw + 8, -0.02, -8],
+            [0, 1, 0], 0.5, [0.14, 0.21, 0.09], MAT_DIRT, 0, 0.72, 0.4);
+
+        // Dense procedural woodland ring outside the maze perimeter so no blank field ever shows
+        const placeDeepTree = (gx, gz) => {
+            const h1 = hb(gx * 19 + 7, gz * 23 + 13);
+            const h2 = hb(gx * 31 + 5, gz * 17 + 11);
+            const s0 = h1 / 255.0;
+            const s1 = h2 / 255.0;
+            const tx = gx + 0.18 + s0 * 0.64;
+            const tz = gz + 0.18 + s1 * 0.64;
+            const leanX = (s1 - 0.5) * 0.20;
+            const leanZ = (s0 - 0.5) * 0.20;
+            const sp = h1 % 3;
+            if (sp === 0) {
+                const th = 6.4 + s1 * 2.6;
+                const lf1 = [0.09 + (h1 % 5) * 0.012, 0.24 + (h2 % 6) * 0.015, 0.07];
+                const lf2 = [lf1[0] + 0.09, lf1[1] + 0.12, lf1[2] + 0.04];
+                addEzTree(tx, tz, EZ_OAK, th, [0.19, 0.13, 0.08], lf2, Math.floor(s0 * 100000) + Math.floor(s1 * 1000), s0);
+            } else if (sp === 1) {
+                const th = 8.4 + s1 * 3.0;
+                const p1 = [0.05, 0.18 + (h2 % 4) * 0.014, 0.07];
+                const p2 = [0.08, 0.23 + (h1 % 4) * 0.014, 0.09];
+                addEzTree(tx, tz, EZ_PINE, th, [0.22, 0.12, 0.07], p2, Math.floor(s0 * 100000) + Math.floor(s1 * 1000) + 7, s1);
+            } else {
+                const th = 6.6 + s0 * 2.4;
+                const autumn = (h2 % 4) === 0;
+                const lf = autumn ? [0.44, 0.30, 0.08] : [0.18, 0.37, 0.09];
+                const lfHi = autumn ? [0.60, 0.42, 0.10] : [0.28, 0.47, 0.13];
+                addEzTree(tx, tz, EZ_ASPEN, th, [0.78, 0.75, 0.68], lfHi, Math.floor(s0 * 100000) + Math.floor(s1 * 1000) + 3, s0);
+            }
+        };
+        for (let y = -3; y < gh + 3; y++) {
+            for (let x = -3; x < gw + 3; x++) {
+                if (x >= 0 && x < gw && y >= 0 && y < gh) continue;
+                const dist = Math.max(x < 0 ? -x : (x >= gw ? x - gw + 1 : 0),
+                                      y < 0 ? -y : (y >= gh ? y - gh + 1 : 0));
+                // Thin the far ring: ez-trees are thousands of verts
+                // each, so a solid ring blew the scene vertex budget.
+                const ringHash = hb(x * 41 + 3, y * 37 + 9) % 100;
+                const keep = dist <= 1 ? ringHash < 85
+                    : dist === 2 ? ringHash < 42
+                    : ringHash < 18;
+                if (keep)
+                    placeDeepTree(x, y);
+            }
+        }
+    }
+
+    for (let y = 0; y < gh; y++) {
+        for (let x = 0; x < gw; x++) {
+            const c = at(x, y);
+            const seed = hb(x, y) / 255.0;
+            if (isWall(x, y)) {
+                let anyOpen = false;
+                for (let d = 0; d < 4; d++) {
+                    const nx = d === 1 ? x + 1 : d === 3 ? x - 1 : x;
+                    const ny = d === 0 ? y - 1 : d === 2 ? y + 1 : y;
+                    if (isOpen(nx, ny)) {
+                        anyOpen = true;
+                        if (!blockCovered(nx, ny)) {
+                            wallFace(x, y, d);
+                        }
+                        // A burden marks the wall whether or not a block
+                        // dresses it; a secret door is left plain.
+                        if (dress && c !== 'D') dress.wall(x, y, d);
+                    }
+                }
+                const townPerimeter = x === 0 || x === gw - 1 || y === 0 || y === gh - 1;
+                // every house cell has its roof, the ones in the middle of a
+                // block too (a generated town's blocks are deep); the town
+                // wall has its parapet where it faces the town
+                if (town && (anyOpen || !townPerimeter)) {
+                    const isPerimeter = townPerimeter;
+                    if (isPerimeter) {
+                        // Stone rampart walkway parapet cap
+                        addBox(x + 0.5, H + 0.06, y + 0.5, 1.02, 0.14, 1.02, [0.36, 0.33, 0.30], MAT_TRIM, 0, 0.94, seed);
+                    } else {
+                        // Roof color matched to each building block's architectural style
+                        const style = hb(Math.floor(x / 3) * 7 + 3, Math.floor(y / 3) * 11 + 5) % 4;
+                        // the house's own roof (townHouses): hipped, ridged along
+                        // the house, or steep; and its chimney
+                        const house = houseAt(x, y);
+                        const hh = house ? house.h : H;
+                        const rc = house ? house.roof : TOWN_ROOFS[style];
+                        const roofCol = [rc[0] + (seed - 0.5) * 0.04, rc[1] + (seed - 0.5) * 0.03, rc[2] + (seed - 0.5) * 0.02];
+                        const dark = [roofCol[0] * 0.9, roofCol[1] * 0.9, roofCol[2] * 0.9];
+                        const kind = house ? house.roofKind : 0;
+                        addBox(x + 0.5, hh + 0.22, y + 0.5, 1.08, 0.28, 1.08, roofCol, MAT_ROOF, 0, 0.98, seed);
+                        if (kind === 1) {
+                            // a ridge: the tiers narrow across the house, not along it
+                            const ax = house.axis === 0;
+                            addBox(x + 0.5, hh + 0.50, y + 0.5, ax ? 1.0 : 0.66, 0.30, ax ? 0.66 : 1.0, dark, MAT_ROOF, 0, 1.0, seed);
+                            addBox(x + 0.5, hh + 0.78, y + 0.5, ax ? 1.0 : 0.26, 0.26, ax ? 0.26 : 1.0, roofCol, MAT_ROOF, 0, 1.0, seed);
+                        } else if (kind === 2) {
+                            addBox(x + 0.5, hh + 0.52, y + 0.5, 0.80, 0.32, 0.80, dark, MAT_ROOF, 0, 1.0, seed);
+                            addBox(x + 0.5, hh + 0.84, y + 0.5, 0.48, 0.32, 0.48, roofCol, MAT_ROOF, 0, 1.0, seed);
+                            addBox(x + 0.5, hh + 1.06, y + 0.5, 0.18, 0.14, 0.18, dark, MAT_ROOF, 0, 1.0, seed);
+                        } else {
+                            addBox(x + 0.5, hh + 0.50, y + 0.5, 0.72, 0.30, 0.72, dark, MAT_ROOF, 0, 1.0, seed);
+                        }
+                        if (house && house.chimney === y * gw + x) {
+                            const ccol = house.style === 2 ? [0.42, 0.40, 0.37] : [0.38, 0.22, 0.16];
+                            addBox(x + 0.72, hh + 0.75, y + 0.30, 0.22, 1.10, 0.22, ccol, MAT_STONE, 0, 0.95, seed);
+                            addBox(x + 0.72, hh + 1.33, y + 0.30, 0.28, 0.08, 0.28, [0.16, 0.15, 0.14], MAT_STONE, 0, 0.9, seed);
+                        }
+                        // a house standing over its lower neighbour shows its side wall above the other's roof
+                        if (house)
+                            for (let d = 0; d < 4; d++) {
+                                const nx = d === 1 ? x + 1 : d === 3 ? x - 1 : x;
+                                const ny = d === 0 ? y - 1 : d === 2 ? y + 1 : y;
+                                const other = houseAt(nx, ny);
+                                const low = other ? other.h + 0.36 : (isWall(nx, ny) ? H + 0.4 : hh);
+                                if (low >= hh || (other && other.id === house.id)) continue;
+                                const sideCol = house.style === 2 ? [0.50 * house.tint[0], 0.48 * house.tint[1], 0.45 * house.tint[2]]
+                                    : [0.58 * house.tint[0], 0.53 * house.tint[1], 0.45 * house.tint[2]];
+                                wallQuad(x, y, d, 0, 1, low - 0.4, hh, sideCol, 0, house.style === 2 ? MAT_STONE : MAT_PLASTER, 0, 1.0, seed);
+                                wallBox(x, y, d, -0.02, 1.02, hh - 0.04, hh + 0.16, 0.0, 0.2, roofCol, MAT_ROOF, 0, 0.96, seed);
+                            }
+                    }
+                }
+                if (trail && !anyOpen) {
+                    // Interior forest wall cells behind the edge: fill with dense background canopy
+                    const h1 = hb(x * 19 + 7, y * 23 + 13);
+                    const h2 = hb(x * 31 + 5, y * 17 + 11);
+                    const s0 = h1 / 255.0;
+                    const s1 = h2 / 255.0;
+                    const tx = x + 0.2 + s0 * 0.6;
+                    const tz = y + 0.2 + s1 * 0.6;
+                    const sp = h1 % 3;
+                    if (sp === 0) {
+                        addEzTree(tx, tz, EZ_OAK, 6.6 + s1 * 2.4, [0.19, 0.13, 0.08], [0.18, 0.36, 0.11], Math.floor(s0 * 100000) + Math.floor(s1 * 1000), s0);
+                    } else if (sp === 1) {
+                        addEzTree(tx, tz, EZ_PINE, 8.6 + s1 * 2.8, [0.22, 0.12, 0.07], [0.08, 0.24, 0.09], Math.floor(s0 * 100000) + Math.floor(s1 * 1000) + 5, s0);
+                    } else {
+                        addEzTree(tx, tz, EZ_ASPEN, 6.6 + s0 * 2.4, [0.78, 0.75, 0.68], [0.30, 0.48, 0.13], Math.floor(s0 * 100000) + Math.floor(s1 * 1000) + 3, s0);
+                    }
+                }
+                if (trail && anyOpen) {
+                    // Extend forest floor under the tree edge so recessed organic edge never shows sky gaps
+                    addQuad([x, 0, y], [x, 0, y + 1], [x + 1, 0, y + 1], [x + 1, 0, y],
+                        [0, 1, 0], 0.5, [0.16, 0.22, 0.10], MAT_DIRT, 0, 0.65, seed);
+
+                    // Multi-species procedural forest: gnarled oak, tall layered pine, silver birch,
+                    // leaning trunks, mossy boulders, ferns, and irregular undergrowth encroaching on the path.
+                    const placeForestEdge = (ex, ez, nx, nz, salt) => {
+                        const h1 = hb(x * 13 + salt * 7, y * 17 + salt * 11);
+                        const h2 = hb(x * 29 + salt * 3, y * 23 + salt * 5);
+                        const s0 = h1 / 255.0;
+                        const s1 = h2 / 255.0;
+                        // Push trunks organically into the forest edge so the road feels wide and open
+                        const depthShift = -0.18 - s0 * 0.26;
+                        const latShift = (s1 - 0.5) * 0.54;
+                        const tx = ex + nx * depthShift + nz * latShift;
+                        const tz = ez + nz * depthShift - nx * latShift;
+                        const leanX = (s1 - 0.5) * 0.24;
+                        const leanZ = (s0 - 0.5) * 0.24;
+                        const species = h1 % 4;
+
+                        if (species === 0) {
+                            const th = 5.8 + s1 * 2.2;
+                            const r = 0.14 + s0 * 0.05;
+                            const bark = [0.20, 0.14, 0.09];
+                            const lf1 = [0.10 + (h1 % 5) * 0.012, 0.26 + (h2 % 6) * 0.016, 0.08];
+                            const lf2 = [lf1[0] + 0.10, lf1[1] + 0.13, lf1[2] + 0.04];
+                            addEzTree(tx, tz, EZ_OAK, th, bark, lf2, Math.floor(s0 * 100000) + Math.floor(s1 * 1000), s0);
+                        } else if (species === 1) {
+                            const th = 7.6 + s1 * 2.6;
+                            const bark = [0.23, 0.12, 0.07];
+                            const pine1 = [0.06, 0.19 + (h2 % 4) * 0.014, 0.08];
+                            const pine2 = [0.09, 0.24 + (h1 % 4) * 0.014, 0.10];
+                            addEzTree(tx, tz, EZ_PINE, th, bark, pine2, Math.floor(s0 * 100000) + Math.floor(s1 * 1000) + 5, s0);
+                        } else if (species === 2) {
+                            const th = 6.2 + s0 * 2.2;
+                            const autumn = (h2 % 3) === 0;
+                            const lf = autumn ? [0.46, 0.32, 0.08] : [0.20, 0.40, 0.10];
+                            const lfHi = autumn ? [0.64, 0.45, 0.10] : [0.32, 0.50, 0.14];
+                            addEzTree(tx, tz, EZ_ASPEN, th, [0.78, 0.75, 0.68], lfHi, Math.floor(s0 * 100000) + Math.floor(s1 * 1000) + 3, s0);
+                        } else {
+                            // Mossy Stump + Boulder + Background Detailed Oak
+                            const bark = [0.22, 0.17, 0.12];
+                            addCylinder(tx, 0, 0.52 + s0 * 0.38, tz, 0.18, 0.13, 7, bark, MAT_BARK, s0);
+                            addBoulder(tx + nz * 0.28, tz - nx * 0.28, 0.24, 0.36 + s1 * 0.18, 0.22, s1);
+                            const bx = tx - nx * 0.30, bz = tz - nz * 0.30;
+                            addEzTree(bx, bz, EZ_OAK, 6.4, [0.18, 0.12, 0.08], [0.16, 0.34, 0.10], Math.floor(s1 * 100000) + Math.floor(s0 * 1000), s1);
+                        }
+
+                        // Trail-edge serrated ferns & organic leafy undergrowth
+                        if ((h2 % 2) === 0) {
+                            const fx = ex + nx * (0.14 + s0 * 0.14) - nz * latShift * 0.7;
+                            const fz = ez + nz * (0.14 + s0 * 0.14) + nx * latShift * 0.7;
+                            addFernCluster(fx, fz, 0.26 + s1 * 0.14, [0.16, 0.38, 0.11], s1);
+                        }
+                        if ((h1 % 3) === 0) {
+                            const bx = ex + nx * 0.08 + nz * (s0 - 0.5) * 0.45;
+                            const bz = ez + nz * 0.08 - nx * (s0 - 0.5) * 0.45;
+                            addEzTree(bx, bz, EZ_BUSHES[h2 % 3], 0.7 + s1 * 0.5, [0.20, 0.15, 0.10], [0.16, 0.34, 0.10], Math.floor(s0 * 100000) + h1, s0);
+                        }
+                    };
+
+                    // Edge trees are the densest cost in a maze;
+                    // plant on ~45% of open faces (hash-varied).
+                    if (isOpen(x, y - 1) && (hb(x * 17 + 1, y * 23 + 5) % 100) < 45) placeForestEdge(x + 0.5, y, 0, -1, 1);
+                    if (isOpen(x, y + 1) && (hb(x * 19 + 2, y * 29 + 6) % 100) < 45) placeForestEdge(x + 0.5, y + 1, 0, 1, 2);
+                    if (isOpen(x - 1, y) && (hb(x * 23 + 3, y * 31 + 7) % 100) < 45) placeForestEdge(x, y + 0.5, -1, 0, 3);
+                    if (isOpen(x + 1, y) && (hb(x * 29 + 4, y * 37 + 8) % 100) < 45) placeForestEdge(x + 1, y + 0.5, 1, 0, 4);
+                }
+            } else {
+                if (!blockCovered(x, y)) {
+                    // Floor
+                    const floorMat = town ? MAT_COBBLE
+                        : trail ? MAT_DIRT
+                        : vault ? MAT_IRON
+                        : MAT_FLAGSTONE;
+                    const floorCol = town ? [0.42, 0.40, 0.37]
+                        : trail ? [0.27, 0.20, 0.12]
+                        : abyss ? [0.07, 0.10, 0.08]
+                        : cistern ? [0.16, 0.28, 0.36]
+                        : vault ? [0.20, 0.16, 0.16]
+                        : [0.36, 0.33, 0.30];
+                    // Stair cells have no floor slab: the flight drops into
+                    // an open pit (see the '>' feature builder).
+                    if (c !== '>') {
+                        addQuad([x, 0, y], [x, 0, y + 1],
+                            [x + 1, 0, y + 1], [x + 1, 0, y], [0, 1, 0],
+                            0.5, floorCol, floorMat, 0, 1.0, seed);
+                    }
+
+                    if (!outdoor) {
+                        // Biome-styled ceiling + vaulted overhead ribs
+                        const ceilCol = abyss ? [0.04, 0.06, 0.05]
+                            : cistern ? [0.14, 0.22, 0.28]
+                            : vault ? [0.16, 0.12, 0.12]
+                            : [0.24, 0.23, 0.24];
+                        const ribCol = cistern ? [0.20, 0.30, 0.36]
+                            : vault ? [0.32, 0.18, 0.16]
+                            : [0.34, 0.32, 0.30];
+                        addQuad([x, H, y], [x + 1, H, y],
+                            [x + 1, H, y + 1], [x, H, y + 1],
+                            [0, -1, 0], 0.5, ceilCol, vault ? MAT_IRON : MAT_STONE, 0, 0.80, seed);
+                        if ((x + y) % 2 === 0) {
+                            const alongX = isWall(x, y - 1) || isWall(x, y + 1);
+                            if (alongX) {
+                                addBox(x + 0.5, H - 0.14, y + 0.5, 0.18, 0.24, 1.0,
+                                    ribCol, MAT_TRIM, 0, 0.84, seed);
+                            } else {
+                                addBox(x + 0.5, H - 0.14, y + 0.5, 1.0, 0.24, 0.18,
+                                    ribCol, MAT_TRIM, 0, 0.84, seed);
+                            }
+                        }
+                    }
+
+                    // Dead-end recessed alcove door in dungeon
+                    if (!outdoor && c !== '>' && c !== 'X' && openCount(x, y) === 1) {
+                        const dd = wallDir(x, y);
+                        faceQuad(x, y, dd, 0.32, 0.68, 0, 2.22, [0.05, 0.04, 0.035], 0.02, MAT_WOOD, 0, 0.45, seed);
+                        faceBox(x, y, dd, 0.26, 0.33, 0, 2.30, 0, 0.08, [0.48, 0.43, 0.38], MAT_TRIM, 0, 0.9, seed);
+                        faceBox(x, y, dd, 0.67, 0.74, 0, 2.30, 0, 0.08, [0.48, 0.43, 0.38], MAT_TRIM, 0, 0.9, seed);
+                        faceBox(x, y, dd, 0.25, 0.75, 2.22, 2.36, 0, 0.09, [0.52, 0.47, 0.41], MAT_TRIM, 0, 0.95, seed);
+                    }
+                }
+
+                feature(x, y, c);
+                if (dress) dress.cell(x, y, c);
+            }
+        }
+    }
+
+    // Wandering leaks: a shimmering column where the seal is
+    // thin, drawn at the drift position the scene reports.
+    // It is not in the map because it pays no mind to walls.
+    if (Array.isArray(grid.leaks)) {
+        for (const [lx, lz] of grid.leaks) {
+            const seed = hb(Math.floor(lx * 7 + 3), Math.floor(lz * 7 + 5)) / 255.0;
+            addBox(lx, 1.15, lz, 0.46, 2.3, 0.46, [0.48, 0.34, 0.92], MAT_PORTAL, 1.6, 1.0, seed);
+            addQuad([lx - 0.4, 0.05, lz], [lx + 0.4, 0.05, lz],
+                [lx + 0.4, 2.3, lz], [lx - 0.4, 2.3, lz],
+                [0, 0, 1], 1.0, [0.55, 0.4, 1.0], MAT_PORTAL, 1.4, 1.0, seed);
+        }
+    }
+
+    // Cave dressing (Oblivion-style natural caves over the block
+    // grid): seeded stalactites, stalagmites, rubble and rock
+    // pillars tucked into cell corners so paths stay clear.
+    if (!outdoor) {
+        const rockCol = (s) => [0.34 + (s - 0.5) * 0.07, 0.32 + (s - 0.5) * 0.06, 0.29];
+        for (let y = 0; y < gh; y++) {
+            for (let x = 0; x < gw; x++) {
+                const c = at(x, y);
+                if (!isOpen(x, y) || c === '>') continue;
+                const roll = hb(x * 7 + 1, y * 13 + 3) % 100;
+                const s = hb(x * 3 + 9, y * 5 + 4) / 255.0;
+                const cx = x + 0.22 + (hb(x + 31, y + 7) % 3) * 0.28;
+                const cz = y + 0.22 + (hb(x + 3, y + 41) % 3) * 0.28;
+                const col = rockCol(s);
+                if (roll < 16) {
+                    // Stalactites hanging from the ceiling
+                    const n = 1 + (hb(x + 5, y + 11) % 3);
+                    for (let t = 0; t < n; t++) {
+                        const ox = (hb(x + t * 3, y + 17) % 10 - 5) * 0.03;
+                        const oz = (hb(x + 23, y + t * 5) % 10 - 5) * 0.03;
+                        const len = 0.5 + (hb(x + t, y + 29) % 10) * 0.09;
+                        addCylinder(cx + ox, H - len, H, cz + oz,
+                            0.015, 0.07 + (t % 3) * 0.02, 6, col, MAT_STONE, s + t * 0.1);
+                    }
+                } else if (roll < 30) {
+                    // Stalagmite rising from the floor
+                    const h = 0.4 + (hb(x + 13, y + 2) % 10) * 0.08;
+                    addCylinder(cx, 0, h, cz, 0.10 + s * 0.05, 0.015, 6, col, MAT_STONE, s);
+                } else if (roll < 42) {
+                    // Fallen rubble
+                    addBoulder(cx, cz, 0.16 + s * 0.10, 0.10 + s * 0.06, 0.14, s);
+                    addBoulder(cx + 0.18, cz - 0.12, 0.10, 0.07, 0.09, s + 0.3);
+                } else if (roll < 48) {
+                    // Floor-to-ceiling rock pillar (two leaning spans)
+                    const r = 0.13 + s * 0.05;
+                    addCylinder(cx, 0, H * 0.55, cz, r, r * 0.82, 7, col, MAT_STONE, s);
+                    addCylinder(cx + 0.04, H * 0.55, H, cz - 0.03, r * 0.82, r * 0.9, 7, col, MAT_STONE, s + 0.2);
+                }
+            }
+        }
+    }
+
+    // The town's trouble (town-trouble.js), over the town as built, in cells like it.
+    const trouble = town ? troubleDresser(grid.town, {
+        addBox, addCylinder, isOpen, isWall, at, hb, H, lanterns, CELL, rig, omen, vertices, VERTEX_FLOATS,
+        places: townPlaces(grid.places), gw, gh,
+        wallBox: (...a) => wallBox(...a),
+    }) : null;
+    if (trouble) {
+        trouble.build();
+        // A lamp the trouble tints burns that colour, its glass too: the
+        // lamp glass within a hand of the lamp's light.
+        for (let i = 0; i < lanterns.length; i++) {
+            const tint = trouble.lampTint(i);
+            if (tint === 1) continue;
+            const l = lanterns[i];
+            // a town lamp is often only a place: give it the town's lamp strength
+            if (l.length < 7) l[6] = 1.45;
+            l[3] = tint[0]; l[4] = tint[1]; l[5] = tint[2];
+            for (let v = 0; v < vertices.length; v += VERTEX_FLOATS) {
+                // lamp glass glows 1.5 and over; a house's windows 1.35 and under
+                if (vertices[v + 12] !== MAT_WINDOW || vertices[v + 13] < 1.45) continue;
+                if (Math.abs(vertices[v] - l[0]) < 0.4 && Math.abs(vertices[v + 2] - l[2]) < 0.4 &&
+                    Math.abs(vertices[v + 1] - l[1]) < 0.4) {
+                    vertices[v + 8] = tint[0]; vertices[v + 9] = tint[1]; vertices[v + 10] = tint[2];
+                }
+            }
+        }
+    }
+
+    // Scale grid X/Z by CELL (2.0 m per tile)
+    for (let i = 0; i < vertices.length; i += VERTEX_FLOATS) {
+        vertices[i] *= CELL;
+        vertices[i + 2] *= CELL;
+    }
+    for (const t of torches) {
+        t[0] *= CELL;
+        t[2] *= CELL;
+    }
+    for (const l of lanterns) {
+        l[0] *= CELL;
+        l[2] *= CELL;
+    }
+
+    // Stamp loaded modular 3D Blender dungeon blocks in world meters
+    if (blockPlan && dungeonBiome) {
+        const scaleXZ = CELL / 8.4;
+        const scaleY = H / 4.2;
+        for (const p of blockPlan.values()) {
+            const mesh = blocks.getMesh(dungeonBiome, p.block.slug);
+            if (!mesh) continue;
+            const cx = (p.x + 0.5) * CELL;
+            const cz = (p.y + 0.5) * CELL;
+            appendBlockToMesh(mesh, vertices, indices, {
+                skin,
+                cx, cy: 0, cz, yaw: p.yaw,
+                scaleX: scaleXZ, scaleY, scaleZ: scaleXZ,
+                upgradeWater: cistern,
+            });
+            appendBlockLights(p.block, torches, lanterns, {
+                cx, cy: 0, cz, yaw: p.yaw,
+                scaleX: scaleXZ, scaleY, scaleZ: scaleXZ,
+                maxPerBlock: 1,
+            });
+        }
+    }
+
+    // The town's people, where its streets put them (grid.places), in
+    // metres, with the cloth they and the town's banners wear.
+    let cloth = null;
+    if (town) {
+        pending.town = grid;
+        const placeNpc = (name, gx, gz, yaw, scale = 0.96, phase = 0, walkTag = 0, walkCells = 0) => {
+            const mesh = models.get(name);
+            if (!mesh) return;
+            // Clamp the patrol to the open cells around the lane, so an
+            // NPC can never stroll through a wall at either end.
+            if (walkTag === 10 || walkTag === 11) {
+                const alongX = walkTag === 10;
+                const lane = Math.floor(alongX ? gz : gx);
+                const pos = alongX ? gx : gz;
+                const isWallAt = (c) => {
+                    const ch = alongX ? at(c, lane) : at(lane, c);
+                    return ch === '#' || ch === '~' || ch === 'D' || ch === undefined;
+                };
+                let lo = Math.floor(pos), hi = Math.floor(pos);
+                while (!isWallAt(lo - 1) && lo > -64) lo--;
+                while (!isWallAt(hi + 1) && hi < 256) hi++;
+                const safe = Math.max(0.2, Math.min(pos - lo - 0.62, hi + 1 - pos - 0.62));
+                walkCells = Math.min(walkCells, safe);
+            }
+            const wx = gx * CELL;
+            const wz = gz * CELL;
+            const cy = Math.cos(yaw), sy = Math.sin(yaw);
+            const base = vertices.length / VERTEX_FLOATS;
+            const mv = mesh.verts;
+            const uvCenter = walkTag === 11 ? wz : wx;
+            // Blender clip playback (tag 20) when this NPC has clips.
+            let clipIdx = -1;
+            if (mesh.clips && anim.length < MAX_ANIM_INSTANCES) {
+                clipIdx = anim.length;
+                anim.push({
+                    kind: "npc", name, mesh, wx, wz, yaw, scale, phase,
+                    walkTag, walkAmp: walkCells * CELL,
+                    // Cap the patrol peak speed near a natural
+                    // walk: long lanes were patrolled at a sprint
+                    // and the legs cycled far too fast.
+                    walkRate: Math.min(0.42, 1.15 / Math.max(1, walkCells * CELL)),
+                });
+            }
+            for (let k = 0; k < mv.length; k += 16) {
+                if (mesh.skin) {
+                    const so = (k / 16) * 10;
+                    skin.push(mesh.skin[so], mesh.skin[so + 1], mesh.skin[so + 2], mesh.skin[so + 3],
+                        mesh.skin[so + 4], mesh.skin[so + 5], mesh.skin[so + 6], mesh.skin[so + 7],
+                        mesh.skin[so + 8], mesh.skin[so + 9]);
+                } else {
+                    skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, (mesh.wingPivotY || 0) * scale, 0, 0, 0, 0);
+                }
+                const lx = mv[k + 0] * scale;
+                const ly = mv[k + 1] * scale;
+                const lz = mv[k + 2] * scale;
+                const nx = mv[k + 3], ny = mv[k + 4], nz = mv[k + 5];
+                const rawTag = Math.round(mv[k + 14]);
+                const boneId = Math.floor(rawTag / 100);
+                const finalTag = clipIdx >= 0 ? boneId * 100 + 20
+                    : boneId * 100 + (walkTag > 0 ? walkTag : (rawTag % 100));
+                vertices.push(
+                    wx + lx * cy + lz * sy,
+                    ly,
+                    wz - lx * sy + lz * cy,
+                    nx * cy + nz * sy, ny, -nx * sy + nz * cy,
+                    uvCenter, clipIdx >= 0 ? clipIdx : phase,
+                    mv[k + 8], mv[k + 9], mv[k + 10], mv[k + 11],
+                    mv[k + 12], mv[k + 13],
+                    finalTag,
+                    walkTag > 0 ? walkCells * CELL : mv[k + 15]
+                );
+            }
+            const mi = mesh.indices;
+            for (let k = 0; k < mi.length; k++) {
+                indices.push(base + mi[k]);
+            }
+        };
+
+        const pl = townPlaces(grid.places);
+        cloth = townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox);
+    } else {
+        pending.town = null;
+    }
+    return finish(torches, lanterns, { anim, pending, shut, torchColour: dress ? dress.torchColour || null : null,
+        motes: trouble ? trouble.motes || null : null, cloth });
+}
+
+// The town's houses (townHouses): every house cell of a block (a wall cell
+// not in the town wall), split along the block's longer side into houses of
+// one to three cells. Each house has its style (0..3, the four kinds of
+// house), its height (2.5, 3.4 or 4.5 m: one, two or three storeys; a house
+// with a shop's or the inn's door on it two at least), a tint of its walls,
+// its shutters' colour, its roof (TOWN_ROOFS, and hipped, ridged or steep),
+// whether it has a door of its own, and the cell its chimney stands on.
+const SHUTTERS = [[0.20, 0.26, 0.32], [0.34, 0.14, 0.10], [0.18, 0.26, 0.18], [0.24, 0.17, 0.11], [0.30, 0.28, 0.20]];
+export function townHouses(at, gw, gh, hb, H) {
+    const isHouse = (x, y) => x > 0 && y > 0 && x < gw - 1 && y < gh - 1 && at(x, y) === '#';
+    const owner = new Int32Array(gw * gh).fill(-1);
+    const list = [];
+    for (let y0 = 1; y0 < gh - 1; y0++)
+        for (let x0 = 1; x0 < gw - 1; x0++) {
+            if (!isHouse(x0, y0) || owner[y0 * gw + x0] >= 0) continue;
+            // the block
+            const cells = [];
+            const seen = new Set([y0 * gw + x0]);
+            const st = [[x0, y0]];
+            while (st.length) {
+                const [x, y] = st.pop();
+                cells.push([x, y]);
+                for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+                    const k = (y + dy) * gw + x + dx;
+                    if (isHouse(x + dx, y + dy) && !seen.has(k)) { seen.add(k); st.push([x + dx, y + dy]); }
+                }
+            }
+            let bx0 = gw, bx1 = 0, by0 = gh, by1 = 0;
+            for (const [x, y] of cells) { bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); }
+            const axis = bx1 - bx0 >= by1 - by0 ? 0 : 1;
+            const lo = axis === 0 ? bx0 : by0, hi = axis === 0 ? bx1 : by1;
+            // cut the block's length into houses of one to three cells, mostly two
+            const cutOf = new Map();
+            let k = lo, n = 0;
+            while (k <= hi) {
+                const r = hb(x0 * 31 + n * 7, y0 * 17 + n * 3) % 8;
+                const len = r < 2 ? 1 : r < 6 ? 2 : 3;
+                for (let i = 0; i < len && k <= hi; i++, k++) cutOf.set(k, n);
+                n++;
+            }
+            const base = list.length;
+            for (let i = 0; i < n; i++) {
+                const h1 = hb(x0 * 13 + i * 29 + 5, y0 * 7 + i * 11 + 1);
+                const h2 = hb(x0 * 5 + i * 3 + 17, y0 * 23 + i * 13 + 9);
+                const storeys = h1 % 10 < 2 ? 1 : h1 % 10 < 7 ? 2 : 3;
+                const t = 0.92 + (h2 % 17) / 100;
+                list.push({
+                    id: base + i, axis,
+                    style: (h1 >> 3) % 4,
+                    storeys,
+                    h: storeys === 1 ? 2.5 : storeys === 2 ? H : 4.5,
+                    tint: [t, t * (0.97 + (h2 % 5) / 100), t * (0.95 + (h2 % 7) / 100)],
+                    shutter: SHUTTERS[(h2 >> 2) % SHUTTERS.length],
+                    roof: TOWN_ROOFS[(h1 + h2) % TOWN_ROOFS.length],
+                    roofKind: (h2 >> 4) % 3,
+                    door: h2 % 3 !== 0,
+                    chimney: -1,
+                    cells: [],
+                });
+            }
+            for (const [x, y] of cells) {
+                const hid = base + cutOf.get(axis === 0 ? x : y);
+                owner[y * gw + x] = hid;
+                list[hid].cells.push([x, y]);
+            }
+        }
+    for (const h of list) {
+        if (h.cells.length === 0) continue;
+        // a house with a shop's, the inn's or the gate's door on it stands two storeys at least
+        for (const [x, y] of h.cells)
+            for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]])
+                if ("SWARGHK".includes(at(x + dx, y + dy) || "#") && h.h < H) { h.h = H; h.storeys = 2; }
+        if (hb(h.cells[0][0] * 3 + 1, h.cells[0][1] * 5 + 2) % 3 !== 0) {
+            const [cx, cy] = h.cells[hb(h.cells[0][0], h.cells[0][1] + 7) % h.cells.length];
+            h.chimney = cy * gw + cx;
+        }
+    }
+    return {
+        list,
+        at: (x, y) => (x >= 0 && y >= 0 && x < gw && y < gh && owner[y * gw + x] >= 0 ? list[owner[y * gw + x]] : null),
+    };
+}
+
+// The town's roofs, one weathered family for its four kinds of house:
+// old terracotta, smoke-dark slate, brown tile, faded brick.
+export const TOWN_ROOFS = [[0.40, 0.20, 0.14], [0.25, 0.22, 0.22], [0.31, 0.23, 0.18], [0.36, 0.21, 0.15]];
+
+// The town scene's places ([name, x, y, x2, y2] each, from the game's
+// towngen) by name: one place as [x, y, x2, y2], or a list for names that
+// recur (the gate's two guards).
+export function townPlaces(list) {
+    const out = { npcs: [] };
+    if (!Array.isArray(list)) return out;
+    for (const p of list) {
+        if (!Array.isArray(p) || p.length < 5 || typeof p[0] !== "string") continue;
+        const [name, x, y, x2, y2] = p;
+        if (![x, y, x2, y2].every(Number.isFinite)) continue;
+        if (name.startsWith("npc:")) out.npcs.push({ who: name.slice(4), x, y });
+        else out[name] = [x, y, x2, y2];
+    }
+    return out;
+}
+
+const NPC_LOOK = {
+    "town-gate": { model: "npc_guard", scale: 1.02, cape: [1.52, 0.56, 1.02, [0.58, 0.16, 0.14]] },
+    "town": { model: "npc_keeper", scale: 1.0, cape: [1.38, 0.54, 0.96, [0.24, 0.20, 0.44]] },
+    "town-shop": { model: "npc_merchant", scale: 0.96, cape: [1.12, 0.50, 0.76, [0.50, 0.15, 0.20]] },
+    "town-inn": { model: "npc_townsfolk", scale: 0.94, cape: [1.04, 0.50, 0.80, [0.24, 0.36, 0.28]] },
+};
+const WALKERS = ["npc_guard", "npc_townsfolk_b", "npc_merchant", "npc_townsfolk_c", "npc_townsfolk_b"];
+
+// Stand the town's people, set walkers on its longest streets, and hang
+// its banners: the gate's either side of it on the town wall, the guilds'
+// on the houses about the square. Returns the cloth (banners and capes,
+// in metres) and the gate's hero banner.
+function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox) {
+    const open = (x, y) => { const c = at(x, y); return c !== undefined && c !== '#' && c !== '~' && c !== 'D' && c !== 'O'; };
+    const pieces = [];
+    let seedN = 0;
+    // whoever stands by a door faces out of it, the rest face down the town
+    const facing = (x, y) => {
+        for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+            const c = at(x + dx, y + dy);
+            if ("SWAR".includes(c || "#")) return Math.atan2(-dx, -dy);
+        }
+        return 0;
+    };
+    for (const n of pl.npcs) {
+        const look = NPC_LOOK[n.who];
+        if (!look) continue;
+        const yaw = facing(n.x, n.y);
+        const px = n.x + 0.5, pz = n.y + 0.5;
+        placeNpc(look.model, px, pz, yaw, look.scale, (seedN * 1.7) % 5);
+        const [cy, cw, ch, col] = look.cape;
+        pieces.push({ x: px * CELL - Math.sin(yaw) * 0.26, y: cy, z: pz * CELL - Math.cos(yaw) * 0.26,
+            w: cw, h: ch, yaw, color: col, cols: 5, rows: 7, seed: 0.11 + seedN * 0.1 });
+        if (n.who === "town") lanterns.push([px * CELL + 0.3, 1.85, pz * CELL + 0.15]);
+        seedN++;
+    }
+    // walkers, on the longest straight runs of street, one each
+    const runs = [];
+    for (let y = 1; y < gh - 1; y++)
+        for (let x = 1; x < gw - 1; x++) {
+            if (open(x, y) && !open(x - 1, y)) {
+                let e = x; while (open(e + 1, y)) e++;
+                if (e - x + 1 >= 5) runs.push({ along: 10, a: x, b: e, line: y, len: e - x + 1 });
+            }
+            if (open(x, y) && !open(x, y - 1)) {
+                let e = y; while (open(x, e + 1)) e++;
+                if (e - y + 1 >= 5) runs.push({ along: 11, a: y, b: e, line: x, len: e - y + 1 });
+            }
+        }
+    runs.sort((p, q) => q.len - p.len || p.line - q.line || p.a - q.a);
+    const used = new Set();
+    let walkers = 0;
+    for (const r of runs) {
+        if (walkers >= WALKERS.length) break;
+        const key = r.along + ":" + r.line;
+        if (used.has(key)) continue;
+        used.add(key);
+        const mid = (r.a + r.b + 1) / 2;
+        const amp = Math.max(0.8, r.len / 2 - 0.9);
+        if (r.along === 10) placeNpc(WALKERS[walkers], mid, r.line + 0.5, Math.PI * 0.5, 0.95, walkers * 1.3, 10, amp);
+        else placeNpc(WALKERS[walkers], r.line + 0.5, mid, 0.0, 0.95, walkers * 1.3, 11, amp);
+        walkers++;
+    }
+    // banners on wall faces, on iron rods: n is the face's outward normal
+    const ironRod = [0.22, 0.23, 0.26];
+    const banner = (fx, fz, nx, nz, y, w, h, color) => {
+        const px = fx + nx * 0.34, pz = fz + nz * 0.34;
+        const along = nx === 0 ? [1, 0] : [0, 1];
+        addBox(px, y, pz, along[0] ? w * 1.12 : 0.07, 0.06, along[1] ? w * 1.12 : 0.07, ironRod, MAT_IRON, 0, 0.9, 0.2);
+        for (const s of [-1, 1])
+            addBox(fx + nx * 0.17 + along[0] * s * w * 0.39, y, fz + nz * 0.17 + along[1] * s * w * 0.39,
+                nx ? 0.36 : 0.06, 0.06, nz ? 0.36 : 0.06, ironRod, MAT_IRON, 0, 0.9, 0.2);
+        const plane = nx ? nx * (fx + nx * 0.28) : nz * (fz + nz * 0.28);
+        pieces.push({ x: px, y, z: pz, w, h, yaw: nx ? Math.PI * 0.5 : 0.0, color, cols: 5, rows: 7,
+            seed: 0.1 + seedN++ * 0.1, wall: [nx, nz, plane] });
+    };
+    let hero = null;
+    if (pl.gate) {
+        const [gx] = pl.gate;
+        for (const bx of [gx - 1, gx + 1])
+            if (at(bx, 0) === '#' && open(bx, 1)) banner((bx + 0.5) * CELL, 1.0 * CELL, 0, 1, 3.05, 0.78, 1.55, [0.68, 0.16, 0.14]);
+        hero = { x: (gx + 0.5) * CELL, y: 3.25, z: 1.0 * CELL + 0.36, w: 1.50, h: 2.30, yaw: 0.0, color: [0.68, 0.16, 0.14],
+            cols: 11, rows: 15, seed: 0.9, wall: [0, 1, 1.0 * CELL + 0.28] };
+    }
+    if (pl.square) {
+        // the guilds' banners: the two house fronts on the square farthest apart
+        const [x0, y0, x1, y1] = pl.square;
+        const faces = [];
+        for (let y = y0; y <= y1; y++)
+            for (let x = x0; x <= x1; x++)
+                for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+                    const wx = x + dx, wy = y + dy;
+                    if (at(wx, wy) !== '#' || wx <= 0 || wy <= 0 || wx >= gw - 1 || wy >= gh - 1) continue;
+                    if ("SWARK".includes(at(x, y))) continue;
+                    faces.push({ x, y, dx, dy });
+                }
+        let best = null, bd = -1;
+        for (let i = 0; i < faces.length; i++)
+            for (let j = i + 1; j < faces.length; j++) {
+                const d = Math.abs(faces[i].x - faces[j].x) + Math.abs(faces[i].y - faces[j].y);
+                if (d > bd) { bd = d; best = [faces[i], faces[j]]; }
+            }
+        for (const f of best || []) {
+            // the wall face between the square's cell and the house, seen from the square
+            const fx = (f.x + 0.5 + f.dx * 0.5) * CELL, fz = (f.y + 0.5 + f.dy * 0.5) * CELL;
+            banner(fx, fz, -f.dx, -f.dy, 3.0, 0.76, 1.5, [0.18, 0.34, 0.64]);
+        }
+    }
+    return { pieces, hero };
+}
+
+// The standalone /webgpu-scene corridor.
+function corridorMesh(env) {
+    const { anim, pending, w } = begin(env);
+    const { addQuad, addBox, finish } = w;
+    const W = 2.0;
+    const H = 3.0;
+    const Z0 = 2.0;
+    const Z1 = -12.0;
+    const DOOR = 0.9;
+    const DOOR_H = 2.2;
+    const DZ = -14.0;
+
+    const wall = [0.76, 0.72, 0.65];
+    const floor = [0.52, 0.48, 0.44];
+    const ceil = [0.34, 0.32, 0.32];
+    const frame = [0.56, 0.50, 0.43];
+    const dark = [0.14, 0.13, 0.14];
+
+    addQuad([-W, 0, Z0], [W, 0, Z0], [W, 0, Z1], [-W, 0, Z1], [0, 1, 0], 0.45, floor, MAT_FLAGSTONE);
+    addQuad([-W, H, Z0], [-W, H, Z1], [W, H, Z1], [W, H, Z0], [0, -1, 0], 0.45, ceil, MAT_STONE);
+    addQuad([-W, 0, Z0], [-W, 0, Z1], [-W, H, Z1], [-W, H, Z0], [1, 0, 0], 0.45, wall, MAT_STONE);
+    addQuad([W, 0, Z0], [W, H, Z0], [W, H, Z1], [W, 0, Z1], [-1, 0, 0], 0.45, wall, MAT_STONE);
+
+    addQuad([-W, 0, Z1], [-DOOR, 0, Z1], [-DOOR, H, Z1], [-W, H, Z1], [0, 0, 1], 0.45, wall, MAT_STONE);
+    addQuad([DOOR, 0, Z1], [W, 0, Z1], [W, H, Z1], [DOOR, H, Z1], [0, 0, 1], 0.45, wall, MAT_STONE);
+    addQuad([-DOOR, DOOR_H, Z1], [DOOR, DOOR_H, Z1], [DOOR, H, Z1], [-DOOR, H, Z1], [0, 0, 1], 0.45, wall, MAT_STONE);
+
+    addQuad([-DOOR, 0, Z1], [-DOOR, 0, DZ], [-DOOR, DOOR_H, DZ], [-DOOR, DOOR_H, Z1], [1, 0, 0], 0.45, wall, MAT_STONE);
+    addQuad([DOOR, 0, Z1], [DOOR, DOOR_H, Z1], [DOOR, DOOR_H, DZ], [DOOR, 0, DZ], [-1, 0, 0], 0.45, wall, MAT_STONE);
+    addQuad([-DOOR, 0, DZ], [-DOOR, DOOR_H, DZ], [DOOR, DOOR_H, DZ], [DOOR, 0, DZ], [0, 0, 1], 0.45, dark, MAT_STONE);
+    addQuad([-DOOR, 0, Z1], [DOOR, 0, Z1], [DOOR, 0, DZ], [-DOOR, 0, DZ], [0, 1, 0], 0.45, floor, MAT_FLAGSTONE);
+    addQuad([-DOOR, DOOR_H, Z1], [-DOOR, DOOR_H, DZ], [DOOR, DOOR_H, DZ], [DOOR, DOOR_H, Z1], [0, -1, 0], 0.45, ceil, MAT_STONE);
+
+    addBox(-DOOR - 0.10, DOOR_H * 0.5, Z1 + 0.06, 0.20, DOOR_H, 0.14, frame, MAT_TRIM);
+    addBox(DOOR + 0.10, DOOR_H * 0.5, Z1 + 0.06, 0.20, DOOR_H, 0.14, frame, MAT_TRIM);
+    addBox(0, DOOR_H + 0.10, Z1 + 0.07, DOOR * 2 + 0.44, 0.22, 0.16, frame, MAT_TRIM);
+
+    for (const z of [-2.4, -6.2, -10.0]) {
+        addBox(-1.82, H * 0.5, z, 0.30, H, 0.36, [0.58, 0.53, 0.47], MAT_TRIM);
+        addBox(1.82, H * 0.5, z, 0.30, H, 0.36, [0.58, 0.53, 0.47], MAT_TRIM);
+        addBox(0, H - 0.12, z, W * 2, 0.24, 0.32, [0.46, 0.42, 0.38], MAT_TRIM);
+    }
+
+    // Animated torch flames + arcane portal in recess
+    addQuad([-1.90, 2.02, -4.22], [-1.90, 2.02, -3.78],
+        [-1.90, 2.58, -3.78], [-1.90, 2.58, -4.22], [1, 0, 0], 1, [1.0, 0.65, 0.2], MAT_FLAME, 2.2, 1.0, 0.1, true);
+    addQuad([1.90, 2.02, -8.22], [1.90, 2.58, -8.22],
+        [1.90, 2.58, -7.78], [1.90, 2.02, -7.78], [-1, 0, 0], 1, [1.0, 0.65, 0.2], MAT_FLAME, 2.2, 1.0, 0.7, true);
+    addQuad([-0.42, 0.75, -13.85], [0.42, 0.75, -13.85],
+        [0.42, 1.95, -13.85], [-0.42, 1.95, -13.85], [0, 0, 1], 1, [0.4, 0.7, 1.0], MAT_PORTAL, 1.8, 1.0, 0.4, true);
+
+    return finish([[-1.8, 2.3, -4.0], [1.8, 2.3, -8.0]], [], { anim, pending });
+}

@@ -60,11 +60,7 @@ jobs:
 
       - name: Syntax-check WebGPU & Vaultfall JS
         run: |
-          node --check OnlineResume/wwwroot/webgpu/webgpu3d.js
-          node --check OnlineResume/wwwroot/webgpu/nedo-cloth.js
-          node --check OnlineResume/wwwroot/webgpu/nes-bgm.js
-          node --check OnlineResume/wwwroot/js/vault-npc-llm.js
-          node --check OnlineResume/wwwroot/js/vault-npc-worker.js
+          for f in OnlineResume/wwwroot/webgpu/*.js; do node --check "$f"; done
 
       - name: Run theme script tests
         run: node --test web/tests/theme.test.cjs

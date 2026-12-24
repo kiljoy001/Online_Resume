@@ -31,9 +31,9 @@ public sealed class NuGetPageTests : BunitContext
         text = Regex.Replace(text, @"\s+", " ").Trim();
 
         Assert.Contains("Published packages", cut.Markup);
-        Assert.Contains("18 NuGet packages", text);
-        Assert.Contains("16,389 downloads", text);
-        Assert.Contains("as of 2026-12-05", text);
+        Assert.Contains("21 NuGet packages", text);
+        Assert.Contains("20,047 downloads", text);
+        Assert.Contains("as of 2026-12-23", text);
         Assert.Contains("NuGet profile lists 27 packages with 17,547 downloads", text);
         Assert.Contains("data-nuget-packages", cut.Markup);
         Assert.Contains("data-nuget-downloads", cut.Markup);

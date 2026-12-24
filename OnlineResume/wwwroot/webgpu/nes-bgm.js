@@ -539,6 +539,85 @@ const BATTLE_TRACK = buildTrack({
 });
 
 // ============================================================================
+// 7b. BATTLE (LOSING) — "The Seal Gives" (C phrygian, 148 BPM, 128 steps)
+// Phantasy Star III swaps whole battle songs as a fight turns. When the party
+// is near the end, this one takes over: a low sighing lead over a C-Db bass
+// that never resolves, a heartbeat kick, and a climb into G at the end.
+// ============================================================================
+const bar = (...steps) => steps;
+const pedal = (r) => [r, r, R, r, r + 1, S, r, R];
+const held = (n) => [n, S, S, S, S, S, S, S];
+const BATTLE_LOSING_TRACK = buildTrack({
+    tempo: 148,
+    pluck: false,
+    loopStart: 0,
+    lead: concat(
+        bar(72, S, S, S, 71, S, 72, S), bar(73, S, S, S, 72, S, S, S),
+        bar(75, S, 74, S, 72, S, 71, S), bar(72, S, S, S, R, R, R, R),
+        bar(67, S, 68, S, 70, S, 68, S), bar(67, S, S, S, 66, S, 67, S),
+        bar(68, S, 67, S, 65, S, 63, S), bar(62, S, S, S, 60, S, R, R),
+        bar(75, S, S, S, 74, S, 75, S), bar(77, S, 75, S, 74, S, 72, S),
+        bar(80, S, S, S, 79, S, 77, S), bar(75, S, S, S, R, R, R, R),
+        bar(74, S, 75, S, 77, S, 78, S), bar(79, S, S, S, 78, S, 79, S),
+        bar(80, S, 79, S, 77, S, 75, S), bar(74, S, S, S, 71, S, S, S)
+    ),
+    harm: concat(
+        held(63), held(65), held(63), held(67), held(63), held(62), held(60), held(62),
+        held(72), held(72), held(75), held(72),
+        held(71), held(71), held(74), held(71)
+    ),
+    bass: concat(
+        rep(pedal(36), 8),
+        rep(pedal(32), 4),
+        rep(pedal(31), 4)
+    ),
+    drum: concat(
+        rep([1, 1, 0, 0, 0, 0, 3, 0], 12),
+        rep([1, 1, 0, 3, 2, 0, 3, 0], 3),
+        [1, 1, 2, 3, 2, 2, 1, 2]
+    ),
+});
+
+// ============================================================================
+// 7c. BATTLE (WINNING) — "Up from the Dark" (Eb major, 168 BPM, 128 steps)
+// When the fight swings the party's way the song cheers them on: bright
+// rising runs over driving octave bass and a full kit.
+// ============================================================================
+const octaves = (r) => [r, r + 12, r, r + 12, r, r + 12, r, r + 12];
+const fifths = (n) => [n, S, S, S, n, S, S, S];
+const BATTLE_WINNING_TRACK = buildTrack({
+    tempo: 168,
+    pluck: false,
+    loopStart: 0,
+    lead: concat(
+        bar(75, S, 79, S, 82, S, 79, 82), bar(84, S, 82, S, 79, S, 77, S),
+        bar(79, S, 75, S, 79, 82, 84, S), bar(80, S, S, S, 79, S, 77, S),
+        bar(75, 77, 79, 80, 82, S, 79, S), bar(86, S, 84, S, 82, S, 81, 82),
+        bar(84, S, 80, S, 77, S, 80, S), bar(82, S, S, S, R, R, 82, 84),
+        bar(87, S, S, S, 84, S, 82, S), bar(84, S, S, S, 80, S, 79, S),
+        bar(79, 80, 82, S, 87, S, 86, S), bar(86, S, 82, S, 77, S, S, S),
+        bar(80, S, 84, S, 87, S, 84, S), bar(86, S, 82, S, 86, S, 89, S),
+        bar(91, S, S, S, 89, S, 87, S), bar(86, S, S, S, 82, S, 84, 86)
+    ),
+    harm: concat(
+        fifths(70), fifths(65), fifths(67), fifths(63),
+        fifths(70), fifths(65), fifths(63), fifths(65),
+        fifths(67), fifths(63), fifths(70), fifths(65),
+        fifths(63), fifths(65), fifths(65), fifths(65)
+    ),
+    bass: concat(
+        octaves(39), octaves(34), octaves(36), octaves(32),
+        octaves(39), octaves(34), octaves(32), octaves(34),
+        octaves(36), octaves(32), octaves(39), octaves(34),
+        octaves(32), octaves(34), octaves(34), octaves(34)
+    ),
+    drum: concat(
+        rep([1, 3, 2, 3, 1, 1, 2, 3], 7), [1, 2, 2, 1, 2, 2, 1, 2],
+        rep([1, 3, 2, 3, 1, 1, 2, 3], 7), [1, 2, 2, 1, 2, 2, 1, 2]
+    ),
+});
+
+// ============================================================================
 // 8. VICTORY — "Triumph Fanfare & Spoils" (C major, 142 BPM, 192 steps: 16-step fanfare + 176-step 37.2s loop!)
 // ============================================================================
 const VICTORY_TRACK = buildTrack({
@@ -623,6 +702,8 @@ export const TRACKS = {
     cistern: CISTERN_TRACK,
     vault: VAULT_TRACK,
     battle: BATTLE_TRACK,
+    battleLosing: BATTLE_LOSING_TRACK,
+    battleWinning: BATTLE_WINNING_TRACK,
     victory: VICTORY_TRACK,
 };
 
@@ -638,26 +719,15 @@ export const FM_PATCHES = {
     bass:  { ratios: [1, 1, 2],    index: [6.0, 1.5], sustain: 0.22, detune: 0 },
 };
 
-// Adaptive layers, after Phantasy Star III: in the field the
-// band fills in as the party grows, and in battle the song
-// thins when a member falls and lifts as foes fall.  Pure, so
-// the mapping itself can be tested without an audio context.
+// Adaptive music, after Phantasy Star III: in the field the band
+// fills in as the party grows; in battle the whole song changes
+// as the fight turns (planBattleSong), so the band plays in full.
+// Pure, so the mapping can be tested without an audio context.
 export function planMoodLayers(mood) {
     const m = mood || {};
     const party = m.party | 0;
-    if (m.screen === "battle") {
-        const foes = Math.max(0, m.foes | 0);
-        const foes0 = Math.max(foes, m.foesAtStart | 0);
-        const party0 = Math.max(party, m.partyAtStart | 0);
-        const losing = party < party0;
-        const winning = foes0 > 0 && foes <= Math.ceil(foes0 / 2);
-        return {
-            lead: 1.0,
-            harm: losing ? 0 : 0.9,
-            bass: 1.0,
-            drum: losing ? 0.4 : winning ? 1.0 : 0.7,
-        };
-    }
+    if (m.screen === "battle")
+        return { lead: 1.0, harm: 0.9, bass: 1.0, drum: 1.0 };
     if (party <= 0)
         return { lead: 1.0, harm: 0.9, bass: 1.0, drum: 0.8 };
     return {
@@ -666,6 +736,32 @@ export function planMoodLayers(mood) {
         bass: party >= 2 ? 1.0 : 0,
         drum: party >= 4 ? 0.8 : 0,
     };
+}
+
+// The battle songs, as Phantasy Star III has them: the normal song (whose
+// opening sting is the battle start), a dreadful one when the fight goes
+// badly, and one that cheers the party on as it wins.
+export const BATTLE_SONGS = ["battle", "battleLosing", "battleWinning"];
+
+// Which battle song fits how the fight stands: the party's share of its
+// hit points (fallen members counting 0), who has fallen and how many foes
+// are left. A song holds until the fight moves past its edge by a margin,
+// so a single blow does not flip the music back and forth. Pure.
+export function planBattleSong(mood, current = "battle") {
+    const m = mood || {};
+    const max = Math.max(0, m.hpMax | 0);
+    const frac = max > 0 ? Math.max(0, m.hp | 0) / max : 1;
+    const party = m.party | 0;
+    const fallen = party < Math.max(party, m.partyAtStart | 0);
+    const foes = Math.max(0, m.foes | 0);
+    const foes0 = Math.max(foes, m.foesAtStart | 0);
+    const losing = current === "battleLosing";
+    if (frac < (losing ? 0.45 : 0.30) || (fallen && frac < (losing ? 0.65 : 0.50)))
+        return "battleLosing";
+    const beaten = foes0 >= 2 && foes <= Math.floor(foes0 / 2);
+    if (beaten && frac >= (current === "battleWinning" ? 0.40 : 0.55))
+        return "battleWinning";
+    return "battle";
 }
 
 export function createNesBgm({ ensure, tone, noise }) {
@@ -802,6 +898,8 @@ export function createNesBgm({ ensure, tone, noise }) {
     }
 
     let curTrack = "title";
+    // A battle song waiting for the next bar line to take over.
+    let pendingSong = null;
     let step = 0;
     let timer = null;
     let nextNoteTime = 0;
@@ -811,6 +909,17 @@ export function createNesBgm({ ensure, tone, noise }) {
     function scheduleStep(t0) {
         const c = ensure();
         if (!c || c.state !== "running") return;
+        if (pendingSong) {
+            const cur = TRACKS[curTrack] || TRACKS.dungeon;
+            const from = step >= (cur.loopStart || 0) ? (cur.loopStart || 0) : 0;
+            if ((step - from) % 8 === 0) {
+                // On the bar line the new song comes in at its loop, past any
+                // opening sting: the battle has already started.
+                curTrack = pendingSong;
+                pendingSong = null;
+                step = TRACKS[curTrack].loopStart || 0;
+            }
+        }
         const tr = TRACKS[curTrack] || TRACKS.dungeon;
         const stepDur = (60 / tr.tempo) * 0.5;
         const len = tr.lead.length;
@@ -863,15 +972,15 @@ export function createNesBgm({ ensure, tone, noise }) {
         if (muted || !started) return;
         const c = ensure();
         if (!c || c.state !== "running") return;
-        const tr = TRACKS[curTrack] || TRACKS.dungeon;
-        const stepDur = (60 / tr.tempo) * 0.5;
         if (nextNoteTime < c.currentTime - 0.05) {
             nextNoteTime = c.currentTime + 0.04;
         }
         const horizon = c.currentTime + 0.70;
         while (nextNoteTime < horizon) {
             scheduleStep(nextNoteTime);
-            nextNoteTime += stepDur;
+            // The step just scheduled may have begun a song of another tempo.
+            const tr = TRACKS[curTrack] || TRACKS.dungeon;
+            nextNoteTime += (60 / tr.tempo) * 0.5;
         }
     }
 
@@ -901,16 +1010,25 @@ export function createNesBgm({ ensure, tone, noise }) {
                 : kind === "vault" ? "vault"
                 : "dungeon";
             if (next === curTrack) return;
+            // Every battle scene names the battle song; once a fight's song has
+            // changed with the fight, the fight goes on with it.
+            if (next === "battle" && BATTLE_SONGS.includes(curTrack)) return;
             // The screen changed: end the old song now, not when
             // its lookahead queue happens to run dry.
             cutBus();
+            pendingSong = null;
             curTrack = next;
             step = 0;
             reschedule();
         },
         setMood(input) {
             mood = planMoodLayers(input);
+            if (input && input.screen === "battle" && BATTLE_SONGS.includes(curTrack)) {
+                const want = planBattleSong(input, pendingSong || curTrack);
+                pendingSong = want === curTrack ? null : want;
+            }
         },
+        battleSong() { return pendingSong || (BATTLE_SONGS.includes(curTrack) ? curTrack : null); },
         moodLayers() { return { ...mood }; },
         stop() {
             started = false;

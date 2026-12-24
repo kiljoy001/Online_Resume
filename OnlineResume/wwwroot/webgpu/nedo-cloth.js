@@ -226,165 +226,214 @@ fn computeRms(@builtin(local_invocation_index) lid: u32) {
     }
 }
 
-@compute @workgroup_size(64)
-fn encodePass(@builtin(global_invocation_id) gid: vec3u) {
-    let i = gid.x;
+var<workgroup> sh96: array<f32, 96>;
+var<workgroup> sh384: array<f32, 384>;
+var<workgroup> shRed: array<f32, 96>;
+
+@compute @workgroup_size(96)
+fn encodePass(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_index) r: u32) {
+    let i = wid.x;
     if (i >= p.numVerts) { return; }
-    let v = verts[i];
-    let gRms = max(1e-8, scratch[0]);
-    let uScale = vec3f(
-        max(1e-9, exp(scratch[1])),
-        max(1e-9, exp(scratch[2])),
-        max(1e-9, exp(scratch[3]))
-    );
-    var f0 = vec3f(0.0);
-    var f1 = vec3f(0.0);
-    var f2 = vec3f(0.0);
-    if (v.pos.w < 0.5) {
-        f0 = softClip(v.grad.xyz / gRms);
-        f1 = softClip(v.lastGrad.xyz / gRms);
-        f2 = softClip(v.lastUpd.xyz / uScale);
-    }
-    let inp = array<f32, 9>(f0.x, f0.y, f0.z, f1.x, f1.y, f1.z, f2.x, f2.y, f2.z);
-
-    var a0: array<f32, 96>;
-    for (var r = 0u; r < 96u; r++) {
-        var acc = W[OFF_ENC0_B + r];
-        let wOff = OFF_ENC0_W + r * 9u;
-        for (var c = 0u; c < 9u; c++) {
-            acc += W[wOff + c] * inp[c];
+    if (r < 9u) {
+        let v = verts[i];
+        var val: f32 = 0.0;
+        if (v.pos.w < 0.5) {
+            if (r < 3u) {
+                let gRms = max(1e-8, scratch[0]);
+                val = softClip(v.grad.xyz / gRms)[r];
+            } else if (r < 6u) {
+                let gRms = max(1e-8, scratch[0]);
+                val = softClip(v.lastGrad.xyz / gRms)[r - 3u];
+            } else {
+                let uScale = vec3f(
+                    max(1e-9, exp(scratch[1])),
+                    max(1e-9, exp(scratch[2])),
+                    max(1e-9, exp(scratch[3]))
+                );
+                val = softClip(v.lastUpd.xyz / uScale)[r - 6u];
+            }
         }
-        a0[r] = silu(acc);
+        sh96[r] = val;
+    }
+    workgroupBarrier();
+
+    var acc0 = W[OFF_ENC0_B + r];
+    let wOff0 = OFF_ENC0_W + r * 9u;
+    for (var c = 0u; c < 9u; c++) {
+        acc0 += W[wOff0 + c] * sh96[c];
+    }
+    let a0r = silu(acc0);
+    workgroupBarrier();
+    sh96[r] = a0r;
+    workgroupBarrier();
+
+    var acc1 = W[OFF_ENC2_B + r];
+    let wOff1 = OFF_ENC2_W + r * 96u;
+    for (var c = 0u; c < 96u; c++) {
+        acc1 += W[wOff1 + c] * sh96[c];
     }
 
-    var a1: array<f32, 96>;
-    var mean: f32 = 0.0;
-    for (var r = 0u; r < 96u; r++) {
-        var acc = W[OFF_ENC2_B + r];
-        let wOff = OFF_ENC2_W + r * 96u;
-        for (var c = 0u; c < 96u; c++) {
-            acc += W[wOff + c] * a0[c];
-        }
-        a1[r] = acc;
-        mean += acc;
-    }
-    mean /= 96.0;
-    var vari: f32 = 0.0;
-    for (var r = 0u; r < 96u; r++) {
-        let d = a1[r] - mean;
-        vari += d * d;
-    }
-    let invStd = inverseSqrt(vari / 96.0 + 1e-5);
-    let b0 = offH0(i);
-    let b1 = offHN1(i);
-    for (var r = 0u; r < 96u; r++) {
-        scratch[b0 + r] = a1[r];
-        scratch[b1 + r] = ((a1[r] - mean) * invStd) * W[OFF_N1_W + r] + W[OFF_N1_B + r];
-    }
+    shRed[r] = acc1;
+    workgroupBarrier();
+    if (r < 32u) { shRed[r] += shRed[r + 32u] + shRed[r + 64u]; }
+    workgroupBarrier();
+    if (r < 16u) { shRed[r] += shRed[r + 16u]; }
+    workgroupBarrier();
+    if (r < 8u) { shRed[r] += shRed[r + 8u]; }
+    workgroupBarrier();
+    if (r < 4u) { shRed[r] += shRed[r + 4u]; }
+    workgroupBarrier();
+    if (r < 2u) { shRed[r] += shRed[r + 2u]; }
+    workgroupBarrier();
+    let mean = (shRed[0] + shRed[1]) / 96.0;
+    workgroupBarrier();
+
+    let d = acc1 - mean;
+    shRed[r] = d * d;
+    workgroupBarrier();
+    if (r < 32u) { shRed[r] += shRed[r + 32u] + shRed[r + 64u]; }
+    workgroupBarrier();
+    if (r < 16u) { shRed[r] += shRed[r + 16u]; }
+    workgroupBarrier();
+    if (r < 8u) { shRed[r] += shRed[r + 8u]; }
+    workgroupBarrier();
+    if (r < 4u) { shRed[r] += shRed[r + 4u]; }
+    workgroupBarrier();
+    if (r < 2u) { shRed[r] += shRed[r + 2u]; }
+    workgroupBarrier();
+    let invStd = inverseSqrt((shRed[0] + shRed[1]) / 96.0 + 1e-5);
+
+    scratch[offH0(i) + r] = acc1;
+    scratch[offHN1(i) + r] = (d * invStd) * W[OFF_N1_W + r] + W[OFF_N1_B + r];
 }
 
-@compute @workgroup_size(64)
-fn blockPass(@builtin(global_invocation_id) gid: vec3u) {
-    let i = gid.x;
+@compute @workgroup_size(96)
+fn blockPass(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_index) r: u32) {
+    let i = wid.x;
     if (i >= p.numVerts) { return; }
     let b0 = offH0(i);
     let b1 = offHN1(i);
 
-    var nbMean: array<f32, 96>;
-    for (var r = 0u; r < 96u; r++) {
-        nbMean[r] = scratch[b1 + r];
-    }
+    var nbMean = scratch[b1 + r];
     let e0 = rowPtr[i];
     let e1 = rowPtr[i + 1u];
     let deg = f32(e1 - e0 + 1u);
     for (var e = e0; e < e1; e++) {
-        let nbBase = offHN1(edges[e].other);
-        for (var r = 0u; r < 96u; r++) {
-            nbMean[r] += scratch[nbBase + r];
-        }
+        nbMean += scratch[offHN1(edges[e].other) + r];
     }
-    let invDeg = 1.0 / deg;
-    for (var r = 0u; r < 96u; r++) {
-        nbMean[r] *= invDeg;
-    }
+    sh96[r] = nbMean / deg;
+    workgroupBarrier();
 
-    var x: array<f32, 96>;
-    var mean2: f32 = 0.0;
-    for (var r = 0u; r < 96u; r++) {
-        var acc = W[OFF_PROJ_B + r];
-        let wOff = OFF_PROJ_W + r * 96u;
-        for (var c = 0u; c < 96u; c++) {
-            acc += W[wOff + c] * nbMean[c];
-        }
-        let val = scratch[b0 + r] + acc;
-        x[r] = val;
-        mean2 += val;
+    var accP = W[OFF_PROJ_B + r];
+    let wOffP = OFF_PROJ_W + r * 96u;
+    for (var c = 0u; c < 96u; c++) {
+        accP += W[wOffP + c] * sh96[c];
     }
-    mean2 /= 96.0;
-    var var2: f32 = 0.0;
-    for (var r = 0u; r < 96u; r++) {
-        let d = x[r] - mean2;
-        var2 += d * d;
-    }
-    let invStd2 = inverseSqrt(var2 / 96.0 + 1e-5);
-    var xn2: array<f32, 96>;
-    for (var r = 0u; r < 96u; r++) {
-        xn2[r] = ((x[r] - mean2) * invStd2) * W[OFF_N2_W + r] + W[OFF_N2_B + r];
-    }
+    var x = scratch[b0 + r] + accP;
 
-    var mid: array<f32, 384>;
-    for (var r = 0u; r < 384u; r++) {
-        var acc = W[OFF_MLP0_B + r];
-        let wOff = OFF_MLP0_W + r * 96u;
-        for (var c = 0u; c < 96u; c++) {
-            acc += W[wOff + c] * xn2[c];
-        }
-        mid[r] = gelu(acc);
-    }
-    var mean3: f32 = 0.0;
-    for (var r = 0u; r < 96u; r++) {
-        var acc = W[OFF_MLP2_B + r];
-        let wOff = OFF_MLP2_W + r * 384u;
-        for (var c = 0u; c < 384u; c++) {
-            acc += W[wOff + c] * mid[c];
-        }
-        let val = x[r] + acc;
-        x[r] = val;
-        mean3 += val;
-    }
+    shRed[r] = x;
+    workgroupBarrier();
+    if (r < 32u) { shRed[r] += shRed[r + 32u] + shRed[r + 64u]; }
+    workgroupBarrier();
+    if (r < 16u) { shRed[r] += shRed[r + 16u]; }
+    workgroupBarrier();
+    if (r < 8u) { shRed[r] += shRed[r + 8u]; }
+    workgroupBarrier();
+    if (r < 4u) { shRed[r] += shRed[r + 4u]; }
+    workgroupBarrier();
+    if (r < 2u) { shRed[r] += shRed[r + 2u]; }
+    workgroupBarrier();
+    let mean2 = (shRed[0] + shRed[1]) / 96.0;
+    workgroupBarrier();
 
-    mean3 /= 96.0;
-    var var3: f32 = 0.0;
-    for (var r = 0u; r < 96u; r++) {
-        let d = x[r] - mean3;
-        var3 += d * d;
-    }
-    let invStd3 = inverseSqrt(var3 / 96.0 + 1e-5);
-    let bOut = offHOut(i);
-    var normOut: array<f32, 96>;
-    for (var r = 0u; r < 96u; r++) {
-        let val = ((x[r] - mean3) * invStd3) * W[OFF_ON_W + r] + W[OFF_ON_B + r];
-        normOut[r] = val;
-        scratch[bOut + r] = val;
-    }
+    let d2 = x - mean2;
+    shRed[r] = d2 * d2;
+    workgroupBarrier();
+    if (r < 32u) { shRed[r] += shRed[r + 32u] + shRed[r + 64u]; }
+    workgroupBarrier();
+    if (r < 16u) { shRed[r] += shRed[r + 16u]; }
+    workgroupBarrier();
+    if (r < 8u) { shRed[r] += shRed[r + 8u]; }
+    workgroupBarrier();
+    if (r < 4u) { shRed[r] += shRed[r + 4u]; }
+    workgroupBarrier();
+    if (r < 2u) { shRed[r] += shRed[r + 2u]; }
+    workgroupBarrier();
+    let invStd2 = inverseSqrt((shRed[0] + shRed[1]) / 96.0 + 1e-5);
+    let xn2 = (d2 * invStd2) * W[OFF_N2_W + r] + W[OFF_N2_B + r];
+    workgroupBarrier();
+    sh96[r] = xn2;
+    workgroupBarrier();
 
-    var dh: array<f32, 96>;
-    for (var r = 0u; r < 96u; r++) {
-        var acc = W[OFF_DIR0_B + r];
-        let wOff = OFF_DIR0_W + r * 96u;
+    for (var k = 0u; k < 4u; k++) {
+        let mRow = k * 96u + r;
+        var accM0 = W[OFF_MLP0_B + mRow];
+        let wOffM0 = OFF_MLP0_W + mRow * 96u;
         for (var c = 0u; c < 96u; c++) {
-            acc += W[wOff + c] * normOut[c];
+            accM0 += W[wOffM0 + c] * sh96[c];
         }
-        dh[r] = silu(acc);
+        sh384[mRow] = gelu(accM0);
     }
-    let bDir = offDir(i);
-    for (var r = 0u; r < 3u; r++) {
-        var acc = W[OFF_DIR2_B + r];
-        let wOff = OFF_DIR2_W + r * 96u;
+    workgroupBarrier();
+
+    var accM2 = W[OFF_MLP2_B + r];
+    let wOffM2 = OFF_MLP2_W + r * 384u;
+    for (var c = 0u; c < 384u; c++) {
+        accM2 += W[wOffM2 + c] * sh384[c];
+    }
+    x = x + accM2;
+
+    shRed[r] = x;
+    workgroupBarrier();
+    if (r < 32u) { shRed[r] += shRed[r + 32u] + shRed[r + 64u]; }
+    workgroupBarrier();
+    if (r < 16u) { shRed[r] += shRed[r + 16u]; }
+    workgroupBarrier();
+    if (r < 8u) { shRed[r] += shRed[r + 8u]; }
+    workgroupBarrier();
+    if (r < 4u) { shRed[r] += shRed[r + 4u]; }
+    workgroupBarrier();
+    if (r < 2u) { shRed[r] += shRed[r + 2u]; }
+    workgroupBarrier();
+    let mean3 = (shRed[0] + shRed[1]) / 96.0;
+    workgroupBarrier();
+
+    let d3 = x - mean3;
+    shRed[r] = d3 * d3;
+    workgroupBarrier();
+    if (r < 32u) { shRed[r] += shRed[r + 32u] + shRed[r + 64u]; }
+    workgroupBarrier();
+    if (r < 16u) { shRed[r] += shRed[r + 16u]; }
+    workgroupBarrier();
+    if (r < 8u) { shRed[r] += shRed[r + 8u]; }
+    workgroupBarrier();
+    if (r < 4u) { shRed[r] += shRed[r + 4u]; }
+    workgroupBarrier();
+    if (r < 2u) { shRed[r] += shRed[r + 2u]; }
+    workgroupBarrier();
+    let invStd3 = inverseSqrt((shRed[0] + shRed[1]) / 96.0 + 1e-5);
+    let normOut = (d3 * invStd3) * W[OFF_ON_W + r] + W[OFF_ON_B + r];
+    scratch[offHOut(i) + r] = normOut;
+    sh96[r] = normOut;
+    workgroupBarrier();
+
+    var accD0 = W[OFF_DIR0_B + r];
+    let wOffD0 = OFF_DIR0_W + r * 96u;
+    for (var c = 0u; c < 96u; c++) {
+        accD0 += W[wOffD0 + c] * sh96[c];
+    }
+    let dh = silu(accD0);
+    workgroupBarrier();
+    sh96[r] = dh;
+    workgroupBarrier();
+
+    if (r < 3u) {
+        var accD2 = W[OFF_DIR2_B + r];
+        let wOffD2 = OFF_DIR2_W + r * 96u;
         for (var c = 0u; c < 96u; c++) {
-            acc += W[wOff + c] * dh[c];
+            accD2 += W[wOffD2 + c] * sh96[c];
         }
-        scratch[bDir + r] = tanh(clamp(acc, -10.0, 10.0));
+        scratch[offDir(i) + r] = tanh(clamp(accD2, -10.0, 10.0));
     }
 }
 
@@ -854,8 +903,8 @@ export class NedoClothSystem {
         for (let it = 0; it < iters; it++) {
             disp(this.pipelines.computeGrad, wg);
             disp(this.pipelines.computeRms, 1);
-            disp(this.pipelines.encodePass, wg);
-            disp(this.pipelines.blockPass, wg);
+            disp(this.pipelines.encodePass, s.numVerts);
+            disp(this.pipelines.blockPass, s.numVerts);
             disp(this.pipelines.scaleAvg, 1);
             disp(this.pipelines.applyStep, wg);
         }

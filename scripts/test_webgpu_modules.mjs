@@ -31,7 +31,22 @@ import {
 } from "../OnlineResume/wwwroot/webgpu/dungeon-blocks.js";
 
 import { triggerSpellCloth, FxBurstSystem } from "../OnlineResume/wwwroot/webgpu/spell-vfx.js";
-import { createNesBgm, FM_PATCHES, TRACKS, planMoodLayers } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
+import { createNesBgm, FM_PATCHES, TRACKS, planMoodLayers, planBattleSong, BATTLE_SONGS } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
+import { meshBuilder } from "../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=7";
+import { VERTEX_FLOATS } from "../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=2";
+import {
+    mechProgress, boneMatrix, trackMechanisms, ladderEnds, climbCamera, layoutKey,
+    CLIMB_SECONDS, LEVER_SECONDS,
+} from "../OnlineResume/wwwroot/webgpu/mechanisms.js?v=2";
+
+// The renderer: webgpu3d.js and the modules it is built from. Source checks
+// read them all, wherever in them the code they look for sits.
+const RENDERER_FILES = ["webgpu3d.js", "scene-mesh.js", "mesh-writer.js", "ez-tree.js",
+    "models.js", "shaders.js", "retro-sfx.js", "gpu-math.js", "mechanisms.js", "burdens.js", "omens.js", "town-trouble.js"];
+function rendererSource() {
+    return RENDERER_FILES.map((f) => fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/webgpu", f), "utf8")).join("\n");
+}
 
 const BLOCKS_DIR = path.resolve(
     import.meta.dirname,
@@ -401,23 +416,22 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=35"),
+    assert.ok(app.includes("webgpu3d.js?v=51"),
         "renderer module URL carries the new cache version");
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
         "audio unlock runs before the game consumes the click");
     assert.ok(src.includes('window.addEventListener("touchstart", unlock, { capture: true, passive: true })'),
         "touch also unlocks title music");
-    assert.ok(src.includes('if (!state.kind || state.kind === "title") bgm.setTrack("title");'),
+    assert.ok(src.includes('if (!kind || kind === "title") bgm.setTrack("title");')
+        && src.includes("createRetroSfx({ screenKind: () => state.kind })"),
         "a gesture on the title screen explicitly selects the title song");
     assert.ok(src.includes('state.kind = "title";'),
         "title scenes record the title as the current screen");
 });
 
 test("webgpu3d: specialized shop doors and the dungeon camp stall render", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     assert.ok(src.includes("c === 'W'"), "smithy door gets a facade");
     assert.ok(src.includes("c === 'A'"), "relief door gets a facade");
     assert.ok(src.includes("c === 'S' && !town"), "dungeon stall is not a town facade");
@@ -425,8 +439,7 @@ test("webgpu3d: specialized shop doors and the dungeon camp stall render", () =>
 });
 
 test("webgpu3d: the dungeon shrine is a shrine, not a shop front", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     assert.ok(src.includes("c === 'A' && !town"),
         "dungeon shrine has its own non-town branch");
     const seg = src.split("c === 'A' && !town")[1].split("else if")[0];
@@ -441,8 +454,7 @@ test("webgpu3d: the dungeon shrine is a shrine, not a shop front", () => {
 });
 
 test("webgpu3d: wandering leaks build without an out-of-scope seed", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     const seg = src.split("Wandering leaks")[1].split("Cave dressing")[0];
     assert.ok(seg.includes("const seed ="),
         "the leak column defines its own seed (a bare seed throws and strands the renderer)");
@@ -450,9 +462,8 @@ test("webgpu3d: wandering leaks build without an out-of-scope seed", () => {
 });
 
 test("webgpu3d: a failed floor build does not strand the battle layout", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
-    const seg = src.split("setMesh(meshBuilder({")[1].split("state.nedo")[0];
+    const src = rendererSource();
+    const seg = src.split("setMesh(buildMesh({")[1].split("state.nedo")[0];
     assert.ok(seg.includes("catch"),
         "mesh build errors are caught instead of escaping the frame loop");
     assert.ok(seg.includes('state.mapKey = ""'),
@@ -460,8 +471,7 @@ test("webgpu3d: a failed floor build does not strand the battle layout", () => {
 });
 
 test("webgpu3d: indoor battle stages are closed rooms with light over the enemy line", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     const seg = src.split("Phantasy Star II framing")[1].split("Place each living")[0];
     assert.ok(seg.includes("closed ceiling"),
         "indoor battles get a ceiling, not a void over the back wall");
@@ -472,18 +482,16 @@ test("webgpu3d: indoor battle stages are closed rooms with light over the enemy 
 });
 
 test("webgpu3d: cloth hangs still underground and steps cheap", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     const seg = src.split("NeDO (113K-param")[1].split("Directional shadow map")[0];
     assert.ok(seg.includes("[0, 0, 0]"),
         "no wind indoors: only spell blasts move dungeon cloth");
-    assert.ok(seg.includes("nedoTick % 4"),
-        "still indoor cloth steps at quarter rate, not every other frame");
+    assert.ok(seg.includes("(state.nedoTick & 1) === 0"),
+        "still indoor cloth steps at half rate, not every frame");
 });
 
-test("webgpu3d: cloth has a cheap play tier and a full-solver intro showcase", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+test("webgpu3d: cloth has a smooth play tier and a full-solver intro showcase", () => {
+    const src = rendererSource();
     const townSeg = src.split("state.clothPlayPieces = townPieces")[1] || "";
     assert.ok(townSeg.includes("showcaseUntil"),
         "entering town from the title opens a timed cloth showcase");
@@ -492,8 +500,8 @@ test("webgpu3d: cloth has a cheap play tier and a full-solver intro showcase", (
     const stepSeg = src.split("NeDO (113K-param")[1].split("Directional shadow map")[0];
     assert.ok(stepSeg.includes("showcase ? 5"),
         "the showcase runs the full solver at five iterations");
-    assert.ok(stepSeg.includes("nedoTick % 3"),
-        "ordinary outdoor play steps cloth at a cheaper third rate");
+    assert.ok(stepSeg.includes("(showcase || isOutdoor || fxBlast > 0) ? true"),
+        "outdoor play and blasts step cloth every frame");
 });
 
 test("fm-bgm: field layers grow with the party, Phantasy Star III style", () => {
@@ -511,25 +519,52 @@ test("fm-bgm: field layers grow with the party, Phantasy Star III style", () => 
         "with no party known (the title), the song plays whole");
 });
 
-test("fm-bgm: battle layers follow how the fight is going", () => {
-    const start = planMoodLayers({ screen: "battle", party: 3, partyAtStart: 3, foes: 3, foesAtStart: 3 });
-    assert.ok(start.lead > 0 && start.bass > 0 && start.harm > 0 && start.drum > 0,
-        "an even fight plays the full band");
-    const winning = planMoodLayers({ screen: "battle", party: 3, partyAtStart: 3, foes: 1, foesAtStart: 3 });
-    assert.ok(winning.drum >= start.drum && winning.harm > 0,
-        "foes falling lifts the drums and keeps the harmony");
-    const losing = planMoodLayers({ screen: "battle", party: 2, partyAtStart: 3, foes: 1, foesAtStart: 3 });
-    assert.equal(losing.harm, 0, "a fallen member thins the song to lead and bass");
-    assert.ok(losing.drum < start.drum, "losing softens the drums even while winning on foes");
+test("fm-bgm: the battle song changes as the fight turns, Phantasy Star III style", () => {
+    const fight = (hp, party, foes, current) => planBattleSong({ screen: "battle",
+        hp, hpMax: 100, party, partyAtStart: 3, foes, foesAtStart: 4 }, current);
+    assert.equal(fight(100, 3, 4), "battle", "an even fight plays the normal song");
+    assert.equal(fight(25, 3, 4), "battleLosing", "a party near the end gets the dreadful song");
+    assert.equal(fight(45, 2, 4), "battleLosing", "a fallen member and half the health is losing too");
+    assert.equal(fight(80, 3, 2), "battleWinning", "half the foes down with the party well is winning");
+    assert.equal(fight(40, 3, 1), "battle", "foes falling while the party is hurt is still a fight");
+    // A song holds until the fight moves past its edge by a margin.
+    assert.equal(fight(35, 3, 4, "battleLosing"), "battleLosing", "a little healing keeps the dread");
+    assert.equal(fight(60, 3, 4, "battleLosing"), "battle", "real recovery ends it");
+    assert.equal(fight(45, 3, 2, "battleWinning"), "battleWinning", "a blow taken while winning keeps the cheer");
+    assert.equal(fight(25, 3, 2, "battleWinning"), "battleLosing", "but a party near the end loses it");
+    assert.equal(planBattleSong({ screen: "battle", party: 3, partyAtStart: 3, foes: 3, foesAtStart: 3 }),
+        "battle", "with no hp sent the normal song plays");
+    for (const name of BATTLE_SONGS) {
+        const tr = TRACKS[name];
+        assert.ok(tr, `${name} exists`);
+        assert.ok(tr.lead.length % 8 === 0, `${name} is whole bars, so a switch lands on a bar line`);
+    }
+    assert.notDeepEqual(TRACKS.battleLosing.lead, TRACKS.battle.lead, "losing is its own song");
+    assert.notDeepEqual(TRACKS.battleWinning.lead, TRACKS.battle.lead, "winning is its own song");
+    const band = planMoodLayers({ screen: "battle", party: 2, partyAtStart: 3, foes: 1, foesAtStart: 3 });
+    assert.ok(band.lead > 0 && band.harm > 0 && band.bass > 0 && band.drum > 0,
+        "in battle the song carries the mood, so the band plays in full");
+
+    const bgm = createNesBgm({ ensure: () => null, tone() {}, noise() {} });
+    bgm.setTrack("battle-dungeon");
+    assert.equal(bgm.track(), "battle");
+    bgm.setMood({ screen: "battle", hp: 20, hpMax: 100, party: 3, partyAtStart: 3, foes: 3, foesAtStart: 3 });
+    assert.equal(bgm.battleSong(), "battleLosing", "the engine queues the losing song");
+    bgm.setTrack("battle-dungeon:hit:7:1:12::0");
+    assert.equal(bgm.battleSong(), "battleLosing", "a later battle scene does not restart the normal song");
+    bgm.setTrack("victory");
+    assert.equal(bgm.track(), "victory", "winning the fight still plays the victory song");
+    assert.equal(bgm.battleSong(), null, "and drops any battle song still waiting");
 });
 
-test("webgpu3d: scenes feed party size and battle status to the music", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+test("webgpu3d: scenes feed party size, health and battle status to the music", () => {
+    const src = rendererSource();
     assert.ok(src.includes("sfx.setMood(state.lastMood)"), "renderer hands mood to the music facade");
     assert.ok(src.includes("setMood(input) { bgm.setMood(input); }"),
         "the facade forwards mood to the engine (bgm itself is factory-scoped)");
     assert.ok(src.includes("battleStart"), "the renderer remembers how the fight began");
+    assert.ok(src.includes("hp: state.partyHp[0], hpMax: state.partyHp[1]"),
+        "the battle mood carries the party's health");
     const bgm = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/nes-bgm.js"), "utf8");
     assert.ok(bgm.includes("silenced mood layer"),
@@ -582,42 +617,32 @@ test("walk-cycle: planted feet solved with two-bone IK in both builders", () => 
         assert.ok(src.includes("\"Foot_L\""), `${rel} articulates the feet`);
         assert.ok(!src.includes("WALK_GAIT"), `${rel} no longer rotates hips on a curve`);
     }
-    const renderer = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const renderer = rendererSource();
     assert.ok(!renderer.includes("Math.abs(Math.sin(time * 6.4"),
         "no second pelvis bob fights the clip's own dip");
 });
 
 test("models: the browser parser actually reads clips from a bin", async () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
-    const a = src.indexOf("async function loadMonsterMesh");
-    const b = src.indexOf("// ---------------------------------------------------------------- shaders");
-    assert.ok(a > 0 && b > a, "parser found");
-    let code = src.slice(a, b).replaceAll("import.meta.url", '"file:///x/"');
     const modelsDir = path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/models");
-    const sandbox = {
-        monsterCache: {},
-        pendingBattleGrid: null, pendingTownGrid: null,
-        pendingDungeonGrid: null,
-        state: { device: null, kind: "" },
-        setMesh: () => {},
-        TextDecoder,
-        MODEL_REV: "test",
-        URL: class { constructor(u) { this.u = u; } },
-        fetch: async (url) => {
-            const m = /models\/([\w-]+\.bin)/.exec(url.u);
-            const file = path.join(modelsDir, m[1]);
-            const data = fs.readFileSync(file);
-            return { ok: true, arrayBuffer: async () =>
-                data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) };
-        },
-        console,
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => {
+        const m = /models\/([\w-]+\.bin)/.exec(String(url));
+        const data = fs.readFileSync(path.join(modelsDir, m[1]));
+        return { ok: true, arrayBuffer: async () =>
+            data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) };
     };
-    vm.createContext(sandbox);
-    vm.runInContext(code + "\nthis.__load = loadMonsterMesh;", sandbox);
-    const mesh = await sandbox.__load("npc_townsfolk");
+    const loaded = [];
+    let mesh;
+    try {
+        const { createModelCache } = await import("../OnlineResume/wwwroot/webgpu/models.js?v=1");
+        const models = createModelCache((name) => loaded.push(name));
+        mesh = await models.load("npc_townsfolk");
+        assert.equal(models.get("npc_townsfolk"), mesh, "the cache keeps the model");
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+    assert.deepEqual(loaded, ["npc_townsfolk"], "a loaded model is announced, so a waiting scene rebuilds");
     assert.ok(mesh, "mesh parsed");
     assert.ok(mesh.clips, "clips parsed (unaligned clip data must not throw)");
     assert.ok(mesh.clips.walk, "walk clip present");
@@ -627,8 +652,7 @@ test("models: the browser parser actually reads clips from a bin", async () => {
 });
 
 test("walk-cycle: patrols move at walking speed, not a sprint", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     assert.ok(src.includes("const speed = 0.9 * (inst.scale || 1)"),
         "patrol speed is a constant natural walk");
     assert.ok(src.includes("dt * speed / (0.73 * (mesh.height || 1)"),
@@ -642,15 +666,13 @@ test("walk-cycle: gait learned from the Rocketbox walk clip", () => {
         assert.ok(src.includes("rb_walk_sample"), `${rel} samples the learned gait`);
         assert.ok(src.includes("1.200"), `${rel} walks at the measured 1.2 s cycle`);
     }
-    const renderer = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const renderer = rendererSource();
     assert.ok(renderer.includes("0.73 * (mesh.height || 1)"),
         "walk phase advances by the learned stride length");
 });
 
 test("webgpu3d: battle uses the Phantasy Star II framing", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     assert.ok(src.includes("Phantasy Star II framing, Vaultfall ground"),
         "only the view angle is borrowed, not the backdrop");
     assert.ok(!src.includes("raised dais"), "no stone dais under the enemies");
@@ -663,8 +685,7 @@ test("webgpu3d: battle uses the Phantasy Star II framing", () => {
 });
 
 test("webgpu3d: battle camera frames party and enemies to the viewport", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     assert.ok(src.includes("function frameBattleCamera"), "framing helper exists");
     assert.ok(src.includes("state.battleBaseCam"), "raw scene camera is kept for reframing");
     assert.ok(src.includes("partyHalf / (tanHalf * aspect)"),
@@ -675,8 +696,7 @@ test("webgpu3d: battle camera frames party and enemies to the viewport", () => {
 });
 
 test("webgpu3d: victory music resume follows the current scene", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     assert.ok(!src.includes("victoryTimer"),
         "no fanfare timer: a cleared timer strands the victory loop");
     const seg = src.split("wasBattle && !isBattle")[1].split("} else {")[0];
@@ -685,8 +705,7 @@ test("webgpu3d: victory music resume follows the current scene", () => {
 });
 
 test("webgpu3d: battle stands the party with backs to camera", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     assert.ok(src.includes("PARTY_MODELS"), "calling to model map");
     assert.ok(src.includes("npc_guard") && src.includes("pilgrim"),
         "party uses the humanoid models");
@@ -699,8 +718,7 @@ test("webgpu3d: battle stands the party with backs to camera", () => {
 });
 
 test("webgpu3d: the waystone is not dressed as a portal", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     const xSeg = src.split("c === 'X'")[1].split("else if")[0];
     assert.ok(!xSeg.includes("facade("), "waystone must not use the vortex facade");
     assert.ok(xSeg.includes("MAT_PORTAL") && xSeg.includes("1.0, 0.80, 0.30"),
@@ -710,8 +728,7 @@ test("webgpu3d: the waystone is not dressed as a portal", () => {
 });
 
 test("webgpu3d: the portal vortex wears its tint, not a hardcoded blue", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     const seg = src.split("matId == 13")[1].split("matId == 14")[0];
     assert.ok(!seg.includes("0.12, 0.30, 0.95"),
         "vortex must not hardcode the washed-out blue");
@@ -721,8 +738,7 @@ test("webgpu3d: the portal vortex wears its tint, not a hardcoded blue", () => {
 });
 
 test("webgpu3d: the far-side miniature straddles the portal plane and glows", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     const pSeg = src.split("c === 'P'")[1].split("else if")[0];
     assert.ok(pSeg.includes("y + 0.50"),
         "miniature sits on the portal plane, visible from both sides");
@@ -731,8 +747,7 @@ test("webgpu3d: the far-side miniature straddles the portal plane and glows", ()
 });
 
 test("webgpu3d: battles keep our biome backdrops, not the borrowed grid void", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     const seg = src.split("grid.kind.startsWith(\"battle\")")[1]
         .split("// Place each living Blender 3D monster")[0];
     assert.ok(!seg.includes("black void"),
@@ -748,8 +763,7 @@ test("webgpu3d: battles keep our biome backdrops, not the borrowed grid void", (
 });
 
 test("webgpu3d: party bone matrices use the party bake, not NPC fields", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     const seg = src.split("function updateBoneMats")[1].split("updateBoneMats._last = time")[0];
     assert.ok(seg.includes("inst.kind === \"party\""),
         "party instances get their own bone placement branch");
@@ -758,8 +772,7 @@ test("webgpu3d: party bone matrices use the party bake, not NPC fields", () => {
 });
 
 test("webgpu3d: patrols walk at a constant speed and never collapse to bind pose", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     const seg = src.split("inst.kind === \"npc\" && inst.walkTag > 0")[1]
         .split("const bones = sampleClipBones")[0];
     assert.ok(!seg.includes("Math.sin(walkArg)"),
@@ -861,8 +874,7 @@ test("walk: every humanoid model articulates its feet (heel strike to toe-off)",
                 `${model}: foot bone ${bone} is flat through stance (${flat} frames)`);
         }
     }
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     assert.ok(src.includes("inst0 * 14 + sidx[bi]"), "shader reads 14-bone stride");
     assert.ok(src.includes("Math.min(14, bones.length)"), "bone writer uses 14 bones");
 });
@@ -939,8 +951,7 @@ test("attacks: every weapon family has its own visual and swing", () => {
         "bow", "staff", "wand", "orb", "handbell", "scalpel"])
         assert.ok(vfx.includes(`${fam}:`), `fx spec for ${fam}`);
     assert.ok(vfx.includes("WEAPON_FX[key]"), "spawn consults the weapon table");
-    const renderer = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const renderer = rendererSource();
     assert.ok(renderer.includes("move: fxAbility"), "fx state carries the weapon family");
     assert.ok(renderer.includes("\"smash\"") && renderer.includes("\"thrust\""),
         "renderer picks smash and thrust clips by family");
@@ -966,20 +977,17 @@ test("mpfb: every town NPC model is MPFB-built and model fetches are cache-buste
     assert.ok(build.includes("build_mpfb_townsfolk_b"), "second townsfolk variant");
     assert.ok(build.includes("build_mpfb_townsfolk_c"), "third townsfolk variant");
     assert.ok(build.includes('"gender": 0.0'), "some townsfolk are women");
-    const src2 = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src2 = rendererSource();
     assert.ok(src2.includes("npc_townsfolk_b") && src2.includes("npc_townsfolk_c"),
         "town walkers use the variant models");
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     assert.ok(src.includes("MODEL_REV"), "model fetch carries a revision");
     assert.ok(src.includes("models/${name}.bin?v=${MODEL_REV}"),
         "model URL is cache-busted by revision");
 });
 
 test("webgpu3d: abyss walls carry a seeded mosaic gem inlay", () => {
-    const src = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    const src = rendererSource();
     const wallSeg = src.split("function wallFace")[1].split("} else if (town)")[0];
     assert.ok(wallSeg.includes("gemCols"), "abyss mosaic uses a gem palette");
     assert.ok(wallSeg.includes("hb(x * 17 + dir * 3, y * 29 + 7)"),
@@ -1164,4 +1172,686 @@ test("walk: human feet stay in their lanes and arms swing fore-aft", () => {
                 `${name}: hand ${hand} swings across the body instead of fore-aft`);
         }
     }
+});
+
+// ---- floor mechanisms: levers, the stair's seal, secret doors, ladders
+
+const applyBone = (m, p) => [
+    m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+    m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+    m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+];
+const near = (a, b, eps = 1e-4) => a.every((v, i) => Math.abs(v - b[i]) < eps);
+const mechs = (mesh, type) => mesh.anim.filter((a) => a.kind === "mech" && (!type || a.type === type));
+
+test("mechanisms: a lever turns about its pivot, eased, and only when watched", () => {
+    const bone = { pivot: [1, 1, 1], axis: [0, 0, 1], from: 0.6, to: -0.6 };
+    const tip = [1, 2, 1];
+    const shut = applyBone(boneMatrix(bone, 0), tip);
+    assert.ok(near(shut, [1 - Math.sin(0.6), 1 + Math.cos(0.6), 1]), "shut, the arm leans one way about the pivot");
+    const thrown = applyBone(boneMatrix(bone, 1), tip);
+    assert.ok(near(thrown, [1 + Math.sin(0.6), 1 + Math.cos(0.6), 1]), "turned, it leans the other way");
+    assert.ok(near(applyBone(boneMatrix({ move: [0, -3, 0] }, 0.5), [2, 1, 2]), [2, -0.5, 2]), "a slide moves by its share");
+
+    const seen = new Map();
+    const lever = (open) => ({ kind: "mech", key: "f:lever:3,1", open, dur: LEVER_SECONDS, bones: [bone] });
+    const first = lever(false);
+    trackMechanisms(seen, [first], 10);
+    assert.equal(mechProgress(first, 10), 0, "a sleeping lever is shut");
+    const turned = lever(true);
+    trackMechanisms(seen, [turned], 20);
+    assert.equal(turned.startTime, 20, "a lever turned between two meshes starts moving then");
+    assert.equal(mechProgress(turned, 20), 0);
+    assert.ok(mechProgress(turned, 20 + LEVER_SECONDS / 2) > 0.3 && mechProgress(turned, 20 + LEVER_SECONDS / 2) < 0.7);
+    assert.equal(mechProgress(turned, 20 + LEVER_SECONDS), 1);
+    const rebuilt = lever(true);
+    trackMechanisms(seen, [rebuilt], 20.2);
+    assert.equal(rebuilt.startTime, 20, "a rebuild mid-pull keeps the pull going");
+    const found = lever(true);
+    trackMechanisms(new Map(), [found], 30);
+    assert.equal(mechProgress(found, 30), 1, "a lever first seen turned is shown turned, not replayed");
+});
+
+test("mechanisms: a ladder's ends tell the gallery from the floor you enter by", () => {
+    const rows = ["#######", "#E..U.#", "#######", "#.U.T.#", "#######"];
+    assert.deepEqual(ladderEnds(rows), { low: [4, 1], high: [2, 3] });
+    assert.equal(ladderEnds(["#####", "#EU.#", "#.U.#", "#####"]), null, "both ends on foot: no gallery to tell");
+    assert.equal(ladderEnds(["#####", "#E.U#", "#####"]), null, "one end is no ladder");
+    assert.equal(layoutKey(["#L.D#"]), layoutKey(["#l.d#"]), "turning a lever or finding a door keeps the floor's key");
+    assert.notEqual(layoutKey(["#L.##"]), layoutKey(["#L.D#"]).replace(/x.*/, "x9"));
+});
+
+test("mechanisms: a climb goes through the hatch in the dark and out at the far end", () => {
+    const from = { x: 3, y: 1.6, z: 3, yaw: 0.5, pitch: 0 };
+    const to = { x: 20, y: 1.6, z: 9, yaw: 0.5, pitch: 0 };
+    const climb = { from, ladder: [4, 3], to, up: true, start: 100 };
+    const first = climbCamera(climb, 100);
+    assert.ok(near([first.camera.x, first.camera.y, first.camera.z], [3, 1.6, 3]) && first.fade === 0,
+        "it starts where the party stood, in full view");
+    const rising = climbCamera(climb, 100 + CLIMB_SECONDS * 0.5);
+    assert.ok(rising.camera.y > 3.0 && rising.camera.x === 4, "it climbs the ladder up past the ceiling");
+    assert.ok(rising.fade > 0.9, "and the view goes dark at the hatch");
+    for (const k of [0.42, 0.5, 0.6, 0.7])
+        assert.equal(climbCamera(climb, 100 + CLIMB_SECONDS * k).fade, 1, `dark through the hatches (at ${k})`);
+    const out = climbCamera(climb, 100 + CLIMB_SECONDS * 0.6);
+    assert.ok(out.camera.x === 20 && out.camera.y < 1.6, "it comes up through the gallery's floor");
+    const done = climbCamera(climb, 100 + CLIMB_SECONDS * 0.999);
+    assert.ok(Math.abs(done.camera.y - 1.6) < 0.01 && done.fade === 0, "standing, in full view");
+    assert.equal(climbCamera(climb, 100 + CLIMB_SECONDS + 0.01), null, "then the climb is over");
+    const down = climbCamera({ ...climb, up: false }, 100 + CLIMB_SECONDS * 0.5);
+    assert.ok(down.camera.y < 0.5, "climbing down goes down through the floor");
+});
+
+const sealFloor = (a, b) => ({ kind: "dungeon", rows: ["#########", "#E." + a + "..." + b + "#", "#.#####>#", "#########"] });
+const rigged = (mesh, slot) => {
+    let n = 0;
+    for (let i = 0; i < mesh.skin.length; i += 10) if (mesh.skin[i] === slot + 1) n++;
+    return n;
+};
+
+test("scene-mesh: rune-levers are drawn, glow while they sleep, and seal the stair", () => {
+    const sleeping = meshBuilder(sealFloor("L", "L"));
+    const levers = mechs(sleeping, "lever"), seal = mechs(sleeping, "seal");
+    assert.equal(levers.length, 2, "both levers are on the floor");
+    assert.equal(seal.length, 1, "the stair carries a seal while levers sleep");
+    assert.ok(levers.every((l) => !l.open) && !seal[0].open, "nothing is turned yet");
+    assert.equal(seal[0].bones.length, 2, "the seal is two leaves");
+    for (const inst of [...levers, ...seal])
+        assert.ok(rigged(sleeping, sleeping.anim.indexOf(inst)) > 0, `the ${inst.type}'s parts move with its slot`);
+    assert.equal(sleeping.lanterns.length - meshBuilder(sealFloor(".", ".")).lanterns.length, 2,
+        "each sleeping lever lights its corner of the floor");
+
+    const half = meshBuilder(sealFloor("l", "L"));
+    assert.ok(!mechs(half, "seal")[0].open, "one lever left keeps the seal shut");
+    const turned = meshBuilder(sealFloor("l", "l"));
+    assert.ok(mechs(turned, "lever").every((l) => l.open), "turned levers are down");
+    assert.ok(mechs(turned, "seal")[0].open, "the last lever opens the seal");
+    const leaves = mechs(turned, "seal")[0].bones;
+    assert.ok(leaves[0].to * leaves[1].to < 0, "the two leaves swing apart");
+    assert.equal(mechs(meshBuilder(sealFloor(".", ".")), "seal").length, 0, "a floor without levers has no seal");
+});
+
+const doorFloor = (c) => ({ kind: "dungeon", rows: ["#######", "#E." + c + ".T#", "#######"] });
+
+test("scene-mesh: a secret door is wall to look at, and sinks away when found", () => {
+    const wall = meshBuilder(doorFloor("#")), hidden = meshBuilder(doorFloor("D"));
+    const extra = (hidden.vertices.length - wall.vertices.length) / VERTEX_FLOATS;
+    assert.ok(extra > 0 && extra <= 2 * 3 * 24, "only a hairline joint on each face sets it apart");
+    let glints = 0;
+    const doorX = [3 * 2.8, 4 * 2.8];
+    for (let i = 0; i < hidden.vertices.length; i += VERTEX_FLOATS) {
+        const x = hidden.vertices[i], emissive = hidden.vertices[i + 13];
+        if (x >= doorX[0] - 0.3 && x <= doorX[1] + 0.3 && emissive > 0) glints++;
+    }
+    assert.equal(glints, 0, "no glint gives the door away");
+    assert.equal(mechs(hidden, "door").length, 0, "an unfound door has nothing to move");
+    assert.deepEqual(hidden.shut, [layoutKey(doorFloor("D").rows) + ":door:3,1"], "but it is known to be shut");
+
+    const found = meshBuilder(doorFloor("d"));
+    const door = mechs(found, "door");
+    assert.equal(door.length, 1, "a found door is a slab that sinks");
+    assert.ok(door[0].open && door[0].bones[0].move[1] < -3, "it sinks below the floor, out of sight");
+    assert.ok(rigged(found, found.anim.indexOf(door[0])) > 0, "the slab moves with its slot");
+    const seen = new Map();
+    trackMechanisms(seen, hidden.anim, 5, hidden.shut);
+    trackMechanisms(seen, found.anim, 9, found.shut);
+    assert.equal(door[0].startTime, 9, "a door found while watched sinks then, not before");
+});
+
+test("scene-mesh: a ladder climbs to a ceiling hatch, and its gallery end rises from a floor hatch", () => {
+    const rows = ["#######", "#E..U.#", "#######", "#.U.T.#", "#######"];
+    const mesh = meshBuilder({ kind: "dungeon", rows });
+    const topAt = (cx, cz) => {
+        let top = 0;
+        for (let i = 0; i < mesh.vertices.length; i += VERTEX_FLOATS) {
+            const x = mesh.vertices[i] / 2.8, z = mesh.vertices[i + 2] / 2.8, m = mesh.vertices[i + 12];
+            if (x > cx + 0.25 && x < cx + 0.75 && z > cz + 0.4 && z < cz + 0.6 && (m === 3)) top = Math.max(top, mesh.vertices[i + 1]);
+        }
+        return top;
+    };
+    assert.ok(topAt(4, 1) > 3.0, "the low end's rails run up to the ceiling");
+    assert.ok(topAt(2, 3) > 0.9 && topAt(2, 3) < 1.3, "the gallery end's rails stand out of its floor");
+});
+
+test("webgpu3d: moving scenery follows its bone, a climb can fade the view, and each has its sound", () => {
+    const src = rendererSource();
+    assert.ok(src.includes("v.mat.w <= 0.001 && v.skinIdx.x > 0.5"), "the vertex shader moves rigged scenery");
+    assert.ok(src.includes("c *= 1.0 - clamp(post.y, 0.0, 1.0);"), "the post pass fades to black");
+    assert.ok(src.includes('if (fxName === "climb") climbing = true;'), "a climb event starts the climb");
+    for (const name of ["lever", "seal", "sealed", "climb"])
+        assert.ok(src.includes(`} else if (name === "${name}") {`), `the ${name} event has its own sound`);
+    assert.ok(src.includes("trackMechanisms(state.mechSeen, mesh.anim, state.time, mesh.shut)"),
+        "each mesh carries on what the last one showed");
+});
+
+// ---- burdens: a floor dressed for what the chronicle sealed there
+
+const burdenFloor = ["#########", "#E......#", "#.......#", "#...C...#", "#.......#", "#......>#", "#########"];
+const fingerprint = (m) => {
+    let h = 0;
+    for (let i = 0; i < m.vertices.length; i++) h = (h * 31 + Math.round(m.vertices[i] * 1000)) | 0;
+    return m.vertices.length + ":" + h;
+};
+
+test("burdens: each burden dresses its floor its own way, and no burden leaves it as it was", async () => {
+    const { BURDEN_SLUGS } = await import("../OnlineResume/wwwroot/webgpu/burdens.js?v=2");
+    const plain = meshBuilder({ kind: "dungeon", rows: burdenFloor });
+    assert.equal(fingerprint(meshBuilder({ kind: "dungeon", rows: burdenFloor, burden: "" })), fingerprint(plain),
+        "an empty burden is the plain floor");
+    assert.equal(fingerprint(meshBuilder({ kind: "dungeon", rows: burdenFloor, burden: "no-such-thing" })), fingerprint(plain),
+        "an unknown burden is the plain floor");
+    const prints = new Set();
+    for (const slug of BURDEN_SLUGS) {
+        const m = meshBuilder({ kind: "dungeon", rows: burdenFloor, burden: slug });
+        assert.ok(m.vertices.length > plain.vertices.length, `${slug} adds its own marks`);
+        assert.equal(fingerprint(meshBuilder({ kind: "dungeon", rows: burdenFloor, burden: slug })), fingerprint(m),
+            `${slug} dresses the same floor the same way every time`);
+        prints.add(fingerprint(m));
+    }
+    assert.equal(prints.size, BURDEN_SLUGS.length, "no two burdens look alike");
+    const trail = { kind: "trail", rows: ["#########", "###....>#", "#HE.....#", "#########"] };
+    assert.equal(fingerprint(meshBuilder({ ...trail, burden: "rust-choir" })), fingerprint(meshBuilder(trail)),
+        "the surface is never dressed");
+});
+
+test("burdens: the stone takes the burden's tint, and the Unlit Flock keeps it dark", () => {
+    const wallColour = (m) => {
+        // the colour of the first wall-face vertex: stone, facing sideways, at the top
+        for (let i = 0; i < m.vertices.length; i += VERTEX_FLOATS)
+            if (m.vertices[i + 12] === 0 && Math.abs(m.vertices[i + 4]) < 0.1 && Math.abs(m.vertices[i + 1] - 3.2) < 1e-6)
+                return [m.vertices[i + 8], m.vertices[i + 9], m.vertices[i + 10]];
+        return null;
+    };
+    const plain = meshBuilder({ kind: "dungeon", rows: burdenFloor });
+    const ash = meshBuilder({ kind: "dungeon", rows: burdenFloor, burden: "ash-parliament" });
+    assert.ok(wallColour(plain) && wallColour(ash), "the walls are found");
+    assert.ok(wallColour(ash)[0] < wallColour(plain)[0] * 0.8, "the Ash Parliament's stone is charred");
+    const unlit = meshBuilder({ kind: "dungeon", rows: burdenFloor, burden: "unlit-flock" });
+    assert.ok(plain.torches.length >= 4, "the plain floor has its torches");
+    assert.ok(unlit.torches.length < plain.torches.length / 2, "the Unlit Flock leaves few torches burning");
+    const drowned = meshBuilder({ kind: "dungeon", rows: burdenFloor, burden: "drowned-saint" });
+    let water = 0;
+    for (let i = 0; i < drowned.vertices.length; i += VERTEX_FLOATS) if (drowned.vertices[i + 12] === 17) water++;
+    assert.ok(water > 0, "the Drowned Saint's floor stands in water");
+});
+
+test("burdens: the widest floor stays inside the vertex budget however it is dressed", async () => {
+    const { BURDEN_SLUGS } = await import("../OnlineResume/wwwroot/webgpu/burdens.js?v=2");
+    // 39 x 29, the widest floor the game makes, all rooms and pillars: as
+    // many open cells and wall faces as a floor can have.
+    const rows = [];
+    for (let y = 0; y < 29; y++) {
+        let r = "";
+        for (let x = 0; x < 39; x++)
+            r += (x === 0 || y === 0 || x === 38 || y === 28 || (x % 3 === 0 && y % 3 === 0)) ? "#" : ".";
+        rows.push(r);
+    }
+    rows[1] = "#E" + rows[1].slice(2);
+    for (const slug of ["", ...BURDEN_SLUGS]) {
+        const m = meshBuilder({ kind: "dungeon", rows, burden: slug });
+        assert.ok(m.vertices.length / VERTEX_FLOATS < 500000, `${slug || "plain"}: ${m.vertices.length / VERTEX_FLOATS} vertices`);
+        assert.ok(m.indices.length < 1350000, `${slug || "plain"}: ${m.indices.length} indices`);
+    }
+});
+
+test("webgpu3d: a floor's burden reaches its mesh and rebuilds it when it changes", () => {
+    const src = rendererSource();
+    assert.ok(src.includes('"|" + leakKey + "|" + state.burden + "|"'), "the burden is part of the mesh key");
+    assert.ok(src.includes("burden: state.burden"), "the burden is handed to the mesh builder");
+    const razor = fs.readFileSync(new URL("../OnlineResume.Client/Components/VaultGame.razor", import.meta.url), "utf8");
+    assert.ok(razor.includes("burden = scene.Burden,"), "the game page passes the scene's burden on");
+});
+
+test("burdens: every burden has its own air, set below ground only, and a battle keeps its floor's", async () => {
+    const { BURDEN_SLUGS, BURDEN_AIR } = await import("../OnlineResume/wwwroot/webgpu/burdens.js?v=2");
+    const fogs = new Set();
+    for (const slug of BURDEN_SLUGS) {
+        const air = BURDEN_AIR[slug];
+        assert.ok(air && air.sky.length === 3 && air.horizon.length === 3 && air.fog.length === 3, `${slug} has its air`);
+        assert.ok(air.density > 0 && air.density < 0.2 && air.hemi > 0 && air.hemi <= 1, `${slug}'s air is in range`);
+        fogs.add(air.fog.join(","));
+    }
+    assert.equal(fogs.size, BURDEN_SLUGS.length, "no two burdens share a fog");
+    const src = rendererSource();
+    assert.ok(src.includes("const air = !town && !trail ? BURDEN_AIR[state.burden] : null;"), "the air is the floor's, below ground only");
+    assert.ok(src.includes('if (!String(sceneKind).startsWith("battle"))'), "a battle keeps the burden of its floor");
+    assert.ok(src.includes("state.torchColour = mesh.torchColour || null;"), "a burden's torches burn its colour");
+});
+
+// ---------------------------------------------------------------- omens
+
+const omensModule = () => import("../OnlineResume/wwwroot/webgpu/omens.js?v=2");
+// Where a bone takes a point (column-major mat4, as the shader reads it).
+const boneApply = (m, p) => [
+    m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+    m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+    m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+];
+const near3 = (a, b, eps = 1e-4) => a.every((v, i) => Math.abs(v - b[i]) < eps);
+// A view from (x, z) looking toward (tx, tz).
+const viewAt = (x, z, tx, tz) => {
+    const d = Math.hypot(tx - x, tz - z);
+    return { x, z, fx: (tx - x) / d, fz: (tz - z) / d };
+};
+const omenInst = (type, parts) => ({ kind: "omen", type, key: "f:omen:" + type, parts });
+// The 39 x 29 floor of rooms and pillars: room for every omen to be placed.
+const wideFloor = (() => {
+    const rows = [];
+    for (let y = 0; y < 29; y++) {
+        let r = "";
+        for (let x = 0; x < 39; x++)
+            r += (x === 0 || y === 0 || x === 38 || y === 28 || (x % 3 === 0 && y % 3 === 0)) ? "#" : ".";
+        rows.push(r);
+    }
+    rows[1] = "#E" + rows[1].slice(2);
+    return rows;
+})();
+
+test("omens: a bone can shrink a part about its pivot, and a part is in view only ahead", async () => {
+    const { inView, yawBetween } = await omensModule();
+    const m = boneMatrix({ pivot: [1, 2, 3], scale: [1, 0.5] }, 1);
+    assert.ok(near3(boneApply(m, [1, 2, 3]), [1, 2, 3]), "the pivot stays put");
+    assert.ok(near3(boneApply(m, [3, 2, 3]), [2, 2, 3]), "a point twice as near the pivot");
+    assert.ok(near3(boneApply(boneMatrix({ pivot: [1, 2, 3], scale: [1, 0.5] }, 0), [3, 2, 3]), [3, 2, 3]), "unscaled at the start");
+    const v = viewAt(0, 0, 0, -1);
+    assert.ok(inView(v, [0, -5]), "straight ahead is in view");
+    assert.ok(!inView(v, [0, 5]), "behind is not");
+    assert.ok(!inView(v, [5, 0]), "square to one side is not");
+    assert.ok(!inView(v, [0, -30]), "too far ahead is not");
+    // yawBetween's angle, about +y, turns its first direction onto its second
+    for (const [a, b] of [[[1, 0], [0, 1]], [[0, -1], [1, 0]], [[1, 0], [-1, 0.001]], [[0.6, 0.8], [-0.8, 0.6]]]) {
+        const p = boneApply(boneMatrix({ pivot: [0, 0, 0], axis: [0, 1, 0], from: yawBetween(a[0], a[1], b[0], b[1]), to: 0 }, 0), [a[0], 0, a[1]]);
+        const n = Math.hypot(b[0], b[1]);
+        assert.ok(near3(p, [b[0] / n, 0, b[1] / n], 1e-3), `turns ${a} onto ${b}: ${p}`);
+    }
+});
+
+test("omens: the torch ahead goes out as the party nears it, and lights again once they are past", async () => {
+    const { trackOmens, stepOmens, omenBones, SNUFF_NEAR, SNUFF_FAR, SNUFF_SECONDS } = await omensModule();
+    const seen = new Map();
+    const inst = omenInst("snuff", [{ pos: [10, 0], y: 1.8, torch: 3 }]);
+    trackOmens(seen, [inst]);
+    let out = stepOmens(seen, [inst], 0, viewAt(10 + SNUFF_NEAR + 2, 0, 10, 0));
+    assert.equal(out.torch.get(3), 1, "far off, the torch burns");
+    assert.deepEqual(out.sounds, [], "and nothing is heard");
+    out = stepOmens(seen, [inst], 1, viewAt(10 + SNUFF_NEAR - 0.5, 0, 10, 0));
+    assert.deepEqual(out.sounds, ["snuff"], "near it, it is heard going out");
+    out = stepOmens(seen, [inst], 1 + SNUFF_SECONDS + 0.01, viewAt(10 + SNUFF_NEAR - 1, 0, 10, 0));
+    assert.equal(out.torch.get(3), 0, "and it is out");
+    assert.deepEqual(out.sounds, [], "once");
+    const flame = boneApply(omenBones(inst, 1 + SNUFF_SECONDS + 0.01)[0], [10, 2.2, 0]);
+    assert.ok(Math.abs(flame[1] - 1.8) < 0.02, "its flame has shrunk to the cup");
+    out = stepOmens(seen, [inst], 3, viewAt(10 - SNUFF_FAR - 1, 0, 0, 0));
+    assert.equal(out.torch.get(3), 0, "just past, it stays out");
+    out = stepOmens(seen, [inst], 6, viewAt(10 - SNUFF_FAR - 1, 0, 0, 0));
+    out = stepOmens(seen, [inst], 6 + SNUFF_SECONDS + 0.01, viewAt(10 - SNUFF_FAR - 1, 0, 0, 0));
+    assert.equal(out.torch.get(3), 1, "well past and a while after, it burns again");
+    // a rebuilt mesh's torch under the same key remembers
+    const again = omenInst("snuff", [{ pos: [10, 0], y: 1.8, torch: 3 }]);
+    trackOmens(seen, [again]);
+    assert.equal(again.st, inst.st, "the rebuilt floor's torch has the same state");
+});
+
+test("omens: a head turns toward the party only while nobody looks at it", async () => {
+    const { trackOmens, stepOmens, omenBones } = await omensModule();
+    const seen = new Map();
+    // a head at (0, 0) whose face looks along +x
+    const inst = omenInst("follow", [{ pos: [0, 0], y: 1.4, face: 0 }]);
+    trackOmens(seen, [inst]);
+    const facing = () => {
+        const m = omenBones(inst, 0)[0];
+        const p = boneApply(m, [1, 1.4, 0]);
+        return [p[0], p[2]];
+    };
+    stepOmens(seen, [inst], 0, viewAt(0, 6, 0, 0));
+    assert.ok(near3(facing(), [1, 0]), "watched, it keeps looking where it looked");
+    stepOmens(seen, [inst], 1, viewAt(0, 6, 0, 12));
+    assert.ok(near3(facing(), [0, 1], 1e-3), "turn away, and it looks at the party");
+    stepOmens(seen, [inst], 2, viewAt(6, 0, 12, 0));
+    assert.ok(near3(facing(), [1, 0], 1e-3), "and follows while the party's back is turned");
+    stepOmens(seen, [inst], 3, viewAt(-6, 0, 0, 0));
+    assert.ok(near3(facing(), [1, 0], 1e-3), "look back, and it has not moved while watched");
+});
+
+test("omens: the machine's gears all turn a tooth together, once, then rest", async () => {
+    const { trackOmens, stepOmens, omenBones, TURN_NEAR, TURN_SECONDS, TURN_STEP, TURN_REST } = await omensModule();
+    const seen = new Map();
+    const inst = omenInst("turn", [{ pos: [0, 0], y: 3 }, { pos: [20, 0], y: 3 }]);
+    trackOmens(seen, [inst]);
+    const spoke = (b, now) => boneApply(omenBones(inst, now)[b], [inst.parts[b].pos[0] + 1, 3, 0]);
+    let out = stepOmens(seen, [inst], 0, viewAt(TURN_NEAR + 2, 0, 0, 0));
+    assert.deepEqual(out.sounds, [], "still, far off");
+    assert.ok(near3(spoke(0, 0), [1, 3, 0]), "the gear is where it was made");
+    out = stepOmens(seen, [inst], 1, viewAt(TURN_NEAR - 1, 0, 0, 0));
+    assert.deepEqual(out.sounds, ["clunk"], "near one gear, the machine turns, and is heard");
+    const a = TURN_STEP;
+    assert.ok(near3(spoke(0, 1 + TURN_SECONDS), [Math.cos(a), 3, -Math.sin(a)], 1e-3), "this gear has turned a tooth");
+    assert.ok(near3(spoke(1, 1 + TURN_SECONDS), [20 + Math.cos(a), 3, -Math.sin(a)], 1e-3), "and the far one with it");
+    out = stepOmens(seen, [inst], 2, viewAt(TURN_NEAR - 1, 0, 0, 0));
+    assert.deepEqual(out.sounds, [], "it does not turn again at once");
+    assert.ok(near3(spoke(0, 5), [Math.cos(a), 3, -Math.sin(a)], 1e-3), "and stays turned");
+    out = stepOmens(seen, [inst], 1 + TURN_REST + 1, viewAt(TURN_NEAR - 1, 0, 0, 0));
+    assert.deepEqual(out.sounds, ["clunk"], "after its rest it can turn again");
+    assert.ok(near3(spoke(0, 2 + TURN_REST + TURN_SECONDS), [Math.cos(2 * a), 3, -Math.sin(2 * a)], 1e-3), "a tooth further on");
+});
+
+test("omens: the litter runs for the wall and is gone; the shadow walks only once it is seen", async () => {
+    const { trackOmens, stepOmens, omenBones, SCURRY_NEAR, SCURRY_SECONDS, SHADOW_NEAR, SHADOW_SECONDS } = await omensModule();
+    const seen = new Map();
+    const run = omenInst("scurry", [{ pos: [0, 0], move: [2, 0] }, { pos: [0.2, 0], move: [1.8, 0] }]);
+    const walk = omenInst("shadow", [{ pos: [0, 10], move: [2.8, 0] }]);
+    trackOmens(seen, [run, walk]);
+    let out = stepOmens(seen, [run, walk], 0, viewAt(0, -SCURRY_NEAR - 1, 0, 0));
+    assert.deepEqual(out.sounds, [], "nothing stirs at a distance");
+    assert.ok(near3(boneApply(omenBones(run, 0)[0], [0, 0.1, 0]), [0, 0.1, 0]), "the litter huddles where it was");
+    out = stepOmens(seen, [run, walk], 1, viewAt(0, -SCURRY_NEAR + 1, 0, 0));
+    assert.deepEqual(out.sounds, ["scurry"], "come near and it runs");
+    const mid = boneApply(omenBones(run, 1 + SCURRY_SECONDS * 0.4)[0], [0, 0.1, 0]);
+    assert.ok(mid[0] > 0.5 && mid[0] < 2, "running for the wall");
+    const done = boneApply(omenBones(run, 1 + SCURRY_SECONDS + 0.2)[0], [0.05, 0.1, 0]);
+    assert.ok(done[1] < 0, "gone into the crack at the wall's foot");
+    out = stepOmens(seen, [run, walk], 9, viewAt(0, 0, 0, -1));
+    assert.deepEqual(out.sounds, [], "it runs only once");
+    // the shadow: near but not looked at, it waits
+    out = stepOmens(seen, [run, walk], 10, viewAt(0, 10 - SHADOW_NEAR + 2, 0, -20));
+    assert.deepEqual(out.sounds, [], "unseen, the shadow waits");
+    out = stepOmens(seen, [run, walk], 11, viewAt(0, 10 - SHADOW_NEAR + 2, 0, 10));
+    assert.deepEqual(out.sounds, ["breath"], "seen, it goes");
+    const head = boneApply(omenBones(walk, 11 + SHADOW_SECONDS * 0.6)[0], [0, 1.6, 10]);
+    assert.ok(head[0] > 0.3 && head[0] < 2.8, "walking on along the wall");
+    const gone = boneApply(omenBones(walk, 11 + SHADOW_SECONDS + 0.1)[0], [0, 1.6, 10]);
+    assert.ok(gone[1] < 0.05, "and gone");
+});
+
+test("omens: the pipes swell and sing when the party stands near; the water creeps up while it stays", async () => {
+    const { trackOmens, stepOmens, omenBones, HUM_NEAR, HUM_SECONDS, HUM_REST, RISE_SECONDS, RISE_METRES } = await omensModule();
+    const seen = new Map();
+    const hum = omenInst("hum", [{ pos: [0, 0], lantern: 5 }]);
+    const rise = omenInst("rise", [{ pos: [0, 0] }]);
+    trackOmens(seen, [hum, rise]);
+    let out = stepOmens(seen, [hum, rise], 0, viewAt(HUM_NEAR + 1, 0, 0, 0));
+    assert.equal(out.lantern.get(5), 1, "quiet, far off");
+    out = stepOmens(seen, [hum, rise], 1, viewAt(HUM_NEAR - 1, 0, 0, 0));
+    assert.deepEqual(out.sounds, ["hum"], "near, the iron sings");
+    out = stepOmens(seen, [hum, rise], 1 + HUM_SECONDS / 2, viewAt(HUM_NEAR - 1, 0, 0, 0));
+    assert.ok(out.lantern.get(5) > 2, "and its heat swells with the note");
+    assert.deepEqual(out.sounds, [], "one note at a time");
+    out = stepOmens(seen, [hum, rise], 1 + HUM_SECONDS + 0.1, viewAt(HUM_NEAR - 1, 0, 0, 0));
+    assert.equal(out.lantern.get(5), 1, "and dies back");
+    out = stepOmens(seen, [hum, rise], 2 + HUM_REST, viewAt(HUM_NEAR - 1, 0, 0, 0));
+    assert.deepEqual(out.sounds, ["hum"], "and sings again after a rest");
+    const level = (now) => boneApply(omenBones(rise, now)[0], [0, 0.03, 0])[1];
+    assert.ok(Math.abs(level(0) - 0.03) < 1e-6, "the water stands where it was laid at first");
+    assert.ok(Math.abs(level(RISE_SECONDS / 2) - (0.03 + RISE_METRES / 2)) < 1e-4, "higher, the longer the party stays");
+    assert.ok(Math.abs(level(RISE_SECONDS * 3) - (0.03 + RISE_METRES)) < 1e-4, "and no higher than an inch or so more");
+});
+
+test("omens: every burden puts its own omens on its floor, their parts drawn on their bones", async () => {
+    const { BURDEN_SLUGS } = await import("../OnlineResume/wwwroot/webgpu/burdens.js?v=2");
+    const want = {
+        "rust-choir": ["hum"], "pale-brood": ["scurry"], "drowned-saint": ["follow", "rise"],
+        "ash-parliament": ["follow"], "hollow-engine": ["turn"], "unlit-flock": ["snuff", "shadow"],
+    };
+    assert.deepEqual(Object.keys(want).sort(), [...BURDEN_SLUGS].sort(), "every burden is checked");
+    const plain = meshBuilder({ kind: "dungeon", rows: wideFloor });
+    assert.equal(plain.anim.filter((a) => a.kind === "omen").length, 0, "an unburdened floor has none");
+    for (const slug of BURDEN_SLUGS) {
+        const m = meshBuilder({ kind: "dungeon", rows: wideFloor, burden: slug });
+        const omens = m.anim.filter((a) => a.kind === "omen");
+        const types = new Set(omens.map((o) => o.type));
+        for (const t of want[slug]) assert.ok(types.has(t), `${slug} has its ${t}`);
+        assert.ok(m.anim.length <= 32, `${slug} keeps inside the animation slots`);
+        for (const o of omens) {
+            assert.ok(o.parts.length > 0 && o.parts.length <= 14, `${slug} ${o.type}: ${o.parts.length} parts`);
+            assert.ok(new Set(omens.map((x) => x.key)).size === omens.length, `${slug}: each omen has its own key`);
+            if (o.type === "hum" || o.type === "rise") continue;	// a light, and one bone for all the water
+            // every part has vertices on its bone
+            const slot = m.anim.indexOf(o) + 1;
+            const onBone = new Set();
+            for (let v = 0; v < m.skin.length; v += 10) if (m.skin[v] === slot) onBone.add(m.skin[v + 1]);
+            for (let b = 0; b < o.parts.length; b++) assert.ok(onBone.has(b), `${slug} ${o.type}: part ${b} is drawn on its bone`);
+        }
+        const torchOmens = omens.filter((o) => o.type === "snuff").flatMap((o) => o.parts.map((p) => p.torch));
+        if (slug === "unlit-flock")
+            assert.deepEqual(torchOmens.sort((a, b) => a - b), m.torches.map((_, i) => i).slice(0, torchOmens.length),
+                "each burning torch of the Unlit Flock can go out");
+        const lanterns = omens.filter((o) => o.type === "hum").flatMap((o) => o.parts.map((p) => p.lantern));
+        for (const l of lanterns) assert.ok(l >= 0 && l < m.lanterns.length, "a singing pipe names its glow");
+    }
+});
+
+test("webgpu3d: omens run every frame, dim the lights they put out, and each has its sound and motes", () => {
+    const src = rendererSource();
+    assert.ok(src.includes("state.omenLight = stepOmens(state.omenSeen, animInstances, state.time,"), "omens step each frame");
+    assert.ok(src.includes("trackOmens(state.omenSeen, mesh.anim);"), "a rebuilt mesh keeps what its omens did");
+    assert.ok(src.includes('if (inst.kind === "omen")'), "omens move their bones");
+    assert.ok(src.includes(".filter((x) => x.d < 11 && x.k > 0.02)"), "a torch put out gives no light");
+    assert.ok(src.includes("intensity: (l.length >= 7 ? l[6] : 3.0) * k,"), "a singing pipe's glow swells");
+    const omens = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/omens.js"), "utf8");
+    const sfx = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/retro-sfx.js"), "utf8");
+    const names = [...omens.matchAll(/out\.sounds\.push\("([a-z]+)"\)/g)].map((m) => m[1]);
+    assert.ok(names.length >= 5, "omens make sounds");
+    for (const n of names) assert.ok(sfx.includes(`name === "${n}"`), `the ${n} is heard`);
+    const shaders = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/shaders.js"), "utf8");
+    assert.ok(shaders.includes("omen: vec4f,"), "the shader is told the floor's burden");
+    for (let b = 1; b <= 6; b++) assert.ok(shaders.includes(`burden == ${b}`), `burden ${b} has its own motes`);
+    assert.ok(src.includes("size: 496,") && src.includes("new Float32Array(124)"), "the uniforms have room for it");
+});
+
+test("scene-mesh: a notice is nailed to the wall beside its cell, with a candle to read it by", () => {
+    const rows = ["#######", "#..N..#", "#.....#", "#..E..#", "#######"];
+    const plain = meshBuilder({ kind: "dungeon", rows: rows.map((r) => r.replace("N", ".")) });
+    const m = meshBuilder({ kind: "dungeon", rows });
+    assert.ok(m.vertices.length > plain.vertices.length, "the notice is drawn");
+    // its sheet: pale plaster on the north wall of cell (3, 1), facing south, at reading height
+    let sheet = 0;
+    for (let i = 0; i < m.vertices.length; i += VERTEX_FLOATS) {
+        const x = m.vertices[i], y = m.vertices[i + 1], z = m.vertices[i + 2];
+        if (m.vertices[i + 12] === 2 && m.vertices[i + 5] > 0.9 && y > 1.1 && y < 1.8 &&
+            x > 3.3 * 2.8 && x < 3.7 * 2.8 && z > 1.0 * 2.8 && z < 1.05 * 2.8) sheet++;
+    }
+    assert.ok(sheet >= 4, `the sheet faces the room from its wall (${sheet} vertices)`);
+    const candle = m.lanterns.find((l) => Math.abs(l[0] - 3.5 * 2.8) < 0.1 && l[2] > 1.0 * 2.8 && l[2] < 1.5 * 2.8);
+    assert.ok(candle, "a candle burns below it");
+    assert.ok(!plain.lanterns.some((l) => Math.abs(l[0] - 3.5 * 2.8) < 0.1 && l[2] > 1.0 * 2.8 && l[2] < 1.5 * 2.8),
+        "and is the notice's own");
+    const sfx = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/retro-sfx.js"), "utf8");
+    assert.ok(sfx.includes('name === "notice"'), "reading it is heard");
+});
+
+// ---------------------------------------------------------------- the town
+
+// Threshold as the game has it (dungeon_crawler/data/town.tab).
+const thresholdRows = (() => {
+    const tab = fs.readFileSync(path.resolve(import.meta.dirname, "../../dungeon_crawler/data/town.tab"), "utf8");
+    return tab.match(/map="([^"]*)"/)[1].split("&#10;");
+})();
+
+test("town-trouble: each trouble dresses the town its own way, and the board stands in every town", async () => {
+    const { TOWN_TROUBLES } = await import("../OnlineResume/wwwroot/webgpu/town-trouble.js?v=2");
+    assert.ok(thresholdRows.length === 15 && thresholdRows.some((r) => r.includes("K")), "the town map has its board");
+    const plain = meshBuilder({ kind: "town", rows: thresholdRows });
+    assert.equal(fingerprint(meshBuilder({ kind: "town", rows: thresholdRows, town: "" })), fingerprint(plain), "no trouble is the town as it was");
+    assert.equal(fingerprint(meshBuilder({ kind: "town", rows: thresholdRows, town: "no-such" })), fingerprint(plain), "an unknown trouble too");
+    const prints = new Set();
+    for (const slug of TOWN_TROUBLES) {
+        const m = meshBuilder({ kind: "town", rows: thresholdRows, town: slug });
+        assert.notEqual(fingerprint(m), fingerprint(plain), `${slug} shows`);
+        assert.equal(fingerprint(meshBuilder({ kind: "town", rows: thresholdRows, town: slug })), fingerprint(m), `${slug} the same each time`);
+        prints.add(fingerprint(m));
+    }
+    assert.equal(prints.size, TOWN_TROUBLES.length, "no two troubles look alike");
+    const floor = ["#######", "#..N..#", "#.....#", "#..E..#", "#######"];
+    assert.equal(fingerprint(meshBuilder({ kind: "dungeon", rows: floor, town: "flood" })), fingerprint(meshBuilder({ kind: "dungeon", rows: floor })),
+        "only the town has a town's trouble");
+    // the board: papered timber on the wall south of its cell, at reading height
+    const ky = thresholdRows.findIndex((r) => r.includes("K")), kx = thresholdRows[ky].indexOf("K");
+    const noBoard = meshBuilder({ kind: "town", rows: thresholdRows.map((r) => r.replace("K", ".")) });
+    assert.ok(plain.vertices.length > noBoard.vertices.length, "the board is drawn");
+    let paper = 0;
+    for (let i = 0; i < plain.vertices.length; i += VERTEX_FLOATS) {
+        const x = plain.vertices[i] / 2.8, y = plain.vertices[i + 1], z = plain.vertices[i + 2] / 2.8;
+        if (plain.vertices[i + 12] === 2 && plain.vertices[i + 5] < -0.9 && x > kx && x < kx + 1 && z > ky + 0.9 && z < ky + 1 && y > 1 && y < 2) paper++;
+    }
+    assert.ok(paper >= 20, `its notices face the street (${paper})`);
+});
+
+test("town-trouble: blue lamps burn blue, glass and light; wolves and the voice are heard; ash falls", async () => {
+    const { BLUE_LAMP } = await import("../OnlineResume/wwwroot/webgpu/town-trouble.js?v=2");
+    const plain = meshBuilder({ kind: "town", rows: thresholdRows });
+    const blue = meshBuilder({ kind: "town", rows: thresholdRows, town: "blue-lamps" });
+    const isBlue = (l) => l[3] === BLUE_LAMP[0] && l[4] === BLUE_LAMP[1] && l[5] === BLUE_LAMP[2];
+    const nBlue = blue.lanterns.filter(isBlue).length;
+    assert.ok(nBlue > 0 && nBlue < blue.lanterns.length, `half the lamps burn blue (${nBlue} of ${blue.lanterns.length})`);
+    assert.equal(plain.lanterns.filter(isBlue).length, 0, "and none do in a town without the trouble");
+    let blueGlass = 0;
+    for (let i = 0; i < blue.vertices.length; i += VERTEX_FLOATS)
+        if (blue.vertices[i + 12] === 7 && Math.abs(blue.vertices[i + 8] - BLUE_LAMP[0]) < 1e-6 && Math.abs(blue.vertices[i + 10] - BLUE_LAMP[2]) < 1e-6) blueGlass++;
+    assert.ok(blueGlass > 0, "their glass is blue too");
+    for (const [slug, sound] of [["wolves", "howl"], ["sealed-voice", "voice"]]) {
+        const m = meshBuilder({ kind: "town", rows: thresholdRows, town: slug });
+        const calls = m.anim.filter((a) => a.kind === "omen" && a.type === "call");
+        assert.equal(calls.length, 1, `${slug} is heard`);
+        assert.equal(calls[0].sound, sound, `as the ${sound}`);
+        assert.ok(calls[0].parts.length === 1, "from one place");
+    }
+    assert.equal(meshBuilder({ kind: "town", rows: thresholdRows, town: "ash-well" }).motes, "ash", "ash falls on the town whose well is ash");
+    const { trackOmens, stepOmens, CALL_NEAR, CALL_REST } = await omensModule();
+    const seen = new Map();
+    const call = { kind: "omen", type: "call", key: "t:call", sound: "howl", parts: [{ pos: [0, 0] }] };
+    trackOmens(seen, [call]);
+    assert.deepEqual(stepOmens(seen, [call], 0, viewAt(CALL_NEAR + 1, 0, 0, 0)).sounds, [], "far off, nothing");
+    assert.deepEqual(stepOmens(seen, [call], 1, viewAt(CALL_NEAR - 1, 0, 0, 0)).sounds, ["howl"], "near, it is heard");
+    assert.deepEqual(stepOmens(seen, [call], 2, viewAt(CALL_NEAR - 1, 0, 0, 0)).sounds, [], "once");
+    assert.deepEqual(stepOmens(seen, [call], 2 + CALL_REST, viewAt(CALL_NEAR - 1, 0, 0, 0)).sounds, ["howl"], "and again after a while");
+    const src = rendererSource();
+    assert.ok(src.includes('"|" + (state.townTrouble || "")'), "the trouble is part of the mesh key");
+    assert.ok(src.includes('town: state.townTrouble || ""'), "and handed to the builder");
+    assert.ok(src.includes('if (town && state.motes === "ash")'), "the ash reaches the motes");
+    const sfx = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/retro-sfx.js"), "utf8");
+    for (const n of ["howl", "voice"]) assert.ok(sfx.includes(`name === "${n}"`), `the ${n} has its sound`);
+    const razor = fs.readFileSync(new URL("../OnlineResume.Client/Components/VaultGame.razor", import.meta.url), "utf8");
+    assert.ok(razor.includes("town = scene.Town,"), "the game page passes the town's trouble on");
+});
+
+
+// A town the game generated (dungeon_crawler game->towngen, seed 77), with
+// the places its scene sends.
+const GENERATED_TOWN = {"rows": ["#######################", "####.####.G.#####.#####", "####.####...#####.#####", "#..........######.#####", "####.#####.######.#####", "####.#####............#", "####.......##.###.#####", "#....#####.##.###.#####", "####.##..S...R###.#####", "####.##K......###.#.###", "#.....................#", "####.##.O.....#.##.####", "####.##A.....W#.##..###", "#....#.###.........####", "####.......####.##....#", "####.#####.####.##.####", "####.#####.####.##.####", "#.........E...........#", "#######################"], "places": [["barn", 18, 2, 19, 3], ["npc:town", 11, 9, 11, 9], ["well", 8, 11, 8, 11], ["npc:town-inn", 12, 8, 12, 8], ["npc:town-shop", 10, 8, 10, 8], ["hatch", 12, 9, 12, 9], ["square", 7, 8, 13, 12], ["lowstreet", 1, 17, 21, 17], ["stair", 10, 17, 10, 17], ["gate", 10, 1, 10, 1], ["npc:town-gate", 11, 2, 11, 2], ["npc:town-gate", 9, 2, 9, 2]]};
+
+test("town: a generated town stands its people, hangs its cloth and dresses its troubles where its places say", async () => {
+    const { rows, places } = GENERATED_TOWN;
+    const CELL = 2.8;
+    // a stand-in for the model cache: every NPC model, one vertex, with clips
+    const one = { verts: new Float32Array(16), indices: new Uint32Array(0), clips: [{}] };
+    const env = { models: { get: () => one, load() {} } };
+    const m = meshBuilder({ kind: "town", rows, places }, env);
+    const npcs = m.anim.filter((a) => a.kind === "npc");
+    const standing = npcs.filter((a) => !a.walkTag);
+    const wantStand = places.filter((p) => p[0].startsWith("npc:"));
+    assert.equal(standing.length, wantStand.length, "one of the town's people for each place");
+    for (const p of wantStand)
+        assert.ok(standing.some((a) => Math.abs(a.wx - (p[1] + 0.5) * CELL) < 1e-6 && Math.abs(a.wz - (p[2] + 0.5) * CELL) < 1e-6),
+            `someone stands at ${p[0]}`);
+    const walkers = npcs.filter((a) => a.walkTag);
+    assert.ok(walkers.length >= 3 && walkers.length <= 5, `walkers on its streets (${walkers.length})`);
+    for (const a of walkers) {
+        const cx = Math.floor(a.wx / CELL), cz = Math.floor(a.wz / CELL);
+        assert.notEqual(rows[cz][cx], "#", "a walker walks a street");
+    }
+    assert.ok(m.cloth && m.cloth.pieces.length >= wantStand.length + 2, "banners and capes");
+    const gate = places.find((p) => p[0] === "gate");
+    assert.ok(Math.abs(m.cloth.hero.x - (gate[1] + 0.5) * CELL) < 1e-6, "the hero banner hangs over the gate");
+    assert.ok(m.cloth.pieces.filter((c) => c.wall).length >= 3, "banners on the gate's wall and the square's houses");
+    // the well is the town's own, whatever the trouble
+    const well = places.find((p) => p[0] === "well");
+    const near = (mesh, x, z, r, mat) => {
+        let n = 0;
+        for (let i = 0; i < mesh.vertices.length; i += VERTEX_FLOATS)
+            if ((mat === undefined || mesh.vertices[i + 12] === mat) &&
+                Math.hypot(mesh.vertices[i] / CELL - x, mesh.vertices[i + 2] / CELL - z) < r) n++;
+        return n;
+    };
+    assert.ok(near(m, well[1] + 0.5, well[2] + 0.5, 0.4) > 40, "the well stands in the square");
+    const noWell = meshBuilder({ kind: "town", rows: rows.map((r) => r.replace("O", ".")), places }, env);
+    assert.ok(near(m, well[1] + 0.5, well[2] + 0.5, 0.4) > near(noWell, well[1] + 0.5, well[2] + 0.5, 0.4), "and is drawn for its cell");
+    // the troubles, at the places
+    const barn = places.find((p) => p[0] === "barn");
+    const burned = meshBuilder({ kind: "town", rows, places, town: "burned-barn" }, env);
+    const dark = (mesh) => {
+        let sum = 0, n = 0;
+        for (let i = 0; i < mesh.vertices.length; i += VERTEX_FLOATS) {
+            const x = mesh.vertices[i] / CELL, z = mesh.vertices[i + 2] / CELL;
+            if (x > barn[1] && x < barn[3] + 1 && z > barn[2] && z < barn[4] + 1 && mesh.vertices[i + 1] > 0.5) {
+                sum += mesh.vertices[i + 8] + mesh.vertices[i + 9] + mesh.vertices[i + 10]; n++;
+            }
+        }
+        return n ? sum / n : 1;
+    };
+    assert.ok(dark(burned) < dark(m) * 0.5, "the barn the town names is the one burned");
+    const flood = meshBuilder({ kind: "town", rows, places, town: "flood" });
+    const low = places.find((p) => p[0] === "lowstreet");
+    let wet = 0;
+    for (let i = 0; i < flood.vertices.length; i += VERTEX_FLOATS)
+        if (flood.vertices[i + 12] === MAT_IDS.WATER && flood.vertices[i + 2] / CELL > low[2] - 0.01 && flood.vertices[i + 2] / CELL < low[2] + 1.01) wet++;
+    assert.ok(wet > 0, "the low street is under water");
+    for (const slug of ["wolves", "sealed-voice", "ash-well", "blue-lamps"])
+        assert.notEqual(fingerprint(meshBuilder({ kind: "town", rows, places, town: slug }, env)), fingerprint(m), `${slug} shows in a generated town`);
+    // a town given no places still builds, its troubles at Threshold's cells
+    assert.ok(meshBuilder({ kind: "town", rows: thresholdRows, town: "wolves" }).vertices.length > 0, "a town without places builds");
+    const src = rendererSource();
+    assert.ok(src.includes("places: state.townPlaces || []"), "the scene's places reach the builder");
+    assert.ok(src.includes("state.townCloth ? state.townCloth.pieces"), "and the cloth hangs where the builder says");
+    const razor = fs.readFileSync(new URL("../OnlineResume.Client/Components/VaultGame.razor", import.meta.url), "utf8");
+    assert.ok(razor.includes("places = scene.Places"), "the game page passes the places on");
+});
+
+test("town: its blocks are many houses, and no two neighbours need look alike", async () => {
+    const { townHouses } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=7");
+    const { rows } = GENERATED_TOWN;
+    const gw = rows[0].length, gh = rows.length;
+    const at = (x, y) => (y >= 0 && y < gh && x >= 0 && x < gw ? rows[y][x] : undefined);
+    const hb = (a, b) => (((a * 73856093) ^ (b * 19349663)) >>> 0) & 255;
+    const H = 3.4;
+    const hs = townHouses(at, gw, gh, hb, H);
+    const all = hs.list.filter((h) => h.cells.length > 0);
+    for (let y = 1; y < gh - 1; y++)
+        for (let x = 1; x < gw - 1; x++)
+            if (rows[y][x] === "#") assert.ok(hs.at(x, y), `the house cell ${x},${y} belongs to a house`);
+    assert.equal(hs.at(0, 0), null, "the town wall is no house");
+    assert.ok(all.length >= 25, `a town of many houses (${all.length})`);
+    for (const h of all) {
+        const along = new Set(h.cells.map(([x, y]) => (h.axis === 0 ? x : y)));
+        assert.ok(along.size <= 3, "a house is one to three cells along its block");
+        for (const [x, y] of h.cells)
+            for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]])
+                if ("SWARGK".includes(at(x + dx, y + dy) || "#")) assert.ok(h.h >= H, "a house with a door on it stands two storeys at least");
+        if (h.chimney >= 0) assert.ok(h.cells.some(([x, y]) => y * gw + x === h.chimney), "its chimney is on its own roof");
+    }
+    const kinds = (f) => new Set(all.map(f)).size;
+    assert.ok(kinds((h) => h.h) === 3, "houses of one, two and three storeys");
+    assert.ok(kinds((h) => h.style) === 4, "all four kinds of house");
+    assert.ok(kinds((h) => h.roofKind) === 3, "hipped, ridged and steep roofs");
+    assert.ok(kinds((h) => String(h.shutter)) >= 4, "shutters of many colours");
+    assert.ok(all.some((h) => h.chimney >= 0) && all.some((h) => h.chimney < 0), "some chimneys, not on every house");
+    // next-door houses differ in something you can see
+    let same = 0, pairs = 0;
+    for (const h of all)
+        for (const [x, y] of h.cells)
+            for (const [dx, dy] of [[1, 0], [0, 1]]) {
+                const o = hs.at(x + dx, y + dy);
+                if (!o || o.id === h.id) continue;
+                pairs++;
+                if (o.h === h.h && o.style === h.style && String(o.roof) === String(h.roof)) same++;
+            }
+    assert.ok(pairs > 0 && same / pairs < 0.25, `neighbours mostly differ (${same} of ${pairs} alike)`);
+    // and the mesh draws the step where a house stands over its neighbour
+    const tall = all.find((h) => h.h === 4.5);
+    const m = meshBuilder({ kind: "town", rows, places: GENERATED_TOWN.places });
+    let high = 0;
+    for (let i = 0; i < m.vertices.length; i += VERTEX_FLOATS) {
+        const cx = Math.floor(m.vertices[i] / 2.8 - 1e-4), cz = Math.floor(m.vertices[i + 2] / 2.8 - 1e-4);
+        if (tall.cells.some(([x, y]) => x === cx && y === cz) && m.vertices[i + 1] > 4.4) high++;
+    }
+    assert.ok(high > 0, "a three-storey house rises above the rest");
 });

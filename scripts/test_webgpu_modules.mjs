@@ -587,7 +587,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=70"),
+    assert.ok(app.includes("webgpu3d.js?v=71"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -1535,6 +1535,21 @@ test("scene-mesh: a door swings, a gate lifts and a wheel turns, each when it is
     assert.ok(bone.move[1] > 2, "an open gate is over the party's heads");
 });
 
+test("scene-mesh: a maze's one-way door has its handle on the near side, and its dark stretch no torch", () => {
+    const handleX = (c) => {
+        const mesh = meshBuilder(doorFloor(c));
+        let sum = 0, n = 0;
+        for (let i = 0; i < mesh.vertices.length; i += VERTEX_FLOATS)
+            if (Math.abs(mesh.vertices[i + 13] - 0.25) < 1e-6 && Math.abs(mesh.vertices[i] - 3.5 * 2.8) < 0.5) { sum += mesh.vertices[i]; n++; }
+        assert.ok(n > 0, "it has a handle");
+        return sum / n - 3.5 * 2.8;
+    };
+    assert.ok(handleX("2") < -0.02, "the way east is opened from the west");
+    assert.ok(handleX("4") > 0.02, "the way west is opened from the east");
+    const hall = (c) => meshBuilder({ kind: "dungeon", rows: ["##########", "#E" + c.repeat(7) + "#", "##########"] });
+    assert.ok(hall(".").torches.length > hall(",").torches.length, "the dark has fewer torches");
+});
+
 test("scene-mesh: a ladder climbs to a ceiling hatch, and its gallery end rises from a floor hatch", () => {
     const rows = ["#######", "#E..U.#", "#######", "#.U.T.#", "#######"];
     const mesh = meshBuilder({ kind: "dungeon", rows });
@@ -1555,7 +1570,7 @@ test("webgpu3d: moving scenery follows its bone, a climb can fade the view, and 
     assert.ok(src.includes("v.mat.w <= 0.001 && v.skinIdx.x > 0.5"), "the vertex shader moves rigged scenery");
     assert.ok(src.includes("c *= 1.0 - clamp(post.y, 0.0, 1.0);"), "the post pass fades to black");
     assert.ok(src.includes('if (fxName === "climb") climbing = true;'), "a climb event starts the climb");
-    for (const name of ["lever", "seal", "sealed", "climb", "door", "gate"])
+    for (const name of ["lever", "seal", "sealed", "climb", "door", "gate", "spin"])
         assert.ok(src.includes(`} else if (name === "${name}") {`), `the ${name} event has its own sound`);
     assert.ok(src.includes("trackMechanisms(state.mechSeen, mesh.anim, state.time, mesh.shut)"),
         "each mesh carries on what the last one showed");

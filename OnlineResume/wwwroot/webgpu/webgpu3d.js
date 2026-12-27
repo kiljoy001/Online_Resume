@@ -3,7 +3,7 @@ import { planMoodLayers } from "./nes-bgm.js?v=12";
 import { FxBurstSystem, BellNoteSystem, armClip } from "./spell-vfx.js?v=11";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
-import { createRetroSfx } from "./retro-sfx.js?v=9";
+import { createRetroSfx } from "./retro-sfx.js?v=10";
 import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=10";
 import { mat4Multiply, mat4Perspective, mat4Ortho, vec3Normalize, vec3Cross, mat4LookAt } from "./gpu-math.js?v=1";
 import {
@@ -13,7 +13,7 @@ import {
 } from "./models.js?v=4";
 import { PROFILES, PROFILE_ORDER, detectProfile, saveProfile, createGovernor, nextLower } from "./profiles.js?v=2";
 import { VERTEX_FLOATS } from "./mesh-writer.js?v=4";
-import { meshBuilder, rankOf, strikeSpots } from "./scene-mesh.js?v=16";
+import { meshBuilder, rankOf, strikeSpots } from "./scene-mesh.js?v=17";
 import { mechBones, trackMechanisms, climbCamera, ladderEnds } from "./mechanisms.js?v=3";
 import { trackOmens, stepOmens, omenBones } from "./omens.js?v=2";
 import { BURDEN_AIR, BURDEN_SLUGS } from "./burdens.js?v=2";

@@ -231,6 +231,11 @@ export function createRetroSfx({ screenKind }) {
                 noise(0.04, 1200, 0.18, 0.0);
                 tone(140, 210, 0.34, "sawtooth", 0.045, 0.06);
                 noise(0.10, 320, 0.14, 0.38);
+            } else if (name === "spin") {
+                // Stone on stone, and the room going round
+                noise(0.30, 240, 0.18, 0.0);
+                tone(300, 150, 0.36, "sine", 0.10, 0.04);
+                tone(224, 112, 0.36, "sine", 0.08, 0.12);
             } else if (name === "gate") {
                 // Chain over a wheel, and iron going up a long way off
                 for (let i = 0; i < 9; i++) noise(0.025, 2200 + (i % 3) * 300, 0.11, i * 0.12);

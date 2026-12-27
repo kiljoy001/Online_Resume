@@ -1075,10 +1075,14 @@ function mapMesh(grid, env) {
             mech.bones.push({ pivot: [cx * CELL, PIV, cz * CELL], axis: [0, 0, 1], from: 0.6, to: -0.6 });
             if (!turned)
                 lanterns.push([cx, 1.6, cz, runeCol[0], runeCol[1], runeCol[2], 1.4]);
-        } else if (c === '+' || c === '-') {
+        } else if (c === '+' || c === '-' || (!town && c >= '1' && c <= '4')) {
             // A door: a timber frame across the passage and one iron-bound
             // leaf hung on it. Open, the leaf stands back along the wall.
-            const alongX = isOpen(x - 1, y) && isOpen(x + 1, y);
+            // A maze's one-way door (1-4, by the way it lets you through:
+            // north, east, south, west) is plated iron, with a handle on
+            // the near side only.
+            const way = "1234".indexOf(c);
+            const alongX = way >= 0 ? way % 2 === 1 : isOpen(x - 1, y) && isOpen(x + 1, y);
             const TOP = 2.35, wood = [0.34, 0.21, 0.11], frame = [0.22, 0.14, 0.08], iron = [0.24, 0.23, 0.25];
             // (a, b): along the passage and across it, from the cell's middle.
             const part = (a, y0, b, sa, sy, sb, col, mat, em = 0) =>
@@ -1093,9 +1097,11 @@ function mapMesh(grid, env) {
             // With no slot left to turn it, an open door is its frame alone.
             if (mech.slot >= 0 || !open) {
                 if (mech.slot >= 0) rig(mech.slot, 0);
-                part(0, TOP / 2, 0, 0.035, TOP - 0.04, 0.78, wood, MAT_WOOD);
+                part(0, TOP / 2, 0, 0.035, TOP - 0.04, 0.78, way >= 0 ? [0.36, 0.34, 0.33] : wood, way >= 0 ? MAT_IRON : MAT_WOOD);
                 for (const v of [0.45, 1.2, 1.95]) part(0, v, 0, 0.05, 0.09, 0.78, iron, MAT_IRON);
-                part(0, 1.12, 0.30, 0.09, 0.14, 0.05, [0.72, 0.56, 0.24], MAT_IRON, 0.25);
+                // The near side of a way east or south is the low one.
+                const near = way < 0 ? 0 : way === 1 || way === 2 ? -0.03 : 0.03;
+                part(near, 1.12, 0.30, way < 0 ? 0.09 : 0.03, 0.14, 0.05, [0.72, 0.56, 0.24], MAT_IRON, 0.25);
                 rig();
                 const hinge = alongX ? [(x + 0.5) * CELL, 0, (y + 0.10) * CELL] : [(x + 0.10) * CELL, 0, (y + 0.5) * CELL];
                 mech.bones.push({ pivot: hinge, axis: [0, 1, 0], from: 0, to: alongX ? 1.5 : -1.5 });
@@ -1421,7 +1427,9 @@ function mapMesh(grid, env) {
                 wallBox(x, y, dir, 0.205, 0.795, 2.253, 2.26, 0, 0.003, joint, wallMat, 0, 0.9, seed);
             }
             // Place torches at spaced intervals (alternating sides, not every wall)
-            if (((x * 3 + y * 5 + dir) & 3) === 0) {
+            // and none where a maze is dark.
+            const lit = at(dir === 1 ? x + 1 : dir === 3 ? x - 1 : x, dir === 0 ? y - 1 : dir === 2 ? y + 1 : y);
+            if (((x * 3 + y * 5 + dir) & 3) === 0 && lit !== ',') {
                 if (!dress || dress.keepTorch(x, y, dir))
                     addTorch(x, y, dir, seed);
                 else // a cold bracket where the torch was

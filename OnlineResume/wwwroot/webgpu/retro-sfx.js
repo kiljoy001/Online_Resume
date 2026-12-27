@@ -176,7 +176,7 @@ export function createRetroSfx({ screenKind }) {
             }
         },
         play(name) {
-            // Exploration, item, waystone, shop, inn, and Wizardry dungeon event SFX
+            // Exploration, item, waystone, shop, inn, and dungeon event SFX
             if (name === "waystone") {
                 // Ethereal shimmering warp-recall arpeggio + portal whoosh
                 noise(0.42, 1600, 0.12, 0.0);
@@ -204,7 +204,7 @@ export function createRetroSfx({ screenKind }) {
                     tone(f, f, 0.34, "triangle", 0.15, i * 0.09);
                 });
             } else if (name === "secret") {
-                // Classic Wizardry/Zelda secret discovery chime + stone slide
+                // Secret discovery chime + stone slide
                 noise(0.30, 420, 0.16, 0.0);
                 [392.0, 369.99, 311.13, 220.0, 207.65, 329.63, 415.30, 523.25].forEach((f, i) => {
                     tone(f, f, 0.11, "triangle", 0.15, i * 0.065);

@@ -82,7 +82,7 @@ const TOWN_TRACK = buildTrack({
     loopStart: 0,
     bSectionRange: [128, 192],
     lead: concat(
-        // A1 (64 steps — Faxanadu "Eolis" baroque harpsichord theme in D minor)
+        // A1 (64 steps — baroque harpsichord theme in D minor)
         [62, 65, 69, 74, 73, 74, 76, 74,  72, 70, 69, 67, 69, S,  65, 69,
          70, 69, 67, 65, 64, 65, 67, 64,  69, 67, 65, 64, 62, S,  69, R,
          74, 72, 70, 69, 70, 72, 74, 77,  76, 74, 72, 70, 69, S,  72, 70,

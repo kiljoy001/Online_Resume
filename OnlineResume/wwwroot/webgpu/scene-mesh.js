@@ -1212,7 +1212,7 @@ function mapMesh(grid, env) {
                 }
             }
         } else if (c === 'A') {
-            // Wizardry Ancient Shrine: stepped stone altar dais, flanking candelabras, hovering glowing relic
+            // Ancient Shrine: stepped stone altar dais, flanking candelabras, hovering glowing relic
             const altarStone = ruin || pens ? RUIN_PANEL : cistern ? [0.28, 0.38, 0.44] : vault ? [0.34, 0.22, 0.20] : [0.46, 0.43, 0.38];
             const goldTrim = [0.86, 0.70, 0.28];
             addBox(x + 0.5, 0.08, y + 0.5, 0.78, 0.16, 0.62, altarStone, MAT_TRIM, 0, 0.90, seed);
@@ -1229,7 +1229,7 @@ function mapMesh(grid, env) {
             }
             lanterns.push([x + 0.5, 1.25, y + 0.5, 1.0, 0.82, 0.40, 2.4]);
         } else if (c === 'F') {
-            // Wizardry Stone Fountain (blessings & curses): stepped basin, central spout, shimmering water
+            // Stone Fountain (blessings & curses): stepped basin, central spout, shimmering water
             const basinCol = [0.42, 0.46, 0.50];
             const rimCol = [0.54, 0.58, 0.62];
             // Outer stone basin walls (4 sides around water pool)

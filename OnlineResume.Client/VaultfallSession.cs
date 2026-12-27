@@ -178,7 +178,7 @@ public sealed class VaultfallSession : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
-    private const string AssetVersion = "17";
+    private const string AssetVersion = "18";
 
     private void LoadModules(Dictionary<string, byte[]> fetched)
     {

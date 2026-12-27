@@ -39,8 +39,8 @@ import { meshBuilder, rankOf, strikeSpots } from "../OnlineResume/wwwroot/webgpu
 import { VERTEX_FLOATS } from "../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=4";
 import {
     mechProgress, boneMatrix, trackMechanisms, ladderEnds, climbCamera, layoutKey,
-    CLIMB_SECONDS, LEVER_SECONDS,
-} from "../OnlineResume/wwwroot/webgpu/mechanisms.js?v=2";
+    CLIMB_SECONDS, LEVER_SECONDS, rotatePoint,
+} from "../OnlineResume/wwwroot/webgpu/mechanisms.js?v=3";
 
 import { PROFILES, PROFILE_ORDER, pickProfile, createGovernor, nextLower, simplifyIndices } from "../OnlineResume/wwwroot/webgpu/profiles.js?v=2";
 
@@ -587,7 +587,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=69"),
+    assert.ok(app.includes("webgpu3d.js?v=70"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -1513,6 +1513,28 @@ test("scene-mesh: a secret door is wall to look at, and sinks away when found", 
     assert.equal(door[0].startTime, 9, "a door found while watched sinks then, not before");
 });
 
+test("scene-mesh: a door swings, a gate lifts and a wheel turns, each when it is opened", () => {
+    for (const [shut, opened, type] of [["+", "-", "leaf"], ["=", "_", "gate"], ["J", "j", "wheel"]]) {
+        const before = meshBuilder(doorFloor(shut)), after = meshBuilder(doorFloor(opened));
+        const was = mechs(before, type), now = mechs(after, type);
+        assert.equal(was.length, 1, `a ${type} is drawn shut`);
+        assert.ok(!was[0].open && now[0].open, `the ${type} opens`);
+        assert.equal(was[0].key, now[0].key, `the ${type} is the same one after`);
+        assert.ok(rigged(after, after.anim.indexOf(now[0])) > 0, `the ${type} moves with its slot`);
+        const seen = new Map();
+        trackMechanisms(seen, before.anim, 5, before.shut);
+        trackMechanisms(seen, after.anim, 9, after.shut);
+        assert.equal(now[0].startTime, 9, `the ${type} is seen to open`);
+    }
+    // The leaf stands across the passage shut, and along the wall open.
+    const leaf = mechs(meshBuilder(doorFloor("-")), "leaf")[0].bones[0];
+    const edge = [3.5 * 2.8, 1, 1.88 * 2.8];
+    const [px, , pz] = rotatePoint(edge, leaf.pivot, leaf.axis, leaf.to);
+    assert.ok(Math.abs(px - edge[0]) > 2 && Math.abs(pz - leaf.pivot[2]) < 0.3, "an open door leaves the way clear");
+    const bone = mechs(meshBuilder(doorFloor("_")), "gate")[0].bones[0];
+    assert.ok(bone.move[1] > 2, "an open gate is over the party's heads");
+});
+
 test("scene-mesh: a ladder climbs to a ceiling hatch, and its gallery end rises from a floor hatch", () => {
     const rows = ["#######", "#E..U.#", "#######", "#.U.T.#", "#######"];
     const mesh = meshBuilder({ kind: "dungeon", rows });
@@ -1533,7 +1555,7 @@ test("webgpu3d: moving scenery follows its bone, a climb can fade the view, and 
     assert.ok(src.includes("v.mat.w <= 0.001 && v.skinIdx.x > 0.5"), "the vertex shader moves rigged scenery");
     assert.ok(src.includes("c *= 1.0 - clamp(post.y, 0.0, 1.0);"), "the post pass fades to black");
     assert.ok(src.includes('if (fxName === "climb") climbing = true;'), "a climb event starts the climb");
-    for (const name of ["lever", "seal", "sealed", "climb"])
+    for (const name of ["lever", "seal", "sealed", "climb", "door", "gate"])
         assert.ok(src.includes(`} else if (name === "${name}") {`), `the ${name} event has its own sound`);
     assert.ok(src.includes("trackMechanisms(state.mechSeen, mesh.anim, state.time, mesh.shut)"),
         "each mesh carries on what the last one showed");

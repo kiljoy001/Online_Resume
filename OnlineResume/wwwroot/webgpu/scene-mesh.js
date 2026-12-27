@@ -12,8 +12,8 @@ import { MONSTER_MAP, MAX_ANIM_INSTANCES, PARTY_Z, stageSpot, stageScale, stageS
 import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
 import {
-    ladderEnds, layoutKey, rotatePoint, LEVER_SECONDS, SEAL_SECONDS, DOOR_SECONDS,
-} from "./mechanisms.js?v=2";
+    ladderEnds, layoutKey, rotatePoint, LEVER_SECONDS, SEAL_SECONDS, DOOR_SECONDS, LEAF_SECONDS, GATE_SECONDS,
+} from "./mechanisms.js?v=3";
 import { burdenDresser } from "./burdens.js?v=2";
 import { troubleDresser } from "./town-trouble.js?v=2";
 import {
@@ -1075,6 +1075,68 @@ function mapMesh(grid, env) {
             mech.bones.push({ pivot: [cx * CELL, PIV, cz * CELL], axis: [0, 0, 1], from: 0.6, to: -0.6 });
             if (!turned)
                 lanterns.push([cx, 1.6, cz, runeCol[0], runeCol[1], runeCol[2], 1.4]);
+        } else if (c === '+' || c === '-') {
+            // A door: a timber frame across the passage and one iron-bound
+            // leaf hung on it. Open, the leaf stands back along the wall.
+            const alongX = isOpen(x - 1, y) && isOpen(x + 1, y);
+            const TOP = 2.35, wood = [0.34, 0.21, 0.11], frame = [0.22, 0.14, 0.08], iron = [0.24, 0.23, 0.25];
+            // (a, b): along the passage and across it, from the cell's middle.
+            const part = (a, y0, b, sa, sy, sb, col, mat, em = 0) =>
+                addBox(x + 0.5 + (alongX ? a : b), y0, y + 0.5 + (alongX ? b : a),
+                    alongX ? sa : sb, sy, alongX ? sb : sa, col, mat, em, 0.95, seed);
+            part(0, TOP / 2, -0.45, 0.12, TOP, 0.10, frame, MAT_WOOD);
+            part(0, TOP / 2, 0.45, 0.12, TOP, 0.10, frame, MAT_WOOD);
+            part(0, TOP + 0.07, 0, 0.12, 0.14, 1.0, frame, MAT_WOOD);
+            part(0, (TOP + 0.14 + H) / 2, 0, 0.12, H - TOP - 0.14, 1.0, dungeonWallCol, dungeonWallMat);
+            const open = c === '-';
+            const mech = mechanism("leaf", x, y, open, LEAF_SECONDS);
+            // With no slot left to turn it, an open door is its frame alone.
+            if (mech.slot >= 0 || !open) {
+                if (mech.slot >= 0) rig(mech.slot, 0);
+                part(0, TOP / 2, 0, 0.035, TOP - 0.04, 0.78, wood, MAT_WOOD);
+                for (const v of [0.45, 1.2, 1.95]) part(0, v, 0, 0.05, 0.09, 0.78, iron, MAT_IRON);
+                part(0, 1.12, 0.30, 0.09, 0.14, 0.05, [0.72, 0.56, 0.24], MAT_IRON, 0.25);
+                rig();
+                const hinge = alongX ? [(x + 0.5) * CELL, 0, (y + 0.10) * CELL] : [(x + 0.10) * CELL, 0, (y + 0.5) * CELL];
+                mech.bones.push({ pivot: hinge, axis: [0, 1, 0], from: 0, to: alongX ? 1.5 : -1.5 });
+            }
+        } else if (c === '=' || c === '_') {
+            // An iron gate: bars to see through, drawn up into the lintel.
+            const alongX = isOpen(x - 1, y) && isOpen(x + 1, y);
+            const TOP = 2.35, iron = [0.50, 0.47, 0.44];
+            const part = (a, y0, b, sa, sy, sb, col, mat, em = 0) =>
+                addBox(x + 0.5 + (alongX ? a : b), y0, y + 0.5 + (alongX ? b : a),
+                    alongX ? sa : sb, sy, alongX ? sb : sa, col, mat, em, 0.95, seed);
+            part(0, (TOP + H) / 2, 0, 0.16, H - TOP, 1.0, dungeonWallCol, dungeonWallMat);
+            const open = c === '_';
+            const mech = mechanism("gate", x, y, open, GATE_SECONDS);
+            if (mech.slot >= 0 || !open) {
+                if (mech.slot >= 0) rig(mech.slot, 0);
+                for (let i = 0; i < 7; i++) part(0, TOP / 2, -0.42 + i * 0.14, 0.03, TOP, 0.036, iron, MAT_IRON, 0.16);
+                for (const v of [0.35, 1.2, 2.05]) part(0, v, 0, 0.04, 0.09, 0.96, iron, MAT_IRON, 0.16);
+                rig();
+                mech.bones.push({ move: [0, TOP - 0.12, 0] });
+            }
+        } else if ((c === 'J' || c === 'j') && !town) {
+            // A chain wheel: a capstan, its brass-rimmed wheel lying flat so it
+            // reads from any side, and its chain up through the ceiling to
+            // a gate above.
+            const turned = c === 'j', m = 1 / CELL, cx = x + 0.5, cz = y + 0.5, TOPY = 1.02;
+            const iron = [0.42, 0.40, 0.38], brass = turned ? [0.34, 0.28, 0.16] : [0.86, 0.64, 0.26];
+            addBox(cx, 0.06, cz, 0.86 * m, 0.12, 0.86 * m, dungeonWallCol, MAT_TRIM, 0, 0.8, seed);
+            addBox(cx, TOPY / 2, cz, 0.30 * m, TOPY, 0.30 * m, [0.30, 0.20, 0.11], MAT_WOOD, 0, 0.9, seed);
+            addBox(cx, (TOPY + H) / 2, cz, 0.05 * m, H - TOPY, 0.05 * m, iron, MAT_IRON, 0.1, 0.9, seed);
+            const mech = mechanism("wheel", x, y, turned, GATE_SECONDS);
+            if (mech.slot >= 0) rig(mech.slot, 0);
+            for (const [sx, sz] of [[1.24, 0.09], [0.09, 1.24]])
+                addBox(cx, TOPY, cz, sx * m, 0.08, sz * m, iron, MAT_IRON, 0, 0.95, seed);
+            for (const [ox, oz, sx, sz] of [[0, 0.5, 0.92, 0.09], [0, -0.5, 0.92, 0.09], [0.5, 0, 0.09, 0.92], [-0.5, 0, 0.09, 0.92]])
+                addBox(cx + ox * m, TOPY, cz + oz * m, sx * m, 0.10, sz * m, brass, MAT_IRON, turned ? 0 : 0.5, 0.95, seed);
+            for (const [ox, oz] of [[0.62, 0], [-0.62, 0], [0, 0.62], [0, -0.62]])
+                addBox(cx + ox * m, TOPY + 0.12, cz + oz * m, 0.07 * m, 0.26, 0.07 * m, [0.34, 0.21, 0.11], MAT_WOOD, 0, 0.95, seed);
+            rig();
+            mech.bones.push({ pivot: [cx * CELL, TOPY, cz * CELL], axis: [0, 1, 0], from: 0, to: 4.4 });
+            if (!turned) lanterns.push([cx, 1.7, cz, 1.0, 0.76, 0.36, 1.2]);
         } else if (c === 'd') {
             // A secret door found: the stone that was the wall sinks into a
             // slot across the passage. Watched, it sinks; found before, it

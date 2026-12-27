@@ -226,6 +226,16 @@ export function createRetroSfx({ screenKind }) {
                 // The stair still sealed: a dull stone knock and a low hum
                 noise(0.08, 500, 0.16, 0.0);
                 tone(130.81, 123.47, 0.42, "sine", 0.12, 0.03);
+            } else if (name === "door") {
+                // A latch, then a hinge that wants oil
+                noise(0.04, 1200, 0.18, 0.0);
+                tone(140, 210, 0.34, "sawtooth", 0.045, 0.06);
+                noise(0.10, 320, 0.14, 0.38);
+            } else if (name === "gate") {
+                // Chain over a wheel, and iron going up a long way off
+                for (let i = 0; i < 9; i++) noise(0.025, 2200 + (i % 3) * 300, 0.11, i * 0.12);
+                tone(82.41, 110, 1.1, "sawtooth", 0.07, 0.1);
+                noise(0.16, 300, 0.20, 1.2);
             } else if (name === "climb") {
                 // Hands and boots on rungs, slow
                 for (let i = 0; i < 5; i++) {

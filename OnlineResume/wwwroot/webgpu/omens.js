@@ -29,7 +29,7 @@
 // how bright each torch and lantern burns (index -> scale). omenBones(inst,
 // now) gives the instance's bone matrices.
 
-import { boneMatrix } from "./mechanisms.js?v=2";
+import { boneMatrix } from "./mechanisms.js?v=3";
 
 export const SNUFF_NEAR = 6.0;	// metres: a torch this close goes out
 export const SNUFF_FAR = 11.0;	// and lights again past this

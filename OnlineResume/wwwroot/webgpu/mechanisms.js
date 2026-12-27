@@ -13,6 +13,8 @@
 export const LEVER_SECONDS = 0.7;
 export const SEAL_SECONDS = 1.6;
 export const DOOR_SECONDS = 1.5;
+export const LEAF_SECONDS = 0.6;
+export const GATE_SECONDS = 1.8;
 export const CLIMB_SECONDS = 1.8;
 
 const smooth = (k) => k * k * (3 - 2 * k);

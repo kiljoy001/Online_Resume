@@ -7,7 +7,7 @@
 //
 // Run: node scripts/test_ez_tree.mjs
 import { createMeshWriter, VERTEX_FLOATS, MAT_BARK, MAT_LEAF_CARD }
-  from '../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=2';
+  from '../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=4';
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES, EZ_DETAIL, ezFar }
   from '../OnlineResume/wwwroot/webgpu/ez-tree.js?v=1';
 

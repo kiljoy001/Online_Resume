@@ -35,7 +35,7 @@ id=warded
 	stat=
 	delta=0
 	magnitude=35
-	turns=2
+	turns=3
 	chance=100
 	text="Incoming damage is reduced by a third."
 
@@ -59,6 +59,26 @@ id=bleed
 	chance=45
 	text="Loses blood at the start of each turn."
 
+id=poison
+	name=Poisoned
+	kind=dot
+	stat=
+	delta=0
+	magnitude=2
+	turns=5
+	chance=45
+	text="Sickens at the start of each turn, for a long while."
+
+id=lifegift
+	name=Life given
+	kind=give
+	stat=
+	delta=0
+	magnitude=30
+	turns=0
+	chance=100
+	text="The caster's own health raises the fallen."
+
 id=drain
 	name=Draining
 	kind=drain
@@ -74,10 +94,10 @@ id=backlash
 	kind=backfire
 	stat=
 	delta=0
-	magnitude=4
+	magnitude=10
 	turns=3
 	chance=80
-	text="Takes damage whenever it acts."
+	text="Loses a share of its health whenever it acts."
 
 id=enervate
 	name=Enervated

@@ -694,6 +694,175 @@ const VICTORY_TRACK = buildTrack({
     ),
 });
 
+// ============================================================================
+// GAME OVER — "The Lamps Go Out" (A minor, 72 BPM, 64 steps: 16 that toll once,
+// then 48 that go round).  The tune comes down by step over a bass that falls
+// from A to E, and never reaches home before it starts again.
+// ============================================================================
+const GAMEOVER_TRACK = buildTrack({
+    tempo: 72,
+    pluck: false,
+    loopStart: 16,
+    bSectionRange: [48, 64],
+    lead: concat(
+        [76, S, S, 74,  72, S, 71, S,  69, S, S, S,  S, S, S, R],
+        [72, S, S, S,  71, S, 69, S,  67, S, S, S,  64, S, S, R,
+         69, S, S, S,  67, S, 65, S,  64, S, S, S,  62, S, S, R],
+        [65, S, S, S,  64, S, 62, S,  60, S, 62, S,  64, S, S, R]
+    ),
+    harm: concat(
+        [57, S, 60, S,  64, S, 60, S,  57, S, 60, S,  64, S, S, S],
+        [57, S, 60, S,  64, S, 60, S,  55, S, 59, S,  62, S, 59, S,
+         53, S, 57, S,  60, S, 57, S,  52, S, 55, S,  59, S, 55, S],
+        [50, S, 53, S,  57, S, 53, S,  52, S, 56, S,  59, S, 56, S]
+    ),
+    bass: concat(
+        [45, S, S, S,  S, S, S, S,  33, S, S, S,  S, S, S, S],
+        [45, S, S, S,  S, S, S, S,  43, S, S, S,  S, S, S, S,
+         41, S, S, S,  S, S, S, S,  40, S, S, S,  S, S, S, S],
+        [38, S, S, S,  S, S, S, S,  40, S, S, S,  S, S, S, S]
+    ),
+    drum: concat([1, 0, 0, 0,  0, 0, 0, 0,  1, 0, 0, 0,  0, 0, 0, 0],
+        rep([1, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0], 3)),
+});
+
+// ============================================================================
+// 7. WORKS — "The Buried Works" (E Locrian, 88 BPM, 160 steps = 54.5s)
+// Machinery buried for thousands of years and not quite dead: a low E
+// drone, a plucked figure that ticks over like a mechanism still turning,
+// and a sparse lead of long notes on the mode's diminished fifth. The
+// middle drifts out of the mode, as if something down there is waking.
+// ============================================================================
+const WORKS_TRACK = buildTrack({
+    tempo: 88,
+    pluck: true,
+    loopStart: 0,
+    bSectionRange: [64, 128],
+    lead: concat(
+        // A (64 steps: long tones, the fall to the tritone)
+        [64, S, S, S,  S, S, S, S,  65, S, S, S,  R, R, R, R,
+         70, S, S, S,  S, S, 69, S,  67, S, S, S,  S, S, R, R,
+         64, S, S, S,  67, S, 70, S,  72, S, S, S,  S, S, S, S,
+         70, S, S, S,  65, S, S, S,  64, S, S, S,  S, S, R, R],
+        // B (64 steps: higher, a whole-tone step out of the mode)
+        [76, S, S, S,  74, S, S, S,  72, S, S, S,  70, S, S, S,
+         76, S, S, S,  78, S, S, S,  76, S, S, S,  R, R, R, R,
+         77, S, S, S,  S, S, 76, S,  74, S, S, S,  70, S, S, S,
+         72, S, S, S,  S, S, S, S,  R, R, R, R,  R, R, R, R],
+        // C (32 steps: back down to the drone)
+        [64, S, S, S,  S, S, S, S,  70, S, S, S,  S, S, S, S,
+         65, S, S, S,  S, S, S, S,  64, S, S, S,  S, S, R, R]
+    ),
+    harm: concat(
+        rep([52, 59, 64, 59,  52, 58, 64, 58], 8),     // A: the mechanism, E to B and Bb
+        rep([57, 64, 69, 64,  58, 65, 70, 65], 8),     // B: it shifts up a fourth
+        rep([52, 59, 64, 59,  52, 58, 64, 58], 4)      // C: and settles back
+    ),
+    bass: concat(
+        rep([40, S, S, S, S, S, S, S], 8),             // A: E drone
+        rep([45, S, S, S, S, S, S, S,  46, S, S, S, S, S, S, S], 4),  // B: A, then Bb
+        rep([40, S, S, S, S, S, S, S], 4)              // C: E drone
+    ),
+    drum: rep([1,0,0,0, 0,0,3,0, 0,0,0,0, 2,0,0,3], 10),
+});
+
+// ============================================================================
+// BOSS — the Sealers' Hymn turned on the party (D minor, 150 BPM in
+// sixteenths: a 2-bar opening and four parts of 8 bars, 51 s round).
+// Its notes are pitch curves, not steps: they begin an octave up and fall
+// into place, the riff bends into its next note, the kick is one falling
+// line.  See voice curves below.
+// ============================================================================
+
+// A degree of a seven-note scale as semitones over its root, by one line of
+// arithmetic: the twelve semitones shared as evenly as they go among seven.
+// The turn picks the mode: 5 major, 3 dorian, 2 minor, 1 phrygian, 0 locrian.
+export function scaleTone(degree, turn = 2) {
+    return Math.floor((12 * degree + turn) / 7);
+}
+
+// D minor over a root, with the leading note raised where the chord is A.
+function minor(root, degree, raised) {
+    const leading = ((degree % 7) + 7) % 7 === 6;
+    return root + scaleTone(degree, 2) + (raised && leading ? 1 : 0);
+}
+
+const BOSS = (() => {
+    // Dm Bb F C | Dm Gm A Dm, as degrees below and above the bass's D.
+    const chords = [0, -2, 2, -1, 0, -4, -3, 0];
+    const up = (c) => (c + 7) % 7;
+    const bars = (fn) => concat(...chords.map((c, i) => fn(c, i, c === -3)));
+    const notes = (root, list, c, raised) => list.map((d) =>
+        d === null ? R : d === S ? S : minor(root, c + d, raised));
+    const _ = null;
+    const digits = (text) => Array.from(text.replace(/ /g, ""), Number);
+
+    // The riff: steel in the low octaves; a bend leads into every leap.
+    const riff = bars((c, i, a) => notes(50,
+        [0, _, 7, 0, 9, 7, 0, 4, _, 7, 0, 11, 9, 7, 4, 7],
+        c > 1 ? c - 7 : c, a));
+    const riffBend = rep(digits("0001 0000 0010 0000"), 8);
+    // The hymn, in the title's order of notes, on a limping 3+3+4+3+3.
+    const hymn = [
+        [0, 2, 4, 7, 4], [5, 4, 2, 5, 7], [6, 9, 8, 9, 6], [6, 8, 10, 8, 6],
+        [7, 9, 11, 9, 8], [10, 9, 7, 10, 12], [11, 8, 6, 8, 11], [7, 9, 7, 4, 0]];
+    const limp = [3, 3, 4, 3, 3];
+    const sung = concat(...hymn.map((bar, b) => concat(...bar.map((d, k) =>
+        [minor(62, d, b === 6), ...Array(limp[k] - 1).fill(S)]))));
+    const cry = bars((c, i, a) => notes(50,
+        i % 2 ? [9, S, S, 8, S, S, 7, S, S, S, S, S, _, _, _, _]
+            : [11, S, S, 9, S, S, 8, S, 9, S, S, S, _, _, 7, 8], up(c), a));
+
+    const stabs = bars((c, i, a) => notes(50,
+        [4, S, _, _, _, _, 7, S, _, _, 4, S, _, _, 9, _], up(c), a));
+    const bells = bars((c, i, a) => notes(62,
+        [0, S, 2, S, 4, S, 2, S, 7, S, 4, S, 2, S, 4, S], up(c) > 3 ? up(c) - 7 : up(c), a));
+
+    const drive = bars((c, i, a) => notes(38, [0, _, 0, 0, _, 0, 0, _, 0, 0, _, 0, _, 0, 7, _], c, a));
+    const leap = bars((c, i, a) => notes(38, [0, _, _, 7, _, _, 0, _, 7, _, 0, _, 0, 0, 7, _], c, a));
+    const long = bars((c, i, a) => notes(38, [0, S, S, S, S, S, S, S, S, S, S, S, S, S, _, _], c, a));
+    const off = bars((c, i, a) => notes(38, [_, _, 0, 0, _, _, 0, 7, _, _, 0, 0, _, _, 0, 7], c, a));
+
+    const chase = digits("4033 5033 0340 5033");
+    const dodge = digits("4040 5003 0440 5035");
+    const march = digits("4030 4030 4030 4030");
+    const roll = digits("5000 5000 5050 5555");
+    const still = Array(16).fill(0);
+    const none = Array(128).fill(0);
+    return { riff, riffBend, sung, cry, stabs, bells, drive, leap, long, off,
+        chase, dodge, march, roll, still, none };
+})();
+
+// The eyes open: one low note bending up out of the floor under a slow pulse.
+const BOSS_TRACK = buildTrack({
+    tempo: 150, div: 4, level: 0.72, pluck: false, loopStart: 32,
+    snap: { lead: 12, bass: 12 },
+    lead: concat([38, ...Array(15).fill(S), 45, ...Array(7).fill(S), 49, S, S, S, 50, S, 61, S],
+        BOSS.riff, BOSS.cry, BOSS.sung, BOSS.sung),
+    bend: concat([...Array(15).fill(0), 1, ...Array(7).fill(0), 1, 0, 0, 0, 1, 0, 0, 0, 0],
+        BOSS.riffBend, BOSS.none, BOSS.none, BOSS.none),
+    harm: concat(Array(32).fill(R), BOSS.stabs, BOSS.stabs, BOSS.bells, BOSS.stabs),
+    bass: concat([26, ...Array(15).fill(S), 26, ...Array(7).fill(S), 33, S, S, S, 33, S, S, S],
+        BOSS.drive, BOSS.leap, BOSS.long, BOSS.off),
+    drum: concat([4, ...Array(7).fill(0), 4, ...Array(7).fill(0)], BOSS.roll,
+        rep(BOSS.chase, 7), BOSS.roll,
+        rep(BOSS.dodge, 7), BOSS.roll,
+        rep(BOSS.still, 7), BOSS.roll,          // the drums go; remember the hymn
+        rep(BOSS.march, 7), BOSS.roll),         // and it returns with the kick
+});
+
+// The final form, once the boss is under half: hymn and riff by turns with
+// the kick on every beat, and no rest from it.
+const BOSS_FINAL_TRACK = buildTrack({
+    tempo: 158, div: 4, level: 0.65, pluck: false, loopStart: 0,
+    snap: { lead: 12, bass: 12 },
+    lead: concat(BOSS.sung, BOSS.riff),
+    bend: concat(BOSS.none, BOSS.riffBend),
+    harm: concat(BOSS.bells, BOSS.stabs),
+    bass: concat(BOSS.off, BOSS.off),
+    drum: concat(rep(BOSS.march, 7), BOSS.roll, rep(BOSS.march, 7), BOSS.roll),
+});
+
 export const TRACKS = {
     title: TITLE_TRACK,
     town: TOWN_TRACK,
@@ -701,10 +870,14 @@ export const TRACKS = {
     dungeon: DUNGEON_TRACK,
     cistern: CISTERN_TRACK,
     vault: VAULT_TRACK,
+    works: WORKS_TRACK,
     battle: BATTLE_TRACK,
     battleLosing: BATTLE_LOSING_TRACK,
     battleWinning: BATTLE_WINNING_TRACK,
+    boss: BOSS_TRACK,
+    bossFinal: BOSS_FINAL_TRACK,
     victory: VICTORY_TRACK,
+    gameover: GAMEOVER_TRACK,
 };
 
 // FM patch table. ratios[0] is the carrier; the rest are modulators
@@ -741,7 +914,10 @@ export function planMoodLayers(mood) {
 // The battle songs, as Phantasy Star III has them: the normal song (whose
 // opening sting is the battle start), a dreadful one when the fight goes
 // badly, and one that cheers the party on as it wins.
-export const BATTLE_SONGS = ["battle", "battleLosing", "battleWinning"];
+export const BATTLE_SONGS = ["battle", "battleLosing", "battleWinning", "boss", "bossFinal"];
+
+// The length of one step of a track: an eighth unless it says otherwise.
+const stepOf = (tr) => 60 / tr.tempo / (tr.div || 2);
 
 // Which battle song fits how the fight stands: the party's share of its
 // hit points (fallen members counting 0), who has fallen and how many foes
@@ -749,6 +925,8 @@ export const BATTLE_SONGS = ["battle", "battleLosing", "battleWinning"];
 // so a single blow does not flip the music back and forth. Pure.
 export function planBattleSong(mood, current = "battle") {
     const m = mood || {};
+    // A boss has a song of its own, and another once it is under half.
+    if (m.boss) return m.boss >= 2 || current === "bossFinal" ? "bossFinal" : "boss";
     const max = Math.max(0, m.hpMax | 0);
     const frac = max > 0 ? Math.max(0, m.hp | 0) / max : 1;
     const party = m.party | 0;
@@ -764,7 +942,20 @@ export function planBattleSong(mood, current = "battle") {
     return "battle";
 }
 
-export function createNesBgm({ ensure, tone, noise }) {
+// The songs the Mega Drive's own chips play (md-driver.js): all of them.
+// Where a browser has no audio worklet they go to the voices below.
+export const CHIP_SONGS = Object.keys(TRACKS);
+
+// The chips on the audio thread, or null where they cannot run.
+async function openChips(c) {
+    if (!c || !c.audioWorklet || typeof AudioWorkletNode === "undefined") return null;
+    await c.audioWorklet.addModule(new URL("./md-worklet.js?v=3", import.meta.url));
+    const node = new AudioWorkletNode(c, "mega-drive", { numberOfInputs: 0, outputChannelCount: [2] });
+    node.connect(c.destination);
+    return { post: (m) => node.port.postMessage(m) };
+}
+
+export function createNesBgm({ ensure, tone, noise, open = openChips }) {
     let mood = { lead: 1, harm: 1, bass: 1, drum: 1 };
     // Master bus: every voice feeds one gain.  Changing the song
     // cuts the bus, so notes the lookahead scheduler already
@@ -780,7 +971,22 @@ export function createNesBgm({ ensure, tone, noise }) {
         }
         return master;
     }
+    // The chips, once their module has loaded, and whether they have the song.
+    let chips = null;
+    let asked = false;
+    let onChips = false;
+    function askChips() {
+        if (asked) return;
+        asked = true;
+        Promise.resolve().then(() => open(ensure())).then((got) => {
+            chips = got;
+            // The opening song may have begun without them: they take it over.
+            if (chips && started && !muted) { cutBus(); reschedule(); }
+        })
+            .catch((e) => console.warn("music: no chips, using the plain voices:", e && e.message));
+    }
     function cutBus() {
+        if (onChips) { onChips = false; chips.post({ stop: true }); }
         if (!master) return;
         const m = master;
         master = null;
@@ -793,7 +999,7 @@ export function createNesBgm({ ensure, tone, noise }) {
         } catch { }
     }
 
-    function fmVoice(freq, dur, patch, vol, pluck = true, delay = 0, vibrato = false, pan = 0) {
+    function fmVoice(freq, dur, patch, vol, pluck = true, delay = 0, vibrato = false, pan = 0, curve = null) {
         // A silenced mood layer schedules nothing: at zero the
         // exponential envelope ramps would throw.
         if (!(vol > 0.0001)) return;
@@ -849,6 +1055,25 @@ export function createNesBgm({ ensure, tone, noise }) {
             lfo.stop(t0 + dur + 0.02);
         }
 
+        // Voice curves: pitch as a line through time, m + 12 exp(-9 z).  A
+        // snap starts that many semitones off and falls into the note; a
+        // bend leaves it over its second half for the next one.  Every
+        // operator bends together, so the tone keeps its colour.
+        if (curve) {
+            for (const o of [carrier, twin, ...mods.map((m) => m.osc)]) {
+                if (!o) continue;
+                const rest = o.detune.value || 0;
+                if (curve.snap) {
+                    o.detune.setValueAtTime(rest + curve.snap * 100, t0);
+                    o.detune.setTargetAtTime(rest, t0, curve.fall);
+                }
+                if (curve.bend) {
+                    o.detune.setValueAtTime(rest, t0 + Math.max(dur * 0.5, dur - curve.glide));
+                    o.detune.linearRampToValueAtTime(rest + curve.bend * 100, t0 + dur);
+                }
+            }
+        }
+
         g.gain.setValueAtTime(0.0001, t0);
         g.gain.linearRampToValueAtTime(vol, t0 + 0.004);
         if (pluck) {
@@ -884,6 +1109,27 @@ export function createNesBgm({ ensure, tone, noise }) {
         }
     }
 
+    // The hard kick: a sine that falls forty semitones onto its note,
+    // -15 + 40 exp(-23 b) with b in beats, and dies there.
+    function kick(beat, vol, delay) {
+        const c = ensure();
+        const out = bus();
+        if (!out || !(vol > 0.0001)) return;
+        const t0 = c.currentTime + delay;
+        const o = c.createOscillator();
+        o.frequency.setValueAtTime(48, t0);
+        o.detune.setValueAtTime(4000, t0);
+        o.detune.setTargetAtTime(0, t0, beat / 23);
+        const g = c.createGain();
+        g.gain.setValueAtTime(vol, t0);
+        g.gain.setValueAtTime(vol, t0 + beat * 0.22);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + beat * 0.62);
+        o.connect(g);
+        g.connect(out);
+        o.start(t0);
+        o.stop(t0 + beat * 0.65);
+    }
+
     function countSustain(arr, idx, loopStart) {
         const len = arr.length;
         let count = 1;
@@ -912,7 +1158,7 @@ export function createNesBgm({ ensure, tone, noise }) {
         if (pendingSong) {
             const cur = TRACKS[curTrack] || TRACKS.dungeon;
             const from = step >= (cur.loopStart || 0) ? (cur.loopStart || 0) : 0;
-            if ((step - from) % 8 === 0) {
+            if ((step - from) % (4 * (cur.div || 2)) === 0) {
                 // On the bar line the new song comes in at its loop, past any
                 // opening sting: the battle has already started.
                 curTrack = pendingSong;
@@ -921,7 +1167,10 @@ export function createNesBgm({ ensure, tone, noise }) {
             }
         }
         const tr = TRACKS[curTrack] || TRACKS.dungeon;
-        const stepDur = (60 / tr.tempo) * 0.5;
+        const stepDur = stepOf(tr);
+        const level = tr.level || 1;
+        const mix = { lead: mood.lead * level, harm: mood.harm * level,
+            bass: mood.bass * level, drum: mood.drum * level };
         const len = tr.lead.length;
         const loopStart = tr.loopStart || 0;
         const i = step;
@@ -940,36 +1189,48 @@ export function createNesBgm({ ensure, tone, noise }) {
 
         if (n1 > 0) {
             const held = countSustain(tr.lead, i, loopStart);
-            const dur = stepDur * (held - 0.08);
-            fmVoice(hz(n1), dur, leadPatch, 0.11 * mood.lead, tr.pluck && held === 1, delay, held >= 2, 0.12);
+            const bends = tr.bend && tr.bend[(i + held - 1) % len];
+            const dur = stepDur * (held - (bends ? 0 : 0.08));
+            let curve = null;
+            if (bends) {
+                const next = tr.lead[i + held >= len ? loopStart : i + held];
+                if (next > 0) curve = { bend: next - n1, glide: stepDur * 2 };
+            } else if (tr.snap) curve = { snap: tr.snap.lead, fall: stepDur / 9 };
+            fmVoice(hz(n1), dur, leadPatch, 0.11 * mix.lead, tr.pluck && held === 1, delay, held >= 2, 0.12, curve);
             // Dotted-eighth FM echo off to the other side.
-            fmVoice(hz(n1), stepDur * 0.9, leadPatch, 0.030 * mood.lead, true,
+            fmVoice(hz(n1), stepDur * 0.9, leadPatch, 0.030 * mix.lead, true,
                 delay + stepDur * 3, false, -0.25);
         }
         if (n2 > 0) {
             const held = countSustain(tr.harm, i, loopStart);
             const dur = stepDur * (held - 0.16);
-            fmVoice(hz(n2), dur, FM_PATCHES.harm, 0.045 * mood.harm, held === 1, delay, false, -0.30);
+            fmVoice(hz(n2), dur, FM_PATCHES.harm, 0.045 * mix.harm, held === 1, delay, false, -0.30);
         }
         if (nb > 0) {
             const held = countSustain(tr.bass, i, loopStart);
             const dur = stepDur * (held - 0.06);
-            fmVoice(hz(nb), dur, FM_PATCHES.bass, 0.13 * mood.bass, true, delay, false, 0);
+            fmVoice(hz(nb), dur, FM_PATCHES.bass, 0.13 * mix.bass, true, delay, false, 0,
+                tr.snap ? { snap: tr.snap.bass, fall: stepDur / 9 } : null);
             // Octave snap on the attack, Genesis bass style.
-            fmVoice(hz(nb) * 2, stepDur * 0.5, FM_PATCHES.pluck, 0.028 * mood.bass, true, delay, false, 0);
+            fmVoice(hz(nb) * 2, stepDur * 0.5, FM_PATCHES.pluck, 0.028 * mix.bass, true, delay, false, 0);
         }
-        if (nd === 1) tone(118, 40, 0.055, "triangle", 0.075 * mood.drum, delay);
+        if (nd === 1) tone(118, 40, 0.055, "triangle", 0.075 * mix.drum, delay);
         else if (nd === 2) {
-            noise(0.055, 2100, 0.050 * mood.drum, delay);
-            fmVoice(220, 0.06, FM_PATCHES.harm, 0.035 * mood.drum, true, delay, false, 0.05);
+            noise(0.055, 2100, 0.050 * mix.drum, delay);
+            fmVoice(220, 0.06, FM_PATCHES.harm, 0.035 * mix.drum, true, delay, false, 0.05);
         }
-        else if (nd === 3) noise(0.022, 5200, 0.022 * mood.drum, delay);
+        else if (nd === 4) kick(60 / tr.tempo, 0.30 * mix.drum, delay);
+        else if (nd === 5) {
+            noise(0.10, 1900, 0.085 * mix.drum, delay);
+            tone(340, 165, 0.07, "triangle", 0.06 * mix.drum, delay);
+        }
+        else if (nd === 3) noise(0.022, 5200, 0.022 * mix.drum, delay);
     }
 
     // Hardware-clock lookahead scheduler (700ms buffer) so main-thread WASM frames
     // during movement/turning NEVER cause audio jitter or lag.
     function tickScheduler() {
-        if (muted || !started) return;
+        if (muted || !started || onChips) return;
         const c = ensure();
         if (!c || c.state !== "running") return;
         if (nextNoteTime < c.currentTime - 0.05) {
@@ -980,13 +1241,18 @@ export function createNesBgm({ ensure, tone, noise }) {
             scheduleStep(nextNoteTime);
             // The step just scheduled may have begun a song of another tempo.
             const tr = TRACKS[curTrack] || TRACKS.dungeon;
-            nextNoteTime += (60 / tr.tempo) * 0.5;
+            nextNoteTime += stepOf(tr);
         }
     }
 
     function reschedule() {
         if (timer) { clearInterval(timer); timer = null; }
         if (!started || muted) return;
+        if (chips && CHIP_SONGS.includes(curTrack)) {
+            onChips = true;
+            chips.post({ levels: { ...mood }, play: curTrack });
+            return;
+        }
         const c = ensure();
         nextNoteTime = c ? c.currentTime + 0.04 : 0;
         tickScheduler();
@@ -997,17 +1263,20 @@ export function createNesBgm({ ensure, tone, noise }) {
         ensureStarted() {
             if (started) return;
             started = true;
+            askChips();
             reschedule();
         },
         setTrack(kind) {
             const next = !kind ? "title"
                 : kind === "title" ? "title"
                 : kind === "victory" || kind.startsWith("victory:") ? "victory"
+                : kind === "gameover" ? "gameover"
                 : kind.startsWith("battle") ? "battle"
                 : kind === "town" ? "town"
                 : kind === "trail" ? "trail"
                 : kind === "cistern" ? "cistern"
                 : kind === "vault" ? "vault"
+                : kind === "ruin" ? "works"
                 : "dungeon";
             if (next === curTrack) return;
             // Every battle scene names the battle song; once a fight's song has
@@ -1022,10 +1291,27 @@ export function createNesBgm({ ensure, tone, noise }) {
             reschedule();
         },
         setMood(input) {
+            const was = mood;
             mood = planMoodLayers(input);
+            if (onChips && Object.keys(mood).some((k) => mood[k] !== was[k]))
+                chips.post({ levels: { ...mood } });
             if (input && input.screen === "battle" && BATTLE_SONGS.includes(curTrack)) {
                 const want = planBattleSong(input, pendingSong || curTrack);
-                pendingSong = want === curTrack ? null : want;
+                if (want.startsWith("boss") && !curTrack.startsWith("boss")) {
+                    // A boss does not wait for the bar: its song opens the fight.
+                    cutBus();
+                    pendingSong = null;
+                    curTrack = want;
+                    step = 0;
+                    reschedule();
+                } else
+                    pendingSong = want === curTrack ? null : want;
+                if (onChips && pendingSong) {
+                    // The chips' driver waits for the bar line itself.
+                    chips.post({ then: pendingSong });
+                    curTrack = pendingSong;
+                    pendingSong = null;
+                }
             }
         },
         battleSong() { return pendingSong || (BATTLE_SONGS.includes(curTrack) ? curTrack : null); },

@@ -97,6 +97,30 @@ fn pmMetalHeight2D(uv: vec2f) -> f32 {
     return clamp(0.45 + dimple * 0.35 + rivet * 0.25, 0.0, 1.0);
 }
 
+// Machined panels of the buried works (19): flat plates in a grid of
+// half-metre bays, each plate set in a raised frame with a dark recessed
+// seam; some plates are vents of thin slats, and a tread of raised
+// diamonds marks the deck.  Little noise: the surface reads as made.
+fn pmPanelCell(uv: vec2f) -> vec4f {
+    let bay = uv * vec2f(2.0, 1.0);
+    let cell = floor(bay);
+    let f = fract(bay);
+    let edge = min(min(f.x, 1.0 - f.x) * 0.5, min(f.y, 1.0 - f.y));
+    let seam = smoothstep(0.004, 0.016, edge);
+    let frame = smoothstep(0.035, 0.05, edge);
+    return vec4f(seam, frame, pmHash21(cell + vec2f(17.0, 3.0)), edge);
+}
+
+fn pmPanelHeight2D(uv: vec2f) -> f32 {
+    let c = pmPanelCell(uv);
+    var h = c.x * mix(0.78, 0.60, c.y);
+    if (c.z > 0.82) {
+        let slat = fract(uv.y * 18.0);
+        h = mix(h, h * smoothstep(0.2, 0.5, slat), c.y);
+    }
+    return clamp(h, 0.0, 1.0);
+}
+
 // Unified triplanar PBR material (albedo + grout + height + roughness) so coloring & mortar align 1:1
 struct PmSurface {
     albedo: vec3f,
@@ -130,6 +154,32 @@ fn pmSamplePlane(uv: vec2f, matId: i32, tint: vec3f, seed: f32) -> PmSurface {
         s.height = clamp(0.45 + dimple * 0.35 + rivet * 0.25, 0.0, 1.0);
         s.rough = clamp(0.36 - rivet * 0.10, 0.18, 0.55);
         s.metal = 0.82;
+        return s;
+    }
+    if (matId == 19) {
+        let c = pmPanelCell(uv);
+        let brushed = pmFbm2(vec2f(uv.x * 40.0, uv.y * 1.5));
+        // A plate is one of a few shades of the same alloy.
+        let plate = tint * (0.90 + floor(c.z * 3.0) * 0.06 + (brushed - 0.5) * 0.05);
+        var col = mix(tint * 0.18, mix(tint * 1.12, plate, c.y), c.x);
+        var h = pmPanelHeight2D(uv);
+        if (c.z > 0.82) {
+            let slat = smoothstep(0.2, 0.5, fract(uv.y * 18.0));
+            col = mix(col, mix(tint * 0.10, col * 0.86, slat), c.y);
+        }
+        // Thousands of years under the earth: patches of corrosion eat
+        // the plates, verdigris blooms in them, and grime runs down.
+        let rot = smoothstep(0.42, 0.78, pmFbm2(uv * 1.7 + vec2f(seed * 3.1, 0.0)));
+        let bloom = smoothstep(0.55, 0.85, pmFbm2(uv * 3.3 + vec2f(11.0, seed)));
+        let runs = smoothstep(0.55, 0.95, pmFbm2(vec2f(uv.x * 9.0, uv.y * 0.6)));
+        col = mix(col, col * vec3f(0.55, 0.42, 0.34), rot * 0.75);
+        col = mix(col, vec3f(0.12, 0.24, 0.20) * length(tint), bloom * rot * 0.8);
+        col *= 1.0 - runs * 0.35;
+        h = h * (1.0 - rot * 0.4) + pmFbm2(uv * 12.0) * rot * 0.25;
+        s.albedo = col;
+        s.height = clamp(h, 0.0, 1.0);
+        s.rough = mix(mix(0.62, 0.34, c.x), 0.9, rot);
+        s.metal = mix(0.55, 0.15, rot);
         return s;
     }
     // Stone (0), Flagstone (1), and Ashlar Trim (14) — shared cell grid for color & grout!
@@ -191,6 +241,10 @@ fn pmTriplanarHeight(worldPos: vec3f, n: vec3f, matId: i32) -> f32 {
         hx = pmPlankHeight2D(worldPos.zy);
         hy = pmPlankHeight2D(worldPos.xz);
         hz = pmPlankHeight2D(worldPos.xy);
+    } else if (matId == 19) {
+        hx = pmPanelHeight2D(worldPos.zy);
+        hy = pmPanelHeight2D(worldPos.xz);
+        hz = pmPanelHeight2D(worldPos.xy);
     } else if (matId == 6) {
         hx = pmMetalHeight2D(worldPos.zy);
         hy = pmMetalHeight2D(worldPos.xz);
@@ -211,6 +265,8 @@ fn pmFastHeight2D(uv: vec2f, matId: i32) -> f32 {
     } else if (matId == 6) {
         let g = fract(uv * 2.0) - vec2f(0.5);
         return 0.55 + smoothstep(0.14, 0.06, length(g)) * 0.35;
+    } else if (matId == 19) {
+        return pmPanelHeight2D(uv);
     }
     let scale = select(
         select(vec2f(1.1, 2.2), vec2f(1.15, 1.15), matId == 1),

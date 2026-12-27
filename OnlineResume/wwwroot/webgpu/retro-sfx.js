@@ -2,7 +2,7 @@
 // first pointer, touch or key press unlocks audio; M toggles the music.
 // screenKind() names the screen showing, so the title song can start.
 
-import { createNesBgm } from "./nes-bgm.js?v=7";
+import { createNesBgm } from "./nes-bgm.js?v=12";
 
 export function createRetroSfx({ screenKind }) {
     let ctx = null;
@@ -11,7 +11,11 @@ export function createRetroSfx({ screenKind }) {
         if (!ctx) {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return null;
-            try { ctx = new AC(); } catch { return null; }
+            // "playback": the audio thread keeps a bigger buffer, so the music
+            // does not skip when the game's step or another tab holds the CPU.
+            try { ctx = new AC({ latencyHint: "playback" }); } catch {
+                try { ctx = new AC(); } catch { return null; }
+            }
         }
         if (ctx.state === "suspended") ctx.resume().catch(() => {});
         if (!noiseBuf && ctx) {
@@ -39,7 +43,7 @@ export function createRetroSfx({ screenKind }) {
     window.addEventListener("touchstart", unlock, { capture: true, passive: true });
     window.addEventListener("keydown", unlock, { capture: true, passive: true });
 
-    // Authentic NES 2A03 multi-section chiptune engine (37-60s loops, sustain ties, vibrato, one-shot intros)
+    // The music: every song on an emulated Mega Drive's sound chips.
     const bgm = createNesBgm({ ensure, tone, noise });
 
     function tone(freq, freqEnd, dur, type, vol, delay = 0) {

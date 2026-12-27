@@ -8,7 +8,7 @@
 // wanted was in (town: null when the grid is no town), so the renderer can
 // build it again when they arrive.
 
-import { MONSTER_MAP, MAX_ANIM_INSTANCES } from "./models.js?v=1";
+import { MONSTER_MAP, MAX_ANIM_INSTANCES, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=4";
 import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
 import {
@@ -20,8 +20,8 @@ import {
     createMeshWriter, VERTEX_FLOATS, GRID_CELL,
     MAT_STONE, MAT_FLAGSTONE, MAT_PLASTER, MAT_WOOD, MAT_COBBLE, MAT_ROOF, MAT_IRON, MAT_WINDOW,
     MAT_SIGN, MAT_DIRT, MAT_BARK, MAT_FOLIAGE, MAT_FLAME, MAT_PORTAL, MAT_TRIM, MAT_ORGANIC,
-    MAT_LEAF_CARD, MAT_WATER,
-} from "./mesh-writer.js?v=2";
+    MAT_LEAF_CARD, MAT_WATER, MAT_CLOUD, MAT_PANEL,
+} from "./mesh-writer.js?v=4";
 
 const NO_MODELS = { get: () => undefined, load: () => null };
 const NO_BLOCKS = { getManifest: () => null, requestBiome() {}, getMesh: () => null };
@@ -36,6 +36,59 @@ function begin(env) {
     };
 }
 
+// The buried works' palette: old alloy panels, darker rails and pipe,
+// seams, the cold light of what still works (and the dead lamps of what
+// does not), and the earth and roots that have come in over the ages.
+export const RUIN_PANEL = [0.30, 0.33, 0.32];
+export const RUIN_RAIL = [0.22, 0.26, 0.28];
+export const RUIN_SEAM = [0.10, 0.12, 0.13];
+export const RUIN_PIPE = [0.30, 0.33, 0.31];
+export const RUIN_GLOW = [0.62, 0.96, 0.88];
+export const RUIN_DEAD = [0.05, 0.07, 0.07];
+export const RUIN_EARTH = [0.20, 0.15, 0.10];
+export const RUIN_ROCK = [0.24, 0.22, 0.20];
+export const RUIN_ROOT = [0.13, 0.09, 0.06];
+// The few glyphs an old screen still shows: the works' cyan, and the
+// odd one in amber or in violet.
+export const RUIN_GLYPHS = [[0.62, 0.96, 0.88], [1.0, 0.66, 0.24], [0.78, 0.46, 1.0]];
+// The lower pens' palette: a pale skin grown over the old alloy, its
+// veins, the wet sheen where it is thin, the vats' murk, and their
+// warm amber light.
+export const PENS_SKIN = [0.46, 0.38, 0.33];
+export const PENS_VEIN = [0.30, 0.11, 0.10];
+export const PENS_WET = [0.60, 0.50, 0.43];
+export const PENS_MURK = [0.20, 0.24, 0.14];
+export const PENS_GLOW = [1.0, 0.64, 0.32];
+
+// The trail's fights are fought out in the open, under a sky that will
+// not keep still: the ground slides one way under the party and the
+// clouds go the other way overhead, both reaching to the horizon, so the
+// near ground runs fast and the far crawls, as a sky and a plain seen in
+// depth do. Metres a second; the enemy line stands still.
+export const TRAIL_PARALLAX = { ground: 2.0, clouds: -14.0, horizon: -90, cloudY: 9.0 };
+
+// How the i-th foe of a battle stands, from the digit the game sends for it:
+// odd in the back row; boss 1 for a boss, 2 for one under half its health.
+export function rankOf(row, i) {
+    const d = Number((row || "")[i]) || 0;
+    return { back: (d & 1) === 1, boss: d >> 1 };
+}
+
+// Where a battle turn's effects go: on the monster it was aimed at, by its
+// place in the row, or in the middle when it was aimed at none.  struck and
+// acted hold a bit for each monster reached and each that attacked.
+export function strikeSpots(row, ranks, { aimed = -1, struck = 0, acted = 0 } = {}) {
+    const n = [...row].filter((ch) => MONSTER_MAP[ch.toLowerCase()]).length;
+    const out = { tx: 0, tz: -1.15, struck: [], attackers: [] };
+    for (let i = 0; i < n; i++) {
+        const { x, z } = stageSpot(i, n, rankOf(ranks, i).back);
+        if (i === aimed) { out.tx = x; out.tz = z + 1.2; }
+        if (struck & (1 << i)) out.struck.push(x);
+        if (acted & (1 << i)) out.attackers.push(x);
+    }
+    return out;
+}
+
 export function meshBuilder(grid, env = {}) {
     if (grid && typeof grid.kind === "string" && grid.kind.startsWith("battle"))
         return battleMesh(grid, env);
@@ -48,11 +101,13 @@ export function meshBuilder(grid, env = {}) {
 // beyond, on the ground of the biome the fight started in.
 function battleMesh(grid, env) {
     const { models, anim, pending, w } = begin(env);
-    const { vertices, skin, indices, addQuad, addBox, finish } = w;
+    const { vertices, skin, indices, addQuad, addBox, addCylinder, scrolling, finish } = w;
     pending.battle = grid;
     const isTrail = grid.kind.startsWith("battle-trail");
     const isCistern = grid.kind.startsWith("battle-cistern");
     const isVault = grid.kind.startsWith("battle-vault");
+    const isRuin = grid.kind.startsWith("battle-ruin");
+    const isPens = grid.kind.startsWith("battle-pens");
     const rows = Array.isArray(grid.rows) ? grid.rows : String(grid.rows || "").split(/\r?\n/);
     const erow = (rows[0] || "").trim();
     const torches = [];
@@ -66,17 +121,26 @@ function battleMesh(grid, env) {
         const floorCol = isTrail ? [0.30, 0.26, 0.16]
             : isCistern ? [0.22, 0.30, 0.34]
             : isVault ? [0.30, 0.17, 0.13]
+            : isRuin ? [0.17, 0.20, 0.21]
+            : isPens ? [0.24, 0.19, 0.16]
             : [0.34, 0.31, 0.28];
-        addQuad([-16, 0, 7], [16, 0, 7], [16, 0, -18], [-16, 0, -18],
-            [0, 1, 0], 0.45, floorCol, isTrail ? MAT_DIRT : MAT_FLAGSTONE, 0, 1.0, 0.1);
         if (isTrail) {
-            // A dusk sky band over a tree line.
-            addQuad([-16, 2.0, -9.8], [16, 2.0, -9.8], [16, 7.5, -10], [-16, 7.5, -10],
-                [0, 0, 1], 1, [0.20, 0.16, 0.34], MAT_STONE, 0, 1.0, 0.4);
-            for (let tx = -14; tx <= 14; tx += 3.5) {
-                addBox(tx, 1.5, -9.6, 0.34, 3.0, 0.34, [0.24, 0.16, 0.10], MAT_BARK, 0, 0.9, tx);
-                addBox(tx, 3.4, -9.6, 2.3, 1.7, 1.7, [0.15, 0.29, 0.13], MAT_FOLIAGE, 0, 0.9, tx + 1);
-            }
+            // The open plain to the horizon, sliding under the party, and
+            // the clouds overhead going the other way (TRAIL_PARALLAX).
+            const P = TRAIL_PARALLAX;
+            scrolling(P.ground);
+            addQuad([-80, 0, 7], [80, 0, 7], [80, 0, P.horizon], [-80, 0, P.horizon],
+                [0, 1, 0], 0.45, floorCol, MAT_DIRT, 0, 1.0, 0.1);
+            scrolling(P.clouds);
+            addQuad([-90, P.cloudY, P.horizon], [90, P.cloudY, P.horizon], [90, P.cloudY, 7], [-90, P.cloudY, 7],
+                [0, -1, 0], 1, [1.0, 1.0, 1.0], MAT_CLOUD, 0, 1.0, 0.4);
+            scrolling();
+        } else {
+            addQuad([-16, 0, 7], [16, 0, 7], [16, 0, -18], [-16, 0, -18],
+                [0, 1, 0], 0.45, floorCol, isRuin ? MAT_IRON : isPens ? MAT_ORGANIC : MAT_FLAGSTONE, 0, 1.0, 0.1);
+        }
+        if (isTrail) {
+            // Nothing stands between the fight and the horizon.
         } else if (isCistern) {
             // The water channel behind the enemy line, under
             // a wet stone wall with torches.
@@ -93,6 +157,38 @@ function battleMesh(grid, env) {
             for (const cx of [-9, -3, 4, 10])
                 addBox(cx, 1.1, -9.2, 0.10, 2.2, 0.06, [1.0, 0.42, 0.14], MAT_IRON, 1.4, 0.9, cx);
             lanterns.push([-6, 2.2, -8.6, 1.0, 0.45, 0.16, 3.0], [6, 2.2, -8.6, 1.0, 0.45, 0.16, 3.0]);
+        } else if (isRuin) {
+            // The works: a wall of alloy panels, a lit strip at the
+            // waist with gaps where lamps have died, and two screens.
+            addQuad([-16, 0, -9.4], [16, 0, -9.4], [16, 5, -9.5], [-16, 5, -9.5],
+                [0, 0, 1], 0.45, RUIN_PANEL, MAT_IRON, 0, 1.0, 0.5);
+            for (let px = -15; px <= 15; px += 2.5)
+                addBox(px, 2.5, -9.36, 0.04, 5.0, 0.04, RUIN_SEAM, MAT_TRIM, 0, 0.9, px);
+            for (const [x0, x1] of [[-16, -7], [-4.5, 3], [6, 16]])
+                addBox((x0 + x1) / 2, 1.05, -9.3, x1 - x0, 0.05, 0.06, RUIN_GLOW, MAT_TRIM, 1.2, 1.0, x0);
+            for (const sx of [-6, 6]) {
+                addBox(sx, 2.9, -9.34, 2.2, 1.3, 0.08, RUIN_RAIL, MAT_IRON, 0, 0.9, sx);
+                addBox(sx, 2.9, -9.29, 1.9, 1.0, 0.02, RUIN_DEAD, MAT_WINDOW, 0, 1.0, sx);
+            }
+            lanterns.push([-6, 2.2, -8.6, RUIN_GLOW[0], RUIN_GLOW[1], RUIN_GLOW[2], 2.6], [6, 2.2, -8.6, RUIN_GLOW[0], RUIN_GLOW[1], RUIN_GLOW[2], 2.6]);
+        } else if (isPens) {
+            // The pens: a wall of skin over alloy, veined, with the
+            // grates of empty pens and two vats lit from within.
+            addQuad([-16, 0, -9.4], [16, 0, -9.4], [16, 5, -9.5], [-16, 5, -9.5],
+                [0, 0, 1], 0.45, PENS_SKIN, MAT_ORGANIC, 0, 1.0, 0.5);
+            for (let vx = -14; vx <= 14; vx += 3.1)
+                addBox(vx, 2.4, -9.34, 0.07, 4.6, 0.05, PENS_VEIN, MAT_ORGANIC, 0, 0.9, vx);
+            for (const gx of [-11, -2, 11]) {
+                addBox(gx, 1.1, -9.36, 2.6, 2.2, 0.04, [0.03, 0.02, 0.02], MAT_STONE, 0, 0.3, gx);
+                for (let b = 0; b < 7; b++)
+                    addBox(gx - 1.2 + b * 0.4, 1.1, -9.2, 0.06, 2.2, 0.06, RUIN_RAIL, MAT_IRON, 0, 0.9, gx + b);
+            }
+            for (const sx of [-6.5, 6.5]) {
+                addCylinder(sx, 0, 3.4, -8.6, 0.75, 0.75, 16, RUIN_RAIL, MAT_IRON, sx);
+                addCylinder(sx, 0.25, 3.1, -8.6, 0.68, 0.68, 16, PENS_MURK, MAT_WINDOW, sx + 1);
+                addBox(sx, 1.5, -7.95, 0.5, 1.1, 0.04, [0.08, 0.06, 0.05], MAT_ORGANIC, 0, 0.6, sx + 2);
+            }
+            lanterns.push([-6.5, 2.0, -7.6, PENS_GLOW[0], PENS_GLOW[1], PENS_GLOW[2], 2.4], [6.5, 2.0, -7.6, PENS_GLOW[0], PENS_GLOW[1], PENS_GLOW[2], 2.4]);
         } else {
             // Dungeon stone: a coursed back wall with torches.
             addQuad([-16, 0, -9.4], [16, 0, -9.4], [16, 5, -9.5], [-16, 5, -9.5],
@@ -103,14 +199,17 @@ function battleMesh(grid, env) {
         if (!isTrail) {
             // A closed ceiling over the arena, so indoor
             // battles sit in a room and not under a void.
-            const ceilCol = isVault ? [0.16, 0.13, 0.13] : isCistern ? [0.20, 0.26, 0.29] : [0.30, 0.27, 0.24];
+            const ceilCol = isRuin ? [0.11, 0.13, 0.14] : isPens ? [0.16, 0.12, 0.10] : isVault ? [0.16, 0.13, 0.13] : isCistern ? [0.20, 0.26, 0.29] : [0.30, 0.27, 0.24];
             addQuad([-16, 5, -18], [16, 5, -18], [16, 5, 7], [-16, 5, 7],
-                [0, -1, 0], 0.45, ceilCol, isVault ? MAT_IRON : MAT_STONE, 0, 0.9, 0.6);
+                [0, -1, 0], 0.45, ceilCol, isVault || isRuin ? MAT_IRON : MAT_STONE, 0, 0.9, 0.6);
+            // Beams overhead: timber above, pipe in the works.
             for (const bz of [-12, -6, 0, 5])
-                addBox(0, 4.78, bz, 32, 0.4, 0.55, [0.13, 0.09, 0.06], MAT_WOOD, 0, 0.85, bz);
+                addBox(0, 4.78, bz, 32, isRuin ? 0.22 : 0.4, isRuin ? 0.22 : 0.55,
+                    isRuin ? RUIN_PIPE : isPens ? [0.52, 0.46, 0.38] : [0.13, 0.09, 0.06],
+                    isRuin ? MAT_IRON : isPens ? MAT_ORGANIC : MAT_WOOD, 0, 0.85, bz);
             // Lanterns over the enemy line, near enough to
             // the camera to count as real lights.
-            const lampCol = isCistern ? [0.45, 0.75, 1.0] : isVault ? [1.0, 0.45, 0.16] : [1.0, 0.72, 0.34];
+            const lampCol = isRuin ? RUIN_GLOW : isPens ? PENS_GLOW : isCistern ? [0.45, 0.75, 1.0] : isVault ? [1.0, 0.45, 0.16] : [1.0, 0.72, 0.34];
             for (const lx of [-3.2, 3.2]) {
                 lanterns.push([lx, 2.6, -4.4, lampCol[0], lampCol[1], lampCol[2], 3.4]);
                 addBox(lx, 3.8, -4.4, 0.05, 2.4, 0.05, [0.10, 0.10, 0.11], MAT_IRON, 0, 0.9, lx);
@@ -130,23 +229,19 @@ function battleMesh(grid, env) {
         const ch = erow[i];
         const lo = ch.toLowerCase();
         if (MONSTER_MAP[lo]) {
-            enemies.push({ name: MONSTER_MAP[lo], targeted: ch !== lo });
+            enemies.push({ name: MONSTER_MAP[lo], targeted: ch !== lo, back: rankOf(rows[1], enemies.length).back });
         }
     }
     const n = enemies.length;
-    const spacing = n <= 1 ? 0 : n === 2 ? 2.1 : 1.75;
-    const scale = n <= 1 ? 1.5 : n === 2 ? 1.28 : 1.1;
     for (let i = 0; i < n; i++) {
         const e = enemies[i];
-        const mx = (i - (n - 1) * 0.5) * spacing;
-        const mz = -2.35 - Math.abs(i - (n - 1) * 0.5) * 0.32;
+        const { x: mx, z: mz } = stageSpot(i, n, e.back);
         const mesh = models.get(e.name);
+        // Not in yet: ask for it now, ahead of the models being preloaded.
+        if (!mesh) models.load(e.name);
         if (mesh) {
-            // Normalize every sculpt to its target height so a
-            // 3.1m warden and a 0.9m rat keep their right sizes
-            // instead of one raw export scale for all.
-            const TARGET_H = { rat: 0.55, hound: 0.95, moth: 1.0, crow: 0.75, eel: 1.1, pilgrim: 1.75, sentinel: 1.95, warden: 2.45 };
-            const es = scale * ((TARGET_H[e.name] || 1.4) / mesh.height);
+            const es = stageScale(e.name, mesh, n);
+            const shade = stageShade(e.name, grid.kind);
             const base = vertices.length / VERTEX_FLOATS;
             const mv = mesh.verts;
             // Blender clip playback (tag 20) when this model has clips.
@@ -167,13 +262,14 @@ function battleMesh(grid, env) {
                 } else {
                     skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, (mesh.wingPivotY || 0) * es, 0, 0, 0, 0);
                 }
+                const lit = mv[k + 13] > 0.05 ? 1 : shade;
                 vertices.push(
                     mv[k + 0] * es + mx,
                     mv[k + 1] * es,
                     mv[k + 2] * es + mz,
                     mv[k + 3], mv[k + 4], mv[k + 5],
                     mx, clipIdx >= 0 ? clipIdx : i * 1.73,
-                    mv[k + 8], mv[k + 9], mv[k + 10], mv[k + 11],
+                    mv[k + 8] * lit, mv[k + 9] * lit, mv[k + 10] * lit, lit < 1 ? 0 : mv[k + 11],
                     mv[k + 12], mv[k + 13], packed, mv[k + 15]
                 );
             }
@@ -184,7 +280,7 @@ function battleMesh(grid, env) {
         }
         // Subtle glowing golden ground ring beneath targeted enemy
         if (e.targeted) {
-            const r = 0.72 * scale;
+            const r = 1.35;
             addQuad([mx - r, 0.03, mz - r], [mx + r, 0.03, mz - r],
                 [mx + r, 0.03, mz + r], [mx - r, 0.03, mz + r],
                 [0, 1, 0], 1, [1.0, 0.80, 0.25], MAT_PORTAL, 1.4, 1.0, 0.5, true);
@@ -216,7 +312,7 @@ function battleMesh(grid, env) {
         if (!mesh) { models.load(modelName); continue; }
         const tint = PARTY_TINTS[calling] || [1, 1, 1];
         const mx = (i - (pn - 1) * 0.5) * pspacing;
-        const mz = 2.30;
+        const mz = PARTY_Z;
         const es = 1.75 / mesh.height;
         const base = vertices.length / VERTEX_FLOATS;
         const mv = mesh.verts;
@@ -275,6 +371,12 @@ function mapMesh(grid, env) {
     const cistern = grid.kind === "cistern";
     const abyss = grid.kind === "abyss";
     const vault = grid.kind === "vault" || abyss;
+    // The buried works below the ash vault: an older people's halls of
+    // pale alloy, still lit in places by their own cold lamps.
+    const ruin = grid.kind === "ruin";
+    // The lower pens: a lost place behind a sealed door, where the Pale
+    // Brood was bred. Skin over the old alloy, and the vats' amber.
+    const pens = grid.kind === "pens";
     const outdoor = town || trail;
     const H = town ? 3.4 : 3.2;
 
@@ -301,8 +403,10 @@ function mapMesh(grid, env) {
     const ladder = outdoor ? null : ladderEnds(rows);
     // The dungeon wall's look for this biome: wall faces, and the stone of
     // a secret door, are one stone.
-    const dungeonWallMat = vault ? MAT_IRON : MAT_STONE;
-    const dungeonWallBase = abyss ? [0.09, 0.13, 0.11]
+    const dungeonWallMat = pens ? MAT_ORGANIC : ruin ? MAT_PANEL : vault ? MAT_IRON : MAT_STONE;
+    const dungeonWallBase = ruin ? RUIN_PANEL
+        : pens ? PENS_SKIN
+        : abyss ? [0.09, 0.13, 0.11]
         : cistern ? [0.30, 0.40, 0.48]
         : vault ? [0.24, 0.20, 0.22]
         : [0.54, 0.50, 0.45];
@@ -491,6 +595,196 @@ function mapMesh(grid, env) {
         torches.push([cx, 1.98, cz]);
     }
 
+    // A wall of the buried works: seamed alloy panels, a skirting rail, a
+    // lit strip at the waist (some long dead), here and there a dead
+    // screen, and on some faces a lamp panel that still casts its light.
+    // A wall of the works, as the ages left it: alloy panels between
+    // ribs, a bundle of conduit at its foot, a cornice; most of it dead
+    // and stained, some faces broken open with the earth slumped through,
+    // and here and there something that still works, faintly: a lamp
+    // panel, a console with a line of glyphs, a crack in a conduit that
+    // still carries light.
+    function ruinWall(x, y, dir, seed) {
+        const h = hb(x * 31 + dir * 7, y * 17 + 3);
+        const h2 = hb(y * 13 + dir * 3, x * 29 + 5);
+        // The ribs at each side of the bay, and the cornice above.
+        wallBox(x, y, dir, 0, 0.07, 0, H, 0, 0.16, RUIN_RAIL, MAT_PANEL, 0, 0.75, seed);
+        wallBox(x, y, dir, 0.93, 1, 0, H, 0, 0.16, RUIN_RAIL, MAT_PANEL, 0, 0.75, seed);
+        wallBox(x, y, dir, 0, 1, H - 0.22, H, 0, 0.12, RUIN_RAIL, MAT_PANEL, 0, 0.8, seed);
+        // The conduit at the foot: three runs of pipe in brackets.
+        wallBox(x, y, dir, 0, 1, 0.08, 0.26, 0.02, 0.20, RUIN_PIPE, MAT_IRON, 0, 0.7, seed);
+        wallBox(x, y, dir, 0, 1, 0.30, 0.42, 0.02, 0.14, RUIN_RAIL, MAT_IRON, 0, 0.7, seed);
+        wallBox(x, y, dir, 0, 1, 0.46, 0.54, 0.02, 0.10, RUIN_PIPE, MAT_IRON, 0, 0.7, seed);
+        for (const u of [0.24, 0.74])
+            wallBox(x, y, dir, u, u + 0.05, 0.04, 0.58, 0, 0.23, RUIN_SEAM, MAT_IRON, 0, 0.8, seed);
+        // One conduit in a few still carries a little light, seen only
+        // where its casing has cracked.
+        if (h2 % 5 === 0)
+            wallBox(x, y, dir, 0.40, 0.58, 0.31, 0.41, 0.14, 0.15, RUIN_GLOW, MAT_TRIM, 0.55, 1.0, seed);
+        const breach = h % 4 === 0;
+        if (breach) {
+            // The wall has given way: plates gone, the earth slumped in
+            // and spilled across the foot of it, a stone or two fallen.
+            wallBox(x, y, dir, 0.12, 0.88, 0.55, 2.4, -0.02, 0.01, RUIN_DEAD, MAT_STONE, 0, 0.3, seed);
+            wallBox(x, y, dir, 0.08, 0.92, 0, 0.9, 0, 0.30, RUIN_EARTH, MAT_PLASTER, 0, 0.6, seed);
+            wallBox(x, y, dir, 0.18, 0.78, 0.9, 1.5, 0, 0.18, RUIN_EARTH, MAT_PLASTER, 0, 0.55, seed);
+            wallBox(x, y, dir, 0.30, 0.62, 1.5, 1.95, 0, 0.08, RUIN_ROCK, MAT_STONE, 0, 0.5, seed);
+            wallBox(x, y, dir, 0.55, 0.80, 0, 0.26, 0.30, 0.52, RUIN_ROCK, MAT_STONE, 0, 0.6, seed);
+            wallBox(x, y, dir, 0.20, 0.34, 0, 0.16, 0.34, 0.48, RUIN_ROCK, MAT_STONE, 0, 0.6, seed);
+            // Roots come down through the gap.
+            for (let i = 0; i < 3; i++) {
+                const u = 0.25 + ((h >> (i * 2)) & 3) * 0.14;
+                const len = 0.5 + ((h2 >> i) & 3) * 0.3;
+                wallBox(x, y, dir, u, u + 0.025, 2.4 - len, 2.4, 0.03, 0.06, RUIN_ROOT, MAT_WOOD, 0, 0.8, seed);
+            }
+        } else if (h % 9 === 1) {
+            // A console that still shows a line of glyphs, faintly.
+            wallBox(x, y, dir, 0.18, 0.82, 0.62, 1.05, 0, 0.30, RUIN_RAIL, MAT_PANEL, 0, 0.8, seed);
+            wallBox(x, y, dir, 0.22, 0.78, 1.05, 1.75, 0, 0.06, RUIN_RAIL, MAT_PANEL, 0, 0.8, seed);
+            wallBox(x, y, dir, 0.26, 0.74, 1.10, 1.70, 0.06, 0.065, RUIN_DEAD, MAT_WINDOW, 0, 1.0, seed);
+            const glyph = RUIN_GLYPHS[h2 % RUIN_GLYPHS.length];
+            const n = 3 + (h2 & 3);
+            for (let i = 0; i < n; i++) {
+                const u = 0.30 + i * 0.09;
+                wallBox(x, y, dir, u, u + 0.05, 1.42, 1.48, 0.065, 0.07, glyph, MAT_TRIM, 0.9, 1.0, seed);
+            }
+            wallBox(x, y, dir, 0.30, 0.34, 0.98, 1.0, 0.30, 0.31, RUIN_GLYPHS[1], MAT_TRIM, 0.7, 1.0, seed);
+        } else if (h % 9 === 2 || h % 9 === 5) {
+            // A run of conduit up the face, its joints banded.
+            for (const u of [0.30, 0.46, 0.60]) {
+                wallBox(x, y, dir, u, u + 0.10, 0.54, H - 0.22, 0.02, 0.13, RUIN_PIPE, MAT_IRON, 0, 0.75, seed);
+                wallBox(x, y, dir, u - 0.01, u + 0.11, 1.6, 1.7, 0.01, 0.15, RUIN_SEAM, MAT_IRON, 0, 0.8, seed);
+            }
+        } else {
+            // A plate gone here and there, the dark showing behind it.
+            if (h2 % 3 === 0)
+                wallBox(x, y, dir, 0.52, 0.93, 1.0, 2.0, -0.03, 0.005, RUIN_DEAD, MAT_STONE, 0, 0.3, seed);
+        }
+        // The lamp panels high on the wall: most dead, one in a few lit.
+        if (!breach && ((x * 3 + y * 5 + dir) & 3) === 0) {
+            wallBox(x, y, dir, 0.30, 0.70, 2.10, 2.40, 0, 0.06, RUIN_RAIL, MAT_PANEL, 0, 0.9, seed);
+            const lampLit = h % 3 === 0;
+            wallBox(x, y, dir, 0.33, 0.67, 2.14, 2.36, 0.06, 0.07,
+                lampLit ? RUIN_GLOW : RUIN_DEAD, MAT_TRIM, lampLit ? 1.1 : 0, 1.0, seed);
+            if (lampLit) {
+                let cx = x + 0.5, cz = y + 0.5;
+                if (dir === 0) cz = y - 0.2;
+                else if (dir === 1) cx = x + 1.2;
+                else if (dir === 2) cz = y + 1.2;
+                else cx = x - 0.2;
+                lanterns.push([cx, 2.2, cz, RUIN_GLOW[0], RUIN_GLOW[1], RUIN_GLOW[2], 1.3]);
+            }
+        }
+    }
+
+    // The works' ceiling: conduit down each corridor, sagging where its
+    // hangers gave; over open floor a grille, or the rock itself where
+    // the plates came down, with roots through it.
+    function ruinCeiling(x, y, seed) {
+        const ns = isWall(x - 1, y) && isWall(x + 1, y);
+        const ew = isWall(x, y - 1) && isWall(x, y + 1);
+        const h = hb(x * 11 + 5, y * 7 + 2);
+        const sag = (h % 4 === 0) ? 0.18 : 0;
+        if (ew) {
+            addBox(x + 0.5, H - 0.34 - sag, y + 0.30, 1.0, 0.16, 0.16, RUIN_PIPE, MAT_IRON, 0, 0.8, seed);
+            addBox(x + 0.5, H - 0.30, y + 0.72, 1.0, 0.10, 0.10, RUIN_RAIL, MAT_IRON, 0, 0.8, seed);
+        } else if (ns) {
+            addBox(x + 0.30, H - 0.34 - sag, y + 0.5, 0.16, 0.16, 1.0, RUIN_PIPE, MAT_IRON, 0, 0.8, seed);
+            addBox(x + 0.72, H - 0.30, y + 0.5, 0.10, 0.10, 1.0, RUIN_RAIL, MAT_IRON, 0, 0.8, seed);
+        } else if (h % 3 === 0) {
+            addBox(x + 0.5, H - 0.03, y + 0.5, 0.56, 0.04, 0.56, RUIN_RAIL, MAT_IRON, 0, 0.8, seed);
+            for (let i = 0; i < 4; i++)
+                addBox(x + 0.29 + i * 0.14, H - 0.06, y + 0.5, 0.03, 0.03, 0.50, RUIN_SEAM, MAT_TRIM, 0, 0.8, seed);
+        }
+        if (h % 5 === 1) {
+            // Plates fallen: the rock shows above, and roots hang through.
+            addBox(x + 0.5, H - 0.02, y + 0.5, 0.7, 0.05, 0.6, RUIN_ROCK, MAT_STONE, 0, 0.5, seed);
+            for (let i = 0; i < 4; i++) {
+                const rx = x + 0.25 + ((h >> i) & 3) * 0.16;
+                const rz = y + 0.3 + ((h >> (i + 2)) & 3) * 0.12;
+                const len = 0.4 + ((h >> (i + 1)) & 3) * 0.28;
+                addBox(rx, H - len * 0.5, rz, 0.025, len, 0.025, RUIN_ROOT, MAT_WOOD, 0, 0.8, seed);
+            }
+        }
+    }
+
+    // The works' floor: the deck under a drift of earth along the walls,
+    // and now and then a fallen plate or a heap of stone.
+    function ruinFloor(x, y, seed) {
+        const h = hb(x * 19 + 7, y * 23 + 1);
+        if (isWall(x, y - 1) && h % 2 === 0)
+            addBox(x + 0.5, 0.03, y + 0.14, 0.9, 0.06, 0.28, RUIN_EARTH, MAT_PLASTER, 0, 0.6, seed);
+        if (isWall(x - 1, y) && h % 3 === 0)
+            addBox(x + 0.14, 0.03, y + 0.5, 0.28, 0.06, 0.8, RUIN_EARTH, MAT_PLASTER, 0, 0.6, seed);
+        if (h % 7 === 3) {
+            addBox(x + 0.62, 0.02, y + 0.40, 0.42, 0.03, 0.30, RUIN_PANEL, MAT_PANEL, 0, 0.7, seed);
+            addBox(x + 0.30, 0.07, y + 0.70, 0.18, 0.14, 0.16, RUIN_ROCK, MAT_STONE, 0, 0.6, seed);
+        }
+    }
+
+    // A wall of the pens: the alloy shows at the foot and in a rail,
+    // the skin grown over the rest, veined and bulging; some faces are
+    // the grate of an empty pen, and some hold a vat, lit from within,
+    // with a shape in it.
+    function pensWall(x, y, dir, seed) {
+        const h = hb(x * 37 + dir * 5, y * 19 + 11);
+        wallBox(x, y, dir, 0, 1, 0, 0.16, 0, 0.05, RUIN_RAIL, MAT_IRON, 0, 0.8, seed);
+        wallBox(x, y, dir, 0, 1, H - 0.12, H, 0, 0.05, RUIN_RAIL, MAT_IRON, 0, 0.8, seed);
+        for (let i = 0; i < 3; i++) {
+            const u = ((h >> (i * 2)) & 3) * 0.24 + 0.1;
+            wallBox(x, y, dir, u, u + 0.03, 0.16, H - 0.12, 0, 0.018, PENS_VEIN, MAT_ORGANIC, 0, 0.9, seed);
+        }
+        if (h % 4 === 0) {
+            // An empty pen: a dark stall behind iron bars.
+            wallBox(x, y, dir, 0.12, 0.88, 0.16, 1.9, 0, 0.01, [0.03, 0.02, 0.02], MAT_STONE, 0, 0.3, seed);
+            for (let b = 0; b < 6; b++) {
+                const u = 0.16 + b * 0.136;
+                wallBox(x, y, dir, u - 0.012, u + 0.012, 0.16, 1.9, 0.05, 0.075, RUIN_RAIL, MAT_IRON, 0, 0.9, seed);
+            }
+            wallBox(x, y, dir, 0.1, 0.9, 1.88, 1.96, 0, 0.08, RUIN_RAIL, MAT_IRON, 0, 0.9, seed);
+        } else if (h % 4 === 1) {
+            // A vat half sunk in the wall, its murk lit amber, a shape curled in it.
+            wallBox(x, y, dir, 0.22, 0.78, 0.16, 2.55, 0, 0.20, RUIN_RAIL, MAT_IRON, 0, 0.85, seed);
+            wallBox(x, y, dir, 0.26, 0.74, 0.30, 2.40, 0.20, 0.24, PENS_MURK, MAT_WINDOW, 0.5, 1.0, seed);
+            wallBox(x, y, dir, 0.40, 0.58, 0.9, 1.6, 0.16, 0.20, [0.08, 0.06, 0.05], MAT_ORGANIC, 0, 0.6, seed);
+            let cx = x + 0.5, cz = y + 0.5;
+            if (dir === 0) cz = y + 0.3;
+            else if (dir === 1) cx = x + 0.7;
+            else if (dir === 2) cz = y + 0.7;
+            else cx = x + 0.3;
+            lanterns.push([cx, 1.4, cz, PENS_GLOW[0], PENS_GLOW[1], PENS_GLOW[2], 1.6]);
+        } else {
+            // The skin bulges where something grew under it.
+            const v = 0.6 + ((h >> 3) & 3) * 0.4;
+            wallBox(x, y, dir, 0.25, 0.75, v, v + 0.55, 0, 0.09, PENS_WET, MAT_ORGANIC, 0, 0.9, seed);
+        }
+    }
+
+    // The pens' ceiling: the skin hangs between ribs of bone-pale growth.
+    function pensCeiling(x, y, seed) {
+        if (hb(x * 13 + 3, y * 5 + 1) % 3 === 0)
+            addBox(x + 0.5, H - 0.10, y + 0.5, 0.30, 0.18, 0.30, PENS_WET, MAT_ORGANIC, 0, 0.8, seed);
+    }
+
+    // A sealed door to the lower pens: an alloy frame on the back wall,
+    // its two leaves grown shut by a pale skin, an amber slit of light
+    // down the seam.
+    function sealedDoor(x, y, dir, seed) {
+        faceBox(x, y, dir, 0.08, 0.22, 0.0, 2.55, 0.0, 0.14, RUIN_RAIL, MAT_IRON, 0, 0.9, seed);
+        faceBox(x, y, dir, 0.78, 0.92, 0.0, 2.55, 0.0, 0.14, RUIN_RAIL, MAT_IRON, 0, 0.9, seed);
+        faceBox(x, y, dir, 0.06, 0.94, 2.45, 2.70, 0.0, 0.16, RUIN_RAIL, MAT_IRON, 0, 0.95, seed);
+        faceBox(x, y, dir, 0.22, 0.49, 0.0, 2.45, 0.0, 0.06, RUIN_PANEL, MAT_IRON, 0, 0.9, seed);
+        faceBox(x, y, dir, 0.51, 0.78, 0.0, 2.45, 0.0, 0.06, RUIN_PANEL, MAT_IRON, 0, 0.9, seed);
+        faceBox(x, y, dir, 0.40, 0.60, 0.2, 2.3, 0.06, 0.10, PENS_SKIN, MAT_ORGANIC, 0, 0.9, seed);
+        faceBox(x, y, dir, 0.494, 0.506, 0.3, 2.2, 0.10, 0.104, PENS_GLOW, MAT_TRIM, 1.4, 1.0, seed);
+        let lx = x + 0.5, lz = y + 0.5;
+        if (dir === 0) lz = y + 0.3;
+        else if (dir === 2) lz = y + 0.7;
+        else if (dir === 3) lx = x + 0.3;
+        else lx = x + 0.7;
+        lanterns.push([lx, 1.3, lz, PENS_GLOW[0], PENS_GLOW[1], PENS_GLOW[2], 1.4]);
+    }
+
     function wallDir(x, y) {
         if (isWall(x, y - 1)) return 0;
         if (isWall(x + 1, y)) return 1;
@@ -600,8 +894,24 @@ function mapMesh(grid, env) {
         }
     }
 
+    // The pens' way out: the inside of the sealed door, an alloy frame
+    // standing open on the cold light of the floor it came from.
+    function pensDoorway(x, y, seed) {
+        addBox(x + 0.18, 1.25, y + 0.5, 0.12, 2.5, 0.14, RUIN_RAIL, MAT_IRON, 0, 0.9, seed);
+        addBox(x + 0.82, 1.25, y + 0.5, 0.12, 2.5, 0.14, RUIN_RAIL, MAT_IRON, 0, 0.9, seed);
+        addBox(x + 0.5, 2.55, y + 0.5, 0.80, 0.16, 0.16, RUIN_RAIL, MAT_IRON, 0, 0.9, seed);
+        addQuad([x + 0.24, 0.0, y + 0.5], [x + 0.76, 0.0, y + 0.5],
+            [x + 0.76, 2.47, y + 0.5], [x + 0.24, 2.47, y + 0.5],
+            [0, 0, 1], 1.0, [0.62, 0.96, 0.88], MAT_PORTAL, 0.5, 1.0, seed);
+        lanterns.push([x + 0.5, 1.6, y + 0.5, RUIN_GLOW[0], RUIN_GLOW[1], RUIN_GLOW[2], 1.6]);
+    }
+
     function feature(x, y, c) {
         const seed = hb(x, y) / 255.0;
+        if (pens && c === "X") {
+            pensDoorway(x, y, seed);
+            return;
+        }
         if (c === 'S' && !town) {
             // A camp trader's stall in the dungeon: a plank
             // counter, a striped awning, a hanging lantern.
@@ -683,6 +993,8 @@ function mapMesh(grid, env) {
             facade(x, y, wallDir(x, y), false, false, [0.18, 0.34, 0.62], seed);
         else if (c === 'G' || c === 'H')
             facade(x, y, wallDir(x, y), true, false, [0.58, 0.24, 0.16], seed);
+        else if (c === 'Y')
+            sealedDoor(x, y, wallDir(x, y), seed);
         else if (c === 'X') {
             // A waystone, not a portal: a grey standing stone
             // with a carved golden ring.  The vortex look
@@ -743,8 +1055,8 @@ function mapMesh(grid, env) {
             const turned = c === 'l';
             const m = 1 / CELL;
             const cx = x + 0.5, cz = y + 0.5;
-            const stone = cistern ? [0.26, 0.34, 0.38] : vault ? [0.30, 0.20, 0.19] : [0.44, 0.40, 0.36];
-            const runeCol = cistern ? [0.35, 0.85, 1.0] : vault ? [1.0, 0.45, 0.18] : [1.0, 0.72, 0.30];
+            const stone = ruin || pens ? RUIN_RAIL : cistern ? [0.26, 0.34, 0.38] : vault ? [0.30, 0.20, 0.19] : [0.44, 0.40, 0.36];
+            const runeCol = ruin ? RUIN_GLOW : pens ? PENS_GLOW : cistern ? [0.35, 0.85, 1.0] : vault ? [1.0, 0.45, 0.18] : [1.0, 0.72, 0.30];
             const spent = [0.10, 0.09, 0.08], iron = [0.20, 0.19, 0.21];
             const PIV = 0.98;
             addBox(cx, 0.45, cz, 0.56 * m, 0.90, 0.42 * m, stone, MAT_TRIM, 0, 0.9, seed);
@@ -831,9 +1143,9 @@ function mapMesh(grid, env) {
             // 1.5 m into an open pit toward the nearest wall, flanked by
             // stepped stone balustrades under a stepped stone arch (the
             // old prop was a 22 cm ribbed slab with a flat lintel).
-            const stoneDark = cistern ? [0.16, 0.24, 0.30] : vault ? [0.22, 0.14, 0.14] : [0.34, 0.31, 0.28];
-            const stoneTrim = cistern ? [0.26, 0.38, 0.44] : vault ? [0.42, 0.22, 0.18] : [0.48, 0.44, 0.39];
-            const glowCol = cistern ? [0.30, 0.85, 1.0] : vault ? [1.0, 0.42, 0.14] : [1.0, 0.76, 0.32];
+            const stoneDark = ruin || pens ? RUIN_SEAM : cistern ? [0.16, 0.24, 0.30] : vault ? [0.22, 0.14, 0.14] : [0.34, 0.31, 0.28];
+            const stoneTrim = ruin || pens ? RUIN_RAIL : cistern ? [0.26, 0.38, 0.44] : vault ? [0.42, 0.22, 0.18] : [0.48, 0.44, 0.39];
+            const glowCol = ruin ? RUIN_GLOW : pens ? PENS_GLOW : cistern ? [0.30, 0.85, 1.0] : vault ? [1.0, 0.42, 0.14] : [1.0, 0.76, 0.32];
             const dir = wallDir(x, y);
             const STEPS = 8, RISE = 0.19, PIT = -1.62;
             // Pit floor (glowing depths) and pit side walls in face-local space
@@ -901,7 +1213,7 @@ function mapMesh(grid, env) {
             }
         } else if (c === 'A') {
             // Wizardry Ancient Shrine: stepped stone altar dais, flanking candelabras, hovering glowing relic
-            const altarStone = cistern ? [0.28, 0.38, 0.44] : vault ? [0.34, 0.22, 0.20] : [0.46, 0.43, 0.38];
+            const altarStone = ruin || pens ? RUIN_PANEL : cistern ? [0.28, 0.38, 0.44] : vault ? [0.34, 0.22, 0.20] : [0.46, 0.43, 0.38];
             const goldTrim = [0.86, 0.70, 0.28];
             addBox(x + 0.5, 0.08, y + 0.5, 0.78, 0.16, 0.62, altarStone, MAT_TRIM, 0, 0.90, seed);
             addBox(x + 0.5, 0.46, y + 0.5, 0.56, 0.60, 0.36, altarStone, MAT_STONE, 0, 0.94, seed);
@@ -1002,6 +1314,14 @@ function mapMesh(grid, env) {
                 : vault ? [0.38, 0.22, 0.18]
                 : [0.36, 0.33, 0.31];
             wallQuad(x, y, dir, 0, 1, 0, H, wallCol, 0, wallMat, 0, 1.0, seed);
+            if (ruin) {
+                ruinWall(x, y, dir, seed);
+                return;
+            }
+            if (pens) {
+                pensWall(x, y, dir, seed);
+                return;
+            }
             wallBox(x, y, dir, 0, 1, 0, 0.24, 0, 0.04, plinthCol, MAT_TRIM, 0, 0.80, seed);
             wallBox(x, y, dir, 0, 1, H - 0.18, H, 0, 0.05, trimCol, MAT_TRIM, 0, 0.84, seed);
 
@@ -1421,10 +1741,14 @@ function mapMesh(grid, env) {
                     // Floor
                     const floorMat = town ? MAT_COBBLE
                         : trail ? MAT_DIRT
+                        : ruin ? MAT_PANEL
                         : vault ? MAT_IRON
+                        : pens ? MAT_ORGANIC
                         : MAT_FLAGSTONE;
                     const floorCol = town ? [0.42, 0.40, 0.37]
                         : trail ? [0.27, 0.20, 0.12]
+                        : ruin ? [0.19, 0.20, 0.19]
+                        : pens ? [0.24, 0.19, 0.16]
                         : abyss ? [0.07, 0.10, 0.08]
                         : cistern ? [0.16, 0.28, 0.36]
                         : vault ? [0.20, 0.16, 0.16]
@@ -1439,16 +1763,23 @@ function mapMesh(grid, env) {
 
                     if (!outdoor) {
                         // Biome-styled ceiling + vaulted overhead ribs
-                        const ceilCol = abyss ? [0.04, 0.06, 0.05]
+                        const ceilCol = ruin ? [0.11, 0.13, 0.14]
+                            : pens ? [0.16, 0.12, 0.10]
+                            : abyss ? [0.04, 0.06, 0.05]
                             : cistern ? [0.14, 0.22, 0.28]
                             : vault ? [0.16, 0.12, 0.12]
                             : [0.24, 0.23, 0.24];
-                        const ribCol = cistern ? [0.20, 0.30, 0.36]
+                        const ribCol = ruin ? [0.24, 0.28, 0.30]
+                            : pens ? [0.52, 0.46, 0.38]
+                            : cistern ? [0.20, 0.30, 0.36]
                             : vault ? [0.32, 0.18, 0.16]
                             : [0.34, 0.32, 0.30];
                         addQuad([x, H, y], [x + 1, H, y],
                             [x + 1, H, y + 1], [x, H, y + 1],
-                            [0, -1, 0], 0.5, ceilCol, vault ? MAT_IRON : MAT_STONE, 0, 0.80, seed);
+                            [0, -1, 0], 0.5, ceilCol, ruin ? MAT_PANEL : vault ? MAT_IRON : pens ? MAT_ORGANIC : MAT_STONE, 0, 0.80, seed);
+                        if (ruin) ruinCeiling(x, y, seed);
+                        if (ruin) ruinFloor(x, y, seed);
+                        if (pens) pensCeiling(x, y, seed);
                         if ((x + y) % 2 === 0) {
                             const alongX = isWall(x, y - 1) || isWall(x, y + 1);
                             if (alongX) {

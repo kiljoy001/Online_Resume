@@ -11,6 +11,7 @@ schema=item
 	col=price
 	col=tier
 	col=wtype
+	col=requires
 	col=text
 
 id=iron-shard
@@ -32,6 +33,24 @@ id=salve
 	price=10
 	text="A sharp-smelling paste.  Closes a wound."
 
+id=waking-salt
+	name=Waking salt
+	slot=
+	use=revive
+	stackable=1
+	price=30
+	tier=1
+	text="One breath of it and the fallen sit up, cursing."
+
+id=dawn-cordial
+	name=Dawn cordial
+	slot=
+	use=revive:60
+	stackable=1
+	price=90
+	tier=2
+	text="Warm as first light.  Raises the fallen, and well."
+
 id=ash-tonic
 	name=Ash tonic
 	slot=
@@ -48,15 +67,6 @@ id=cracked-bell
 	price=35
 	text="It still rings, just not at the right pitch."
 
-id=ward-plate
-	name=Ward plate
-	slot=armor
-	defense=3
-	willpower=2
-	stackable=0
-	price=40
-	text="Layered plate with a warding mark."
-
 id=waystone
 	name=Waystone
 	slot=
@@ -64,7 +74,6 @@ id=waystone
 	stackable=1
 	price=60
 	text="Warm in the hand.  It remembers the town road."
-
 
 id=rust-blade
 	name=Rust blade
@@ -78,6 +87,163 @@ id=rust-blade
 	tier=1
 	text="Pitted, but still a blade."
 
+# weapon, blade: the same base at three qualities
+id=iron-sword
+	name=Iron sword
+	slot=weapon
+	power=5
+	scale=50
+	stat=physical
+	wtype=blade
+	stackable=0
+	price=30
+	tier=1
+	text="A straight soldier's sword."
+
+id=grave-sword
+	name=Grave-steel sword
+	slot=weapon
+	power=7
+	scale=55
+	stat=physical
+	wtype=blade
+	stackable=0
+	price=55
+	requires=physical:40
+	tier=2
+	text="Dug up bright, a hundred years on."
+
+id=ash-blade
+	name=Ash blade
+	slot=weapon
+	power=9
+	scale=60
+	stat=physical
+	wtype=blade
+	stackable=0
+	price=88
+	requires=physical:60
+	tier=3
+	text="The edge holds a dull red heat."
+
+# weapon, axe: the same base at three qualities
+id=hand-axe
+	name=Hand axe
+	slot=weapon
+	power=5
+	scale=50
+	stat=physical
+	wtype=axe
+	stackable=0
+	price=30
+	tier=1
+	text="A woodsman's axe with a new purpose."
+
+id=war-axe
+	name=War axe
+	slot=weapon
+	power=7
+	scale=55
+	stat=physical
+	wtype=axe
+	stackable=0
+	price=55
+	requires=physical:40
+	tier=2
+	text="Heavy enough to split a shield."
+
+id=gate-cleaver
+	name=Gate cleaver
+	slot=weapon
+	power=9
+	scale=60
+	stat=physical
+	wtype=axe
+	stackable=0
+	price=88
+	requires=physical:60
+	tier=3
+	text="It was made for doors."
+
+# weapon, maul: the same base at three qualities
+id=mason-hammer
+	name=Mason's hammer
+	slot=weapon
+	power=6
+	scale=43
+	stat=physical
+	wtype=maul
+	stackable=0
+	price=30
+	tier=1
+	text="It has set stones, and can unset them."
+
+id=war-maul
+	name=War maul
+	slot=weapon
+	power=8
+	scale=48
+	stat=physical
+	wtype=maul
+	stackable=0
+	price=55
+	requires=physical:40
+	tier=2
+	text="A head of black iron on an ash haft.  Slow, and final."
+
+id=tower-breaker
+	name=Tower breaker
+	slot=weapon
+	power=10
+	scale=53
+	stat=physical
+	wtype=maul
+	stackable=0
+	price=88
+	requires=physical:60
+	tier=3
+	text="The ground shakes a little when you set it down."
+
+# weapon, spear: the same base at three qualities
+id=boar-spear
+	name=Boar spear
+	slot=weapon
+	power=4
+	scale=57
+	stat=physical
+	wtype=spear
+	stackable=0
+	price=30
+	tier=1
+	text="A crossbar keeps the boar at its distance."
+
+id=vault-spear
+	name=Vault spear
+	slot=weapon
+	power=6
+	scale=62
+	stat=physical
+	wtype=spear
+	stackable=0
+	price=55
+	requires=physical:40
+	tier=2
+	text="Long reach for whatever comes out of the dark."
+
+id=long-sting
+	name=Long sting
+	slot=weapon
+	power=8
+	scale=67
+	stat=physical
+	wtype=spear
+	stackable=0
+	price=88
+	requires=physical:60
+	tier=3
+	text="The point is out of sight before the hand has moved."
+
+# weapon, knives: the same base at three qualities
 id=twin-fangs
 	name=Twin fangs
 	slot=weapon
@@ -90,87 +256,743 @@ id=twin-fangs
 	tier=1
 	text="Two short blades, made to be held one in each hand."
 
-id=iron-sword
-	name=Iron sword
+id=paired-stilettos
+	name=Paired stilettos
+	slot=weapon
+	power=6
+	scale=55
+	stat=agility
+	wtype=knives
+	stackable=0
+	price=55
+	requires=agility:40
+	tier=2
+	text="Thin enough to pass between the rings of mail."
+
+id=moth-knives
+	name=Moth-wing knives
+	slot=weapon
+	power=8
+	scale=60
+	stat=agility
+	wtype=knives
+	stackable=0
+	price=88
+	requires=agility:60
+	tier=3
+	text="They weigh nothing, and leave no sound behind."
+
+# weapon, rapier: the same base at three qualities
+id=practice-foil
+	name=Practice foil
+	slot=weapon
+	power=4
+	scale=53
+	stat=agility
+	wtype=rapier
+	stackable=0
+	price=30
+	tier=1
+	text="Someone has ground off the button."
+
+id=duelling-rapier
+	name=Duelling rapier
+	slot=weapon
+	power=6
+	scale=58
+	stat=agility
+	wtype=rapier
+	stackable=0
+	price=55
+	requires=agility:40
+	tier=2
+	text="A needle of a blade, made for one clean opening."
+
+id=glass-needle
+	name=Glass needle
+	slot=weapon
+	power=8
+	scale=63
+	stat=agility
+	wtype=rapier
+	stackable=0
+	price=88
+	requires=agility:60
+	tier=3
+	text="You see it only when it turns."
+
+# weapon, bow: the same base at three qualities
+id=short-bow
+	name=Short bow
+	slot=weapon
+	power=3
+	scale=47
+	stat=agility
+	wtype=bow
+	stackable=0
+	price=30
+	tier=1
+	text="A yew bow for small game."
+
+id=hand-bow
+	name=Hand bow
+	slot=weapon
+	power=5
+	scale=52
+	stat=agility
+	wtype=bow
+	stackable=0
+	price=55
+	requires=agility:40
+	tier=2
+	text="Short, quiet, and quick to loose."
+
+id=silent-bow
+	name=Silent bow
+	slot=weapon
+	power=7
+	scale=57
+	stat=agility
+	wtype=bow
+	stackable=0
+	price=88
+	requires=agility:60
+	tier=3
+	text="No string is there, and still it draws."
+
+# weapon, boomerang: the same base at three qualities.  It hits a whole row.
+id=hook-wood
+	name=Hook wood
+	slot=weapon
+	power=4
+	scale=50
+	stat=agility
+	wtype=boomerang
+	stackable=0
+	price=34
+	tier=1
+	text="Bent ash.  It passes along a whole row and comes home."
+
+id=bone-return
+	name=Bone return
+	slot=weapon
+	power=6
+	scale=55
+	stat=agility
+	wtype=boomerang
+	stackable=0
+	price=60
+	requires=agility:40
+	tier=2
+	text="Cut from one rib, and it knows the way back."
+
+id=swallowtail
+	name=Swallowtail
+	slot=weapon
+	power=8
+	scale=60
+	stat=agility
+	wtype=boomerang
+	stackable=0
+	price=94
+	requires=agility:60
+	tier=3
+	text="Two edges and no weight.  The row falls, then the sound."
+
+# weapon, great-boomerang: the same base at three qualities.  Front row first.
+id=iron-elbow
+	name=Iron elbow
+	slot=weapon
+	power=5
+	scale=53
+	stat=physical
+	wtype=great-boomerang
+	stackable=0
+	price=34
+	tier=1
+	text="A bar of iron, bent once.  It clears a whole row."
+
+id=gate-hinge
+	name=Gate hinge
+	slot=weapon
+	power=7
+	scale=58
+	stat=physical
+	wtype=great-boomerang
+	stackable=0
+	price=60
+	requires=physical:40
+	tier=2
+	text="It hung a door once.  Now it opens rows."
+
+id=harrow-moon
+	name=Harrow moon
+	slot=weapon
+	power=9
+	scale=63
+	stat=physical
+	wtype=great-boomerang
+	stackable=0
+	price=94
+	requires=physical:60
+	tier=3
+	text="As wide as a man is tall.  Stand well clear when it returns."
+
+# weapon, staff: the same base at three qualities
+id=ember-staff
+	name=Arc staff
+	slot=weapon
+	power=6
+	scale=55
+	stat=intelligence
+	wtype=staff
+	stackable=0
+	price=30
+	tier=1
+	text="Charred oak that still holds the fire's attention."
+
+id=coalheart-staff
+	name=Coal-heart staff
+	slot=weapon
+	power=8
+	scale=60
+	stat=intelligence
+	wtype=staff
+	stackable=0
+	price=55
+	requires=intelligence:40
+	tier=2
+	text="The grain glows when the wind is right."
+
+id=furnace-staff
+	name=Furnace staff
+	slot=weapon
+	power=10
+	scale=65
+	stat=intelligence
+	wtype=staff
+	stackable=0
+	price=88
+	requires=intelligence:60
+	tier=3
+	text="Hold it by the far end."
+
+# weapon, wand: the same base at three qualities
+id=spark-wand
+	name=Spark wand
+	slot=weapon
+	power=4
+	scale=65
+	stat=intelligence
+	wtype=wand
+	stackable=0
+	price=30
+	tier=1
+	text="A sliver of copper-bound ashwood.  It answers fast."
+
+id=forked-wand
+	name=Forked wand
+	slot=weapon
+	power=6
+	scale=70
+	stat=intelligence
+	wtype=wand
+	stackable=0
+	price=55
+	requires=intelligence:40
+	tier=2
+	text="It cannot decide where to point, so it points at both."
+
+id=storm-wand
+	name=Storm wand
+	slot=weapon
+	power=8
+	scale=75
+	stat=intelligence
+	wtype=wand
+	stackable=0
+	price=88
+	requires=intelligence:60
+	tier=3
+	text="The air tastes of metal around it."
+
+# weapon, orb: the same base at three qualities
+id=clouded-orb
+	name=Clouded orb
+	slot=weapon
+	power=5
+	scale=48
+	stat=intelligence
+	wtype=orb
+	stackable=0
+	price=30
+	tier=1
+	text="Something turns over inside the smoke."
+
+id=lit-orb
+	name=Lit orb
+	slot=weapon
+	power=7
+	scale=53
+	stat=intelligence
+	wtype=orb
+	stackable=0
+	price=55
+	requires=intelligence:40
+	tier=2
+	text="A light with no lamp around it."
+
+id=cinder-orb
+	name=Coal orb
+	slot=weapon
+	power=9
+	scale=58
+	stat=intelligence
+	wtype=orb
+	stackable=0
+	price=88
+	requires=intelligence:60
+	tier=3
+	text="A coal that never cooled, ground round as an eye."
+
+# weapon, handbell: the same base at three qualities
+id=knell-bell
+	name=Low horn
+	slot=weapon
+	power=5
+	scale=52
+	stat=charisma
+	wtype=handbell
+	stackable=0
+	price=30
+	tier=1
+	text="Small, cracked, and impossible to ignore."
+
+id=vesper-horn
+	name=Vesper horn
+	slot=weapon
+	power=7
+	scale=57
+	stat=charisma
+	wtype=handbell
+	stackable=0
+	price=55
+	requires=charisma:40
+	tier=2
+	text="It calls the evening a little early."
+
+id=last-horn
+	name=Last horn
+	slot=weapon
+	power=9
+	scale=62
+	stat=charisma
+	wtype=handbell
+	stackable=0
+	price=88
+	requires=charisma:60
+	tier=3
+	text="No one has heard it twice."
+
+# weapon, chime-staff: the same base at three qualities
+id=reed-staff
+	name=Reed staff
+	slot=weapon
+	power=4
+	scale=56
+	stat=charisma
+	wtype=chime-staff
+	stackable=0
+	price=30
+	tier=1
+	text="The wind plays it when you do not."
+
+id=tolling-staff
+	name=Tolling staff
+	slot=weapon
+	power=6
+	scale=61
+	stat=charisma
+	wtype=chime-staff
+	stackable=0
+	price=55
+	requires=charisma:40
+	tier=2
+	text="Rings hang from the head.  Each step is a small toll."
+
+id=choir-staff
+	name=Choir staff
+	slot=weapon
+	power=8
+	scale=66
+	stat=charisma
+	wtype=chime-staff
+	stackable=0
+	price=88
+	requires=charisma:60
+	tier=3
+	text="Many voices, all of them a long way down."
+
+# weapon, censer: the same base at three qualities
+id=clay-censer
+	name=Clay censer
+	slot=weapon
+	power=5
+	scale=46
+	stat=physical
+	wtype=censer
+	stackable=0
+	price=30
+	tier=1
+	text="A pot of coals on a cord.  Each has a smoke of its own."
+
+id=ash-censer
+	name=Ash censer
+	slot=weapon
+	power=7
+	scale=51
+	stat=physical
+	wtype=censer
+	stackable=0
+	price=55
+	requires=physical:40
+	tier=2
+	text="It swings on its chain and breathes grey smoke.  Each has a smoke of its own."
+
+id=mourning-censer
+	name=Mourning censer
+	slot=weapon
+	power=9
+	scale=56
+	stat=physical
+	wtype=censer
+	stackable=0
+	price=88
+	requires=physical:60
+	tier=3
+	text="The smoke takes the shapes of people.  Each has a smoke of its own."
+
+# weapon, bell-mace: the same base at three qualities.  A cantor's arm.
+id=cracked-mace
+	name=Bell-mace
 	slot=weapon
 	power=5
 	scale=50
 	stat=physical
-	wtype=blade
+	wtype=bell-mace
 	stackable=0
-	price=22
+	price=30
 	tier=1
-	text="A straight soldier's sword."
+	text="A small bell on a short haft.  It rings when it lands."
 
-id=war-axe
-	name=War axe
+id=tenor-mace
+	name=Tenor bell-mace
 	slot=weapon
 	power=7
 	scale=55
 	stat=physical
-	wtype=axe
+	wtype=bell-mace
 	stackable=0
-	price=45
+	price=55
+	requires=physical:40
 	tier=2
-	text="Heavy enough to split a shield."
+	text="Cast for a tower, and carried off."
 
-id=ash-blade
-	name=Ash blade
+id=passing-mace
+	name=Passing bell
 	slot=weapon
 	power=9
 	scale=60
 	stat=physical
-	wtype=blade
+	wtype=bell-mace
 	stackable=0
-	price=80
+	price=88
+	requires=physical:60
 	tier=3
-	text="The edge holds a dull red heat."
+	text="It is rung once for each of the dead."
 
-id=leather-jerkin
-	name=Leather jerkin
-	slot=armor
-	defense=1
+# weapon, staff: the same base at three qualities
+id=healer-staff
+	name=Healer's staff
+	slot=weapon
+	power=4
+	scale=50
+	stat=willpower
+	wtype=staff
 	stackable=0
-	price=12
+	price=30
 	tier=1
-	text="Boiled leather over a wool shirt."
+	text="Plain ashwood, worn smooth where hands have prayed."
+
+id=willow-staff
+	name=Willow staff
+	slot=weapon
+	power=6
+	scale=55
+	stat=willpower
+	wtype=staff
+	stackable=0
+	price=55
+	requires=willpower:40
+	tier=2
+	text="It has put out one green leaf."
+
+id=white-staff
+	name=White staff
+	slot=weapon
+	power=8
+	scale=60
+	stat=willpower
+	wtype=staff
+	stackable=0
+	price=88
+	requires=willpower:60
+	tier=3
+	text="Nothing near it stays hurt for long."
+
+# weapon, scalpel: the same base at three qualities
+id=field-scalpel
+	name=Field scalpel
+	slot=weapon
+	power=4
+	scale=58
+	stat=agility
+	wtype=scalpel
+	stackable=0
+	price=30
+	tier=1
+	text="Meant for wounds.  It does not care whose."
+
+id=bright-scalpel
+	name=Bright scalpel
+	slot=weapon
+	power=6
+	scale=63
+	stat=agility
+	wtype=scalpel
+	stackable=0
+	price=55
+	requires=willpower:40
+	tier=2
+	text="It has never needed an edge put on it."
+
+id=hair-scalpel
+	name=Hair-fine scalpel
+	slot=weapon
+	power=8
+	scale=68
+	stat=agility
+	wtype=scalpel
+	stackable=0
+	price=88
+	requires=willpower:60
+	tier=3
+	text="The cut comes a moment after."
+
+# weapon, beads: the same base at three qualities
+id=clay-beads
+	name=Clay beads
+	slot=weapon
+	power=4
+	scale=52
+	stat=willpower
+	wtype=beads
+	stackable=0
+	price=30
+	tier=1
+	text="Rolled by hand, and one of them is missing."
+
+id=threshold-beads
+	name=Threshold beads
+	slot=weapon
+	power=6
+	scale=57
+	stat=willpower
+	wtype=beads
+	stackable=0
+	price=55
+	requires=willpower:40
+	tier=2
+	text="Thirteen beads of pale stone, one for each return."
+
+id=star-beads
+	name=Star beads
+	slot=weapon
+	power=8
+	scale=62
+	stat=willpower
+	wtype=beads
+	stackable=0
+	price=88
+	requires=willpower:60
+	tier=3
+	text="They are never quite the same number."
+
+# armor, heavy
+id=scale-coat
+	name=Scale coat
+	slot=armor
+	defense=2
+	physical=1
+	stackable=0
+	price=16
+	tier=1
+	text="Iron scales, some of them from the same coat."
 
 id=chain-hauberk
 	name=Chain hauberk
 	slot=armor
-	defense=3
+	defense=4
+	physical=1
 	stackable=0
-	price=40
+	price=42
+	requires=physical:36
 	tier=2
 	text="Rings sewn onto a heavy coat."
 
-id=ember-charm
-	name=Arc charm
-	slot=charm
-	intelligence=3
+id=vault-harness
+	name=Vault harness
+	slot=armor
+	defense=6
+	physical=2
 	stackable=0
-	price=35
-	tier=2
-	text="A coal that never quite cools."
+	price=90
+	requires=physical:54
+	tier=3
+	text="Plates that settle to fit whoever wears them."
 
-id=ward-charm
-	name=Ward charm
-	slot=charm
-	willpower=3
+# armor, swift
+id=leather-jerkin
+	name=Leather jerkin
+	slot=armor
+	defense=1
+	agility=2
 	stackable=0
-	price=35
-	tier=2
-	text="A knot of iron and prayer."
+	price=16
+	tier=1
+	text="Boiled leather over a wool shirt."
 
-id=dread-charm
-	name=Dread charm
-	slot=charm
-	charisma=3
+id=studded-coat
+	name=Studded coat
+	slot=armor
+	defense=2
+	agility=3
 	stackable=0
-	price=35
+	price=42
+	requires=agility:36
 	tier=2
-	text="It makes the wearer harder to ignore."
+	text="It bends where you do."
 
+id=eelskin-coat
+	name=Eelskin coat
+	slot=armor
+	defense=3
+	agility=5
+	stackable=0
+	price=90
+	requires=agility:54
+	tier=3
+	text="Blades slide off it, and so does the rain."
+
+# armor, mystic
+id=quilted-robe
+	name=Quilted robe
+	slot=armor
+	defense=1
+	willpower=2
+	stackable=0
+	price=16
+	tier=1
+	text="Prayers are stitched into the lining."
+
+id=ward-plate
+	name=Ward plate
+	slot=armor
+	defense=3
+	willpower=2
+	stackable=0
+	price=42
+	requires=willpower:32
+	tier=2
+	text="Layered plate with a warding mark."
+
+id=choir-mantle
+	name=Choir mantle
+	slot=armor
+	defense=3
+	willpower=5
+	stackable=0
+	price=90
+	requires=willpower:48
+	tier=3
+	text="It murmurs when the room is quiet."
+
+# helm, heavy
+id=pot-helm
+	name=Pot helm
+	slot=helm
+	defense=2
+	stackable=0
+	price=16
+	tier=1
+	text="It was a pot."
+
+id=visored-helm
+	name=Visored helm
+	slot=helm
+	defense=3
+	physical=1
+	stackable=0
+	price=38
+	requires=physical:36
+	tier=2
+	text="The visor drops with a click."
+
+id=vault-helm
+	name=Vault helm
+	slot=helm
+	defense=4
+	physical=2
+	stackable=0
+	price=78
+	requires=physical:54
+	tier=3
+	text="From inside, the dark is as bright as day."
+
+# helm, swift
+id=scout-hood
+	name=Scout hood
+	slot=helm
+	defense=1
+	agility=1
+	stackable=0
+	price=16
+	tier=1
+	text="It hides the face and leaves the ears."
+
+id=hunter-mask
+	name=Hunter's mask
+	slot=helm
+	defense=1
+	agility=3
+	stackable=0
+	price=38
+	requires=agility:36
+	tier=2
+	text="You breathe quieter with it on."
+
+id=owl-mask
+	name=Owl mask
+	slot=helm
+	defense=2
+	agility=4
+	stackable=0
+	price=78
+	requires=agility:54
+	tier=3
+	text="The eyes are not painted on."
+
+# helm, mystic
 id=iron-helm
 	name=Iron helm
 	slot=helm
@@ -181,15 +1003,64 @@ id=iron-helm
 	tier=1
 	text="A dented kettle helm lined with felt."
 
-id=trail-boots
-	name=Trail boots
-	slot=boots
-	agility=2
+id=wire-circlet
+	name=Wire circlet
+	slot=helm
+	defense=1
+	willpower=2
+	intelligence=1
 	stackable=0
-	price=18
-	tier=1
-	text="Soft-soled boots for quiet, quick steps."
+	price=38
+	requires=willpower:32
+	tier=2
+	text="Copper wire, wound by a careful hand."
 
+id=lamp-crown
+	name=Lamp crown
+	slot=helm
+	defense=1
+	willpower=3
+	intelligence=2
+	stackable=0
+	price=78
+	requires=willpower:48
+	tier=3
+	text="A small steady light sits above the brow."
+
+# gloves, heavy
+id=riveted-mitts
+	name=Riveted mitts
+	slot=gloves
+	defense=1
+	physical=1
+	stackable=0
+	price=15
+	tier=1
+	text="Good for holding on."
+
+id=chain-gauntlets
+	name=Chain gauntlets
+	slot=gloves
+	defense=1
+	physical=3
+	stackable=0
+	price=36
+	requires=physical:36
+	tier=2
+	text="Fine mail over oiled leather."
+
+id=works-gauntlets
+	name=Works gauntlets
+	slot=gloves
+	defense=2
+	physical=4
+	stackable=0
+	price=74
+	requires=physical:54
+	tier=3
+	text="The fingers close a moment before you ask."
+
+# gloves, swift
 id=leather-gloves
 	name=Leather gloves
 	slot=gloves
@@ -200,14 +1071,379 @@ id=leather-gloves
 	tier=1
 	text="Reinforced palms for a steadier grip."
 
+id=archer-gloves
+	name=Archer's gloves
+	slot=gloves
+	physical=1
+	agility=3
+	stackable=0
+	price=36
+	requires=agility:36
+	tier=2
+	text="Two of the fingers are bare."
+
+id=clockwork-gloves
+	name=Clockwork gloves
+	slot=gloves
+	physical=2
+	agility=4
+	stackable=0
+	price=74
+	requires=agility:54
+	tier=3
+	text="They tick when you are late."
+
+# gloves, mystic
+id=cloth-wraps
+	name=Cloth wraps
+	slot=gloves
+	charisma=1
+	intelligence=1
+	stackable=0
+	price=15
+	tier=1
+	text="Washed many times, and never quite clean."
+
+id=inked-gloves
+	name=Inked gloves
+	slot=gloves
+	charisma=2
+	intelligence=2
+	stackable=0
+	price=36
+	requires=intelligence:36
+	tier=2
+	text="The writing moves with your fingers."
+
+id=glass-gloves
+	name=Glass-thread gloves
+	slot=gloves
+	charisma=3
+	intelligence=3
+	stackable=0
+	price=74
+	requires=intelligence:54
+	tier=3
+	text="A light runs up them when you point."
+
+# boots, heavy
+id=hobnail-boots
+	name=Hobnail boots
+	slot=boots
+	defense=1
+	physical=1
+	stackable=0
+	price=16
+	tier=1
+	text="They announce you."
+
+id=shod-boots
+	name=Iron-shod boots
+	slot=boots
+	defense=2
+	physical=2
+	stackable=0
+	price=36
+	requires=physical:36
+	tier=2
+	text="Loud on stone, and sure on wet stone."
+
+id=vault-sabatons
+	name=Vault sabatons
+	slot=boots
+	defense=3
+	physical=3
+	stackable=0
+	price=74
+	requires=physical:54
+	tier=3
+	text="Each step lands where you meant it to."
+
+# boots, swift
+id=trail-boots
+	name=Trail boots
+	slot=boots
+	agility=2
+	stackable=0
+	price=16
+	tier=1
+	text="Soft-soled boots for quiet, quick steps."
+
+id=runner-boots
+	name=Runner's boots
+	slot=boots
+	agility=4
+	stackable=0
+	price=36
+	requires=agility:36
+	tier=2
+	text="The last owner got away."
+
+id=quiet-treads
+	name=Quiet treads
+	slot=boots
+	agility=6
+	stackable=0
+	price=74
+	requires=agility:54
+	tier=3
+	text="The soles make no sound at all."
+
+# boots, mystic
+id=felt-slippers
+	name=Felt slippers
+	slot=boots
+	willpower=1
+	charisma=1
+	stackable=0
+	price=16
+	tier=1
+	text="From a bed in a long-shut hospital."
+
+id=pilgrim-sandals
+	name=Pilgrim sandals
+	slot=boots
+	willpower=2
+	charisma=2
+	stackable=0
+	price=36
+	requires=willpower:32
+	tier=2
+	text="They have been all the way there and back."
+
+id=tide-walkers
+	name=Tide walkers
+	slot=boots
+	willpower=3
+	charisma=3
+	stackable=0
+	price=74
+	requires=willpower:48
+	tier=3
+	text="The puddles close behind you without a ripple."
+
+# charm, will
+id=key-charm
+	name=Door-key charm
+	slot=charm
+	willpower=1
+	stackable=0
+	price=14
+	tier=1
+	text="A key to a house that is not there now."
+
+id=ward-charm
+	name=Ward charm
+	slot=charm
+	willpower=3
+	stackable=0
+	price=35
+	requires=willpower:36
+	tier=2
+	text="A knot of iron and prayer."
+
+id=vigil-charm
+	name=Vigil charm
+	slot=charm
+	willpower=5
+	stackable=0
+	price=74
+	requires=willpower:54
+	tier=3
+	text="It is awake when you are not."
+
+# charm, wit
+id=match-charm
+	name=Spent match
+	slot=charm
+	intelligence=1
+	stackable=0
+	price=14
+	tier=1
+	text="It has been lit once, and could be again."
+
+id=ember-charm
+	name=Arc charm
+	slot=charm
+	intelligence=3
+	stackable=0
+	price=35
+	requires=intelligence:36
+	tier=2
+	text="A coal that never quite cools."
+
+id=humming-charm
+	name=Humming charm
+	slot=charm
+	intelligence=5
+	stackable=0
+	price=74
+	requires=intelligence:54
+	tier=3
+	text="It hums one low note, and never tires."
+
+# charm, voice
+id=tin-whistle
+	name=Tin whistle
+	slot=charm
+	charisma=1
+	stackable=0
+	price=14
+	tier=1
+	text="Dogs come. Other things come too."
+
+id=dread-charm
+	name=Dread charm
+	slot=charm
+	charisma=3
+	stackable=0
+	price=35
+	requires=charisma:36
+	tier=2
+	text="It makes the wearer harder to ignore."
+
+id=crowd-charm
+	name=Crowd charm
+	slot=charm
+	charisma=5
+	stackable=0
+	price=74
+	requires=charisma:54
+	tier=3
+	text="Heads turn before you have spoken."
+
+# ring, voice
+id=copper-ring
+	name=Copper ring
+	slot=ring
+	charisma=1
+	stackable=0
+	price=12
+	tier=1
+	text="Worn thin, and still warm from its last owner."
+
+id=silver-ring
+	name=Silver ring
+	slot=ring
+	charisma=2
+	stackable=0
+	price=28
+	requires=charisma:36
+	tier=2
+	text="Engraved with half of a promise."
+
+id=gold-ring
+	name=Gold signet
+	slot=ring
+	charisma=4
+	stackable=0
+	price=68
+	requires=charisma:54
+	tier=3
+	text="The seal of a house nobody remembers."
+
+# ring, wit
+id=iron-ring
+	name=Iron ring
+	slot=ring
+	intelligence=1
+	stackable=0
+	price=12
+	tier=1
+	text="Bent from a nail."
+
 id=brass-ring
 	name=Brass ring
 	slot=ring
 	intelligence=2
 	stackable=0
 	price=28
+	requires=intelligence:36
 	tier=2
 	text="Etched with a fine, warm sigil."
+
+id=dial-ring
+	name=Dial ring
+	slot=ring
+	intelligence=4
+	stackable=0
+	price=68
+	requires=intelligence:54
+	tier=3
+	text="Its tiny hand points at something far below."
+
+# ring, swift
+id=bone-ring
+	name=Bone ring
+	slot=ring
+	agility=1
+	stackable=0
+	price=12
+	tier=1
+	text="Light, and best not asked about."
+
+id=coil-ring
+	name=Coil ring
+	slot=ring
+	agility=2
+	stackable=0
+	price=28
+	requires=agility:36
+	tier=2
+	text="A spring, wound once around."
+
+id=quicksilver-ring
+	name=Quicksilver ring
+	slot=ring
+	agility=4
+	stackable=0
+	price=68
+	requires=agility:54
+	tier=3
+	text="It will not hold still on the finger."
+
+# amulet, heavy
+id=tin-locket
+	name=Tin locket
+	slot=amulet
+	physical=2
+	stackable=0
+	price=14
+	tier=1
+	text="The picture inside has faded to a pale oval."
+
+id=iron-locket
+	name=Iron locket
+	slot=amulet
+	defense=1
+	physical=3
+	stackable=0
+	price=32
+	requires=physical:36
+	tier=2
+	text="Rusted shut around something that rattles."
+
+id=heart-locket
+	name=Heart locket
+	slot=amulet
+	defense=2
+	physical=4
+	stackable=0
+	price=74
+	requires=physical:54
+	tier=3
+	text="It beats, slowly, beside your own."
+
+# amulet, mystic
+id=seed-cord
+	name=Seed cord
+	slot=amulet
+	willpower=1
+	charisma=1
+	stackable=0
+	price=14
+	tier=1
+	text="Dry seeds on a string, kept for a spring."
 
 id=ash-amulet
 	name=Ash amulet
@@ -216,164 +1452,52 @@ id=ash-amulet
 	charisma=2
 	stackable=0
 	price=32
+	requires=willpower:32
 	tier=2
 	text="A vial of vault ash on a silver chain."
 
-id=war-maul
-	name=War maul
-	slot=weapon
-	power=8
-	scale=48
-	stat=physical
+id=glass-amulet
+	name=Black glass amulet
+	slot=amulet
+	willpower=3
+	charisma=3
 	stackable=0
-	price=55
-	tier=2
-	wtype=maul
-	text="A head of black iron on an ash haft.  Slow, and final."
-
-id=vault-spear
-	name=Vault spear
-	slot=weapon
-	power=6
-	scale=62
-	stat=physical
-	stackable=0
-	price=50
-	tier=2
-	wtype=spear
-	text="Long reach for whatever comes out of the dark."
-
-id=duelling-rapier
-	name=Duelling rapier
-	slot=weapon
-	power=6
-	scale=58
-	stat=agility
-	stackable=0
-	price=55
-	tier=2
-	wtype=rapier
-	text="A needle of a blade, made for one clean opening."
-
-id=hand-bow
-	name=Hand bow
-	slot=weapon
-	power=5
-	scale=52
-	stat=agility
-	stackable=0
-	price=48
-	tier=2
-	wtype=bow
-	text="Short, quiet, and quick to loose."
-
-id=ember-staff
-	name=Arc staff
-	slot=weapon
-	power=6
-	scale=55
-	stat=intelligence
-	stackable=0
-	price=40
-	tier=1
-	wtype=staff
-	text="Charred oak that still holds the fire's attention."
-
-id=spark-wand
-	name=Spark wand
-	slot=weapon
-	power=4
-	scale=65
-	stat=intelligence
-	stackable=0
-	price=36
-	tier=1
-	wtype=wand
-	text="A sliver of copper-bound ashwood.  It answers fast."
-
-id=cinder-orb
-	name=Coal orb
-	slot=weapon
-	power=7
-	scale=50
-	stat=intelligence
-	stackable=0
-	price=85
+	price=74
+	requires=willpower:48
 	tier=3
-	wtype=orb
-	text="A coal that never cooled, ground round as an eye."
+	text="It shows a room you have never stood in."
 
-id=knell-bell
-	name=Low horn
-	slot=weapon
-	power=5
-	scale=52
-	stat=charisma
+# amulet, swift
+id=feather-pendant
+	name=Feather pendant
+	slot=amulet
+	agility=1
+	intelligence=1
 	stackable=0
-	price=38
+	price=14
 	tier=1
-	wtype=handbell
-	text="Small, cracked, and impossible to ignore."
+	text="It lifts a little when you hurry."
 
-id=ash-censer
-	name=Ash censer
-	slot=weapon
-	power=6
-	scale=48
-	stat=charisma
+id=compass-pendant
+	name=Compass pendant
+	slot=amulet
+	agility=2
+	intelligence=2
 	stackable=0
-	price=58
+	price=32
+	requires=agility:36
 	tier=2
-	wtype=censer
-	text="It swings on its chain and breathes grey smoke."
+	text="It does not point north."
 
-id=tolling-staff
-	name=Tolling staff
-	slot=weapon
-	power=5
-	scale=60
-	stat=charisma
+id=chart-pendant
+	name=Star-chart pendant
+	slot=amulet
+	agility=3
+	intelligence=3
 	stackable=0
-	price=62
-	tier=2
-	wtype=chime-staff
-	text="Rings hang from the head.  Each step is a small toll."
-
-id=healer-staff
-	name=Healer's staff
-	slot=weapon
-	power=4
-	scale=50
-	stat=willpower
-	stackable=0
-	price=36
-	tier=1
-	wtype=staff
-	text="Plain ashwood, worn smooth where hands have prayed."
-
-id=field-scalpel
-	name=Field scalpel
-	slot=weapon
-	power=4
-	scale=58
-	stat=agility
-	stackable=0
-	price=30
-	tier=1
-	wtype=scalpel
-	text="Meant for wounds.  It does not care whose."
-
-id=threshold-beads
-	name=Threshold beads
-	slot=weapon
-	power=5
-	scale=55
-	stat=willpower
-	stackable=0
-	price=54
-	tier=2
-	wtype=beads
-	text="Thirteen beads of pale stone, one for each return."
-
+	price=74
+	requires=agility:54
+	tier=3
+	text="The stars on it are not the ones outside."
 
 # end

@@ -46,6 +46,13 @@ dotnet publish "$ROOT/OnlineResume/OnlineResume.csproj" -c Release --nologo
 echo "==> [4/5] Prerendering static site -> $ROOT/dist"
 dotnet "$ROOT/OnlineResume/bin/Release/net10.0/publish/OnlineResume.dll" --prerender "$ROOT/dist"
 
+# The server sends FILE.gz for FILE to a browser that takes gzip
+# (gzip_static), but the publish compresses only the web's own kinds.
+echo "==> Compressing the game's modules, tables and models"
+find "$ROOT/dist/dis" "$ROOT/dist/data" "$ROOT/dist/webgpu" -type f \
+    \( -name '*.dis' -o -name '*.tab' -o -name '*.bin' \) -print0 |
+    xargs -0 -r -P 4 -n 16 gzip -9 -n -k -f
+
 if [ "$BUILD_ONLY" = "1" ]; then
     echo "==> Build-only complete. Static site is in $ROOT/dist"
     exit 0

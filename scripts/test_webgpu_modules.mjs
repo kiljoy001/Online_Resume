@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
@@ -31,13 +32,17 @@ import {
 } from "../OnlineResume/wwwroot/webgpu/dungeon-blocks.js";
 
 import { triggerSpellCloth, FxBurstSystem } from "../OnlineResume/wwwroot/webgpu/spell-vfx.js";
-import { createNesBgm, FM_PATCHES, TRACKS, planMoodLayers, planBattleSong, BATTLE_SONGS } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
-import { meshBuilder } from "../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=7";
-import { VERTEX_FLOATS } from "../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=2";
+import { createNesBgm, scaleTone, FM_PATCHES, TRACKS, planMoodLayers, planBattleSong, BATTLE_SONGS, CHIP_SONGS } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
+import { Ym2612 } from "../OnlineResume/wwwroot/webgpu/md-chip.js";
+import { MdDriver, BANDS } from "../OnlineResume/wwwroot/webgpu/md-driver.js";
+import { meshBuilder, rankOf, strikeSpots } from "../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12";
+import { VERTEX_FLOATS } from "../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=4";
 import {
     mechProgress, boneMatrix, trackMechanisms, ladderEnds, climbCamera, layoutKey,
     CLIMB_SECONDS, LEVER_SECONDS,
 } from "../OnlineResume/wwwroot/webgpu/mechanisms.js?v=2";
+
+import { PROFILES, PROFILE_ORDER, pickProfile, createGovernor, nextLower, simplifyIndices } from "../OnlineResume/wwwroot/webgpu/profiles.js?v=2";
 
 // The renderer: webgpu3d.js and the modules it is built from. Source checks
 // read them all, wherever in them the code they look for sits.
@@ -387,6 +392,172 @@ test("nes-bgm: scene kinds map to tracks and the track is readable", () => {
     assert.equal(bgm.track(), "battle");
     bgm.setTrack("town");
     assert.equal(bgm.track(), "town");
+    bgm.setTrack("ruin");
+    assert.equal(bgm.track(), "works", "the buried works has its own song");
+    assert.notDeepEqual(TRACKS.works.lead, TRACKS.dungeon.lead, "not the first floor's");
+    assert.ok(TRACKS.works.lead.length % 8 === 0, "whole bars");
+    assert.ok(TRACKS.works.tempo < TRACKS.dungeon.tempo, "and slower than it");
+});
+
+test("nes-bgm: a boss has its own song, and a final form", () => {
+    const say = { screen: "battle", party: 4, partyAtStart: 4, foes: 1, foesAtStart: 1, hp: 90, hpMax: 100 };
+    const bgm = createNesBgm({
+        ensure: () => ({ currentTime: 0, state: "running", destination: {} }),
+        tone() {}, noise() {},
+    });
+    bgm.setTrack("battle-dungeon");
+    bgm.setMood({ ...say, boss: 1 });
+    assert.equal(bgm.track(), "boss", "the boss's song opens the fight at once");
+    bgm.setMood({ ...say, boss: 2 });
+    assert.equal(bgm.battleSong(), "bossFinal", "under half its health, the final form");
+    assert.equal(planBattleSong({ ...say, boss: 1 }, "bossFinal"), "bossFinal", "and it does not go back");
+    assert.equal(planBattleSong({ ...say, hp: 10, boss: 1 }, "boss"), "boss", "losing to a boss keeps its song");
+    assert.equal(planBattleSong({ ...say, boss: 0 }), "battle", "a common fight does not get it");
+    for (const name of ["boss", "bossFinal"]) {
+        const tr = TRACKS[name];
+        assert.equal(tr.bend.length, tr.lead.length, `${name}: a bend for each step`);
+        assert.equal(tr.lead.length % 16, 0, `${name}: whole bars`);
+        tr.bend.forEach((b, i) => {
+            if (b) assert.ok(tr.lead[(i + 1) % tr.lead.length] > 0, `${name}: the bend at ${i} has a note to reach`);
+        });
+    }
+    const hymn = TRACKS.bossFinal.lead.slice(0, 128);
+    const at = TRACKS.boss.lead.length - 128;
+    assert.deepEqual(TRACKS.boss.lead.slice(at - 128, at), hymn, "the melody is heard once without drums");
+    assert.ok(TRACKS.boss.drum.slice(at - 128, at - 16).every((d) => d === 0), "bare");
+    assert.ok([0, 4, 8, 12].every((k) => TRACKS.boss.drum[at + k] === 4), "and returns with a kick on every beat");
+});
+
+test("battle: a foe's digit tells its row and whether it is a boss", () => {
+    assert.deepEqual([..."012345"].map((_, i) => rankOf("012345", i)), [
+        { back: false, boss: 0 }, { back: true, boss: 0 },
+        { back: false, boss: 1 }, { back: true, boss: 1 },
+        { back: false, boss: 2 }, { back: true, boss: 2 }]);
+    assert.deepEqual(rankOf(undefined, 0), { back: false, boss: 0 });
+});
+
+test("md-chip: the YM2612 matches a reference emulator, sample for sample", () => {
+    // Every voice on random settings, with the tremolo, the split third voice
+    // and the sample channel, against the output of ymfm's YM2612 for the same
+    // writes (its quiet-note shortcut off, its clip at the chip's nine bits).
+    let seed = 20;
+    const rnd = (n) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+    const y = new Ym2612(), out = [];
+    const W = (p, r, v) => y.write(p, r, v);
+    const run = (n) => { while (n--) { y.clock(); out.push(`${Math.trunc(y.left * 8192 / 390)} ${Math.trunc(y.right * 8192 / 390)}\n`); } };
+    W(0, 0x22, 8 | rnd(8)); W(0, 0x27, 64);
+    for (let p = 0; p < 2; p++) for (let r = 0x30; r < 0xb8; r++)
+        if ((r & 3) !== 3 && (r < 0x90 || r >= 0xb0))
+            W(p, r, (r & 0xf0) === 0x40 ? rnd(50) : (r & 0xf0) === 0x50 ? rnd(4) << 6 | 20 + rnd(12) : rnd(256));
+    for (let p = 0; p < 2; p++) for (let c = 0; c < 3; c++) { W(p, 0xa4 + c, rnd(64)); W(p, 0xa0 + c, rnd(256)); }
+    for (let k = 0; k < 3; k++) { W(0, 0xac + k, rnd(64)); W(0, 0xa8 + k, rnd(256)); }
+    for (let k = 0; k < 60; k++) {
+        W(0, 0x28, rnd(16) << 4 | [0, 1, 2, 4, 5, 6][rnd(6)]);
+        if (k === 30) W(0, 0x2b, 128);
+        W(0, 0x2a, rnd(256));
+        run(1 + rnd(1500));
+    }
+    assert.equal(out.length, 49308);
+    assert.equal(createHash("sha256").update(out.join("")).digest("hex"),
+        "b35c291697c1c52f6f51638371c05c5ce711235e622da217664b171501c685f8");
+});
+
+test("md-driver: the songs come out of the chips, in tune and in level", () => {
+    const N = 32, tuneOf = (note) => {
+        // One long bass-free note; its strongest partial near the pitch asked.
+        const row = (n) => [n, ...Array(N - 1).fill(-1)];
+        const tr = { tempo: 60, div: 4, lead: row(note), harm: Array(N).fill(0), bass: Array(N).fill(0), drum: Array(N).fill(0) };
+        const d = new MdDriver({ t: tr });
+        d.play("t");
+        const L = new Float32Array(48000), R = new Float32Array(48000);
+        d.render(L, R, 48000);
+        const want = 440 * Math.pow(2, (note - 69) / 12);
+        let best = 0, at = 0;
+        for (let f = want * 0.94; f < want * 1.06; f += want * 0.001) {
+            let re = 0, im = 0;
+            for (let i = 2000; i < 8600; i++) { re += L[i] * Math.cos(2 * Math.PI * f * i / 48000); im += L[i] * Math.sin(2 * Math.PI * f * i / 48000); }
+            const m = Math.hypot(re, im);
+            if (m > best) { best = m; at = f; }
+        }
+        return at / want;
+    };
+    for (const n of [50, 62, 81]) assert.ok(Math.abs(tuneOf(n) - 1) < 0.012, `note ${n} is in tune (${tuneOf(n)})`);
+
+    const level = (name, levels) => {
+        const d = new MdDriver(TRACKS);
+        if (levels) d.levels = levels;
+        d.play(name);
+        const L = new Float32Array(48000 * 6), R = new Float32Array(48000 * 6);
+        d.render(L, R, 48000);
+        const tail = L.subarray(24000);
+        return { peak: tail.reduce((m, x) => Math.max(m, Math.abs(x)), 0),
+            rms: Math.sqrt(tail.reduce((m, x) => m + x * x, 0) / tail.length) };
+    };
+    assert.deepEqual(Object.keys(BANDS).sort(), Object.keys(TRACKS).sort(), "every song has a band");
+    for (const name of CHIP_SONGS) {
+        const l = level(name);
+        assert.ok(l.peak < 0.9 && l.rms > 0.03, `${name} is heard and does not clip (${l.peak}, ${l.rms})`);
+    }
+    assert.ok(level("boss", { lead: 0, harm: 0, bass: 0, drum: 0 }).rms < 0.002, "no layer, no sound");
+
+    const d = new MdDriver(TRACKS), L = new Float32Array(480), R = new Float32Array(480);
+    d.play("boss");
+    for (let i = 0; i < 250; i++) d.render(L, R, 48000);
+    d.then("bossFinal");
+    const before = d.step;
+    while (d.song === "boss") { d.render(L, R, 48000); assert.ok(d.step < before + 32, "it does change"); }
+    assert.ok(before % 16 !== 0 && d.step === 1, "the final form comes in on a bar line, from its first step");
+});
+
+test("nes-bgm: the songs go to the chips, or to the plain voices without them", async () => {
+    const say = { screen: "battle", party: 4, partyAtStart: 4, foes: 1, foesAtStart: 1, hp: 90, hpMax: 100 };
+    const settle = () => new Promise((r) => setTimeout(r, 5));
+    const sent = [];
+    const parts = { ensure: () => ({ currentTime: 0, state: "suspended", destination: {} }), tone() {}, noise() {} };
+    const bgm = createNesBgm({ ...parts, open: async () => ({ post: (m) => sent.push(m) }) });
+    bgm.ensureStarted();
+    await settle();
+    assert.equal(sent.at(-1).play, "title", "the title song is theirs once they have loaded");
+    bgm.setMood({ screen: "field", party: 1 });
+    assert.equal(sent.at(-1).levels.drum, 0, "a band that is not there is not heard");
+    bgm.setTrack("battle-vault");
+    assert.equal(sent.at(-1).play, "battle", "and so is every other");
+    bgm.setMood({ ...say, boss: 1 });
+    assert.equal(sent.at(-1).play, "boss");
+    bgm.setMood({ ...say, boss: 2 });
+    assert.equal(sent.at(-1).then, "bossFinal", "the change waits for the bar on the chips' own clock");
+    const n = sent.length;
+    bgm.setMood({ ...say, boss: 2 });
+    assert.equal(sent.length, n, "and is asked for once");
+    bgm.toggleMute();
+    assert.ok(sent.at(-1).stop, "muting stops the chips");
+    bgm.toggleMute();
+    assert.equal(sent.at(-1).play, "bossFinal", "and unmuting starts them");
+    bgm.setTrack("victory");
+    assert.ok(sent.at(-2).stop, "leaving the fight cuts its song");
+    assert.equal(sent.at(-1).play, "victory");
+    bgm.stop();
+    assert.ok(sent.at(-1).stop, "stopping the music stops the chips");
+
+    const warn = console.warn;
+    console.warn = () => {};
+    const plain = createNesBgm({ ...parts, open: async () => { throw new Error("none"); } });
+    plain.ensureStarted();
+    await settle();
+    console.warn = warn;
+    plain.setTrack("battle-vault");
+    plain.setMood({ ...say, boss: 1 });
+    assert.equal(plain.track(), "boss", "the song plays on without them");
+    plain.stop();
+});
+
+test("nes-bgm: one line of arithmetic makes the scales", () => {
+    const mode = (turn) => [0, 1, 2, 3, 4, 5, 6, 7].map((d) => scaleTone(d, turn));
+    assert.deepEqual(mode(5), [0, 2, 4, 5, 7, 9, 11, 12], "major");
+    assert.deepEqual(mode(3), [0, 2, 3, 5, 7, 9, 10, 12], "dorian");
+    assert.deepEqual(mode(2), [0, 2, 3, 5, 7, 8, 10, 12], "minor");
+    assert.deepEqual(mode(1), [0, 1, 3, 5, 7, 8, 10, 12], "phrygian");
+    assert.equal(scaleTone(-1, 2), -2, "and below the root");
 });
 
 test("fm-bgm: Mega Drive FM patches drive the tracks, no NES pulse waves", () => {
@@ -416,7 +587,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=51"),
+    assert.ok(app.includes("webgpu3d.js?v=69"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -479,6 +650,44 @@ test("webgpu3d: indoor battle stages are closed rooms with light over the enemy 
         "lanterns hang over the enemy line, inside light range of the camera");
     assert.ok(seg.includes("MAT_FLAME"),
         "wall torches are drawn fixtures, not bare light positions");
+});
+
+test("profiles: thinning a model does not join what glows to what does not", () => {
+    const v = (x, y, glow) => [x, y, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 15, glow, 0, 0];
+    const verts = [v(0, 0.99, 3), v(0.3, 0.99, 3), v(0, 0.8, 3), v(0.001, 0.991, 0), v(0.5, 0, 0), v(-0.5, 0, 0)].flat();
+    const out = simplifyIndices({ verts, indices: [0, 1, 2, 3, 4, 5, 2, 3, 4], skin: null, height: 1 }, 10);
+    const hem = [];
+    for (let k = 0; k < out.length; k += 3) if (out[k + 1] === 4 && out[k + 2] === 5) hem.push(out[k]);
+    assert.deepEqual(hem, [3], "the dark triangle keeps its dark corner");
+});
+
+test("battle stage: every monster has a column of its own, large and clear of the party", async () => {
+    const m = await import("../OnlineResume/wwwroot/webgpu/models.js");
+    const box = (w, h) => ({ height: h, verts: [-w / 2, ...Array(15).fill(0), w / 2, ...Array(15).fill(0)] });
+    for (let n = 1; n <= 5; n++) {
+        const column = m.STAGE_WIDTH / Math.max(2, n);
+        for (let i = 0; i < n; i++) {
+            const at = m.stageSpot(i, n);
+            assert.ok(Math.abs(at.x) + column / 2 <= m.STAGE_WIDTH / 2 + 1e-9, "a column keeps to the stage");
+            for (const mesh of [box(0.4, 0.9), box(5, 1)]) {
+                const s = m.stageScale("rat", mesh, n);
+                assert.ok(mesh.width * s <= column, "a monster keeps to its column");
+            }
+        }
+    }
+    assert.ok(0.9 * m.stageScale("rat", box(0.4, 0.9), 3) >= 1.5, "a rat is as tall as a hero");
+    // over the party's heads: a head's line of sight is below a monster's feet
+    const eye = { y: 3.1, z: 6.0 }, drop = (y, z) => (y - eye.y) / (eye.z - z);
+    assert.ok(drop(1.75, m.PARTY_Z) <= drop(0, m.stageSpot(0, 1).z) + 0.02, "the party does not hide the monsters");
+    const front = m.stageSpot(0, 3), back = m.stageSpot(0, 3, true);
+    assert.ok(back.z < front.z - 2, "the back row stands behind the front");
+    assert.ok(Math.abs(back.x / (7.5 - back.z) - front.x / (7.5 - front.z)) < 0.02, "and in the same column of the picture");
+    assert.ok(m.stageShade("pilgrim", "battle-cistern:1") < 0.5, "the pilgrim keeps to the dark of the cistern");
+    assert.equal(m.stageShade("pilgrim", "battle-vault"), 1, "and is lit elsewhere");
+    assert.equal(m.stageShade("eel", "battle-cistern"), 1, "as its companions are");
+    assert.equal(m.stageStep(0, 0.75), 0);
+    assert.equal(m.stageStep(0.3, 0.75), 1, "who acts stands forward of the line");
+    assert.equal(m.stageStep(0.75, 0.75), 0, "and is back in it after");
 });
 
 test("webgpu3d: cloth hangs still underground and steps cheap", () => {
@@ -635,7 +844,7 @@ test("models: the browser parser actually reads clips from a bin", async () => {
     const loaded = [];
     let mesh;
     try {
-        const { createModelCache } = await import("../OnlineResume/wwwroot/webgpu/models.js?v=1");
+        const { createModelCache } = await import("../OnlineResume/wwwroot/webgpu/models.js?v=3");
         const models = createModelCache((name) => loaded.push(name));
         mesh = await models.load("npc_townsfolk");
         assert.equal(models.get("npc_townsfolk"), mesh, "the cache keeps the model");
@@ -677,11 +886,11 @@ test("webgpu3d: battle uses the Phantasy Star II framing", () => {
         "only the view angle is borrowed, not the backdrop");
     assert.ok(!src.includes("raised dais"), "no stone dais under the enemies");
     assert.ok(!src.includes("my: 0.5"), "monsters stand on the ground, not raised");
-    assert.ok(src.includes("const mz = -2.35 - Math.abs(i - (n - 1) * 0.5) * 0.32"),
-        "enemy line stays centred and well back");
-    assert.ok(src.includes("const mz = 2.30;"), "party line stays in the foreground");
-    assert.ok(src.includes("-2.67 + enemyHalf / (tanHalf * aspect)"),
-        "camera framing accounts for the deeper enemy line");
+    assert.ok(src.includes("const { x: mx, z: mz } = stageSpot(i, n, e.back)"),
+        "the enemy line stands where the effects and the capes look for it");
+    assert.ok(src.includes("const mz = PARTY_Z;"), "party line stays in the foreground");
+    assert.ok(src.includes("(STAGE_WIDTH * 0.5 + 0.2) / (tanHalf * aspect)"),
+        "camera framing accounts for the whole enemy line");
 });
 
 test("webgpu3d: battle camera frames party and enemies to the viewport", () => {
@@ -692,7 +901,7 @@ test("webgpu3d: battle camera frames party and enemies to the viewport", () => {
         "pull-back is driven by viewport aspect");
     assert.ok(src.includes("frameBattleCamera({...state.battleBaseCam})"),
         "resize reframes the battle camera");
-    assert.ok(src.includes("cam.pitch - 0.07"), "camera sits low behind the party, near level");
+    assert.ok(src.includes("pitch: -0.2"), "camera looks down over the party's heads");
 });
 
 test("webgpu3d: victory music resume follows the current scene", () => {
@@ -767,7 +976,7 @@ test("webgpu3d: party bone matrices use the party bake, not NPC fields", () => {
     const seg = src.split("function updateBoneMats")[1].split("updateBoneMats._last = time")[0];
     assert.ok(seg.includes("inst.kind === \"party\""),
         "party instances get their own bone placement branch");
-    assert.ok(seg.includes("C = [inst.mx, 0, inst.mz]; s = inst.es"),
+    assert.ok(seg.includes("C = [inst.mx, 0, inst.mz + step]; s = inst.es"),
         "party bones are placed at the stage slot with the stage scale");
 });
 
@@ -791,13 +1000,19 @@ test("spell-vfx: every ability has its own effect signature", async () => {
     const tab = fs.readFileSync(path.resolve(import.meta.dirname,
         "../../dungeon_crawler/data/abilities.tab"), "utf8");
     const ids = [...tab.matchAll(/^id=(\S+)/gm)].map((m) => m[1]);
-    assert.ok(ids.length >= 28, "ability list read from the game data");
+    assert.ok(ids.length >= 115, "ability list read from the game data");
+    const combos = fs.readFileSync(path.resolve(import.meta.dirname,
+        "../../dungeon_crawler/data/combos.tab"), "utf8");
+    ids.push(...[...combos.matchAll(/^id=(\S+)/gm)].map((m) => m[1]));
+    const models = path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/models");
     const sig = (spec) => spec.map((b) => [
         b.m, b.at || "enemy", b.g1 < b.g0 ? "shrink" : "grow",
     ].join(":")).sort().join("|");
     const seen = new Map();
     for (const id of ids) {
         assert.ok(MOVE_FX[id], `ability ${id} has an effect recipe`);
+        for (const b of MOVE_FX[id])
+            assert.ok(fs.existsSync(path.join(models, `${b.m}.bin`)), `${id}: model ${b.m} is there`);
         const s = sig(MOVE_FX[id]);
         assert.ok(!seen.has(s),
             `ability ${id} repeats the effect of ${seen.get(s)}`);
@@ -1807,7 +2022,7 @@ test("town: a generated town stands its people, hangs its cloth and dresses its 
 });
 
 test("town: its blocks are many houses, and no two neighbours need look alike", async () => {
-    const { townHouses } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=7");
+    const { townHouses } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");
     const { rows } = GENERATED_TOWN;
     const gw = rows[0].length, gh = rows.length;
     const at = (x, y) => (y >= 0 && y < gh && x >= 0 && x < gw ? rows[y][x] : undefined);
@@ -1854,4 +2069,200 @@ test("town: its blocks are many houses, and no two neighbours need look alike", 
         if (tall.cells.some(([x, y]) => x === cx && y === cz) && m.vertices[i + 1] > 4.4) high++;
     }
     assert.ok(high > 0, "a three-storey house rises above the rest");
+});
+
+// A lamp hangs in the map it lights: inside the floor's bounds, in metres,
+// and within a cell of a cell the party can stand in.
+function lampsInPlace(mesh, rows) {
+    const CELL = 2.8;
+    const open = (x, y) => y >= 0 && y < rows.length && x >= 0 && x < rows[y].length && rows[y][x] !== "#";
+    return mesh.lanterns.filter((l) => {
+        const gx = Math.floor(l[0] / CELL), gy = Math.floor(l[2] / CELL);
+        for (let dy = -1; dy <= 1; dy++)
+            for (let dx = -1; dx <= 1; dx++)
+                if (open(gx + dx, gy + dy)) return false;
+        return true;
+    });
+}
+
+test("scene-mesh: the lower pens are skin over alloy, lit by their vats, behind a sealed door", async () => {
+    const { PENS_GLOW } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");
+    const rows = ["#############", "#E.X#.......#", "#.###.#.###.#", "#.....!.....#", "#############"];
+    const pens = meshBuilder({ kind: "pens", rows });
+    const stone = meshBuilder({ kind: "dungeon", rows });
+    assert.ok(pens.vertices.length > stone.vertices.length, "the pens' walls carry their grates, vats and veins");
+    assert.equal(pens.torches.length, 0, "no torch burns in the pens");
+    const amber = pens.lanterns.filter((l) => l[3] === PENS_GLOW[0] && l[4] === PENS_GLOW[1] && l[5] === PENS_GLOW[2]);
+    assert.ok(amber.length >= 1, `the vats light the pens (${amber.length})`);
+    assert.deepEqual(lampsInPlace(pens, rows), [], "every lamp of the pens hangs where it lights");
+    const fight = meshBuilder({ kind: "battle-pens", rows: ["s"] });
+    assert.ok(fight.lanterns.length > 0 && fight.lanterns.every((l) => l[3] === PENS_GLOW[0] && l[5] === PENS_GLOW[2]),
+        "a fight in the pens is lit by the vats' amber");
+    assert.equal(fight.torches.length, 0, "and no torch burns there either");
+    // On the floor it opens from, the sealed door is drawn on its back wall.
+    const before = ["#######", "#E....#", "#.....#", "#..>..#", "#######"];
+    const after = ["#######", "#E.Y..#", "#.....#", "#..>..#", "#######"];
+    const plain = meshBuilder({ kind: "dungeon", rows: before });
+    const door = meshBuilder({ kind: "dungeon", rows: after });
+    assert.ok(door.vertices.length > plain.vertices.length, "the sealed door is drawn");
+    const slit = door.lanterns.filter((l) => l[3] === PENS_GLOW[0] && l[4] === PENS_GLOW[1]);
+    assert.equal(slit.length, 1, "its seam lets out the pens' amber");
+    assert.ok(Math.abs(slit[0][0] - 3.5 * 2.8) < 0.5 && slit[0][2] < 2 * 2.8, "at the door, by the back wall");
+});
+
+test("scene-mesh: a trail fight is fought under a moving sky, the ground one way and the clouds the other", async () => {
+    const { TRAIL_PARALLAX } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");
+    const { MAT_CLOUD, MAT_DIRT, SCROLL_BASE, scrollSlot } = await import("../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=4");
+    const fight = meshBuilder({ kind: "battle-trail", rows: ["sh"] });
+    const V = VERTEX_FLOATS;
+    const speeds = new Map();
+    let farthest = 0;
+    for (let i = 0; i < fight.vertices.length; i += V) {
+        const slot = fight.vertices[i + 15];
+        if (slot < -500) {
+            const mat = Math.round(fight.vertices[i + 12]);
+            speeds.set(mat, -slot - SCROLL_BASE);
+            farthest = Math.min(farthest, fight.vertices[i + 2]);
+        }
+    }
+    assert.equal(speeds.get(MAT_DIRT), TRAIL_PARALLAX.ground, "the ground slides at its own speed");
+    assert.equal(speeds.get(MAT_CLOUD), TRAIL_PARALLAX.clouds, "the clouds slide at theirs");
+    assert.ok(Math.sign(TRAIL_PARALLAX.ground) === -Math.sign(TRAIL_PARALLAX.clouds), "the two go opposite ways");
+    assert.ok(farthest <= TRAIL_PARALLAX.horizon, "both reach the horizon");
+    assert.equal(scrollSlot(0), -SCROLL_BASE, "a still scroll is still below every other surface's zero");
+    // Only the trail moves: a fight on stone keeps its back wall still.
+    const stone = meshBuilder({ kind: "battle-dungeon", rows: ["sh"] });
+    let moving = 0;
+    for (let i = 0; i < stone.vertices.length; i += V) if (stone.vertices[i + 15] < -500) moving++;
+    assert.equal(moving, 0, "a fight under a roof has no moving sky");
+    // Out on the plain no war-banner hangs from nothing.
+    const src = rendererSource();
+    assert.ok(src.includes('state.kind.startsWith("battle-trail") ? [] : ['), "the trail's fights hang no banners");
+});
+
+test("scene-mesh: the buried works are halls of alloy under cold lamps, with no torch burning", async () => {
+    const { RUIN_GLOW } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");
+    const rows = ["#############", "#E....#.....#", "#.###.#.###.#", "#.....!...>.#", "#############"];
+    const works = meshBuilder({ kind: "ruin", rows });
+    const stone = meshBuilder({ kind: "dungeon", rows });
+    assert.ok(works.vertices.length > stone.vertices.length, "the works' walls carry their panels, rails and pipe");
+    assert.equal(works.torches.length, 0, "no torch burns in the works");
+    const cold = works.lanterns.filter((l) => l[3] === RUIN_GLOW[0] && l[4] === RUIN_GLOW[1] && l[5] === RUIN_GLOW[2]);
+    assert.ok(cold.length >= 2, `the works' own lamps light them (${cold.length})`);
+    assert.equal(cold.length, works.lanterns.length, "and only their own lamps");
+    assert.deepEqual(lampsInPlace(works, rows), [], "every lamp of the works hangs where it lights");
+    const fight = meshBuilder({ kind: "battle-ruin", rows: ["s"] });
+    assert.ok(fight.lanterns.length > 0 && fight.lanterns.every((l) => l[3] === RUIN_GLOW[0] && l[5] === RUIN_GLOW[2]),
+        "a fight in the works is lit by the same cold lamps");
+    assert.equal(fight.torches.length, 0, "and no torch burns there either");
+});
+
+test("renderer: creatures are cel-shaded in two tones and ringed in ink; scenery is not", () => {
+    const dir = path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu");
+    const sh = fs.readFileSync(path.join(dir, "shaders.js"), "utf8");
+    const r3 = fs.readFileSync(path.join(dir, "webgpu3d.js"), "utf8");
+    // Two tones: the shadow side keeps a fixed share of the light, and the
+    // edge between is a hard step, for anything animated.
+    assert.match(sh, /let toon = v\.mat\.w > 0\.001;/, "toon is the animated creatures");
+    assert.match(sh, /fn celTone\(x: f32\) -> f32 \{\s*return mix\(CEL_SHADE, 1\.0, smoothstep\(0\.24, 0\.30, x\)\);/,
+        "the cel tone is two flat tones with a narrow edge");
+    assert.match(sh, /lit \+= lRad \* select\(ndotl, celTone\(ndotl\), toon\);/, "point lights are cel-toned for creatures");
+    assert.match(sh, /celTone\(diff \* sunShadow\)/, "the sun is cel-toned for creatures");
+    // Ink: scenery never reaches the ink pass, and only the side turned
+    // from the eye is drawn, pushed out by whole scene pixels.
+    const vsInk = sh.slice(sh.indexOf("fn vsInk("), sh.indexOf("fn fsInk("));
+    assert.match(vsInk, /if \(v\.mat\.w <= 0\.001\) \{\s*o\.clip = vec4f\(0\.0, 0\.0, -2\.0, 1\.0\);/,
+        "scenery is sent past the near plane in the ink pass");
+    assert.match(vsInk, /2\.0 \* INK_PX \/ res/, "the ink is sized in scene pixels");
+    assert.match(sh, /const INK_PX: f32 = 2\.0;/, "the ink line is two scene pixels");
+    const fsInk = sh.slice(sh.indexOf("fn fsInk("), sh.indexOf("fn fsInk(") + 600);
+    assert.match(fsInk, /if \(dot\(normalize\(v\.normal\), viewDir\) > 0\.0\) \{\s*discard;/,
+        "ink faces the eye nowhere");
+    assert.match(r3, /entryPoint: "vsInk"/, "the ink pipeline runs vsInk");
+    assert.match(r3, /entryPoint: "fsInk"/, "the ink pipeline runs fsInk");
+    assert.match(r3, /scenePass\.setPipeline\(state\.inkPipeline\);\s*scenePass\.setIndexBuffer\(state\.inkBuffer, "uint32"\);\s*scenePass\.drawIndexed\(state\.inkCount\);/,
+        "the ink is drawn over the scene's vertices, by the creatures' own triangles");
+    assert.match(r3, /data\[122\] = state\.renderWidth \|\| 1;\s*data\[123\] = state\.renderHeight \|\| 1;/,
+        "the shader is told the scene's size in pixels");
+});
+
+test("profiles: a phone starts low, a desktop high, and the player's choice wins", () => {
+    assert.deepEqual(pickProfile({ coarse: true }), { name: "low", chosen: false });
+    assert.deepEqual(pickProfile({}), { name: "high", chosen: false });
+    assert.deepEqual(pickProfile({ memory: 4 }), { name: "medium", chosen: false });
+    assert.deepEqual(pickProfile({ coarse: true, saved: "high" }), { name: "high", chosen: true });
+    assert.deepEqual(pickProfile({ search: "?gfx=medium", saved: "high" }), { name: "medium", chosen: true });
+    assert.deepEqual(pickProfile({ search: "?gfx=constructor", saved: "no such" }), { name: "high", chosen: false });
+    assert.deepEqual(Object.keys(PROFILES), PROFILE_ORDER);
+    assert.equal(nextLower("high"), "medium");
+    assert.equal(nextLower("low"), null);
+});
+
+test("profiles: the governor goes down only after two slow windows running", () => {
+    const run = (g, fps, seconds) => {
+        let downs = 0;
+        for (let i = 0; i < fps * seconds; i++) if (g.frame(1 / fps)) downs++;
+        return downs;
+    };
+    assert.equal(run(createGovernor(), 60, 30), 0, "60 frames a second is left alone");
+    assert.equal(run(createGovernor(), 30, 30), 0, "the low profile's own cap is not slowness");
+    assert.equal(run(createGovernor(), 12, 5), 0, "one slow window is not enough");
+    assert.equal(run(createGovernor(), 12, 7), 1);
+    const g = createGovernor();
+    for (let i = 0; i < 100; i++) assert.equal(g.frame(5), false, "a hidden tab is not a slow frame");
+});
+
+test("profiles: thinning a townsperson keeps its bones and texture islands", () => {
+    const dir = path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/models");
+    const file = fs.readFileSync(path.join(dir, "npc_guard.bin"));
+    const buf = file.buffer.slice(file.byteOffset, file.byteOffset + file.length);
+    const dv = new DataView(buf);
+    const n = dv.getUint32(8, true), ic = dv.getUint32(12, true);
+    const verts = new Float32Array(buf, 16, n * 16);
+    const indices = new Uint32Array(buf, 16 + n * 64, ic);
+    const skin = new Float32Array(buf, 16 + n * 64 + ic * 4, n * 10);
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 1; i < verts.length; i += 16) { lo = Math.min(lo, verts[i]); hi = Math.max(hi, verts[i]); }
+    const model = { verts, indices, skin, height: hi - lo };
+    const low = simplifyIndices(model, PROFILES.low.modelCells);
+    assert.ok(low.length < ic * 0.3, `low draws ${low.length / 3} of ${ic / 3}`);
+    assert.ok(simplifyIndices(model, PROFILES.medium.modelCells).length > low.length);
+    const up = Array.from({ length: n }, (_, i) => i);
+    const root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+    for (let k = 0; k < ic; k += 3) { up[root(indices[k])] = root(indices[k + 1]); up[root(indices[k])] = root(indices[k + 2]); }
+    const bones = (list) => new Set(Array.from(list, (i) => skin[i * 10]));
+    assert.deepEqual([...bones(low)].sort(), [...bones(indices)].sort(), "no bone lost its part");
+    for (let k = 0; k < low.length; k += 3) {
+        assert.ok(low[k] !== low[k + 1] && low[k + 1] !== low[k + 2] && low[k] !== low[k + 2]);
+        assert.equal(root(low[k]), root(low[k + 1]), "a triangle spans two texture islands");
+        assert.equal(root(low[k]), root(low[k + 2]), "a triangle spans two texture islands");
+    }
+});
+
+test("battle fx: a move lands on the monster it was aimed at", () => {
+    const spots = (o) => strikeSpots("rrr", "001", o);
+    const left = spots({ aimed: 0, struck: 1 });
+    const back = spots({ aimed: 2, struck: 4 });
+    assert.ok(left.tx < -0.5, "the one on the left takes it there, not in the middle");
+    assert.deepEqual(left.struck, [left.tx], "and it alone flinches");
+    assert.ok(back.tx > 0.5 && back.tz < left.tz, "one in the back row takes it further off");
+    const all = spots({ struck: 7 });
+    assert.equal(all.tx, 0, "what is aimed at no one plays in the middle");
+    assert.equal(all.struck.length, 3, "and all it reached flinch");
+    assert.deepEqual(spots({ acted: 2 }).attackers, [0], "a foe's own turn is played from where it stands");
+    const src = rendererSource();
+    assert.ok(src.includes("foe: 6"), "a foe's turn has a mark of its own");
+    assert.ok(/lead: foe \? 0 : 0\.45/.test(src), "and does not wait for a hero's blow");
+});
+
+test("battle fx: a lost party has a song of its own", () => {
+    const t = TRACKS.gameover;
+    for (const part of ["harm", "bass", "drum"]) assert.equal(t[part].length, t.lead.length);
+    assert.equal(t.lead.length % 16, 0, "it is whole bars");
+    const bgm = createNesBgm({ audioContext: () => null, output: () => null });
+    bgm.setTrack("battle-vault");
+    bgm.setTrack("gameover");
+    assert.equal(bgm.track(), "gameover");
+    bgm.setTrack("town");
+    assert.equal(bgm.track(), "town", "and going back to a save ends it");
 });

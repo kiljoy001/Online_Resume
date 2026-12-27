@@ -12,7 +12,7 @@
 // checked against it, and a place that is not as expected is left alone.
 
 import { MAT_STONE, MAT_IRON, MAT_WOOD, MAT_PLASTER, MAT_WATER, MAT_WINDOW }
-    from "./mesh-writer.js?v=2";
+    from "./mesh-writer.js?v=4";
 
 export const TOWN_TROUBLES = ["ash-well", "wolves", "burned-barn", "flood", "blue-lamps", "sealed-voice"];
 

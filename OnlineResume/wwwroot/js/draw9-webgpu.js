@@ -122,7 +122,18 @@ fn fs(v: VOut) -> @location(0) vec4f {
                         primitive: { topology: "triangle-list" },
                     });
 
+                    // Work the device refuses is dropped without a word, and
+                    // the page would stay black: draw in 2D from then on.
+                    device.addEventListener("uncapturederror", (event) => {
+                        if (state.device !== device || !state.gpu) return;
+                        state.gpu = false;
+                        state.lastError = "gpu error: " + event.error.message;
+                        console.error("draw9: WebGPU error, using 2D fallback", event.error.message);
+                        ensureFallback();
+                        replayLastFrame();
+                    });
                     device.lost.then(info => {
+                        if (state.device !== device) return;
                         state.gpu = false;
                         state.lastError = "device lost: " + info.message;
                         console.error("draw9: WebGPU device lost", info);
@@ -183,8 +194,12 @@ fn fs(v: VOut) -> @location(0) vec4f {
         const overlay = document.createElement("canvas");
         overlay.width = state.width;
         overlay.height = state.height;
+        // Laid out by the page's own rule for the canvas it stands in for,
+        // which may be wider than the frame that shows it.
+        overlay.className = state.canvas.className;
         overlay.style.cssText =
-            "position:absolute;inset:0;width:100%;height:100%;" +
+            "position:absolute;inset:0;" +
+            (overlay.className ? "" : "width:100%;height:100%;") +
             "z-index:2;display:block;pointer-events:none;" +
             "image-rendering:pixelated;";
         state.canvas.parentElement &&
@@ -470,6 +485,7 @@ fn fs(v: VOut) -> @location(0) vec4f {
             }
         }
         state.frameMs = performance.now() - started;
+        if (state.frames === 1) window.dispatchEvent(new Event("draw9first"));
     }
 
     function stats() {
@@ -511,4 +527,42 @@ fn fs(v: VOut) -> @location(0) vec4f {
     };
 
     window.draw9gpu = { init, frame, dispose, stats };
+
+    // How wide the game is shown, for its height, in the room there is.
+    function shapeFor(roomW, roomH, height, min, max) {
+        if (!(roomW > 0 && roomH > 0)) return min;
+        return Math.max(min, Math.min(max, Math.round(height * roomW / roomH)));
+    }
+    let watcher = null;
+    window.vaultFrame = {
+        shapeFor,
+        // Say how the game's loading goes; null once its picture is up.
+        loading(text) {
+            const box = document.getElementById("vault-loading");
+            if (!box) return;
+            box.hidden = text === null;
+            if (text !== null) document.getElementById("vault-loading-text").textContent = text;
+        },
+        // Shape the frame to its room, now and whenever that changes, and
+        // tell the owner of each change.
+        watch(canvas, owner, height, min, max) {
+            const frame = canvas.closest(".vault-frame"), room = frame.parentElement;
+            let shown = 0;
+            const fit = () => {
+                const w = shapeFor(room.clientWidth, room.clientHeight, height, min, max);
+                if (w === shown) return false;
+                shown = w;
+                frame.style.setProperty("--vault-w", w);
+                return true;
+            };
+            fit();
+            if (watcher) watcher.disconnect();
+            watcher = new ResizeObserver(() => {
+                if (!room.isConnected) { watcher.disconnect(); return; }
+                if (fit()) owner.invokeMethodAsync("OnShape", shown).catch(() => {});
+            });
+            watcher.observe(room);
+            return shown;
+        },
+    };
 })();

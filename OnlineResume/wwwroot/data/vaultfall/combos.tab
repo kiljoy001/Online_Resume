@@ -1,0 +1,135 @@
+schema=combo
+	col=id
+	col=name
+	col=first
+	col=second
+	col=third
+	col=power
+	col=target
+	col=effect
+	col=text
+
+# Two heroes, or three, whose skills meet with no foe acting between them.
+# Each part lists the first forms of the skills that will do; any later form
+# of one does as well, and makes the whole stronger.  The parts may come in
+# any order.  power is hundredths of the parts' power together.
+
+# Three parts first: the greater is looked for before the lesser.
+id=threefold-ruin
+	name=Threefold ruin
+	first=cinder-burst immolate noon soulfire-ruin cauterise
+	second=ember-lance coil-snare coil-cage
+	third=cleave sunder wide-swing hew-the-root throat-cut knife-rain vanishing-stroke
+	power=75
+	target=all-enemies
+	effect=sear
+	text="Fire, current and steel, all in one place."
+
+id=firestorm
+	name=Walking fire
+	first=cinder-burst immolate noon soulfire-ruin cauterise
+	second=windspirit homeward-wind
+	power=70
+	target=all-enemies
+	effect=sear
+	text="The wind takes the flame and walks it down the line."
+
+id=falling-embers
+	name=Falling embers
+	first=cinder-burst immolate noon soulfire-ruin cauterise
+	second=knife-rain slipstep throat-cut vanishing-stroke
+	power=60
+	target=all-enemies
+	effect=sear
+	text="Every knife comes down lit."
+
+id=thunderhead
+	name=Thunderhead
+	first=ember-lance coil-snare coil-cage arc-screen
+	second=windspirit homeward-wind
+	power=65
+	target=all-enemies
+	effect=dazed
+	text="A small weather, indoors."
+
+id=lightning-rod
+	name=Lightning rod
+	first=ember-lance coil-snare coil-cage
+	second=cleave sunder wide-swing hew-the-root
+	power=90
+	target=one
+	effect=dazed
+	text="The blade goes in, and the arc follows it."
+
+id=white-heat
+	name=White heat
+	first=ember-lance coil-snare coil-cage
+	second=cinder-burst immolate noon soulfire-ruin cauterise
+	power=90
+	target=one
+	effect=sear
+	text="Past red, past yellow."
+
+id=morning-cross
+	name=Morning cross
+	first=cleave sunder wide-swing hew-the-root
+	second=rebuke vigil morning
+	power=70
+	target=all-enemies
+	effect=
+	text="One stroke down, one across, and light through both."
+
+id=dead-star
+	name=Dead star
+	first=hollow-chime requiem the-last-note
+	second=cinder-burst immolate noon soulfire-ruin cauterise
+	power=65
+	target=all-enemies
+	effect=enervate
+	text="It burns inward, and pulls."
+
+id=silent-wave
+	name=Silent wave
+	first=dread-note dirge lullaby sanctuary-bell
+	second=cleave wide-swing sunder hew-the-root
+	power=65
+	target=all-enemies
+	effect=fear
+	text="The swing carries the note.  No one hears it land."
+
+id=borrowed-face
+	name=Borrowed face
+	first=dread-note dirge the-last-note hollow-chime
+	second=slipstep phantom-rend throat-cut vanishing-stroke knife-rain
+	power=95
+	target=one
+	effect=fear
+	text="It sees someone it knew, and does not raise a hand."
+
+id=last-rites
+	name=Last rites
+	first=rebuke vigil morning
+	second=dread-note dirge requiem the-last-note hollow-chime
+	power=90
+	target=one
+	effect=backlash
+	text="The prayer from one side, the bell from the other."
+
+id=many-hands
+	name=Many hands
+	first=mend field-dressing threshold-grace
+	second=lay-hands poultice mercy-hymn
+	power=45
+	target=all-allies
+	effect=
+	text="Everyone who can hold a bandage does."
+
+id=hearth-wall
+	name=Hearth wall
+	first=iron-oath ash-ward stand-fast
+	second=arc-screen vigil windspirit homeward-wind
+	power=40
+	target=all-allies
+	effect=warded
+	text="A shield, and a fire behind it."
+

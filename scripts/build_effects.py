@@ -1,4 +1,5 @@
 import os
+import sys
 import math
 import struct
 import bpy
@@ -11,7 +12,7 @@ from mathutils import Vector
 # spell cloth for attack effects: no per-frame cloth sim, just
 # cheap instanced transforms (grow, spin, fade).
 #
-# Run: /usr/bin/blender --background --python scripts/build_effects.py
+# Run: /usr/bin/blender --background --python scripts/build_effects.py [-- shield wings ...]
 
 OUT_DIR = "/home/scott/Repo/Online_Resume/OnlineResume/wwwroot/webgpu/models"
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -273,12 +274,311 @@ def build_fang():
     export_model("fx_fang", parts)
 
 
-build_ring()
-build_burst()
-build_arc()
-build_canopy()
-build_slash()
-build_spike()
-build_bolt()
-build_fang()
+# ---- Shapes for the later skills.  All stand in the camera plane (x across,
+# z up) and are kept to a few hundred triangles.
+
+def plate(parts, name, outline, depth, color, emissive, y=0.0):
+    # A flat shape cut from a sheet: outline is (x, z) points, in order.
+    me = bpy.data.meshes.new(name)
+    n = len(outline)
+    vs = [(x, y - depth / 2, z) for x, z in outline] + \
+        [(x, y + depth / 2, z) for x, z in outline]
+    fs = [list(range(n)), list(range(2 * n - 1, n - 1, -1))]
+    fs += [[k, k + n, (k + 1) % n + n, (k + 1) % n] for k in range(n)]
+    me.from_pydata(vs, [], fs)
+    me.update()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(obj)
+    parts.append((obj, color, emissive))
+    return obj
+
+
+def tube(parts, points, radius, color, emissive, sides=5):
+    # A thin rod through the points: cheaper than make_ribbon.
+    for a, b in zip(points, points[1:]):
+        a, b = Vector(a), Vector(b)
+        bpy.ops.mesh.primitive_cone_add(
+            vertices=sides, radius1=radius, radius2=radius,
+            depth=(b - a).length + radius, location=(a + b) / 2)
+        obj = bpy.context.active_object
+        orient(obj, b - a)
+        add_part(parts, obj, color, emissive)
+
+
+def ball(parts, loc, r, color, emissive, sub=1, scale=(1, 1, 1)):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=r, location=loc)
+    obj = bpy.context.active_object
+    obj.scale = scale
+    add_part(parts, obj, color, emissive)
+
+
+def build_shield():
+    clear_scene()
+    parts = []
+
+    def heater(k):
+        top = [(-0.72 * k, 0.78 * k), (0.0, 0.9 * k), (0.72 * k, 0.78 * k)]
+        side = [(0.72 * k, 0.1 * k), (0.52 * k, -0.45 * k), (0.0, -1.0 * k),
+                (-0.52 * k, -0.45 * k), (-0.72 * k, 0.1 * k)]
+        return top + side
+    plate(parts, "Rim", heater(1.0), 0.10, (1.0, 0.86, 0.5), 1.4)
+    plate(parts, "Face", heater(0.82), 0.16, (0.32, 0.42, 0.6), 0.9)
+    plate(parts, "BarV", [(-0.09, 0.66), (0.09, 0.66), (0.09, -0.7), (-0.09, -0.7)],
+          0.22, (1.0, 0.95, 0.75), 1.6)
+    plate(parts, "BarH", [(-0.5, 0.3), (0.5, 0.3), (0.5, 0.12), (-0.5, 0.12)],
+          0.22, (1.0, 0.95, 0.75), 1.6)
+    export_model("fx_shield", parts)
+
+
+def build_wings():
+    clear_scene()
+    parts = []
+    for sx in (-1, 1):
+        for k in range(6):
+            a = math.radians(78 - k * 24)
+            ln = 1.05 - k * 0.09
+            bx, bz = 0.12, 0.05 - k * 0.07
+            dx, dz = math.cos(a), math.sin(a)
+            px, pz = -dz * 0.1, dx * 0.1
+            pts = [(bx - px * 0.5, bz - pz * 0.5), (bx + dx * ln * 0.6 - px, bz + dz * ln * 0.6 - pz),
+                   (bx + dx * ln, bz + dz * ln), (bx + dx * ln * 0.6 + px, bz + dz * ln * 0.6 + pz),
+                   (bx + px * 0.5, bz + pz * 0.5)]
+            if sx < 0:
+                pts = [(-x, z) for x, z in reversed(pts)]
+            plate(parts, "Feather", pts, 0.03, (1.0, 0.98, 0.88), 1.5 - k * 0.08, y=k * 0.03)
+    ball(parts, (0, 0, 0.0), 0.15, (1.0, 0.9, 0.6), 1.7)
+    export_model("fx_wings", parts)
+
+
+def build_leaves():
+    clear_scene()
+    parts = []
+    for k in range(7):
+        a = k * 2.4
+        r = 0.18 + k * 0.1
+        cx, cz = math.cos(a) * r, math.sin(a) * r
+        t = a + 0.9
+        dx, dz = math.cos(t), math.sin(t)
+        pts = []
+        for u, w in ((0, 0), (0.3, 0.11), (0.62, 0.1), (1, 0), (0.62, -0.1), (0.3, -0.11)):
+            pts.append((cx + dx * u * 0.5 - dz * w, cz + dz * u * 0.5 + dx * w))
+        plate(parts, "Leaf", list(reversed(pts)), 0.03, (0.42 + 0.05 * (k % 3), 0.95, 0.38), 1.2, y=(k % 3) * 0.12 - 0.12)
+        tube(parts, [(cx, (k % 3) * 0.12 - 0.15, cz), (cx + dx * 0.45, (k % 3) * 0.12 - 0.15, cz + dz * 0.45)],
+             0.014, (0.9, 1.0, 0.7), 1.5, 4)
+    export_model("fx_leaves", parts)
+
+
+def build_sun():
+    clear_scene()
+    parts = []
+    ball(parts, (0, 0, 0), 0.42, (1.0, 0.92, 0.6), 1.8, 2, (1, 0.5, 1))
+    for k in range(12):
+        a = k * math.pi / 6
+        ln = 1.0 if k % 2 == 0 else 0.72
+        dx, dz = math.cos(a), math.sin(a)
+        plate(parts, "Ray", [(dx * 0.48 - dz * 0.09, dz * 0.48 + dx * 0.09),
+                             (dx * 0.48 + dz * 0.09, dz * 0.48 - dx * 0.09), (dx * ln, dz * ln)],
+              0.04, (1.0, 0.78, 0.3), 1.6)
+    export_model("fx_sun", parts)
+
+
+def build_moon():
+    clear_scene()
+    parts = []
+    out = [(math.cos(a) * 0.85, math.sin(a) * 0.85)
+           for a in [math.radians(50 + k * 260 / 16) for k in range(17)]]
+    # The inner edge comes back round a circle set to the right.
+    ex, ez = out[0]
+    ix = 0.36
+    r = math.hypot(ex - ix, ez)
+    a0 = math.atan2(ez, ex - ix)
+    inn = [(ix + r * math.cos(a), r * math.sin(a))
+           for a in [2 * math.pi - a0 - k * (2 * math.pi - 2 * a0) / 14 for k in range(1, 14)]]
+    # Strips, for a crescent is not a convex face.
+    n = len(out)
+    for k in range(n - 1):
+        def at(t):
+            full = [out[-1]] + inn + [out[0]]
+            u = (1 - t) * (len(full) - 1)
+            j = min(int(u), len(full) - 2)
+            f = u - j
+            return (full[j][0] * (1 - f) + full[j + 1][0] * f, full[j][1] * (1 - f) + full[j + 1][1] * f)
+        plate(parts, "Moon", [out[k], out[k + 1], at((k + 1) / (n - 1)), at(k / (n - 1))],
+              0.12, (0.78, 0.84, 1.0), 1.4)
+    for x, z, q in ((0.45, 0.3, 0.17), (0.72, -0.25, 0.12), (0.2, -0.2, 0.1)):
+        plate(parts, "Star", [(x + math.cos(math.pi / 4 * j) * (q if j % 2 == 0 else q * 0.35),
+                               z + math.sin(math.pi / 4 * j) * (q if j % 2 == 0 else q * 0.35)) for j in range(8)],
+              0.05, (1.0, 0.95, 0.7), 1.8)
+    export_model("fx_moon", parts)
+
+
+def build_knives():
+    clear_scene()
+    parts = []
+    for k in range(7):
+        x = -0.9 + k * 0.3
+        z = 0.32 * math.cos(k * 2.3)
+        y = 0.1 * math.sin(k * 1.7)
+        plate(parts, "Blade", [(x - 0.065, z + 0.2), (x - 0.05, z - 0.3), (x, z - 0.55), (x + 0.05, z - 0.3), (x + 0.065, z + 0.2)],
+              0.03, (0.88, 0.96, 1.0), 1.5, y=y)
+        plate(parts, "Guard", [(x - 0.13, z + 0.25), (x - 0.13, z + 0.19), (x + 0.13, z + 0.19), (x + 0.13, z + 0.25)],
+              0.06, (1.0, 0.8, 0.4), 1.2, y=y)
+        plate(parts, "Grip", [(x - 0.035, z + 0.46), (x - 0.035, z + 0.25), (x + 0.035, z + 0.25), (x + 0.035, z + 0.46)],
+              0.06, (0.6, 0.35, 0.2), 0.9, y=y)
+    export_model("fx_knives", parts)
+
+
+def build_cage():
+    clear_scene()
+    parts = []
+    for k in range(8):
+        a = k * math.pi / 4
+        pts = []
+        for j in range(5):
+            r = 0.72 + (0.12 if (j + k) % 2 else -0.06)
+            if j == 4:
+                r = 0.2
+            pts.append((math.cos(a) * r, math.sin(a) * r, -0.8 + j * 0.42))
+        tube(parts, pts, 0.028, (0.6, 0.85, 1.0), 1.7, 4)
+    for z in (-0.8, 0.05):
+        pts = [(math.cos(k * math.pi / 6) * 0.72, math.sin(k * math.pi / 6) * 0.72, z) for k in range(13)]
+        tube(parts, pts, 0.03, (0.8, 0.95, 1.0), 1.6, 4)
+    export_model("fx_cage", parts)
+
+
+def build_pillar():
+    clear_scene()
+    parts = []
+    for k in range(9):
+        a = k * 2.4
+        r = 0.32 * (1 - k / 14)
+        h = 1.5 - 0.09 * k
+        bpy.ops.mesh.primitive_cone_add(
+            vertices=6, radius1=0.24, radius2=0.0, depth=h,
+            location=(math.cos(a) * r, math.sin(a) * r, h / 2 - 0.8 + 0.06 * k))
+        obj = bpy.context.active_object
+        orient(obj, (math.cos(a + 1.2) * 0.22, math.sin(a + 1.2) * 0.22, 1.0))
+        heat = k / 8
+        add_part(parts, obj, (1.0, 0.38 + 0.45 * heat, 0.08 + 0.35 * heat), 1.35 + 0.3 * heat)
+    for k in range(7):
+        ball(parts, (math.cos(k * 1.9) * 0.5, math.sin(k * 1.9) * 0.4, -0.5 + k * 0.24), 0.06, (1.0, 0.75, 0.25), 1.7)
+    export_model("fx_pillar", parts)
+
+
+def build_shards():
+    clear_scene()
+    parts = []
+    for k in range(11):
+        a = k * 2.4
+        r = 0.25 + 0.065 * k
+        x, z = math.cos(a) * r, math.sin(a) * r
+        q = 0.2 - 0.008 * k
+        t = k * 1.3
+        plate(parts, "Shard", [(x + math.cos(t) * q, z + math.sin(t) * q),
+                               (x + math.cos(t + 1.9) * q * 0.7, z + math.sin(t + 1.9) * q * 0.7),
+                               (x + math.cos(t + 3.6) * q * 1.2, z + math.sin(t + 3.6) * q * 1.2)],
+              0.07, (0.95, 0.88, 0.75) if k % 2 else (0.75, 0.82, 0.95), 1.35, y=(k % 4) * 0.12 - 0.2)
+    export_model("fx_shards", parts)
+
+
+def build_skull():
+    clear_scene()
+    parts = []
+    bone = (0.93, 0.9, 0.8)
+    ball(parts, (0, 0, 0.2), 0.62, bone, 1.1, 2, (1.0, 0.8, 0.95))
+    plate(parts, "Jaw", [(-0.32, -0.2), (-0.26, -0.68), (0.26, -0.68), (0.32, -0.2)], 0.55, bone, 1.0, y=-0.1)
+    for sx in (-1, 1):
+        ball(parts, (sx * 0.24, -0.45, 0.14), 0.18, (0.12, 0.02, 0.18), 0.2, 1, (1, 0.6, 1.1))
+        ball(parts, (sx * 0.24, -0.58, 0.14), 0.06, (0.95, 0.35, 1.0), 2.0)
+    plate(parts, "Nose", [(-0.07, -0.16), (0.07, -0.16), (0.0, 0.0)], 0.1, (0.12, 0.02, 0.18), 0.2, y=-0.5)
+    for k in range(4):
+        x = -0.18 + k * 0.12
+        plate(parts, "Gap", [(x - 0.012, -0.64), (x + 0.012, -0.64), (x + 0.012, -0.42), (x - 0.012, -0.42)],
+              0.05, (0.12, 0.02, 0.18), 0.2, y=-0.39)
+    export_model("fx_skull", parts)
+
+
+def boomerang(name, wood, edge, width):
+    # Two arms swept back from an elbow, in strips, with a bright leading edge.
+    clear_scene()
+    parts = []
+    for sx in (-1, 1):
+        for k in range(5):
+            def rim(u):
+                x = sx * u * 0.95
+                z = 0.42 - 0.95 * u ** 1.35
+                w = width * (1 - 0.45 * u)
+                return (x, z), (x, z - w), (x, z + 0.05)
+            (a, b, c), (a2, b2, c2) = rim(k / 5), rim((k + 1) / 5)
+            q = [b, b2, a2, a]
+            e = [a, a2, c2, c]
+            if sx < 0:
+                q.reverse()
+                e.reverse()
+            plate(parts, "Arm", q, 0.09, wood, 1.0)
+            plate(parts, "Edge", e, 0.05, edge, 1.7)
+        if width > 0.3:
+            plate(parts, "Band", [(sx * 0.42 - 0.06, -0.22), (sx * 0.42 + 0.06, -0.22),
+                                  (sx * 0.42 + 0.06, 0.2), (sx * 0.42 - 0.06, 0.2)], 0.14, edge, 1.3)
+    export_model(name, parts)
+
+
+def build_boomerang():
+    boomerang("fx_boomerang", (0.75, 0.45, 0.2), (0.7, 1.0, 0.75), 0.24)
+
+
+def build_greatboomerang():
+    boomerang("fx_greatboomerang", (0.4, 0.46, 0.56), (1.0, 0.85, 0.5), 0.42)
+
+
+def build_vortex():
+    # A black heart with four arms wound into it.
+    clear_scene()
+    parts = []
+    ball(parts, (0, 0, 0), 0.26, (0.05, 0.02, 0.1), 0.2, 2, (1, 0.5, 1))
+    for arm in range(4):
+        for k in range(7):
+            def at(u, w):
+                a = arm * math.pi / 2 + u * 3.6
+                r = 0.3 + 0.7 * u
+                return math.cos(a) * (r + w), math.sin(a) * (r + w)
+            u, v = k / 7, (k + 1) / 7
+            wu, wv = 0.11 * (1 - u) + 0.01, 0.11 * (1 - v) + 0.01
+            plate(parts, "Arm", [at(u, -wu), at(u, wu), at(v, wv), at(v, -wv)],
+                  0.05, (0.55 + 0.4 * u, 0.3 + 0.3 * u, 1.0), 1.4)
+    export_model("fx_vortex", parts)
+
+
+def build_cross():
+    clear_scene()
+    parts = []
+    for a in (math.pi / 2, 0, math.pi, -math.pi / 2):
+        ln = 1.25 if a == -math.pi / 2 else 0.85
+        dx, dz = math.cos(a), math.sin(a)
+        for w, d, col, e in ((0.17, 0.08, (1.0, 0.82, 0.4), 1.4), (0.08, 0.16, (1.0, 1.0, 0.92), 1.8)):
+            plate(parts, "Bar", [(dz * w, -dx * w), (dx * ln * 0.8 + dz * w * 0.7, dz * ln * 0.8 - dx * w * 0.7),
+                                 (dx * ln, dz * ln),
+                                 (dx * ln * 0.8 - dz * w * 0.7, dz * ln * 0.8 + dx * w * 0.7), (-dz * w, dx * w)],
+                  d, col, e)
+    export_model("fx_cross", parts)
+
+
+def build_hand():
+    clear_scene()
+    parts = []
+    skin, glow = (1.0, 0.84, 0.62), (1.0, 0.95, 0.75)
+    plate(parts, "Palm", [(-0.3, -0.55), (0.26, -0.55), (0.34, 0.02), (-0.34, 0.06)], 0.16, skin, 1.2)
+    for x, lean, ln in ((-0.27, -0.16, 0.5), (-0.09, -0.05, 0.62), (0.09, 0.05, 0.58), (0.26, 0.15, 0.44)):
+        plate(parts, "Finger", [(x - 0.075, 0.0), (x + 0.075, 0.0), (x + lean + 0.06, ln),
+                                (x + lean, ln + 0.07), (x + lean - 0.06, ln)], 0.13, skin, 1.3)
+    plate(parts, "Thumb", [(0.24, -0.42), (0.34, -0.12), (0.66, 0.16), (0.72, 0.08), (0.5, -0.24)], 0.13, skin, 1.3)
+    ball(parts, (0, -0.1, -0.24), 0.14, glow, 1.9, 1, (1, 0.5, 1))
+    export_model("fx_hand", parts)
+
+
+# With names after "--", only those are built again.
+BUILDERS = {k[len("build_"):]: f for k, f in list(globals().items()) if k.startswith("build_")}
+names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(BUILDERS)
+for n in names:
+    BUILDERS[n]()
 print("effects done")

@@ -1026,3 +1026,408 @@ id=el-unlit-endways-89
 id=el-unlit-endways-90
 	category=elements.unlit.endways
 	text="the shadows stopped waiting for their casters"
+
+# The signs on the walls of the deep (History.notice): four stories to a
+# burden and one to the elves, each told in four signs that a floor posts
+# together.  {a} and {b} are people made for the story; {keeper}, {town}
+# and {place} are the chronicle's.
+
+id=sign-rust-1-1
+	category=signs.rust.1
+	text="A foundry order, pasted up: 'One bell, of iron, for the stair at {place}. No clapper is to be fitted. Do not ask why no clapper. {a}, founder.'"
+
+id=sign-rust-1-2
+	category=signs.rust.1
+	text="Chalk on the wall, a founder's hand: 'Hung it at noon. No clapper, as ordered. It rang at one. {b} says I must have fitted one and forgotten. I have looked inside twice.'"
+
+id=sign-rust-1-3
+	category=signs.rust.1
+	text="A keeper's order, nailed over an older one: 'The bell is to be taken down. The crew sent to take down the bell is to be taken down also. By order of {keeper}.'"
+
+id=sign-rust-1-4
+	category=signs.rust.1
+	text="Scratched into rust, the letters bright as new: 'It has no clapper because it does not need one. It uses {a}.'"
+
+id=sign-rust-2-1
+	category=signs.rust.2
+	text="Rules for the wax crew: '1. Stop both ears before the first landing. 2. Speak by hand. 3. If you hear a crewmate speak, it was not your crewmate.'"
+
+id=sign-rust-2-2
+	category=signs.rust.2
+	text="A note by the wax pot: '{a} took the wax out to scratch. Only one ear, only a moment. {a} is very cheerful now, and keeps time with one foot.'"
+
+id=sign-rust-2-3
+	category=signs.rust.2
+	text="A tally of wax used, by the week. It doubles, and doubles. The last line reads: 'None left. {b} is using candle ends. {a} says we never needed it, and we all heard {a} say so.'"
+
+id=sign-rust-2-4
+	category=signs.rust.2
+	text="Four pairs of boots stand in a row under this sign: 'CHOIR PRACTICE. All welcome. Bring nothing. You have the iron in your blood already.'"
+
+id=sign-rust-3-1
+	category=signs.rust.3
+	text="A tool ledger: 'Lent to {a}: one hammer. Returned: one hammer. Lent to {b}: one hammer. Returned: two hammers.'"
+
+id=sign-rust-3-2
+	category=signs.rust.3
+	text="The same ledger, a later page: 'We now hold thirty one hammers and have bought nine. They are kept in the dark, apart. They are not to be hung where they can touch.'"
+
+id=sign-rust-3-3
+	category=signs.rust.3
+	text="A card wired to a hammer's empty peg: 'This one was {a}'s. It knocks at night. Two knocks means yes. Do not ask it anything with a long answer.'"
+
+id=sign-rust-3-4
+	category=signs.rust.3
+	text="The ledger's last page: 'Lent: every hammer. To: no one. Expected back: when it is finished building. {b}, storekeeper.' No one has asked what."
+
+id=sign-rust-4-1
+	category=signs.rust.4
+	text="A child's copybook leaf, pinned up as a curiosity: 'My mother works on the stair. She sings me the song they are not to sing. It has no words, but I know what it says.'"
+
+id=sign-rust-4-2
+	category=signs.rust.4
+	text="A notice to parents in {town}: 'Children heard singing in rounds are to be separated. Children heard singing in rounds while separated are to be reported to {keeper}.'"
+
+id=sign-rust-4-3
+	category=signs.rust.4
+	text="A letter, never sent: 'Dear {a}, your girl is well. She does not sleep, but she is well. She has taught the others the low part. They say you have the high part. Please stop.'"
+
+id=sign-rust-4-4
+	category=signs.rust.4
+	text="Rust on this wall has run into neat lines, five and five, with marks set along them. Someone has tried to scrape away the last bar. Under it: 'DO NOT HUM THIS. I KNOW YOU ALREADY ARE.'"
+
+id=sign-pale-1-1
+	category=signs.pale.1
+	text="The pen book, first leaf: 'Counted at dusk: eleven. Counted at dawn: eleven. All well. {a}, night pens.'"
+
+id=sign-pale-1-2
+	category=signs.pale.1
+	text="The pen book, a later leaf: 'Counted at dusk: eleven. Counted at dawn: twelve. The twelfth stands at the back and does not eat. {b} says it was always twelve.'"
+
+id=sign-pale-1-3
+	category=signs.pale.1
+	text="The pen book: 'Counted at dawn: twelve. {b} not at work today. No one knows {b}. The twelfth is eating now.'"
+
+id=sign-pale-1-4
+	category=signs.pale.1
+	text="The pen book, last leaf, in large careful letters like a child's: 'counted at dusk. one of them. it was {a}. all well. all well. all well.'"
+
+id=sign-pale-2-1
+	category=signs.pale.2
+	text="A page headed FOUNDLING: 'Left on the third landing in a clean cloth. Pale, quiet, a good weight. {a} has taken it home. This is against the order, but it was so cold.'"
+
+id=sign-pale-2-2
+	category=signs.pale.2
+	text="A complaint to the warden of the stair: 'My neighbour {a}'s child is on the roof again. It does not climb up. It is only ever there. Kindly speak to {a}. It answers when I call mine.'"
+
+id=sign-pale-2-3
+	category=signs.pale.2
+	text="A midwife's note: 'I was asked to look at its teeth. I did not finish counting. {a} asked if that was good. The other children in the lane have begun to stand the way it stands.'"
+
+id=sign-pale-2-4
+	category=signs.pale.2
+	text="A clean cloth, folded, on a nail. The card says: 'Returned to the third landing as found. It wept and I nearly turned round. Then I saw {a} was already down there, in a line of them, waiting to be found.'"
+
+id=sign-pale-3-1
+	category=signs.pale.3
+	text="Kennel orders: 'The dogs will not go past this point. Do not beat them. Do not carry them. When a dog that would not go past this point is seen past this point, do not call it.'"
+
+id=sign-pale-3-2
+	category=signs.pale.3
+	text="Under a drawing of a hound: 'LOST, good bitch, brown, answers to Tansy. {a}.' Under that: 'FOUND. Is white now. Still answers. Answers to everything.'"
+
+id=sign-pale-3-3
+	category=signs.pale.3
+	text="Kennel tally: 'Went in, six dogs. Came out, six dogs. Fed six dogs. Six bowls untouched. {b} went to see to them and came out on all fours, laughing, and we laughed too, for a while.'"
+
+id=sign-pale-3-4
+	category=signs.pale.3
+	text="Low on the wall, at the height of a dog's eye, in a neat round hand: 'good dog. good dog. good dog. who is good. come down and see who is good.'"
+
+id=sign-pale-4-1
+	category=signs.pale.4
+	text="A culling order: 'Each member of the crew is to mark a burned cross on the wall for each one put down. {keeper} will count the crosses, and no one need speak of it.'"
+
+id=sign-pale-4-2
+	category=signs.pale.4
+	text="Forty burned crosses. A note beside them: '{a} did thirty of these. {a} says they do not run. They hold up their hands to be picked up. I have asked to be moved to the pumps.'"
+
+id=sign-pale-4-3
+	category=signs.pale.4
+	text="More burned crosses, small ones, at knee height. 'These are not ours,' someone has written. 'We do not mark so low. What are they counting?'"
+
+id=sign-pale-4-4
+	category=signs.pale.4
+	text="The last crosses are in fours, neatly, one for each of the crew, with a name under every one. {a}. {b}. {keeper}. The fourth has been left blank, and the iron beside it is still warm."
+
+id=sign-drowned-1-1
+	category=signs.drowned.1
+	text="A painted line with a date beside it: 'High water. {keeper} measured it. It will come no higher.'"
+
+id=sign-drowned-1-2
+	category=signs.drowned.1
+	text="A second line, a hand above the first: 'High water. Measured by {a}. The first line was a mistake. It will come no higher.'"
+
+id=sign-drowned-1-3
+	category=signs.drowned.1
+	text="A third line, over your head. The paint has run upward. 'High water. It will come no higher. {a} is holding the brush. {a} has been holding the brush since spring.'"
+
+id=sign-drowned-1-4
+	category=signs.drowned.1
+	text="This line is on the ceiling. 'We were wrong about which way it was measured from,' it says. 'It has been coming down to us. {b}, for the late {a}.'"
+
+id=sign-drowned-2-1
+	category=signs.drowned.2
+	text="Order for the grate: 'The voice will use your name. Do not answer. The voice will use your mother's voice. Do not answer. The voice will say it is {a} and is stuck. {a} is not on this shift.'"
+
+id=sign-drowned-2-2
+	category=signs.drowned.2
+	text="A note in pencil, very small: 'It asked for {b} by name all night. I said there is no {b} here. It said, there will be. A new man started today. Guess.'"
+
+id=sign-drowned-2-3
+	category=signs.drowned.2
+	text="A page of names, some struck through. 'These it has asked for. Those struck out have gone to see. New hands will kindly read the list before giving a name at the gate. Give another.'"
+
+id=sign-drowned-2-4
+	category=signs.drowned.2
+	text="Cut in the stone with patience, a letter a day: 'I gave a false name. It thanked me. It said the name had been lonely, and that it would send it up to me when the water was right.'"
+
+id=sign-drowned-3-1
+	category=signs.drowned.3
+	text="A chapel notice: 'Blessing of the crew at the lower cistern, first bell. The water is cold but you will not mind it after. {a} went first and says it is kind.'"
+
+id=sign-drowned-3-2
+	category=signs.drowned.3
+	text="A list headed BLESSED, seven names, all in one hand. The hand is wet and the ink has never dried. The seventh name is {b}, and the {b} we know has not been near the cistern."
+
+id=sign-drowned-3-3
+	category=signs.drowned.3
+	text="An order from {keeper}: 'There is no chapel at the lower cistern. There has never been a chapel at the lower cistern. Any of the crew found with wet hair will wait here until it dries.'"
+
+id=sign-drowned-3-4
+	category=signs.drowned.3
+	text="Beneath the order, a row of small pools, one for each who waited, and a last line: 'It does not dry.'"
+
+id=sign-drowned-4-1
+	category=signs.drowned.4
+	text="A diver's slate: 'Went down on the long rope. Bottom at nine fathoms. There is a door in the bottom. {a} tends the rope.'"
+
+id=sign-drowned-4-2
+	category=signs.drowned.4
+	text="A diver's slate: 'Second dive. Bottom at twelve fathoms. The door is open. A woman was just inside with her back to me, wringing out a dress. Two tugs means bring me up. {a}, watch for two tugs.'"
+
+id=sign-drowned-4-3
+	category=signs.drowned.4
+	text="A rope-tender's note: 'Two tugs. Hauled up. He was glad to see me. He is by the fire now. That was an hour ago, and there have just been two tugs. {a}.'"
+
+id=sign-drowned-4-4
+	category=signs.drowned.4
+	text="The rope is still made fast to the ring here, and runs down through the grate, tight. The card on it says only: 'NO. That one is at home with his children. Leave it. {a}.'"
+
+id=sign-ash-1-1
+	category=signs.ash.1
+	text="Minutes, singed at the edges: 'Present: nine. Motion: that the stair be opened. For, nine. Against, none. The clerk notes that he was the only one who came in by the door. {a}, clerk.'"
+
+id=sign-ash-1-2
+	category=signs.ash.1
+	text="Minutes: 'Present: nine. The clerk asked the members to state their names for the record. The members stated the clerk's name. Motion carried. {a}, clerk.'"
+
+id=sign-ash-1-3
+	category=signs.ash.1
+	text="Minutes: 'The clerk begged leave to resign. For, one. Against, nine. The clerk asked who the tenth was. The members looked at the door until he sat down.'"
+
+id=sign-ash-1-4
+	category=signs.ash.1
+	text="Minutes, in ash, on the bare wall: 'Present: ten. Apologies: none. {a} is warm at last. Motion: that whoever reads this be counted. For, ten.' There is one chair."
+
+id=sign-ash-2-1
+	category=signs.ash.2
+	text="Sweeper's orders: 'Sweep the hall at dusk, against the wind. There is no wind in the hall. If you feel wind, sweep faster. {keeper}.'"
+
+id=sign-ash-2-2
+	category=signs.ash.2
+	text="A sweeper's note: 'I swept nine heaps against the wall. In the morning they had been put back on the benches, sitting up. Someone has a queer idea of a joke. {a}.'"
+
+id=sign-ash-2-3
+	category=signs.ash.2
+	text="A sweeper's note: 'Tonight I sat in the last seat to rest my knees. They were very polite. They waited until I got up to begin. {a}.'"
+
+id=sign-ash-2-4
+	category=signs.ash.2
+	text="A broom leans under this one: 'I will not sweep {b}. I know which heap is {b}. It turns its head when I say the name. Get another sweeper.'"
+
+id=sign-ash-3-1
+	category=signs.ash.3
+	text="A card on a bench end: 'RESERVED.' The next card reads 'RESERVED.' So does the next. The last has been burned through the middle, and still smokes a little."
+
+id=sign-ash-3-2
+	category=signs.ash.3
+	text="A letter with a black edge: 'We are pleased to say that {a} has been chosen by the members to fill the empty seat. {a} need do nothing. The fire will be sent.'"
+
+id=sign-ash-3-3
+	category=signs.ash.3
+	text="A reply, badly blotted: 'There has been some mistake. I put my name forward for nothing. I live by the river. My house is stone. {a}.'"
+
+id=sign-ash-3-4
+	category=signs.ash.3
+	text="The reply to the reply: 'We quite understand. The members have voted on what you live by. Your seat is kept warm. Please thank {b} for proposing you.'"
+
+id=sign-ash-4-1
+	category=signs.ash.4
+	text="Dream book, kept at the gate: 'Third night: the hall, the benches, a show of hands. I kept mine down. {a}.' 'Same for me, and I kept mine down. {b}.'"
+
+id=sign-ash-4-2
+	category=signs.ash.4
+	text="Dream book: 'They asked why we keep our hands down. I said I was asleep. They said so were they. {a}.' Below, in {b}'s hand: 'Do not talk to them, you fool.'"
+
+id=sign-ash-4-3
+	category=signs.ash.4
+	text="Dream book: '{b} put a hand up last night. I saw it. {b} says not. But there is ash under {b}'s nails, and this morning the lower gate stood open.'"
+
+id=sign-ash-4-4
+	category=signs.ash.4
+	text="Dream book, last entry: 'Everyone in {town} had the dream. Everyone abstained. It passed anyway. We do not know what it was that passed. {keeper} is having the hall measured for more benches.'"
+
+id=sign-hollow-1-1
+	category=signs.hollow.1
+	text="A notice to the night shift: 'The floor in this room is warm. This is a comfort and not a concern. Do not sleep on it.'"
+
+id=sign-hollow-1-2
+	category=signs.hollow.1
+	text="A notice to the night shift: 'The following have slept on the warm floor: {a}. {a} is not in trouble. {a} is asked to stop ticking at meals.'"
+
+id=sign-hollow-1-3
+	category=signs.hollow.1
+	text="A bill from a physician: 'To examining {a}: heart, regular. Very regular. Exactly as regular as the thing below. To examining it again on the hour, at the patient's request: no charge.'"
+
+id=sign-hollow-1-4
+	category=signs.hollow.1
+	text="A last notice: 'The floor in this room is cold. Whatever was warm has got up. The night shift is to report by the front door, together, and to count itself. {keeper}.'"
+
+id=sign-hollow-2-1
+	category=signs.hollow.2
+	text="An invoice: 'To {a}, clockmaker, for stopping one engine. Parts: none. Time: one day.' Below: 'Not paid. It is still going.'"
+
+id=sign-hollow-2-2
+	category=signs.hollow.2
+	text="An invoice: 'To {a}, clockmaker. Second visit. I have now removed every wheel and laid them out on a sheet, in order. Time: nine days. It is still going.'"
+
+id=sign-hollow-2-3
+	category=signs.hollow.2
+	text="An invoice: 'To {a}, clockmaker. Third visit. I find the engine was never in the engine. Time.' The sum has been left out. The word has been gone over many times."
+
+id=sign-hollow-2-4
+	category=signs.hollow.2
+	text="A pocket watch hangs here by its chain, with a card in the clockmaker's hand: 'It is keeping me. Wind it, please, whoever passes. Not for the time. For {a}.'"
+
+id=sign-hollow-3-1
+	category=signs.hollow.3
+	text="Standing order: 'The flywheel is chocked with oak. {a} will look at the chocks at each bell and write OK.' There follow forty bells, and forty times OK."
+
+id=sign-hollow-3-2
+	category=signs.hollow.3
+	text="The chock sheet, a week on: 'OK. OK. OK. Moved a little. OK. Moved back. OK. {a}.' Another hand: 'Moved back by whom?'"
+
+id=sign-hollow-3-3
+	category=signs.hollow.3
+	text="The chock sheet: 'The oak is worn through on the inner side. It was cut a month ago. The wheel has not turned. I have watched it, and it has not turned while I watched it. {a}.'"
+
+id=sign-hollow-3-4
+	category=signs.hollow.3
+	text="The chock sheet, last page. It says OK, eight hundred times, evenly spaced, in a hand no longer anyone's. The ink is oil."
+
+id=sign-hollow-4-1
+	category=signs.hollow.4
+	text="A parts list: '1 frame. 2 wheels, great. 6 wheels, small. 1 governor. 1 arm, left.' Someone has asked in the margin: 'arm of what?'"
+
+id=sign-hollow-4-2
+	category=signs.hollow.4
+	text="A parts list, amended by {a}: 'Delivered: 1 arm, left. It fits. Still wanted: 1 arm, right. 2 eyes, matched. The engine is not specified to have eyes.'"
+
+id=sign-hollow-4-3
+	category=signs.hollow.4
+	text="A complaint: 'To {keeper}. The stores have sent up the parts asked for, though we asked for none. {b} from stores came with them. {b} is on the list.'"
+
+id=sign-hollow-4-4
+	category=signs.hollow.4
+	text="A parts list, very clean: 'Complete.' Under it, a tick beside each line, and beside the last line, which reads 'Someone to tell it what it is for,' there is no tick yet."
+
+id=sign-unlit-1-1
+	category=signs.unlit.1
+	text="A lamplighter's round, on a card: 'Forty lamps, top to bottom. Light them in order. Do not look back up. {a}.'"
+
+id=sign-unlit-1-2
+	category=signs.unlit.1
+	text="The card for the next week: 'Forty lamps. I looked back. They were all lit, as I had left them, and there was someone at the top with a taper, coming down after me, in order. {a}.'"
+
+id=sign-unlit-1-3
+	category=signs.unlit.1
+	text="A note to {keeper}: 'I have asked {a} why the lamps on the stair now go out one by one behind the round. {a} says the round is still being done. It is only that there are two of them now.'"
+
+id=sign-unlit-1-4
+	category=signs.unlit.1
+	text="The last lamp on this wall is cold. The card beneath reads: 'Forty one lamps. {a}.' There is no hook for another, but the wall is sooted where one would hang, at the height of a face."
+
+id=sign-unlit-2-1
+	category=signs.unlit.2
+	text="Shadow register, to be filled in at dusk: 'Name, {a}. Shadows, one. Name, {b}. Shadows, one.' It goes on so for some pages, and is very dull."
+
+id=sign-unlit-2-2
+	category=signs.unlit.2
+	text="Shadow register: 'Name, {a}. Shadows, two. {a} says it was two lamps. There was one lamp.'"
+
+id=sign-unlit-2-3
+	category=signs.unlit.2
+	text="Shadow register: 'Name: none given. Shadows: one. It came in at dusk, stood in line, and waited to be written down. I wrote it down. What else could I do? {b}.'"
+
+id=sign-unlit-2-4
+	category=signs.unlit.2
+	text="Shadow register, last page: 'Name, {b}. Shadows, none. {b} says it is cold without. If found, please send it up. It will not come if called. It never did listen.'"
+
+id=sign-unlit-3-1
+	category=signs.unlit.3
+	text="Rule of the stair: 'Two lights at all times. If one goes out, relight it from the other. If the other goes out, stand still. It cannot count what does not move. {keeper}.'"
+
+id=sign-unlit-3-2
+	category=signs.unlit.3
+	text="Pinned beneath a burned match: 'Both out. Stood still. Something stood beside me, very still, as if it had read the same rule. {a}.'"
+
+id=sign-unlit-3-3
+	category=signs.unlit.3
+	text="Four matches in a row, burned to the end. 'Struck one, saw {b}. Struck two, saw {b}, nearer. Struck three, and remembered that {b} went home at noon. Struck four.' Nothing is written for four."
+
+id=sign-unlit-3-4
+	category=signs.unlit.3
+	text="In paint, over the old rule: 'NO LIGHTS. It was never that it came when they went out. It was that we could see it when they were lit. {a}.'"
+
+id=sign-unlit-4-1
+	category=signs.unlit.4
+	text="A bird-keeper's note: 'Roost found in the upper vault. Small, black, quiet. They have no weight in the hand. {a} thinks they are swifts.'"
+
+id=sign-unlit-4-2
+	category=signs.unlit.4
+	text="A bird-keeper's note: 'They do not leave at dusk as swifts do. It is dusk that leaves them. {a} put a lantern in the roost, and the roost put it out.'"
+
+id=sign-unlit-4-3
+	category=signs.unlit.4
+	text="A bird-keeper's note: 'Counted the roost by listening. It stopped when I stopped. It breathes in when I breathe in. I held my breath, and so did the whole vault, and it is better at it.'"
+
+id=sign-unlit-4-4
+	category=signs.unlit.4
+	text="A cage hangs here with its door wired shut and nothing in it. The nothing is folded, with its head under its wing. 'Asleep,' says the tag. 'Do not bring a light. {a}.'"
+
+id=sign-elves-1-1
+	category=signs.elves.1
+	text="Ward-script in an elven hand: 'We dug until it was quiet.' Under it a scholar has pencilled: 'Or, until it was listening. The word is the same.'"
+
+id=sign-elves-1-2
+	category=signs.elves.1
+	text="Ward-script in an elven hand: 'There were nine kings of the deep.' It has been cut again below, by the same hand, older: 'There were nine kinds of deep.'"
+
+id=sign-elves-1-3
+	category=signs.elves.1
+	text="Ward-script, very fine, running round the room at the height of a child: 'Close the door. Close the door. Close the door.' The last of them breaks off, and is on this side of the door."
+
+id=sign-elves-1-4
+	category=signs.elves.1
+	text="Ward-script, the newest here, the dust of its cutting still on the ledge: 'You read this in your own tongue. Think about that.'"

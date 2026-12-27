@@ -142,4 +142,30 @@ id=cobble
 	seed=113
 	text="Round stones set in arcs, polished by cart wheels."
 
+id=alloy
+	name=Old alloy
+	pattern=rivet
+	base=A8B4B8FF
+	light=DDE8EAFF
+	dark=3A4448FF
+	scale=6
+	wear=10
+	rough=90
+	spec=160
+	seed=41
+	text="Panels of a pale metal no smith above can work, seamed and still true."
+
+id=brood
+	name=Pen wall
+	pattern=wave
+	base=B8A89CFF
+	light=E4D6C8FF
+	dark=4A3832FF
+	scale=5
+	wear=60
+	rough=200
+	spec=40
+	seed=53
+	text="Old alloy under a skin that grew over it, pale and damp and faintly warm."
+
 # end

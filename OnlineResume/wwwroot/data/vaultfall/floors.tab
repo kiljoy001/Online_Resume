@@ -79,6 +79,49 @@ id=ash-vault
 	roomseed=303
 	map="###########&#10;#E..#C.N..#&#10;#.#.#.###.#&#10;#.#...#B#.#&#10;#.#####.#.#&#10;#......X#.#&#10;###########"
 
+id=buried-works
+	name=The buried works
+	depth=4
+	width=13
+	height=7
+	rate=6
+	calm=4
+	encounters=rust-tender:40 lens-wisp:30 pale-attendant:30
+	fixed=works-ambush
+	chests=
+	boss=custodian
+	material=alloy
+	lightcolor=B8F0E0FF
+	lightpower=180
+	lightrange=5
+	ambient=30
+	fog=96
+	roomseed=404
+	map="#############&#10;#E..#.N.#.C.#&#10;#.#.#.#.#.#.#&#10;#...#...#.#.#&#10;#.#####.###.#&#10;#....!...X.B#&#10;#############"
+
+# The lower pens: a lost place the run's seed puts behind a sealed
+# door on some floors below the first layer (Game->pensfloor makes
+# its halls from that floor's seed; this map is the static one).
+id=lower-pens
+	name=The lower pens
+	depth=0
+	width=13
+	height=7
+	rate=12
+	calm=3
+	encounters=pen-whelp:35 stitched-hound:25 vat-born:25 graft-mother:15
+	fixed=first-litter
+	chests=
+	boss=
+	material=brood
+	lightcolor=E8C8A0FF
+	lightpower=120
+	lightrange=4
+	ambient=22
+	fog=120
+	roomseed=505
+	map="#############&#10;#E.X#...#.C.#&#10;#.#.#.#.#.#.#&#10;#...#...#.#.#&#10;#.#####.###.#&#10;#....!......#&#10;#############"
+
 id=shop-smith
 	name=The Smithy
 	depth=0

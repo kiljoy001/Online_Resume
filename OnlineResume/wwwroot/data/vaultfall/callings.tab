@@ -18,7 +18,7 @@ id=warden
 	charisma=14
 	intelligence=14
 	ability=cleave
-	kit=iron-shard salve
+	kit=iron-sword scale-coat pot-helm riveted-mitts hobnail-boots salve
 	text="Holds the line.  Heavy physical strikes, highest health, best guard."
 
 id=wayfarer
@@ -29,7 +29,7 @@ id=wayfarer
 	charisma=20
 	intelligence=12
 	ability=slipstep
-	kit=twin-fangs salve ash-tonic
+	kit=twin-fangs leather-jerkin scout-hood leather-gloves trail-boots salve ash-tonic
 	text="Fast, sharp-eyed, and uncanny.  The crit specialist: frequent, hard critical hits."
 
 id=arcwright
@@ -40,7 +40,7 @@ id=arcwright
 	charisma=22
 	intelligence=26
 	ability=ember-lance
-	kit=ash-tonic salve
+	kit=ember-staff quilted-robe iron-helm cloth-wraps felt-slippers ash-tonic salve
 	text="Old-tech fire in a carried coil.  Burns foes and breaks their will."
 
 id=cantor
@@ -51,7 +51,7 @@ id=cantor
 	charisma=30
 	intelligence=14
 	ability=dread-note
-	kit=cracked-bell salve
+	kit=knell-bell quilted-robe iron-helm cloth-wraps felt-slippers cracked-bell salve
 	text="Bends minds instead of breaking bodies: drains, hexes and turned wills; the deepest psycho pool."
 
 id=mender
@@ -62,7 +62,7 @@ id=mender
 	charisma=20
 	intelligence=18
 	ability=mend
-	kit=salve ash-tonic
+	kit=healer-staff quilted-robe iron-helm cloth-wraps felt-slippers salve ash-tonic waking-salt
 	text="Keeps the party standing.  Heals wounds, tends the whole line, and calls the fallen back from the threshold."
 
 # end

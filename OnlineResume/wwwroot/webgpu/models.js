@@ -2,6 +2,8 @@
 // battle row, the town and party models, the loader and cache, and the
 // sampling of their animation clips into bone matrices.
 
+import { simplifyIndices } from "./profiles.js?v=2";
+
 // Preloaded Blender 3D monster meshes (.bin)
 export const MONSTER_MAP = {
     r: "rat",
@@ -15,6 +17,49 @@ export const MONSTER_MAP = {
     b: "rat",
     f: "moth",
 };
+
+// The battle stage, framed as Phantasy Star II's: the camera looks over the
+// heads of the party, which stands along the bottom of the picture, and each
+// monster fills a column of its own above them, whatever its size in life.
+export const STAGE_WIDTH = 11.6;
+export const PARTY_Z = 2.30;
+const STAGE_HEIGHT = { rat: 2.4, hound: 2.9, moth: 2.9, crow: 2.6, eel: 3.1, pilgrim: 3.4, sentinel: 3.6, warden: 4.1 };
+
+/** How much of the stage's light a monster takes: the hollow pilgrim keeps to
+ *  the dark of the cistern, with only what glows on it to be seen by. */
+export function stageShade(name, kind) {
+    return name === "pilgrim" && String(kind).startsWith("battle-cistern") ? 0.22 : 1;
+}
+
+/** Where monster i of n stands. One in the back row is further off, and set
+ *  wider by as much, so that it keeps its column of the picture. */
+export function stageSpot(i, n, back = false) {
+    const off = i - (n - 1) * 0.5;
+    const x = off * (STAGE_WIDTH / Math.max(2, n)), z = -2.35 - Math.abs(off) * 0.12;
+    return back ? { x: x * 1.24, z: z - 2.3 } : { x, z };
+}
+
+/** The scale that gives a monster its height on the stage, or fits its column. */
+export function stageScale(name, mesh, n) {
+    if (mesh.width === undefined) {
+        let lo = Infinity, hi = -Infinity;
+        for (let k = 0; k < mesh.verts.length; k += 16) {
+            lo = Math.min(lo, mesh.verts[k]);
+            hi = Math.max(hi, mesh.verts[k]);
+        }
+        mesh.width = Math.max(0.1, hi - lo);
+    }
+    const room = Math.min(4.6, STAGE_WIDTH / Math.max(2, n)) * 0.94;
+    return Math.min((STAGE_HEIGHT[name] || 2.6) * (n <= 1 ? 1.15 : 1) / mesh.height, room / mesh.width);
+}
+
+/** How far forward one who acts has stepped, age seconds into a move of life. */
+export function stageStep(age, life) {
+    if (age <= 0 || age >= life) return 0;
+    const p = age / life;
+    const e = p < 0.25 ? p / 0.25 : p < 0.65 ? 1 : (1 - p) / 0.35;
+    return e * e * (3 - 2 * e);
+}
 
 // Instances animated by Blender clips (tag 20) at most, per scene mesh;
 // the vertex shader reads bone matrices for instance index in uv.y.
@@ -103,11 +148,27 @@ export const MODEL_REV = "mazat8";
 
 // The model cache. onLoaded(name) runs once a model is in, so a scene
 // built while it was loading can be built again with it.
-export function createModelCache(onLoaded = () => {}) {
+// cells() is the profile's modelCells: models are handed out thinned to it.
+export function createModelCache(onLoaded = () => {}, cells = () => 0) {
     const cache = Object.create(null);
 
-    async function load(name) {
-        if (cache[name]) return cache[name];
+    // The model with its triangles thinned for this profile, made once.
+    function thinned(name) {
+        const model = cache[name], n = cells();
+        if (!model || !n) return model;
+        if (!model.thin || model.thin.cells !== n)
+            model.thin = { cells: n, model: { ...model, indices: simplifyIndices(model, n) } };
+        return model.thin.model;
+    }
+
+    // One fetch a model, however many ask for it while it is on its way.
+    const coming = Object.create(null);
+    function load(name) {
+        if (cache[name]) return Promise.resolve(cache[name]);
+        return coming[name] ??= fetchModel(name).finally(() => { delete coming[name]; });
+    }
+
+    async function fetchModel(name) {
         try {
             const url = new URL(`./models/${name}.bin?v=${MODEL_REV}`, import.meta.url);
             const resp = await fetch(url);
@@ -191,9 +252,14 @@ export function createModelCache(onLoaded = () => {}) {
     }
 
     return {
-        get: (name) => cache[name],
+        get: thinned,
         load,
         // Load every enemy, town and party model; resolves when all are in.
-        preload: () => Promise.all([...Object.values(MONSTER_MAP), ...NPC_MODELS].map(load)),
+        // `serial` takes them one at a time, the town's people first, so a
+        // phone is not downloading and unpacking them all at once.
+        preload: async (serial = false) => {
+            if (!serial) return Promise.all([...Object.values(MONSTER_MAP), ...NPC_MODELS].map(load));
+            for (const name of [...NPC_MODELS, ...Object.values(MONSTER_MAP)]) await load(name);
+        },
     };
 }

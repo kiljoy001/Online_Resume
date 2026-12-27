@@ -23,6 +23,16 @@ export const MAT_TRIM = 14;
 export const MAT_ORGANIC = 15;
 export const MAT_LEAF_CARD = 16;
 export const MAT_WATER = 17;
+// Banded clouds of an open sky, lit by themselves (the trail's fights).
+export const MAT_CLOUD = 18;
+// The buried works' machined alloy: plates in raised frames, vents, tread.
+export const MAT_PANEL = 19;
+
+// A surface that scrolls: its pattern slides along x at `speed` metres a
+// second, carried in the vertex's spare slot (mat.w) as -(SCROLL_BASE +
+// speed), below the zero that every other surface keeps there.
+export const SCROLL_BASE = 1000;
+export function scrollSlot(speed) { return -(SCROLL_BASE + speed); }
 // Metres per grid cell: the map mesh is built in cells, then its X and Z are scaled by this.
 export const GRID_CELL = 2.8;
 // Mixed into every tree's seed: drawn at random once a page load, so each tree
@@ -43,6 +53,8 @@ export function createMeshWriter({ treeSalt = TREE_SALT } = {}) {
     // skin indices (weights 0), and the vertex shader moves them by that
     // bone of that animation slot. Null for scenery that never moves.
     let rig = null;
+    // The scroll speed of the surfaces being drawn, or null (see scrollSlot).
+    let scroll = null;
 
     function pushVert(p, n, u, v, col, ao, matId, emissive, seed) {
         if (rig) skin.push(rig[0] + 1, rig[1], 0, 0, 0, 0, 0, 0, 0, 0);
@@ -52,7 +64,7 @@ export function createMeshWriter({ treeSalt = TREE_SALT } = {}) {
             n[0], n[1], n[2],
             u, v,
             col[0], col[1], col[2], ao,
-            matId, emissive, seed, 0
+            matId, emissive, seed, scroll === null ? 0 : scrollSlot(scroll)
         );
     }
 
@@ -224,6 +236,9 @@ export function createMeshWriter({ treeSalt = TREE_SALT } = {}) {
         // Draw what follows as bone `bone` of animation slot `slot`; rig()
         // with no slot goes back to scenery.
         rig(slot, bone = 0) { rig = slot === undefined ? null : [slot, bone]; },
+        // Draw what follows as a surface whose pattern slides along x at
+        // `speed` metres a second; scroll() with no speed stops.
+        scrolling(speed) { scroll = speed === undefined ? null : speed; },
         // The finished mesh, with the lights the builder placed.
         finish(torches, lanterns, extra = {}) {
             return {

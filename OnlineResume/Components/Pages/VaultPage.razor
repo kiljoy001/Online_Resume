@@ -21,11 +21,15 @@
         inset: 0;
         display: grid;
         place-items: center;
+        container-type: size;
     }
     .vault-frame {
         position: relative;
-        width: min(100vw, calc(100vh * 1024 / 600));
-        aspect-ratio: 1024 / 600;
+        /* The whole frame, sized to the room there is: 100vh counts what a
+           phone's browser bar covers, and cut the game's buttons off. */
+        --vault-w: 1024;
+        width: min(100cqw, calc(100cqh * var(--vault-w) / 600));
+        aspect-ratio: var(--vault-w) / 600;
         overflow: hidden;
         background: #050506;
     }
@@ -33,7 +37,9 @@
         position: absolute;
         left: 0;
         top: 7%;
-        width: 66.6%;
+        /* All but the panel, which ui.b makes 322 wide. */
+        --view-w: calc(100% * (var(--vault-w) - 322) / var(--vault-w));
+        width: var(--view-w);
         height: 93%;
         z-index: 0;
         background: #050506;
@@ -48,7 +54,8 @@
     .vault-canvas {
         position: absolute;
         inset: 0;
-        width: 100%;
+        /* The surface is 1400 wide; the frame shows the left of it. */
+        width: calc(100% * 1400 / var(--vault-w));
         height: 100%;
         z-index: 1;
         display: block;
@@ -58,11 +65,29 @@
         cursor: crosshair;
         border: 0;
     }
+    /* Up from the page's first paint to the game's first picture. */
+    .vault-loading {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        display: grid;
+        place-content: center;
+        gap: 10px;
+        padding: 24px;
+        text-align: center;
+        color: #d8d0c2;
+        background: #050506;
+        font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+        overflow-wrap: anywhere;
+        pointer-events: none;
+    }
+    .vault-loading[hidden] { display: none; }
+    .vault-loading strong { color: #e8a040; font-size: 24px; }
     .vault-hud {
         position: fixed;
         left: 12px;
         bottom: 10px;
-        z-index: 2;
+        z-index: 4;
         color: #d8d0c2;
         font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
         text-shadow: 0 1px 2px #000;
@@ -81,6 +106,13 @@
     .vault-help {
         margin-left: 12px;
         color: #8a8175;
+    }
+    /* On a phone the screen is the game's alone: the line is shown only when
+       the game has stopped, with the button that starts it again. */
+    @@media (pointer: coarse) {
+        .vault-hud:not(.vault-stopped) { display: none; }
+        .vault-help, .vault-graphics { display: none; }
+        .vault-hud button { min-height: 40px; }
     }
     .vault-hud button:hover {
         background: #2a2a34;
@@ -101,4 +133,8 @@
 <div class="vault-shell">
     <h1 class="vault-sr-only">Vaultfall</h1>
     <VaultGame @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" />
+    <div class="vault-loading" id="vault-loading" role="status">
+        <strong>Vaultfall</strong>
+        <span id="vault-loading-text">Loading…</span>
+    </div>
 </div>

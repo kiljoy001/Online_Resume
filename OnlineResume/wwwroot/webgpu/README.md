@@ -21,7 +21,9 @@ that blooms, grades and dithers to a 512-colour palette.
 - `shaders.js` — WGSL for every pass; `procedural-materials.js` — the
   scene shader's procedural surfaces.
 - `retro-sfx.js` — sound effects and the music facade; `nes-bgm.js` — the
-  FM music engine and its songs.
+  songs, and the plain voices for browsers without an audio worklet;
+  `md-chip.js` — the Mega Drive's YM2612 and SN76489, `md-driver.js` — what
+  plays the songs on them, `md-worklet.js` — their place on the audio thread.
 - `nedo-cloth.js`, `spell-vfx.js`, `battle-overlay.js` — cloth, spell
   effects, and the battle's 2D overlay.
 - `mechanisms.js` — a floor's moving parts: rune-levers, the stair's seal,

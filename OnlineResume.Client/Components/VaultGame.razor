@@ -17,22 +17,35 @@
                 @onkeydown="OnKey"
                 @onkeydown:preventDefault="true"></canvas>
     </div>
-    <div class="vault-hud">
-        <span>@status</span>
-        <span class="vault-help">WASD/Arrows move · E/Space interact · B Bag · P Party · L Log · M Mute</span>
+    <div class="vault-hud @(stopped ? "vault-stopped" : "")">
+        <span class="vault-status">@status</span>
+        <span class="vault-help">WASD/Arrows move · Double-click a turn button to sidestep · E/Space interact · B Bag · P Party · L Log · M Mute</span>
         <button type="button" @onclick="StartAsync">Restart</button>
+        @if (profile.Length > 0)
+        {
+            <button type="button" class="vault-graphics" @onclick="NextProfileAsync">Graphics: @profile</button>
+        }
     </div>
 </div>
 
 @code {
-    private const int Width = 1024;
+    // The game's drawing surface, as wide as the widest screen it fills.
+    // The page shows the left of it, as much as the screen's shape has room
+    // for (never less than MinWidth), and the game lays itself out in that.
+    private const int Width = 1400;
+    private const int MinWidth = 1024;
     private const int Height = 600;
 
     private ElementReference canvas;
     private VaultfallSession? session;
+    private int shown = MinWidth;
+    private DotNetObjectReference<VaultGame>? self;
     private bool started;
-    private bool presenting;
+    private bool stopped;
+    private bool presented;
+    private readonly OnlineResume.Client.Services.FramePump pump = new();
     private string status = "Vaultfall — loading…";
+    private string profile = "";
     private string lastSceneMapKey = "";
     private string lastDropKey = "";
 
@@ -41,8 +54,19 @@
         if (firstRender && !started)
         {
             started = true;
+            self = DotNetObjectReference.Create(this);
+            shown = await JS.InvokeAsync<int>("vaultFrame.watch", canvas, self,
+                Height, MinWidth, Width);
             await StartAsync();
         }
+    }
+
+    // The room for the game changed shape: a phone was turned.
+    [JSInvokable]
+    public void OnShape(int width)
+    {
+        shown = width;
+        session?.PostScreen(width, Height);
     }
 
     private async Task StartAsync()
@@ -54,22 +78,29 @@
                 await session.DisposeAsync();
                 session = null;
             }
+            presented = stopped = false;
+            await JS.InvokeVoidAsync("vaultFrame.loading", "Loading the game…");
             await JS.InvokeVoidAsync("draw9gpu.dispose");
             lastSceneMapKey = "";
 
-            session = await VaultfallSession.StartAsync(Http, new StringWriter(),
-                Width, Height, use3d: true);
+            // With no WebGPU there is no 3D view to draw over, so the game
+            // draws its own flat one.
+            var gpu = await JS.InvokeAsync<bool>("draw9gpu.init", canvas,
+                Width, Height, true);
+            session = await VaultfallSession.StartAsync(Http, new BrowserVaultStore((IJSInProcessRuntime)JS), new StringWriter(),
+                Width, Height, use3d: gpu,
+                progress: new Progress<(int Done, int Total)>(p => _ = LoadingAsync(
+                    p.Done < p.Total ? $"Loading the game… {p.Done} of {p.Total}" : "Starting the game…")));
             session.FrameReady += s => _ = InvokeAsync(() => PresentAsync(s));
             session.SceneChanged += OnScene;
 
-            var gpu = await JS.InvokeAsync<bool>("draw9gpu.init", canvas,
-                Width, Height, true);
             await JS.InvokeVoidAsync("disvm.focus", canvas);
             for (int i = 0; i < 100; i++)
             {
                 try
                 {
                     await JS.InvokeVoidAsync("webgpuScene.lock");
+                    if (gpu) profile = await JS.InvokeAsync<string>("webgpuScene.profile");
                     break;
                 }
                 catch
@@ -78,16 +109,28 @@
                 }
             }
             session.Run();
+            session.PostScreen(shown, Height);
+            stopped = false;
             _ = MonitorAsync(session);
             status = gpu
-                ? "Vaultfall · 1024×600 · WebGPU"
-                : "Vaultfall · 1024×600 · CPU fallback";
+                ? $"Vaultfall · {shown}×{Height} · WebGPU"
+                : $"Vaultfall · {shown}×{Height} · CPU fallback";
         }
         catch (Exception error)
         {
+            stopped = true;
             status = "fault: " + error.GetType().Name + ": " + error.Message;
+            await JS.InvokeVoidAsync("vaultFrame.loading", "The game could not start. Check your connection, then press Restart.");
         }
         StateHasChanged();
+    }
+
+    // What the page says until the game's first picture is up.
+    private async Task LoadingAsync(string text)
+    {
+        if (presented || stopped) return;
+        try { await JS.InvokeVoidAsync("vaultFrame.loading", text); }
+        catch (JSException) { /* the page is going away */ }
     }
 
     private async Task MonitorAsync(VaultfallSession current)
@@ -96,11 +139,13 @@
         {
             await Task.Delay(1000);
             var text = current.Diagnostics;
+            // The renderer may have gone down a profile by itself.
+            if (profile.Length > 0) profile = await JS.InvokeAsync<string>("webgpuScene.profile");
             var suffix = "";
             await InvokeAsync(() =>
             {
                 if (!ReferenceEquals(session, current)) return;
-                status = "Vaultfall · 1024×600 · " + text + suffix;
+                status = $"Vaultfall · {shown}×{Height} · " + text + suffix;
                 StateHasChanged();
             });
         }
@@ -108,6 +153,7 @@
         {
             await InvokeAsync(() =>
             {
+                stopped = true;
                 status = "Vaultfall · exited" +
                     (string.IsNullOrEmpty(current.ExitMessage) ? "" : ": " + current.ExitMessage);
                 StateHasChanged();
@@ -160,49 +206,67 @@
             }
             catch
             {
+                // A scene that did not reach the renderer was not sent:
+                // forget it, so the next scene sends its map again rather
+                // than leaving the last one (a battle) on screen.
+                if (sendMap && lastSceneMapKey == mapKey) lastSceneMapKey = "";
+                if (sendDrop && lastDropKey == dropKey) lastDropKey = "";
             }
         });
     }
 
-    private async Task PresentAsync(Draw9.Draw9Session frameSession)
-    {
-        if (presenting) return;
-        presenting = true;
-        try
-        {
-            if (frameSession.Target is Draw9.Draw9WebGpuTarget gpu)
-            {
-                var frame = gpu.Drain();
-                if (frame.Uploads.Count > 0 || frame.Draws.Count > 0 ||
-                    frame.ScreenFallback || frame.Visible)
-                    await JS.InvokeVoidAsync("draw9gpu.frame", frame);
-                return;
-            }
+    // Frames are presented one at a time, and one that arrives while
+    // another is on its way is presented after it, never dropped
+    // (FramePump), or the screen would keep a level-up panel until the
+    // next input.
+    private Task PresentAsync(Draw9.Draw9Session frameSession) =>
+        pump.RequestAsync(() => PresentOnceAsync(frameSession));
 
-            var pixels = frameSession.Snapshot(out int w, out int h);
-            if (pixels is null) return;
-            var payload = new int[pixels.Length * 4];
-            for (int i = 0; i < pixels.Length; i++)
-            {
-                uint color = pixels[i];
-                payload[i * 4] = (int)((color >> 24) & 0xff);
-                payload[i * 4 + 1] = (int)((color >> 16) & 0xff);
-                payload[i * 4 + 2] = (int)((color >> 8) & 0xff);
-                payload[i * 4 + 3] = (int)(color & 0xff);
-            }
-            await JS.InvokeVoidAsync("disvm.present", canvas, payload, w, h);
-        }
-        finally
+    private async Task<bool> PresentOnceAsync(Draw9.Draw9Session frameSession)
+    {
+        if (frameSession.Target is Draw9.Draw9WebGpuTarget gpu)
         {
-            presenting = false;
+            var frame = gpu.Drain();
+            if (frame.Uploads.Count > 0 || frame.Draws.Count > 0 ||
+                frame.ScreenFallback || frame.Visible)
+            {
+                await JS.InvokeVoidAsync("draw9gpu.frame", frame);
+                await PresentedAsync();
+            }
+            return true;
         }
+
+        var pixels = frameSession.Snapshot(out int w, out int h);
+        if (pixels is null) return false;
+        var payload = new int[pixels.Length * 4];
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            uint color = pixels[i];
+            payload[i * 4] = (int)((color >> 24) & 0xff);
+            payload[i * 4 + 1] = (int)((color >> 16) & 0xff);
+            payload[i * 4 + 2] = (int)((color >> 8) & 0xff);
+            payload[i * 4 + 3] = (int)(color & 0xff);
+        }
+        await JS.InvokeVoidAsync("disvm.present", canvas, payload, w, h);
+        await PresentedAsync();
+        return true;
+    }
+
+    private async Task PresentedAsync()
+    {
+        if (presented) return;
+        presented = true;
+        await JS.InvokeVoidAsync("vaultFrame.loading", (string?)null);
     }
 
     private async Task OnPointerDown(PointerEventArgs e)
     {
-        await JS.InvokeVoidAsync("disvm.focus", canvas);
+        // Post the press before anything else is waited for: a finger's lift
+        // can come while the page is busy, and an "up" that reached the game
+        // before its "down" is no tap.
         var point = await MapPoint(e);
         if (point is not null) session?.PostDown(point[0], point[1]);
+        await JS.InvokeVoidAsync("disvm.focus", canvas);
     }
 
     private async Task OnPointerUp(PointerEventArgs e)
@@ -210,6 +274,9 @@
         var point = await MapPoint(e);
         if (point is not null) session?.PostUp(point[0], point[1]);
     }
+
+    private async Task NextProfileAsync() =>
+        profile = await JS.InvokeAsync<string>("webgpuScene.nextProfile");
 
     private Task OnPointerMove(PointerEventArgs e) => Task.CompletedTask;
 
@@ -244,6 +311,8 @@
 
     public async ValueTask DisposeAsync()
     {
+        self?.Dispose();
+        self = null;
         if (session is not null)
         {
             await session.DisposeAsync();

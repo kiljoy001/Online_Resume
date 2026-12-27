@@ -1,17 +1,19 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=8";
-import { planMoodLayers } from "./nes-bgm.js?v=7";
-import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=7";
+import { planMoodLayers } from "./nes-bgm.js?v=12";
+import { FxBurstSystem, BellNoteSystem, armClip } from "./spell-vfx.js?v=11";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
-import { createRetroSfx } from "./retro-sfx.js?v=4";
-import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=4";
+import { createRetroSfx } from "./retro-sfx.js?v=8";
+import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=10";
 import { mat4Multiply, mat4Perspective, mat4Ortho, vec3Normalize, vec3Cross, mat4LookAt } from "./gpu-math.js?v=1";
 import {
     MONSTER_MAP, MODEL_REV, MAX_ANIM_INSTANCES,
     createModelCache, sampleClipBones, writeBoneMatrix,
-} from "./models.js?v=1";
-import { VERTEX_FLOATS } from "./mesh-writer.js?v=2";
-import { meshBuilder } from "./scene-mesh.js?v=7";
+    PARTY_Z, STAGE_WIDTH, stageSpot, stageScale, stageShade, stageStep,
+} from "./models.js?v=4";
+import { PROFILES, PROFILE_ORDER, detectProfile, saveProfile, createGovernor, nextLower } from "./profiles.js?v=2";
+import { VERTEX_FLOATS } from "./mesh-writer.js?v=4";
+import { meshBuilder, rankOf, strikeSpots } from "./scene-mesh.js?v=15";
 import { mechBones, trackMechanisms, climbCamera, ladderEnds } from "./mechanisms.js?v=2";
 import { trackOmens, stepOmens, omenBones } from "./omens.js?v=2";
 import { BURDEN_AIR, BURDEN_SLUGS } from "./burdens.js?v=2";
@@ -98,10 +100,36 @@ const state = {
     prevChestCount: -1,
 };
 
+// The rendering profile (profiles.js), and whether the player chose it.
+let { name: profileName, chosen: profileChosen } = detectProfile();
+let profile = PROFILES[profileName];
+const governor = createGovernor();
+
+// Draw by another profile from the next frame on.
+function setProfile(name) {
+    if (!PROFILES[name] || name === profileName) return;
+    profileName = name;
+    profile = PROFILES[name];
+    governor.reset();
+    if (!state.device) return;
+    makeShadowMap();
+    bindScene();
+    state.width = 0; // resize() skips a size it has
+    resize();
+    rebuildForModels();
+}
+
 const sfx = createRetroSfx({ screenKind: () => state.kind });
 
 let initialScene = window.webgpuScene && window.webgpuScene.pending;
 if (initialScene) pendingScene = initialScene;
+
+// Resolved at the game's first picture, so the models, some forty times the
+// size of the game's own files, do not hold it up on a phone: neither its
+// connection nor, as they are unpacked, its one busy thread.
+let gameLoaded;
+const gameReady = new Promise((resolve) => { gameLoaded = resolve; });
+window.addEventListener("draw9first", () => gameLoaded(), { once: true });
 
 window.webgpuScene = {
     ready: () => !!state.device,
@@ -124,6 +152,15 @@ window.webgpuScene = {
     },
     lock: () => { state.locked = true; },
     unlock: () => { state.locked = false; },
+    profile: () => profileName,
+    // The player's next choice of profile; the last goes round to the first.
+    nextProfile: () => {
+        const name = PROFILE_ORDER[(PROFILE_ORDER.indexOf(profileName) + 1) % PROFILE_ORDER.length];
+        profileChosen = true;
+        saveProfile(name);
+        setProfile(name);
+        return name;
+    },
 };
 
 function showMessage(text) {
@@ -157,13 +194,30 @@ const dungeonBlocks = new DungeonBlockCache((biome) => {
     }
 });
 
-const models = createModelCache((name) => {
-    if (pendingBattleGrid && state.device && state.kind.startsWith("battle")) {
+// The scene in view built again, for models that have come in or changed.
+function rebuildForModels(name = "npc_") {
+    if (!state.device) return;
+    if (pendingBattleGrid && state.kind.startsWith("battle")) {
         setMesh(buildMesh(pendingBattleGrid));
-    } else if (pendingTownGrid && state.device && state.kind === "town" && name.startsWith("npc_")) {
+    } else if (pendingTownGrid && state.kind === "town" && name.startsWith("npc_")) {
         setMesh(buildMesh(pendingTownGrid));
     }
-});
+}
+
+// Models that arrive close together are one rebuild: a town's mesh is long
+// work on a phone, and a rebuild for each of its people held off its input.
+let modelTimer = 0;
+let modelName = "";
+const models = createModelCache((name) => {
+    if (!modelName.startsWith("npc_")) modelName = name;
+    if (modelTimer) return;
+    modelTimer = setTimeout(() => {
+        const last = modelName;
+        modelTimer = 0;
+        modelName = "";
+        rebuildForModels(last);
+    }, 250);
+}, () => profile.modelCells);
 
 // ---------------------------------------------------------------- scene mesh
 
@@ -211,6 +265,21 @@ function setMesh(mesh) {
     new Uint32Array(state.indexBuffer.getMappedRange()).set(mesh.indices);
     state.indexBuffer.unmap();
     state.indexCount = mesh.indices.length;
+    // The ink line is drawn round creatures alone (mat.w above 0): their
+    // triangles in a buffer of their own, so the scenery's are not sent
+    // through the vertex shader again only to be thrown away.
+    const ink = inkIndices(mesh.vertices, mesh.indices);
+    if (state.inkBuffer) state.inkBuffer.destroy();
+    state.inkBuffer = null;
+    state.inkCount = ink.length;
+    if (ink.length > 0) {
+        state.inkBuffer = device.createBuffer({
+            size: ink.byteLength,
+            usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
+        });
+        device.queue.writeBuffer(state.inkBuffer, 0, ink);
+    }
+    state.shadowStale = true;
     state.torches = mesh.torches || [];
     state.lanterns = mesh.lanterns || [];
     // A burden's torches may burn their own colour (burdens.js torchColour).
@@ -221,7 +290,26 @@ function setMesh(mesh) {
     state.townCloth = mesh.cloth || null;
 }
 
+function inkIndices(vertices, indices) {
+    const out = [];
+    const lit = (i) => vertices[indices[i] * VERTEX_FLOATS + 15] > 0.001;
+    for (let k = 0; k < indices.length; k += 3)
+        if (lit(k) || lit(k + 1) || lit(k + 2)) out.push(indices[k], indices[k + 1], indices[k + 2]);
+    return new Uint32Array(out);
+}
+
 // ---------------------------------------------------------------- gpu init
+
+function makeShadowMap() {
+    if (state.shadowTexture) state.shadowTexture.destroy();
+    state.shadowTexture = state.device.createTexture({
+        size: [profile.shadow, profile.shadow],
+        format: "depth32float",
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    state.shadowView = state.shadowTexture.createView();
+    state.shadowStale = true;
+}
 
 async function init() {
     if (!navigator.gpu) {
@@ -402,32 +490,51 @@ async function init() {
         },
     });
 
+    state.scenePipelineVertex = {
+        module: sceneModule,
+        entryPoint: "vs",
+        buffers: [{
+            arrayStride: VERTEX_FLOATS * 4,
+            attributes: [
+                { shaderLocation: 0, offset: 0, format: "float32x3" },
+                { shaderLocation: 1, offset: 12, format: "float32x3" },
+                { shaderLocation: 2, offset: 24, format: "float32x2" },
+                { shaderLocation: 3, offset: 32, format: "float32x4" },
+                { shaderLocation: 4, offset: 48, format: "float32x4" },
+            ],
+        }, {
+            arrayStride: 40,
+            attributes: [
+                { shaderLocation: 5, offset: 0, format: "float32x4" },
+                { shaderLocation: 6, offset: 16, format: "float32x4" },
+                { shaderLocation: 7, offset: 32, format: "float32x2" },
+            ],
+        }],
+    };
     state.scenePipeline = device.createRenderPipeline({
         layout: sceneLayout,
-        vertex: {
-            module: sceneModule,
-            entryPoint: "vs",
-            buffers: [{
-                arrayStride: VERTEX_FLOATS * 4,
-                attributes: [
-                    { shaderLocation: 0, offset: 0, format: "float32x3" },
-                    { shaderLocation: 1, offset: 12, format: "float32x3" },
-                    { shaderLocation: 2, offset: 24, format: "float32x2" },
-                    { shaderLocation: 3, offset: 32, format: "float32x4" },
-                    { shaderLocation: 4, offset: 48, format: "float32x4" },
-                ],
-            }, {
-                arrayStride: 40,
-                attributes: [
-                    { shaderLocation: 5, offset: 0, format: "float32x4" },
-                    { shaderLocation: 6, offset: 16, format: "float32x4" },
-                    { shaderLocation: 7, offset: 32, format: "float32x2" },
-                ],
-            }],
-        },
+        vertex: state.scenePipelineVertex,
         fragment: {
             module: sceneModule,
             entryPoint: "fs",
+            targets: [{ format: "rgba16float" }],
+        },
+        primitive: { topology: "triangle-list", cullMode: "none" },
+        depthStencil: {
+            format: "depth24plus",
+            depthWriteEnabled: true,
+            depthCompare: "less",
+        },
+    });
+
+    // Ink: the scene's vertices again, pushed out along their normals,
+    // drawn only for creatures (shaders.js vsInk / fsInk).
+    state.inkPipeline = device.createRenderPipeline({
+        layout: sceneLayout,
+        vertex: { ...state.scenePipelineVertex, entryPoint: "vsInk" },
+        fragment: {
+            module: sceneModule,
+            entryPoint: "fsInk",
             targets: [{ format: "rgba16float" }],
         },
         primitive: { topology: "triangle-list", cullMode: "none" },
@@ -476,12 +583,7 @@ async function init() {
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    state.shadowTexture = device.createTexture({
-        size: [2048, 2048],
-        format: "depth32float",
-        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    });
-    state.shadowView = state.shadowTexture.createView();
+    makeShadowMap();
     state.shadowSampler = device.createSampler({
         compare: "less",
         magFilter: "linear",
@@ -515,14 +617,18 @@ async function init() {
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
     bindScene();
-    loadFoliage();
 
     state.waitForScene = !!canvas.closest(".vault-3d");
     state.nedo = new NedoClothSystem(device);
     state.bellNotes = new BellNoteSystem(device, state.sceneBindGroupLayout);
     state.fxBursts = new FxBurstSystem(device, state.sceneBindGroupLayout);
     state.battleOverlay = createBattleOverlay(canvas);
-    models.preload();
+    if (!state.waitForScene) gameLoaded();
+    else setTimeout(gameLoaded, 60000);
+    gameReady.then(() => {
+        loadFoliage();
+        models.preload(profile.serial);
+    });
     if (!state.waitForScene) {
         setMesh(buildMesh());
     }
@@ -609,8 +715,6 @@ async function loadFoliage() {
 
 // ---------------------------------------------------------------- targets
 
-const RENDER_LINES = 240;
-
 function recreateTargets() {
     const device = state.device;
     if (!device || state.width === 0 || state.height === 0) return;
@@ -645,16 +749,16 @@ function recreateTargets() {
 
 function resize() {
     if (!state.device || !canvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, profile.dpr);
     const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
     const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
     if (w === state.width && h === state.height) return;
     state.width = w;
     state.height = h;
     state.aspect = w / h;
-    // The scene is drawn about RENDER_LINES tall, as a 16-bit console drew
+    // The scene is drawn about profile.lines tall, as a 16-bit console drew
     // its screen, and each of its pixels covers a whole square of the canvas.
-    state.pixelScale = Math.max(1, Math.round(h / RENDER_LINES));
+    state.pixelScale = Math.max(1, Math.round(h / profile.lines));
     state.renderWidth = Math.ceil(w / state.pixelScale);
     state.renderHeight = Math.ceil(h / state.pixelScale);
     canvas.width = w;
@@ -737,27 +841,19 @@ function wrapAngle(a) {
     return a;
 }
 
-// Reactive battle framing: pull the camera back and up, tilted
-// down over the party's backs, until both lines fit the current
-// viewport aspect.  A fixed camera clipped the outer party
-// members on anything narrower than a very wide screen, and
-// hid the monsters behind the party entirely.
+// Reactive battle framing: from above and behind the party, whose
+// heads come up no higher than the monsters' feet, and far enough
+// back for both lines to fit the viewport's aspect.
 function frameBattleCamera(cam) {
     const aspect = Math.max(0.5, state.aspect || 1.4);
     const tanHalf = Math.tan(Math.PI / 6);
     const pn = Math.max(1, Math.min(5, (state.party || []).length || 1));
     const pspacing = pn <= 1 ? 0 : pn === 2 ? 1.5 : 1.25;
     const partyHalf = (pn - 1) * pspacing * 0.5 + 0.55;
-    const enemyHalf = 4.1;
-    const z = Math.max(cam.z,
-        2.30 + partyHalf / (tanHalf * aspect),
-        -2.67 + enemyHalf / (tanHalf * aspect));
-    const lift = z - cam.z;
-    return {
-        ...cam, z,
-        y: cam.y + lift * 0.16,
-        pitch: Math.max(-0.62, cam.pitch - 0.07 - lift * 0.02),
-    };
+    const z = Math.max(6.0,
+        PARTY_Z + partyHalf / (tanHalf * aspect),
+        -2.35 + (STAGE_WIDTH * 0.5 + 0.2) / (tanHalf * aspect));
+    return { ...cam, z, y: 3.1 + (z - 6.0) * 0.25, pitch: -0.2 };
 }
 
 function updateCamera(dt) {
@@ -806,6 +902,13 @@ function updateCamera(dt) {
                 sfx.setTrack("title");
                 continue;
             }
+            if (kind === "gameover") {
+                state.lastVictoryTag = "";
+                state.kind = "gameover";
+                state.mapKey = "";
+                sfx.setTrack("gameover");
+                continue;
+            }
             if (typeof kind === "string" && (kind === "victory" || kind.startsWith("victory:"))) {
                 sfx.setTrack("victory");
                 if (kind === "victory" && state.lastVictoryTag !== "victory") {
@@ -827,7 +930,9 @@ function updateCamera(dt) {
                 const fxEnemyMask = parseInt(parts[3] || "0", 10) || 0;
                 const fxDmg = parseInt(parts[4] || "0", 10) || 0;
                 const fxAbility = parts[5] || "";
-                const key = baseKind + "|" + rows.join("|") +
+                // The fallen leave the stage, so a fight's party is part of it.
+                const line = baseKind.startsWith("battle") ? (scene.party || scene.Party || []).join(",") : "";
+                const key = baseKind + "|" + rows.join("|") + "|" + line +
                     "|" + (state.dropKind || "") + "|" + leakKey + "|" + state.burden + "|" + (state.townTrouble || "") + "|" + JSON.stringify(state.townPlaces || []);
                 if (fxId && !baseKind.startsWith("battle")) {
                     const sfxKey = fxName + ":" + fxId;
@@ -838,47 +943,34 @@ function updateCamera(dt) {
                     }
                 } else if (fxId && fxId !== state.lastFxId) {
                     state.lastFxId = fxId;
-                    const fxMap = { hit: 1, magic: 2, psycho: 3, item: 4, guard: 5, windspirit: 7, bell: 8, chant: 8 };
+                    const fxMap = { hit: 1, magic: 2, psycho: 3, item: 4, guard: 5, windspirit: 7, bell: 8, chant: 8, foe: 6 };
                     const ftype = fxMap[fxName] || 0;
                     if (ftype > 0) {
                         // Compute targeted enemy world position + exact attacking enemy list
                         const erow = (rows[0] || "").trim();
-                        const ens = [];
-                        for (let i = 0; i < erow.length; i++) {
-                            const ch = erow[i];
-                            const lo = ch.toLowerCase();
-                            if (MONSTER_MAP[lo]) ens.push({ targeted: ch !== lo });
-                        }
-                        const n = ens.length;
-                        const spacing = n <= 1 ? 0 : n === 2 ? 2.1 : 1.75;
-                        let tx = 0, tz = -1.15;
-                        const attackers = [];
-                        for (let i = 0; i < n; i++) {
-                            const ex = (i - (n - 1) * 0.5) * spacing;
-                            if (ens[i].targeted) {
-                                tx = ex;
-                                tz = -1.15 - Math.abs(i - (n - 1) * 0.5) * 0.32;
-                            }
-                            if ((fxEnemyMask & (1 << i)) !== 0) {
-                                attackers.push(ex);
-                            }
-                        }
+                        const { tx, tz, struck, attackers } = strikeSpots(erow, rows[1], {
+                            aimed: parts.length > 7 ? parseInt(parts[7], 10) : -1,
+                            struck: parseInt(parts[8] || "0", 10) || 0,
+                            acted: fxEnemyMask,
+                        });
+                        const foe = ftype === 6;
                         const shaderFxType = ftype === 7 ? 4 : (ftype === 8 ? 3 : ftype);
-                        state.fx = { type: shaderFxType, startTime: state.time, tx, tz, attackers, move: fxAbility, name: fxName,
+                        state.fx = { type: shaderFxType, startTime: state.time, tx, tz, struck,
+                            attackers, lead: foe ? 0 : 0.45, foe, move: fxAbility, name: fxName,
                             pslot: parts.length > 6 ? (parseInt(parts[6], 10) || 0) : -1 };
                         if (ftype === 8) sfx.play("shrine");
-                        else sfx.fx(shaderFxType);
+                        else if (!foe) sfx.fx(shaderFxType);
                         // Spawn pre-made effect models (Blender +
                         // Hunyuan) instead of the NeDO spell cloth:
                         // same shapes, no per-frame cloth sim.
-                        if (state.fxBursts) {
-                            state.fxBursts.spawn(ftype, tx, state.time, fxAbility);
+                        if (state.fxBursts && !foe) {
+                            state.fxBursts.spawn(ftype, tx, state.time, fxAbility, tz);
                         }
                         if (ftype === 8 && state.bellNotes) {
                             state.bellNotes.spawnBurst(tx, tz, state.time);
                         }
                         if (state.battleOverlay) {
-                            if (fxDmg > 0) state.battleOverlay.spawnDamage(fxDmg, tx, 1.65, tz, ftype);
+                            if (fxDmg > 0) state.battleOverlay.spawnDamage(fxDmg, tx, 2.3, tz, ftype);
                             else if (fxDmg < 0) state.battleOverlay.spawnHeal(-fxDmg);
                         }
                         if (ftype === 1) {
@@ -892,7 +984,7 @@ function updateCamera(dt) {
                         }
                         // Fire hit SFX + camera shake ONLY for monsters that actually attacked, one at a time
                         for (let k = 0; k < attackers.length; k++) {
-                            const delayMs = 450 + k * 500 + 210;
+                            const delayMs = state.fx.lead * 1000 + k * 500 + 210;
                             setTimeout(() => {
                                 if (state.kind && state.kind.startsWith("battle")) {
                                     state.trauma = Math.min(1.0, state.trauma + 0.32);
@@ -969,7 +1061,7 @@ function updateCamera(dt) {
                         if (state.kind === "town") {
                             const townPieces = state.townCloth ? state.townCloth.pieces : [];
                             state.clothPlayPieces = townPieces;
-                            if (prevKind === "title") {
+                            if (prevKind === "title" && profile.showcase) {
                                 // The intro: coming off the
                                 // title, the gate gets one
                                 // high-resolution hero banner and
@@ -986,18 +1078,19 @@ function updateCamera(dt) {
                             const colA = state.kind.startsWith("battle-cistern") ? [0.16, 0.42, 0.56]
                                 : state.kind.startsWith("battle-vault") ? [0.64, 0.14, 0.10]
                                 : [0.56, 0.16, 0.16];
-                            const pieces = [
-                                // Flanking arena war-banners + backdrop war-tapestry reacting to spell shockwaves!
-                                { x: -3.75, y: 3.10, z: -3.60, w: 0.85, h: 1.95, yaw: 0.25, color: colA, cols: 5, rows: 7, seed: 0.7, wall: [0, 1, -4.70] },
-                                { x: 3.75, y: 3.10, z: -3.60, w: 0.85, h: 1.95, yaw: -0.25, color: colA, cols: 5, rows: 7, seed: 0.8, wall: [0, 1, -4.70] },
-                                { x: 0.0, y: 3.30, z: -4.85, w: 1.55, h: 2.15, yaw: 0.0, color: [0.72, 0.20, 0.14], cols: 6, rows: 8, seed: 0.9, wall: [0, 1, -4.92] },
+                            // Flanking arena war-banners + backdrop war-tapestry reacting
+                            // to spell shockwaves; out on the open trail there is nothing
+                            // to hang them from.
+                            const pieces = state.kind.startsWith("battle-trail") ? [] : [
+                                { x: -6.8, y: 4.5, z: -8.6, w: 0.85, h: 1.95, yaw: 0.25, color: colA, cols: 5, rows: 7, seed: 0.7, wall: [0, 1, -9.2] },
+                                { x: 6.8, y: 4.5, z: -8.6, w: 0.85, h: 1.95, yaw: -0.25, color: colA, cols: 5, rows: 7, seed: 0.8, wall: [0, 1, -9.2] },
+                                { x: 0.0, y: 4.6, z: -8.8, w: 1.55, h: 2.15, yaw: 0.0, color: [0.72, 0.20, 0.14], cols: 6, rows: 8, seed: 0.9, wall: [0, 1, -9.2] },
                             ];
                             // Real NeDO cloth capes on the caped humanoids, pinned at
                             // shoulder height behind each monster (same placement
                             // math as the battle mesh), so spells and wind move them.
                             // Warden keeps its modeled cape; pilgrim and sentinel get live cloth.
                             const CAPES = { pilgrim: [0.30, 0.22, 0.52], sentinel: [0.46, 0.12, 0.16] };
-                            const TARGET_H = { rat: 0.55, hound: 0.95, moth: 1.0, crow: 0.75, eel: 1.1, pilgrim: 1.75, sentinel: 1.95, warden: 2.45 };
                             const erowC = (rows[0] || "").trim();
                             const namesC = [];
                             for (let i = 0; i < erowC.length; i++) {
@@ -1005,21 +1098,20 @@ function updateCamera(dt) {
                                 if (MONSTER_MAP[lo]) namesC.push(MONSTER_MAP[lo]);
                             }
                             const nC = namesC.length;
-                            const spacingC = nC <= 1 ? 0 : nC === 2 ? 2.1 : 1.75;
-                            const scaleC = nC <= 1 ? 1.12 : nC === 2 ? 0.96 : 0.84;
                             for (let i = 0; i < nC; i++) {
                                 const capeCol = CAPES[namesC[i]];
                                 if (!capeCol) continue;
                                 const meshC = models.get(namesC[i]);
                                 if (!meshC) continue;
-                                const worldH = TARGET_H[namesC[i]] * scaleC;
-                                const esC = worldH / meshC.height;
+                                const esC = stageScale(namesC[i], meshC, nC);
+                                const worldH = meshC.height * esC;
+                                const spotC = stageSpot(i, nC, rankOf(rows[1], i).back);
                                 pieces.push({
-                                    x: (i - (nC - 1) * 0.5) * spacingC,
+                                    x: spotC.x,
                                     y: worldH * 0.74,
-                                    z: -1.15 - Math.abs(i - (nC - 1) * 0.5) * 0.32 - 0.30 * esC,
+                                    z: spotC.z - 0.30 * esC,
                                     w: worldH * 0.34, h: worldH * 0.62, yaw: 0.0,
-                                    color: capeCol, cols: 6, rows: 8, seed: 0.15 + i * 0.07,
+                                    color: capeCol.map((v) => v * stageShade(namesC[i], state.kind)), cols: 6, rows: 8, seed: 0.15 + i * 0.07,
                                 });
                             }
                             state.showcaseUntil = 0;
@@ -1041,7 +1133,7 @@ function updateCamera(dt) {
                         } else {
                             host.style.left = "0";
                             host.style.top = "7%";
-                            host.style.width = "66.6%";
+                            host.style.width = "var(--view-w)";
                             host.style.height = "93%";
                         }
                         resize();
@@ -1063,6 +1155,7 @@ function updateCamera(dt) {
                             partyAtStart: state.battleStart.party,
                             foes, foesAtStart: state.battleStart.foes,
                             hp: state.partyHp[0], hpMax: state.partyHp[1],
+                            boss: Math.max(0, ...Array.from(rows[1] || "", (_, i) => rankOf(rows[1], i).boss)),
                         };
                     } else {
                         state.battleStart = null;
@@ -1233,17 +1326,21 @@ function updateBoneMats(time) {
         if (!mesh || !mesh.clips) continue;
         let clipName = "idle", ct = time + (inst.phase || 0), loop = true;
         let patrol = null;
+        // Who acts steps out of the line to do it, and back again.
+        let step = 0;
         if (inst.kind === "party") {
             partySeen++;
+            if (state.fx && state.fx.type > 0 && state.fx.pslot === partySeen)
+                step = -1.5 * stageStep(fxAge, 0.75);
             // The acting member swings on the battle stage:
             // weapon clips by family, a cast raise for arts.
             if (state.fx && state.fx.pslot === partySeen && fxAge >= 0 && fxAge < 0.48 && mesh.clips.attack) {
                 const fam = String(state.fx.move || "").toLowerCase();
-                clipName = ({ maul: "smash", axe: "smash",
+                clipName = ({ maul: "smash", axe: "smash", "bell-mace": "smash",
                     spear: "thrust", rapier: "thrust", knives: "thrust",
                     bow: "shoot", staff: "cast", wand: "cast",
-                    orb: "cast", handbell: "cast", censer: "cast",
-                    "chime-staff": "cast" })[fam] ||
+                    orb: "cast", handbell: "cast", censer: "attack",
+                    "chime-staff": "cast" })[fam] || armClip(fam) ||
                     (state.fx.type === 1 ? "attack" : "cast");
                 if (!mesh.clips[clipName]) clipName = "attack";
                 ct = (fxAge / 0.48) * mesh.clips[clipName].duration; loop = false;
@@ -1251,21 +1348,26 @@ function updateBoneMats(time) {
         }
         if (inst.kind === "battle") {
             if (state.fx && state.fx.type > 0 && fxAge >= 0) {
-                if (fxAge < 0.42 && Math.abs(inst.mx - state.fx.tx) < 0.01 && mesh.clips.hit) {
+                if (!state.fx.foe && fxAge < 0.42 && mesh.clips.hit && (state.fx.struck?.length
+                    ? state.fx.struck.some((x) => Math.abs(inst.mx - x) < 0.01)
+                    : Math.abs(inst.mx - state.fx.tx) < 0.01)) {
                     clipName = "hit"; ct = (fxAge / 0.42) * mesh.clips.hit.duration; loop = false;
                 } else if (state.fx.attackers && state.fx.attackers.length > 0) {
-                    const rel = fxAge - 0.45;
+                    const rel = fxAge - state.fx.lead;
                     const slot = Math.floor(rel / 0.50), slotAge = rel - slot * 0.50;
+                    if (rel >= 0 && slot < state.fx.attackers.length &&
+                        Math.abs(inst.mx - state.fx.attackers[slot]) < 0.01)
+                        step = 0.8 * stageStep(slotAge, 0.50);
                     if (rel >= 0 && slot < state.fx.attackers.length && slotAge < 0.48 &&
                         Math.abs(inst.mx - state.fx.attackers[slot]) < 0.01 && mesh.clips.attack) {
                         // The swing matches the weapon family:
                         // blades slash, spears thrust, mauls
                         // smash, bows shoot, staves cast.
                         const fam = String(state.fx.move || "").toLowerCase();
-                        clipName = ({ maul: "smash", axe: "smash",
+                        clipName = ({ maul: "smash", axe: "smash", "bell-mace": "smash",
                             spear: "thrust", rapier: "thrust", knives: "thrust",
                             bow: "shoot", staff: "cast", wand: "cast",
-                            orb: "cast", handbell: "cast", censer: "cast",
+                            orb: "cast", handbell: "cast", censer: "attack",
                             "chime-staff": "cast" })[fam] || "attack";
                         if (!mesh.clips[clipName]) clipName = "attack";
                         ct = (slotAge / 0.48) * mesh.clips[clipName].duration; loop = false;
@@ -1295,11 +1397,11 @@ function updateBoneMats(time) {
         if (!bones) continue;
         let yaw, C, s;
         if (inst.kind === "battle") {
-            yaw = [1, 0, 0, 0, 1, 0, 0, 0, 1]; C = [inst.mx, inst.my || 0, inst.mz]; s = inst.es;
+            yaw = [1, 0, 0, 0, 1, 0, 0, 0, 1]; C = [inst.mx, inst.my || 0, inst.mz + step]; s = inst.es;
         } else if (inst.kind === "party") {
             // The party bake turns each member 180 degrees to
             // face the enemy line: the same turn about the slot.
-            yaw = [-1, 0, 0, 0, 1, 0, 0, 0, -1]; C = [inst.mx, 0, inst.mz]; s = inst.es;
+            yaw = [-1, 0, 0, 0, 1, 0, 0, 0, -1]; C = [inst.mx, 0, inst.mz + step]; s = inst.es;
         } else {
             const cy = Math.cos(inst.yaw), sy = Math.sin(inst.yaw);
             yaw = [cy, 0, sy, 0, 1, 0, -sy, 0, cy]; C = [inst.wx, 0, inst.wz]; s = inst.scale;
@@ -1341,12 +1443,12 @@ function writeUniforms(time) {
     let fxTx = state.fx ? state.fx.tx : 0;
     let fxTz = state.fx ? state.fx.tz : -1.15;
     if (state.fx && state.fx.type > 0 && fxAge >= 0) {
-        if (fxAge < 0.42) {
+        if (fxAge < 0.42 && !state.fx.foe) {
             fxActive = true;
             fxType = state.fx.type;
             fxProg = fxAge / 0.42;
         } else if (state.fx.attackers && state.fx.attackers.length > 0) {
-            const rel = fxAge - 0.45;
+            const rel = fxAge - state.fx.lead;
             if (rel >= 0) {
                 const slot = Math.floor(rel / 0.50);
                 const slotAge = rel - slot * 0.50;
@@ -1385,6 +1487,8 @@ function writeUniforms(time) {
     const trail = state.kind === "trail" || state.kind.startsWith("battle-trail");
     const cistern = state.kind === "cistern" || state.kind.startsWith("battle-cistern");
     const vault = state.kind === "vault" || state.kind.startsWith("battle-vault");
+    const ruin = state.kind === "ruin" || state.kind.startsWith("battle-ruin");
+    const pens = state.kind === "pens" || state.kind.startsWith("battle-pens");
     const outdoor = town || trail;
     const sceneMode = town ? 1 : trail ? 2 : 0;
 
@@ -1404,6 +1508,7 @@ function writeUniforms(time) {
     const lightView = mat4LookAt(seye, scenter, [0, 1, 0]);
     const lightProj = mat4Ortho(-14, 14, -14, 14, 1.0, 44.0);
     const lightViewProj = mat4Multiply(lightProj, lightView);
+    state.lightViewProj = Array.from(lightViewProj);
 
     const data = new Float32Array(124);
     data.set(viewProj, 0);
@@ -1438,6 +1543,22 @@ function writeUniforms(time) {
         data[56] = 0.07; data[57] = 0.16; data[58] = 0.26; data[59] = 0.62;
         data[60] = 0.06; data[61] = 0.13; data[62] = 0.18; data[63] = 0.082;
         data[64] = 0.014; data[65] = 0.036; data[66] = 0.056; data[67] = 0.09;
+    } else if (ruin) {
+        // The buried works (depth 4): cold lamp light on pale alloy, a
+        // still, thin air, darker than the floors above.
+        data[48] = sunDir[0]; data[49] = sunDir[1]; data[50] = sunDir[2]; data[51] = 0.0;
+        data[52] = 0.62; data[53] = 0.96; data[54] = 0.88;
+        data[56] = 0.06; data[57] = 0.09; data[58] = 0.10; data[59] = 0.50;
+        data[60] = 0.07; data[61] = 0.10; data[62] = 0.10; data[63] = 0.070;
+        data[64] = 0.016; data[65] = 0.030; data[66] = 0.030; data[67] = 0.08;
+    } else if (pens) {
+        // The lower pens: the vats' warm amber in a close, damp air,
+        // brown-dark where no vat is lit.
+        data[48] = sunDir[0]; data[49] = sunDir[1]; data[50] = sunDir[2]; data[51] = 0.0;
+        data[52] = 1.0; data[53] = 0.64; data[54] = 0.32;
+        data[56] = 0.10; data[57] = 0.07; data[58] = 0.05; data[59] = 0.46;
+        data[60] = 0.12; data[61] = 0.08; data[62] = 0.06; data[63] = 0.090;
+        data[64] = 0.040; data[65] = 0.026; data[66] = 0.018; data[67] = 0.10;
     } else if (vault) {
         // Ash Vault (Floor 3): forged iron sanctum + crimson-ember haze
         data[48] = sunDir[0]; data[49] = sunDir[1]; data[50] = sunDir[2]; data[51] = 0.0;
@@ -1460,6 +1581,9 @@ function writeUniforms(time) {
     // Below ground, the burden sealed on this floor sets the air.
     const air = !town && !trail ? BURDEN_AIR[state.burden] : null;
     // The burden's own motes (shaders.js particles): which burden, 1-based.
+    data[122] = state.renderWidth || 1;
+    data[123] = state.renderHeight || 1;
+    data[121] = profile.lite ? 1 : 0;
     data[120] = air && !state.kind.startsWith("battle") ? BURDEN_SLUGS.indexOf(state.burden) + 1 : 0;
     // Ash falls in a town whose well has gone to ash (the Ash Parliament's motes).
     if (town && state.motes === "ash") data[120] = BURDEN_SLUGS.indexOf("ash-parliament") + 1;
@@ -1499,6 +1623,10 @@ function writeUniforms(time) {
                 color: playerCol,
                 intensity: isBattle ? 3.0 : 1.05,
                 flicker: true,
+            });
+            // A light on the monsters' fronts: the room's own lamps are behind them.
+            if (isBattle) lights.push({
+                pos: [0, 4.4, 1.6], range: 16.0, color: [1.0, 0.94, 0.86], intensity: 9.0, flicker: false,
             });
         }
         // A torch an omen has put out gives no light (omens.js snuff).
@@ -1605,8 +1733,17 @@ function frame(now) {
     if (!state.running) return;
     requestAnimationFrame(frame);
     if (!state.device || !state.scenePipeline || !state.postBindGroup) return;
+    // The profile's cap: leave this turn to the game and the player's input.
+    if (profile.fps && now - state.lastFrame < 1000 / profile.fps - 4) return;
 
     const dt = Math.min((now - state.lastFrame) / 1000, 0.05);
+    // A device that cannot keep up goes down a profile, unless the player
+    // chose the one it is in.
+    if (!profileChosen && state.driven && state.indexCount > 0 &&
+        governor.frame((now - state.lastFrame) / 1000)) {
+        const lower = nextLower(profileName);
+        if (lower) setProfile(lower);
+    }
     state.lastFrame = now;
     state.time += dt;
     if (state.time >= state.hitStopUntil) {
@@ -1661,7 +1798,7 @@ function frame(now) {
         const isOutdoor = isTownBanners || state.kind === "trail" ||
             state.kind.startsWith("battle-trail");
         const fxAge = state.time - (state.fx ? state.fx.startTime : -10);
-        const fxBlast = (state.fx && state.fx.type > 0 && fxAge >= 0 && fxAge < 0.42)
+        const fxBlast = (state.fx && state.fx.type > 0 && !state.fx.foe && fxAge >= 0 && fxAge < 0.42)
             ? 85.0 * Math.sin((fxAge / 0.42) * Math.PI)
             : 0.0;
         // Two cloth tiers.  The intro showcase (first town
@@ -1696,7 +1833,12 @@ function frame(now) {
     }
 
     // 0. Directional shadow map pass (outdoor scenes cast real shadows)
-    if (state.kind === "town" || state.kind === "trail" || state.kind.startsWith("battle-trail")) {
+    // A held map is drawn again only when the light's view or the mesh changes.
+    const outdoorShadow = state.kind === "town" || state.kind === "trail" || state.kind.startsWith("battle-trail");
+    const lightKey = profile.shadowHeld && outdoorShadow ? state.lightViewProj.map((v) => v.toFixed(3)).join() : "";
+    if (outdoorShadow && (!profile.shadowHeld || state.shadowStale || lightKey !== state.shadowKey)) {
+        state.shadowKey = lightKey;
+        state.shadowStale = false;
         const shadowPass = encoder.beginRenderPass({
             colorAttachments: [],
             depthStencilAttachment: {
@@ -1747,6 +1889,13 @@ function frame(now) {
     scenePass.setVertexBuffer(1, state.skinBuffer);
     scenePass.setIndexBuffer(state.indexBuffer, "uint32");
     scenePass.drawIndexed(state.indexCount);
+    // The creatures' ink line, over the same buffers.
+    if (state.inkCount > 0) {
+        scenePass.setPipeline(state.inkPipeline);
+        scenePass.setIndexBuffer(state.inkBuffer, "uint32");
+        scenePass.drawIndexed(state.inkCount);
+    }
+    scenePass.setPipeline(state.scenePipeline);
     scenePass.setVertexBuffer(1, state.skinDummy);
     if (state.nedo && state.nedo.scene) {
         scenePass.setVertexBuffer(0, state.nedo.scene.renderVertBuf);
@@ -1793,7 +1942,7 @@ function frame(now) {
             statsEl.textContent =
                 `${state.width}×${state.height} · ${state.fps} fps · ` +
                 `${state.indexCount / 3} tris` +
-                (state.driven ? " · VM scene" : "");
+                ` · ${profileName}` + (state.driven ? " · VM scene" : "");
         }
     }
 }

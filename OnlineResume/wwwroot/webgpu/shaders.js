@@ -1,6 +1,6 @@
 // WGSL for every render pass: shadow, particles, sky, scene and post.
 
-import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=4";
+import { PROCEDURAL_MATERIALS_WGSL } from "./procedural-materials.js?v=5";
 
 const GLOBALS_WGSL = `
 struct Light {
@@ -22,7 +22,7 @@ struct Globals {
     fogColor: vec4f,    // rgb = fog color, a = fogHeightFalloff
     fx: vec4f,          // x = fxType (1=hit,2=magic,3=psycho,4=item,5=guard), y = prog 0..1, zw = target xz
     lights: array<Light, 6>,
-    omen: vec4f,        // x = the floor's burden (burdens.js BURDEN_SLUGS, 1-based; 0 none)
+    omen: vec4f,        // x = the floor's burden (burdens.js BURDEN_SLUGS, 1-based; 0 none); y = 1 for the short path (profiles.js lite); zw = the scene's size in pixels
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -429,11 +429,14 @@ fn sampleShadow(worldPos: vec3f, normal: vec3f) -> f32 {
     let inBounds = uv.x > 0.01 && uv.x < 0.99 && uv.y > 0.01 && uv.y < 0.99 && ndc.z > 0.0 && ndc.z < 1.0;
     let clampedUV = clamp(uv, vec2f(0.001), vec2f(0.999));
     let depth = clamp(ndc.z - 0.0012, 0.0, 1.0);
-    let texel = 1.0 / 2048.0;
+    let texel = 1.0 / f32(textureDimensions(shadowTex).x);
+    if (g.omen.y > 0.5) {
+        return select(1.0, textureSampleCompareLevel(shadowTex, shadowSamp, clampedUV, depth), inBounds);
+    }
     var sum = 0.0;
     for (var dy = -1; dy <= 1; dy = dy + 1) {
         for (var dx = -1; dx <= 1; dx = dx + 1) {
-            sum += textureSampleCompare(shadowTex, shadowSamp,
+            sum += textureSampleCompareLevel(shadowTex, shadowSamp,
                 clampedUV + vec2f(f32(dx), f32(dy)) * texel * 1.35, depth);
         }
     }
@@ -467,8 +470,7 @@ struct VSOut {
 @group(2) @binding(0) var creatureTex: texture_2d<f32>;
 @group(2) @binding(1) var creatureSamp: sampler;
 
-@vertex
-fn vs(v: VSIn) -> VSOut {
+fn sceneVert(v: VSIn) -> VSOut {
     var pos = v.pos;
     var nrm = v.normal;
     // Blender clip animation (tag 20) applies to every material, so armored
@@ -703,6 +705,52 @@ fn vs(v: VSIn) -> VSOut {
     o.color = v.color;
     o.mat = v.mat;
     return o;
+}
+
+@vertex
+fn vs(v: VSIn) -> VSOut {
+    return sceneVert(v);
+}
+
+// Ink: a creature (anything animated, mat.w above 0) is drawn a second
+// time pushed out along its normal by INK_PX scene pixels, and only the
+// side turned from the eye is kept, so a dark line rings it as a cel
+// drawing's does.  Scenery is sent past the near plane and never drawn.
+const INK_PX: f32 = 2.0;
+const INK_BACK: f32 = 0.06;
+
+@vertex
+fn vsInk(v: VSIn) -> VSOut {
+    var o = sceneVert(v);
+    if (v.mat.w <= 0.001) {
+        o.clip = vec4f(0.0, 0.0, -2.0, 1.0);
+        return o;
+    }
+    // Set back from the eye by INK_BACK, so the ink shows only at the
+    // figure's edge, not through clothes laid close over a body.
+    let away = normalize(o.world - g.camPos.xyz);
+    o.clip = g.viewProj * vec4f(o.world + away * INK_BACK, 1.0);
+    let res = max(g.omen.zw, vec2f(1.0));
+    let cn = (g.viewProj * vec4f(o.normal, 0.0)).xy;
+    let len = length(cn);
+    if (len > 0.0001) {
+        o.clip = vec4f(o.clip.xy + cn / len * (2.0 * INK_PX / res) * o.clip.w, o.clip.zw);
+    }
+    return o;
+}
+
+@fragment
+fn fsInk(v: VSOut) -> @location(0) vec4f {
+    let viewDir = normalize(g.camPos.xyz - v.world);
+    if (dot(normalize(v.normal), viewDir) > 0.0) {
+        discard;
+    }
+    var color = vec3f(0.018, 0.012, 0.028);
+    let dist = length(g.camPos.xyz - v.world);
+    let heightMod = exp(-max(v.world.y, 0.0) * g.fogColor.a);
+    let fog = 1.0 - exp(-dist * g.skyHorizon.a * mix(0.65, 1.0, heightMod));
+    color = mix(color, g.fogColor.rgb, clamp(fog, 0.0, 0.96));
+    return vec4f(color, 1.0);
 }
 
 struct MatSample {
@@ -1044,11 +1092,41 @@ fn evalMaterial(matId: i32, uv: vec2f, world: vec3f, n: vec3f, tint: vec3f,
         m.bump = vec2f(cos(ang * 3.5) * 0.45, sin(ang * 3.5) * 0.45);
         m.rough = alpha; // carry alpha mask for discard
     }
-    if (matId == 6 && emissiveStr > 0.05) {
+    if (matId == 18) {
+        // MAT_CLOUD: long bands of cloud over an open sky, streaked along
+        // x, pale where thick and the sky's own blue between; lit by
+        // themselves, as a painted sky is.
+        let band = fbm3(vec2f(world.x * 0.035, world.z * 0.42));
+        let streak = fbm3(vec2f(world.x * 0.11, world.z * 1.6) + vec2f(3.7, 1.1));
+        let cover = smoothstep(0.38, 0.70, band * 0.7 + streak * 0.45);
+        let skyCol = tint * vec3f(0.42, 0.48, 0.92);
+        let cloudCol = mix(tint * vec3f(0.78, 0.76, 0.92), tint * vec3f(1.05, 1.04, 1.10), streak);
+        m.albedo = mix(skyCol, cloudCol, cover);
+        m.emissive = m.albedo * 0.85;
+        m.bump = vec2f(0.0);
+        m.rough = 1.0;
+    }
+    if (matId == 19) {
+        // MAT_PANEL: the machined alloy of the buried works (procedural-materials)
+        m.rough = 0.40;
+        m.metal = 0.55;
+    }
+    if ((matId == 6 || matId == 19) && emissiveStr > 0.05) {
         m.emissive = tint * emissiveStr;
     }
 
     return m;
+}
+
+// A cel drawing's two tones: the shadow side keeps CEL_SHADE of the
+// light, the lit side all of it, and the edge between is a pixel wide.
+const CEL_SHADE: f32 = 0.34;
+fn celTone(x: f32) -> f32 {
+    return mix(CEL_SHADE, 1.0, smoothstep(0.24, 0.30, x));
+}
+// A highlight is a hard spot of paint or none.
+fn celSpec(s: f32, toon: bool) -> f32 {
+    return select(s, smoothstep(0.30, 0.36, s) * 0.45, toon);
 }
 
 @fragment
@@ -1056,6 +1134,14 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     let baseN = normalize(v.normal);
     let matId = i32(v.mat.x + 0.5);
     let time = g.camPos.w;
+    // A scrolling surface (mat.w below -500, as scrollSlot writes it) has
+    // its pattern read from a point slid along x by speed * time, wrapped
+    // every 4096 m; its light and shadow stay where the surface is.
+    var mw = v.world;
+    if (v.mat.w < -500.0) {
+        let sx = (-v.mat.w - 1000.0) * time;
+        mw.x += sx - 4096.0 * floor(sx / 4096.0);
+    }
     let mode = i32(g.camUp.w + 0.5);
     let camDelta = g.camPos.xyz - v.world;
     let camDist = length(camDelta);
@@ -1063,23 +1149,23 @@ fn fs(v: VSOut) -> @location(0) vec4f {
 
     // Unified triplanar POM + PBR material for architectural surfaces (0, 1, 3, 6, 14)
     // so stone/plank coloring and mortar/grout bump height align 1:1 with zero UV seams.
-    let isPmMat = (matId == 0 || matId == 1 || matId == 3 || matId == 6 || matId == 14);
+    let isPmMat = (matId == 0 || matId == 1 || matId == 3 || matId == 6 || matId == 14 || matId == 19);
     var pmSurf: PmSurface;
     pmSurf.albedo = v.color.rgb;
     pmSurf.height = 0.5;
     pmSurf.rough = 0.7;
     pmSurf.metal = 0.0;
     if (isPmMat) {
-        var pmPos = v.world;
-        if (camDist < 14.0) {
-            pmPos = pmPomOffset(v.world, baseN, viewDir, matId, 0.035);
+        var pmPos = mw;
+        if (camDist < 14.0 && g.omen.y < 0.5) {
+            pmPos = pmPomOffset(mw, baseN, viewDir, matId, 0.035);
         }
         pmSurf = pmEvalTriplanar(pmPos, baseN, matId, v.color.rgb, v.mat.z);
     }
     // Keep dpdx/dpdy in uniform control flow
-    let pmNormal = pmPerturbNormal(v.world, baseN, pmSurf.height, 0.62);
+    let pmNormal = pmPerturbNormal(mw, baseN, pmSurf.height, 0.62);
 
-    let ms = evalMaterial(matId, v.uv, v.world, baseN, v.color.rgb, v.mat.y, v.mat.z, time);
+    let ms = evalMaterial(matId, v.uv, mw, baseN, v.color.rgb, v.mat.y, v.mat.z, time);
     if ((matId == 12 || matId == 13 || matId == 16) && ms.rough < 0.32) {
         discard;
     }
@@ -1096,6 +1182,8 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     let tex = textureSampleLevel(creatureTex, creatureSamp, v.texuv, 0.0);
     if (v.mat.w > 0.001 && (v.texuv.x > 0.0001 || v.texuv.y > 0.0001)) {
         albedo = pow(max(tex.rgb, vec3f(0.0)), vec3f(2.2));
+        // A figure kept in the dark: its paint is as dim as it is.
+        if (v.color.a < 0.05) { albedo *= 0.12; }
     }
     var rough = ms.rough;
     var metal = ms.metal;
@@ -1123,7 +1211,7 @@ fn fs(v: VSOut) -> @location(0) vec4f {
 
     // Animated MAT_WATER (ID 17): dual-octave ripples, Schlick Fresnel, caustics
     if (matId == 17) {
-        let ws = pmEvalWater(v.world, viewDir, time, v.color.rgb);
+        let ws = pmEvalWater(mw, viewDir, time, v.color.rgb);
         n = ws.normal;
         albedo = ws.albedo;
         rough = ws.roughness;
@@ -1139,8 +1227,14 @@ fn fs(v: VSOut) -> @location(0) vec4f {
         rough = mix(rough, 0.14, wet);
     }
 
+    // Cel shading: a creature (mat.w above 0) is lit in two flat tones, the
+    // lit side and the shadow side, with a hard edge between, as the
+    // manuals' cel art is; scenery keeps its painted, graded light.
+    let toon = v.mat.w > 0.001;
+
     // Contact ambient occlusion near floor (y=0) and dungeon ceiling (y=3)
     var ao = clamp(v.color.a, 0.25, 1.0);
+    if (toon) { ao = mix(1.0, ao, 0.25); }
     let floorAO = smoothstep(0.0, 0.48, v.world.y);
     ao *= mix(0.62, 1.0, floorAO);
     if (mode == 0) {
@@ -1149,29 +1243,37 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     }
 
     // Hemisphere ambient (sky from above, bounced ground from below)
-    let hemiT = n.y * 0.5 + 0.5;
+    let hemiT = select(n.y * 0.5 + 0.5, 0.62, toon);
     let hemi = mix(g.skyHorizon.rgb * 0.55, g.skyTop.rgb, hemiT) * g.skyTop.a;
     var lit = hemi * ao;
     var specTotal = vec3f(0.0, 0.0, 0.0);
 
     let shininess = mix(96.0, 8.0, rough * rough);
-    let specScale = mix(0.04, 0.92, metal) * (1.0 - rough * 0.72);
+    // A figure kept in the dark (no light of its own in alpha) does not shine.
+    let shine = select(1.0, 0.0, toon && v.color.a < 0.05);
+    let specScale = mix(0.04, 0.92, metal) * (1.0 - rough * 0.72) * shine;
     let specTint = mix(vec3f(1.0, 1.0, 1.0), albedo, metal);
 
     // Directional sunlight (outdoor town & trail) with 3x3 PCF soft shadow map
-    let sunShadow = sampleShadow(v.world, baseN);
+    // A creature reads its shadow from further off its skin, so the hard
+    // cel edge does not turn the map's speckle into black blots.
     if (g.sunDir.w > 0.001) {
+        let sunShadow = sampleShadow(v.world + baseN * select(0.0, 0.09, v.mat.w > 0.001), baseN);
         let lDir = normalize(g.sunDir.xyz);
         let ndotl = max(dot(n, lDir), 0.0);
         // Subtle wrap lighting for foliage translucency (both canopies and leaf cards)
         let wrap = select(0.0, 0.45, matId == 11 || matId == 16);
         let diff = max((dot(n, lDir) + wrap) / (1.0 + wrap), 0.0);
         let shadowVis = mix(0.22, 1.0, sunShadow);
-        lit += g.sunColor.rgb * g.sunDir.w * diff * shadowVis;
+        if (toon) {
+            lit += g.sunColor.rgb * g.sunDir.w * celTone(diff * sunShadow);
+        } else {
+            lit += g.sunColor.rgb * g.sunDir.w * diff * shadowVis;
+        }
 
         if (ndotl > 0.0) {
             let h = normalize(lDir + viewDir);
-            let spec = pow(max(dot(n, h), 0.0), shininess) * specScale;
+            let spec = celSpec(pow(max(dot(n, h), 0.0), shininess) * specScale, toon);
             specTotal += g.sunColor.rgb * g.sunDir.w * spec * specTint * sunShadow;
         }
     }
@@ -1190,11 +1292,11 @@ fn fs(v: VSOut) -> @location(0) vec4f {
         let atten = attenLin * attenLin / (1.0 + 0.14 * dist * dist);
         let ndotl = max(dot(n, lDir), 0.0);
         let lRad = light.colorIntensity.rgb * light.colorIntensity.a * atten;
-        lit += lRad * ndotl;
+        lit += lRad * select(ndotl, celTone(ndotl), toon);
 
         if (ndotl > 0.0) {
             let h = normalize(lDir + viewDir);
-            let spec = pow(max(dot(n, h), 0.0), shininess) * specScale;
+            let spec = celSpec(pow(max(dot(n, h), 0.0), shininess) * specScale, toon);
             specTotal += lRad * spec * specTint;
         }
     }

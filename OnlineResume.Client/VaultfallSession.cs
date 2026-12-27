@@ -27,7 +27,7 @@ public sealed class VaultfallSession : IAsyncDisposable
 
     private static readonly string[] Tables =
     [
-        "abilities.tab", "affixes.tab", "callings.tab", "dialog.tab",
+        "abilities.tab", "affixes.tab", "callings.tab", "combos.tab", "dialog.tab",
         "effects.tab", "encounters.tab", "enemies.tab", "floors.tab",
         "items.tab", "materials.tab", "names.tab", "npcs.tab", "spice.tab",
         "rarities.tab", "rumors.tab", "town.tab",
@@ -92,22 +92,56 @@ public sealed class VaultfallSession : IAsyncDisposable
     public bool Running => _run is { IsCompleted: false };
 
     public static async Task<VaultfallSession> StartAsync(HttpClient http,
-        StringWriter output, int width = Width, int height = Height,
-        bool use3d = false,
+        IVaultStore store, StringWriter output, int width = Width, int height = Height,
+        bool use3d = false, IProgress<(int Done, int Total)>? progress = null,
         CancellationToken cancellationToken = default)
     {
         var device = new Draw9Device(width, height,
             () => new Draw9WebGpuTarget(width, height));
-        var vm = new DisVm(WordSize.Bits64, output);
+        var vm = new DisVm(WordSize.Bits64, output)
+        {
+            // The browser runs the VM on its one thread: after 8 ms of Dis
+            // code, give the page its turn, so a long step or a collection
+            // does not hold off its frames, its music or its input.
+            YieldToHost = async () => await Task.Yield(),
+            YieldAfter = TimeSpan.FromMilliseconds(8),
+        };
         vm.RegisterNativeModule(SysNative.Create(output, "/", new MemoryStream()));
 
         var session = new VaultfallSession(device, vm, output, use3d);
-        await session.MountDevicesAsync(http, cancellationToken).ConfigureAwait(false);
-        await session.LoadModulesAsync(http, cancellationToken).ConfigureAwait(false);
+        var files = await FetchAsync(http, progress, cancellationToken).ConfigureAwait(false);
+        await session.MountDevicesAsync(files, store).ConfigureAwait(false);
+        session.LoadModules(files);
         return session;
     }
 
-    private async Task MountDevicesAsync(HttpClient http, CancellationToken cancellationToken)
+    /// <summary>
+    /// Fetch every table and module the game needs, all at once: one after
+    /// another, each waited a round trip of its own, which a phone feels.
+    /// </summary>
+    private static async Task<Dictionary<string, byte[]>> FetchAsync(HttpClient http,
+        IProgress<(int Done, int Total)>? progress, CancellationToken cancellationToken)
+    {
+        string[] paths =
+        [
+            .. Tables.Select(TablePath), .. Modules.Select(ModulePath), ProgramPath,
+        ];
+        int done = 0;
+        progress?.Report((0, paths.Length));
+        var bodies = await Task.WhenAll(paths.Select(async path =>
+        {
+            var bytes = await http.GetByteArrayAsync(path, cancellationToken).ConfigureAwait(false);
+            progress?.Report((Interlocked.Increment(ref done), paths.Length));
+            return bytes;
+        })).ConfigureAwait(false);
+        return paths.Zip(bodies).ToDictionary(p => p.First, p => p.Second);
+    }
+
+    private static string TablePath(string table) => $"data/vaultfall/{table}";
+    private static string ModulePath(string name) => $"dis/lib/vault/{name}.dis?v={AssetVersion}";
+    private const string ProgramPath = $"dis/vault/vaultfall.dis?v={AssetVersion}";
+
+    private async Task MountDevicesAsync(Dictionary<string, byte[]> fetched, IVaultStore store)
     {
         var (devClientStream, devServerStream) = DuplexPipeStream.CreatePair();
         var devServer = new NinePFileServer(devServerStream, _device.Root);
@@ -119,9 +153,7 @@ public sealed class VaultfallSession : IAsyncDisposable
         uint qid = 0x9000;
         foreach (string table in Tables)
         {
-            var bytes = await http.GetByteArrayAsync($"data/vaultfall/{table}",
-                cancellationToken).ConfigureAwait(false);
-            files.Add(new NinePMemoryFile(table, qid++, bytes));
+            files.Add(new NinePMemoryFile(table, qid++, fetched[TablePath(table)]));
         }
 
         var dataRoot = new NinePDirectory("data", 0x8FFF, files.ToArray());
@@ -132,10 +164,10 @@ public sealed class VaultfallSession : IAsyncDisposable
         await _vm.Mount9PAsync("/data", dataClient).ConfigureAwait(false);
 
         // The game writes its two save slots under /n/private/vaultfall.
-        // Give it a small writable in-memory tree for the browser session.
-        var save0 = new NinePMemoryWritable("save.0", 0xB000);
-        var save1 = new NinePMemoryWritable("save.1", 0xB001);
-        var saveCur = new NinePMemoryWritable("save.cur", 0xB002);
+        // They are kept in the store as they are written.
+        var save0 = new VaultSaveFile("save.0", 0xB000, store);
+        var save1 = new VaultSaveFile("save.1", 0xB001, store);
+        var saveCur = new VaultSaveFile("save.cur", 0xB002, store);
         var saveRoot = new NinePDirectory("vaultfall", 0xAFFF,
             save0, save1, saveCur);
         var (saveClientStream, saveServerStream) = DuplexPipeStream.CreatePair();
@@ -146,21 +178,17 @@ public sealed class VaultfallSession : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
-    private const string AssetVersion = "7";
+    private const string AssetVersion = "17";
 
-    private async Task LoadModulesAsync(HttpClient http, CancellationToken cancellationToken)
+    private void LoadModules(Dictionary<string, byte[]> fetched)
     {
         foreach (string name in Modules)
         {
-            var bytes = await http.GetByteArrayAsync($"dis/lib/vault/{name}.dis?v={AssetVersion}",
-                cancellationToken).ConfigureAwait(false);
             _vm.RegisterModule($"/dis/lib/vault/{name}.dis",
-                DisModule.Load(bytes, WordSize.Bits64, name + ".dis"));
+                DisModule.Load(fetched[ModulePath(name)], WordSize.Bits64, name + ".dis"));
         }
 
-        var vault = await http.GetByteArrayAsync($"dis/vault/vaultfall.dis?v={AssetVersion}",
-            cancellationToken).ConfigureAwait(false);
-        _vm.RegisterModule(DisModule.Load(vault, WordSize.Bits64, "vaultfall.dis"));
+        _vm.RegisterModule(DisModule.Load(fetched[ProgramPath], WordSize.Bits64, "vaultfall.dis"));
     }
 
     /// <summary>Start the Limbo program once the caller has subscribed to frames.</summary>
@@ -180,7 +208,9 @@ public sealed class VaultfallSession : IAsyncDisposable
     {
         try
         {
-            var args = _use3d ? new[] { "vaultfall", "-3d" } : ["vaultfall"];
+            // The game's own clock starts from nothing at each visit, so it is given its chance.
+            string seed = "-seed=" + Random.Shared.Next(1, int.MaxValue);
+            string[] args = _use3d ? ["vaultfall", seed, "-3d"] : ["vaultfall", seed];
             var result = await _vm.RunAsync(module, long.MaxValue, args)
                 .ConfigureAwait(false);
             ExitCode = result.ExitCode;

@@ -17,4 +17,16 @@ id=cistern-ambush
 	flee=1
 	text="The water breaks in three places."
 
+id=works-ambush
+	name=Works ambush
+	enemies=rust-tender lens-wisp lens-wisp
+	flee=1
+	text="Lamps come on down the hall, one after another, toward you."
+
+id=first-litter
+	name=The First Litter
+	enemies=first-litter pen-whelp pen-whelp
+	flee=0
+	text="Something at the back of the pen lifts its head, and the young around it go quiet."
+
 # end

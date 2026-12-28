@@ -117,6 +117,22 @@
     .vault-hud button:hover {
         background: #2a2a34;
     }
+    /* A phone held upright shows the game across its narrow side. */
+    .vault-turn { display: none; }
+    @@media (pointer: coarse) and (orientation: portrait) {
+        .vault-turn {
+            display: block;
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 12%;
+            z-index: 2;
+            text-align: center;
+            color: #e8a040;
+            font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+            pointer-events: none;
+        }
+    }
     .vault-sr-only {
         position: absolute;
         width: 1px;
@@ -133,6 +149,7 @@
 <div class="vault-shell">
     <h1 class="vault-sr-only">Vaultfall</h1>
     <VaultGame @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" />
+    <div class="vault-turn">Turn your phone sideways<br>for a much bigger game</div>
     <div class="vault-loading" id="vault-loading" role="status">
         <strong>Vaultfall</strong>
         <span id="vault-loading-text">Loading…</span>

@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace OnlineResume.GitHub;
 
@@ -111,6 +112,8 @@ public sealed class GitHubClient
             text = readme.Content;
         }
 
+        // A README's mail link keeps its words, not the address: the page publishes no one's.
+        text = Regex.Replace(text, @"\[([^\]]*)\]\(mailto:[^)]*\)", "$1");
         return Excerpt(text.Trim(), _options.MaxReadmeChars);
     }
 

@@ -45,6 +45,8 @@ public sealed class GitHubClientTests
         Assert.Equal(12, repository.Stars);
         Assert.Equal(["Add cluster membership", "Fix 9P attach handling"], repository.Commits);
         Assert.Contains("A Plan 9 cluster", repository.ReadmeExcerpt);
+        Assert.Contains("Write to the authors.", repository.ReadmeExcerpt);
+        Assert.DoesNotContain("mailto:", repository.ReadmeExcerpt);
         Assert.DoesNotContain(handler.Requests, request => request.RequestUri!.AbsolutePath.Contains("secret-repo", StringComparison.Ordinal));
     }
 

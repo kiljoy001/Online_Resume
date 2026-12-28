@@ -18,17 +18,17 @@ public sealed class NuGetDataLoaderTests
         var data = NuGetDataLoader.Load(DataPath);
 
         Assert.Equal("kiljoy001", data.User);
-        Assert.Equal(27, data.ProfilePackages);
-        Assert.Equal(17547, data.ProfileDownloads);
+        Assert.Equal(30, data.ProfilePackages);
+        Assert.Equal(23822, data.ProfileDownloads);
         Assert.Equal(21, data.SearchPackages);
-        Assert.Equal(20047, data.SearchDownloads);
-        Assert.Equal("2026-12-23", data.AsOf);
-        Assert.Equal(5, data.Groups.Count);
-        Assert.Equal(20, data.Groups.Sum(group => group.Packages.Count));
+        Assert.Equal(22661, data.SearchDownloads);
+        Assert.Equal("2026-12-27", data.AsOf);
+        Assert.Equal(6, data.Groups.Count);
+        Assert.Equal(23, data.Groups.Sum(group => group.Packages.Count));
 
         var packages = data.Groups.SelectMany(group => group.Packages).ToArray();
         Assert.Contains(packages, package => package.Id == "NinePSharp.Backends.Grpc" && package.Version == "prerelease");
-        Assert.Contains(packages, package => package.Id == "simple_sia_library" && package.Downloads == 2173);
+        Assert.Contains(packages, package => package.Id == "simple_sia_library" && package.Downloads == 2200);
         Assert.All(packages, package =>
             Assert.StartsWith("https://www.nuget.org/packages/", package.Url, StringComparison.Ordinal));
     }

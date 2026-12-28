@@ -1,20 +1,21 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=8";
 import { planMoodLayers } from "./nes-bgm.js?v=12";
-import { FxBurstSystem, BellNoteSystem, armClip } from "./spell-vfx.js?v=11";
+import { FxBurstSystem, BellNoteSystem, armClip } from "./spell-vfx.js?v=12";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
-import { createRetroSfx } from "./retro-sfx.js?v=10";
-import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=10";
+import { createRetroSfx } from "./retro-sfx.js?v=11";
+import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=11";
 import { mat4Multiply, mat4Perspective, mat4Ortho, vec3Normalize, vec3Cross, mat4LookAt } from "./gpu-math.js?v=1";
 import {
     MONSTER_MAP, MODEL_REV, MAX_ANIM_INSTANCES,
-    createModelCache, sampleClipBones, writeBoneMatrix,
+    createModelCache, sampleClipBones, blendBones, turnBone, writeBoneMatrix,
     PARTY_Z, STAGE_WIDTH, stageSpot, stageScale, stageShade, stageStep,
-} from "./models.js?v=4";
+} from "./models.js?v=5";
 import { PROFILES, PROFILE_ORDER, detectProfile, saveProfile, createGovernor, nextLower } from "./profiles.js?v=2";
 import { VERTEX_FLOATS } from "./mesh-writer.js?v=4";
-import { meshBuilder, rankOf, strikeSpots } from "./scene-mesh.js?v=17";
-import { mechBones, trackMechanisms, climbCamera, ladderEnds } from "./mechanisms.js?v=3";
+import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, FALL_START } from "./scene-mesh.js?v=20";
+import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside } from "./mechanisms.js?v=4";
+import { handOf, carry, away } from "./weapons.js?v=1";
 import { trackOmens, stepOmens, omenBones } from "./omens.js?v=2";
 import { BURDEN_AIR, BURDEN_SLUGS } from "./burdens.js?v=2";
 
@@ -199,8 +200,12 @@ function rebuildForModels(name = "npc_") {
     if (!state.device) return;
     if (pendingBattleGrid && state.kind.startsWith("battle")) {
         setMesh(buildMesh(pendingBattleGrid));
-    } else if (pendingTownGrid && state.kind === "town" && name.startsWith("npc_")) {
+    } else if (pendingTownGrid && state.kind === "town" && (name.startsWith("npc_") || name.startsWith("prop_"))) {
         setMesh(buildMesh(pendingTownGrid));
+    } else if (pendingDungeonGrid && state.driven && !state.kind.startsWith("battle") && state.kind !== "town" &&
+        name.startsWith("npc_") && pendingDungeonGrid.rows.some((r) => r.includes("v"))) {
+        // somebody lost is on the floor, and has a body now
+        setMesh(buildMesh(pendingDungeonGrid));
     }
 }
 
@@ -227,6 +232,7 @@ const models = createModelCache((name) => {
 function buildMesh(grid) {
     const mesh = meshBuilder(grid, { models, blocks: dungeonBlocks, party: state.party });
     animInstances = mesh.anim;
+    state.stage = mesh.stage || [];
     trackMechanisms(state.mechSeen, mesh.anim, state.time, mesh.shut);
     trackOmens(state.omenSeen, mesh.anim);
     if ("battle" in mesh.pending) pendingBattleGrid = mesh.pending.battle;
@@ -579,7 +585,7 @@ async function init() {
     });
 
     state.uniformBuffer = device.createBuffer({
-        size: 496,
+        size: 624,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
@@ -948,43 +954,72 @@ function updateCamera(dt) {
                     if (ftype > 0) {
                         // Compute targeted enemy world position + exact attacking enemy list
                         const erow = (rows[0] || "").trim();
-                        const { tx, tz, struck, attackers } = strikeSpots(erow, rows[1], {
+                        const { tx, tz, n, struck, spots, fell, attackers } = strikeSpots(erow, rows[1], {
                             aimed: parts.length > 7 ? parseInt(parts[7], 10) : -1,
                             struck: parseInt(parts[8] || "0", 10) || 0,
                             acted: fxEnemyMask,
+                            fell: parseInt(parts[9] || "0", 10) || 0,
                         });
                         const foe = ftype === 6;
+                        const each = (parts[10] || "").split(",").map((v) => parseInt(v, 10) || 0);
+                        // Every monster reached has the effect; the aimed at, or the middle, when none was.
+                        const on = spots.length ? spots : [{ x: tx, z: tz, i: -1 }];
                         const shaderFxType = ftype === 7 ? 4 : (ftype === 8 ? 3 : ftype);
-                        state.fx = { type: shaderFxType, startTime: state.time, tx, tz, struck,
+                        // A hero's blow lands when their swing does.  One still
+                        // on its way lands now.
+                        const slot = parts.length > 6 ? (parseInt(parts[6], 10) || 0) : -1;
+                        const swings = !foe && slot >= 0;
+                        if (state.landing) state.landing.land();
+                        state.landing = null;
+                        state.fx = { type: shaderFxType, startTime: state.time + (swings ? LAND : 0), tx, tz, n, struck, spots, fell,
                             attackers, lead: foe ? 0 : 0.45, foe, move: fxAbility, name: fxName,
-                            pslot: parts.length > 6 ? (parseInt(parts[6], 10) || 0) : -1 };
-                        if (ftype === 8) sfx.play("shrine");
-                        else if (!foe) sfx.fx(shaderFxType);
-                        // Spawn pre-made effect models (Blender +
-                        // Hunyuan) instead of the NeDO spell cloth:
-                        // same shapes, no per-frame cloth sim.
-                        if (state.fxBursts && !foe) {
-                            state.fxBursts.spawn(ftype, tx, state.time, fxAbility, tz);
-                        }
-                        if (ftype === 8 && state.bellNotes) {
-                            state.bellNotes.spawnBurst(tx, tz, state.time);
-                        }
-                        if (state.battleOverlay) {
-                            if (fxDmg > 0) state.battleOverlay.spawnDamage(fxDmg, tx, 2.3, tz, ftype);
-                            else if (fxDmg < 0) state.battleOverlay.spawnHeal(-fxDmg);
-                        }
-                        if (ftype === 1) {
-                            state.trauma = Math.min(1.0, state.trauma + 0.50);
-                            state.hitStopUntil = state.time + 0.065;
-                        } else if (ftype === 2 || ftype === 3 || ftype === 8) {
-                            state.trauma = Math.min(1.0, state.trauma + 0.65);
-                            state.hitStopUntil = state.time + 0.080;
-                        } else if (ftype === 5) {
-                            state.trauma = Math.min(1.0, state.trauma + 0.22);
-                        }
+                            pslot: swings ? slot : -1,
+                            // What a monster's turn cost each hero on the stage.
+                            heroes: foe ? (parts[11] || "").split(",").map((v) => parseInt(v, 10) || 0) : [] };
+                        const hurts = state.fx.heroes;
+                        if (foe && hurts.some((v) => v > 0)) setTimeout(() => {
+                            if (!state.battleOverlay || !state.kind || !state.kind.startsWith("battle")) return;
+                            hurts.forEach((v, i) => {
+                                if (v > 0) state.battleOverlay.spawnDamage(v, partySpot(i, hurts.length), 2.0, PARTY_Z, 1);
+                            });
+                        }, FOE_LAND * 1000);
+                        // What the blow does, when it lands.
+                        const land = () => {
+                            if (ftype === 8) sfx.play("shrine");
+                            else if (!foe) sfx.fx(shaderFxType);
+                            // Spawn pre-made effect models (Blender +
+                            // Hunyuan) instead of the NeDO spell cloth:
+                            // same shapes, no per-frame cloth sim.
+                            if (state.fxBursts && !foe) {
+                                on.forEach((p, k) => state.fxBursts.spawn(ftype, p.x, state.time, fxAbility, p.z, k === 0));
+                            }
+                            if (ftype === 8 && state.bellNotes) {
+                                for (const p of on) state.bellNotes.spawnBurst(p.x, p.z, state.time);
+                            }
+                            if (state.battleOverlay) {
+                                if (fxDmg > 0 && spots.length > 1) {
+                                    for (const p of spots) state.battleOverlay.spawnDamage(each[p.i] || 0, p.x, 2.3, p.z, ftype);
+                                } else if (fxDmg > 0) state.battleOverlay.spawnDamage(fxDmg, tx, 2.3, tz, ftype);
+                                else if (fxDmg < 0) state.battleOverlay.spawnHeal(-fxDmg);
+                            }
+                            if (ftype === 1) {
+                                state.trauma = Math.min(1.0, state.trauma + 0.50);
+                                state.hitStopUntil = state.time + 0.065;
+                            } else if (ftype === 2 || ftype === 3 || ftype === 8) {
+                                state.trauma = Math.min(1.0, state.trauma + 0.65);
+                                state.hitStopUntil = state.time + 0.080;
+                            } else if (ftype === 5) {
+                                state.trauma = Math.min(1.0, state.trauma + 0.22);
+                            }
+                            if (fell.length) setTimeout(() => {
+                                if (state.kind && state.kind.startsWith("battle")) sfx.play("fell");
+                            }, FALL_START * 1000);
+                        };
+                        if (swings) state.landing = { at: state.fx.startTime, land };
+                        else land();
                         // Fire hit SFX + camera shake ONLY for monsters that actually attacked, one at a time
                         for (let k = 0; k < attackers.length; k++) {
-                            const delayMs = state.fx.lead * 1000 + k * 500 + 210;
+                            const delayMs = state.fx.lead * 1000 + k * 500 + FOE_LAND * 1000;
                             setTimeout(() => {
                                 if (state.kind && state.kind.startsWith("battle")) {
                                     state.trauma = Math.min(1.0, state.trauma + 0.32);
@@ -1301,6 +1336,12 @@ function updateCamera(dt) {
 
 // ---------------------------------------------------------------- frame
 
+// A hero's move, in seconds, and when in it the blow lands: the clips of
+// scripts/build_battle_clips.py are made to these.
+const SWING = 0.72, LAND = 0.30;
+// And when a monster's does.
+const FOE_LAND = 0.21;
+
 // Per-frame Blender clip playback: sample each registered instance's clip
 // and upload its 8 bone matrices for the tag-20 vertex path.
 function updateBoneMats(time) {
@@ -1327,14 +1368,16 @@ function updateBoneMats(time) {
         let clipName = "idle", ct = time + (inst.phase || 0), loop = true;
         let patrol = null;
         // Who acts steps out of the line to do it, and back again.
-        let step = 0;
+        let step = 0, aside = 0;
+        // How far into its move it is from standing.
+        let ease = 1;
         if (inst.kind === "party") {
             partySeen++;
-            if (state.fx && state.fx.type > 0 && state.fx.pslot === partySeen)
-                step = -1.5 * stageStep(fxAge, 0.75);
+            const acts = state.fx && state.fx.type > 0 && state.fx.pslot === partySeen;
+            const actAge = acts ? fxAge + LAND : -1;
             // The acting member swings on the battle stage:
             // weapon clips by family, a cast raise for arts.
-            if (state.fx && state.fx.pslot === partySeen && fxAge >= 0 && fxAge < 0.48 && mesh.clips.attack) {
+            if (actAge >= 0 && actAge < SWING && mesh.clips.attack) {
                 const fam = String(state.fx.move || "").toLowerCase();
                 clipName = ({ maul: "smash", axe: "smash", "bell-mace": "smash",
                     spear: "thrust", rapier: "thrust", knives: "thrust",
@@ -1343,11 +1386,29 @@ function updateBoneMats(time) {
                     "chime-staff": "cast" })[fam] || armClip(fam) ||
                     (state.fx.type === 1 ? "attack" : "cast");
                 if (!mesh.clips[clipName]) clipName = "attack";
-                ct = (fxAge / 0.48) * mesh.clips[clipName].duration; loop = false;
+                ct = actAge; loop = false;
+                // Archers and casters need not walk up to their mark.
+                const far = clipName === "shoot" || clipName === "cast" || away(inst.holds, 0.5);
+                const k = stageStep(actAge, SWING);
+                step = (far ? -0.5 : -1.5) * k;
+                // The rest close with the one they strike.
+                if (!far && state.fx.type === 1) aside = Math.max(-1.6, Math.min(1.6, (state.fx.tx - inst.mx) * 0.55)) * k;
+                ease = Math.min(1, actAge / 0.10, (SWING - actAge) / 0.14);
             }
         }
+        if (inst.kind === "party" && state.fx && state.fx.foe && state.fx.heroes[partySeen] > 0 &&
+            fxAge >= FOE_LAND && fxAge < FOE_LAND + 0.42 && mesh.clips.hit) {
+            const k = (fxAge - FOE_LAND) / 0.42;
+            clipName = "hit"; ct = k * mesh.clips.hit.duration; loop = false;
+            ease = Math.min(1, k / 0.1, (1 - k) / 0.25);
+        }
         if (inst.kind === "battle") {
-            if (state.fx && state.fx.type > 0 && fxAge >= 0) {
+            // One that dissolves holds the pose the blow left it in.
+            const falls = fxAge >= 0 && state.fx && state.fx.n === (state.stage || []).length &&
+                state.fx.fell?.some((x) => Math.abs(inst.mx - x) < 0.01);
+            if (falls && mesh.clips.hit) {
+                clipName = "hit"; ct = Math.min(fxAge / 0.42, 0.5) * mesh.clips.hit.duration; loop = false;
+            } else if (state.fx && state.fx.type > 0 && fxAge >= 0) {
                 if (!state.fx.foe && fxAge < 0.42 && mesh.clips.hit && (state.fx.struck?.length
                     ? state.fx.struck.some((x) => Math.abs(inst.mx - x) < 0.01)
                     : Math.abs(inst.mx - state.fx.tx) < 0.01)) {
@@ -1389,19 +1450,29 @@ function updateBoneMats(time) {
             const tri = cyc < 1 ? cyc : 2 - cyc;
             const disp = (tri * 2 - 1) * lane;
             const facing = cyc < 1 ? 1 : -1;
-            patrol = { disp, facing, bob: 0 };
+            const alongZ = inst.walkTag === 11;
+            const over = stepAside(inst, inst.wx + (alongZ ? 0 : disp), inst.wz + (alongZ ? disp : 0),
+                state.camera.x, state.camera.z, dt);
+            patrol = { disp, facing, bob: 0, over };
             inst._acc = (inst._acc || 0) + dt * speed / (0.73 * (mesh.height || 1) * (inst.scale || 1));
             ct = inst._acc * mesh.clips.walk.duration;
         }
-        const bones = sampleClipBones(mesh, clipName, ct, loop);
+        let bones = sampleClipBones(mesh, clipName, ct, loop);
         if (!bones) continue;
+        if (ease < 1)
+            bones = blendBones(sampleClipBones(mesh, "idle", time + (inst.phase || 0)), bones, Math.max(0, ease));
+        if (inst.kind === "party" && inst.holds && bones.length > 7) {
+            const at = loop || clipName === "hit" ? -1 : ct / SWING;
+            turnBone(bones[7], handOf(mesh), carry(inst.holds, at));
+            inst.away = away(inst.holds, at);
+        }
         let yaw, C, s;
         if (inst.kind === "battle") {
-            yaw = [1, 0, 0, 0, 1, 0, 0, 0, 1]; C = [inst.mx, inst.my || 0, inst.mz + step]; s = inst.es;
+            yaw = [1, 0, 0, 0, 1, 0, 0, 0, 1]; C = [inst.mx, inst.my || 0, inst.mz]; s = inst.es;
         } else if (inst.kind === "party") {
             // The party bake turns each member 180 degrees to
             // face the enemy line: the same turn about the slot.
-            yaw = [-1, 0, 0, 0, 1, 0, 0, 0, -1]; C = [inst.mx, 0, inst.mz + step]; s = inst.es;
+            yaw = [-1, 0, 0, 0, 1, 0, 0, 0, -1]; C = [inst.mx, 0, inst.mz]; s = inst.es;
         } else {
             const cy = Math.cos(inst.yaw), sy = Math.sin(inst.yaw);
             yaw = [cy, 0, sy, 0, 1, 0, -sy, 0, cy]; C = [inst.wx, 0, inst.wz]; s = inst.scale;
@@ -1409,13 +1480,19 @@ function updateBoneMats(time) {
         const nbones = Math.min(14, bones.length);
         for (let b = 0; b < nbones; b++) {
             const off = (idx * 14 + b) * 16;
+            // The bones turn about where the model was baked; a step
+            // forward then carries all of them alike.
             writeBoneMatrix(data, off, yaw, C, s, bones[b]);
+            data[off + 12] += aside;
+            data[off + 14] += step;
+            // What has been thrown is not in the hand.
+            if (b === 7 && inst.away) data.fill(0, off, off + 12);
             if (patrol) {
                 // Turn the whole NPC 180 degrees at patrol ends instead of
                 // mirroring: a mirror matrix inverts normals and lighting.
                 const P = new Float32Array(16);
-                const dx = inst.walkTag === 11 ? 0 : patrol.disp;
-                const dz = inst.walkTag === 11 ? patrol.disp : 0;
+                const dx = (inst.walkTag === 11 ? 0 : patrol.disp) + patrol.over[0];
+                const dz = (inst.walkTag === 11 ? patrol.disp : 0) + patrol.over[1];
                 if (patrol.facing >= 0) {
                     P.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, dx, patrol.bob, dz, 1]);
                 } else {
@@ -1510,7 +1587,10 @@ function writeUniforms(time) {
     const lightViewProj = mat4Multiply(lightProj, lightView);
     state.lightViewProj = Array.from(lightViewProj);
 
-    const data = new Float32Array(124);
+    const data = new Float32Array(156);
+    // The monsters on the stage: struck, dissolving, how tall.
+    if (state.kind.startsWith("battle"))
+        foeMarks(state.fx, state.stage || [], fxAge).forEach((m, i) => data.set(m, 124 + i * 4));
     data.set(viewProj, 0);
     data.set(lightViewProj, 16);
 
@@ -1746,6 +1826,11 @@ function frame(now) {
     }
     state.lastFrame = now;
     state.time += dt;
+    if (state.landing && state.time >= state.landing.at) {
+        const { land } = state.landing;
+        state.landing = null;
+        if (state.kind && state.kind.startsWith("battle")) land();
+    }
     if (state.time >= state.hitStopUntil) {
         state.animTime += dt;
     }

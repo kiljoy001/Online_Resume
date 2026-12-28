@@ -14,7 +14,7 @@ public sealed class VaultfallTests
     [
         "rng", "vtab", "rules", "data", "battle", "explore", "material",
         "room", "view", "creature", "trail", "loot", "save", "input",
-        "draw9", "ui", "screen", "game", "flow", "dialog", "battleui",
+        "draw9", "icons", "keepers", "ui", "screen", "game", "flow", "dialog", "battleui",
         "rumor", "rumor9p",
     ];
 
@@ -23,7 +23,7 @@ public sealed class VaultfallTests
         "abilities.tab", "affixes.tab", "callings.tab", "dialog.tab",
         "effects.tab", "encounters.tab", "enemies.tab", "floors.tab",
         "items.tab", "materials.tab", "names.tab", "npcs.tab",
-        "rarities.tab", "rumors.tab", "town.tab",
+        "rarities.tab", "rumors.tab", "town.tab", "portraits.bin",
     ];
 
     private static readonly string[] ModelMeshes =

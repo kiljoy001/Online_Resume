@@ -21,7 +21,7 @@ public sealed class VaultfallSession : IAsyncDisposable
     [
         "rng", "vtab", "rules", "data", "battle", "explore", "material",
         "room", "view", "creature", "trail", "loot", "save", "input",
-        "draw9", "ui", "screen", "game", "flow", "dialog", "battleui",
+        "draw9", "icons", "keepers", "ui", "screen", "game", "flow", "dialog", "battleui",
         "rumor", "spice", "history",
     ];
 
@@ -30,7 +30,7 @@ public sealed class VaultfallSession : IAsyncDisposable
         "abilities.tab", "affixes.tab", "callings.tab", "combos.tab", "dialog.tab",
         "effects.tab", "encounters.tab", "enemies.tab", "floors.tab",
         "items.tab", "materials.tab", "names.tab", "npcs.tab", "spice.tab",
-        "rarities.tab", "rumors.tab", "town.tab",
+        "rarities.tab", "rumors.tab", "town.tab", "portraits.bin",
     ];
 
     private readonly CancellationTokenSource _cancellation = new();
@@ -178,7 +178,7 @@ public sealed class VaultfallSession : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
-    private const string AssetVersion = "20";
+    private const string AssetVersion = "21";
 
     private void LoadModules(Dictionary<string, byte[]> fetched)
     {

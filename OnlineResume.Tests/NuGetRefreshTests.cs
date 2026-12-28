@@ -26,9 +26,9 @@ public sealed class NuGetRefreshTests
         Assert.Equal(18, result.SearchPackages);
         Assert.Equal(16347, result.SearchDownloads);
         Assert.Equal("2026-12-01", result.AsOf);
-        Assert.Equal(27, result.ProfilePackages);
-        Assert.Equal(17547, result.ProfileDownloads);
-        Assert.Equal(20, result.Groups.Sum(group => group.Packages.Count));
+        Assert.Equal(30, result.ProfilePackages);
+        Assert.Equal(23822, result.ProfileDownloads);
+        Assert.Equal(23, result.Groups.Sum(group => group.Packages.Count));
     }
 
     [Fact]

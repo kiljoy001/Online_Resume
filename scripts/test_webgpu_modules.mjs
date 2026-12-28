@@ -35,12 +35,13 @@ import { triggerSpellCloth, FxBurstSystem } from "../OnlineResume/wwwroot/webgpu
 import { createNesBgm, scaleTone, FM_PATCHES, TRACKS, planMoodLayers, planBattleSong, BATTLE_SONGS, CHIP_SONGS } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
 import { Ym2612 } from "../OnlineResume/wwwroot/webgpu/md-chip.js";
 import { MdDriver, BANDS } from "../OnlineResume/wwwroot/webgpu/md-driver.js";
-import { meshBuilder, rankOf, strikeSpots } from "../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12";
+import { meshBuilder, rankOf, strikeSpots, foeMarks, FALL_START, FALL_SECONDS } from "../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12";
 import { VERTEX_FLOATS } from "../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=4";
 import {
     mechProgress, boneMatrix, trackMechanisms, ladderEnds, climbCamera, layoutKey,
     CLIMB_SECONDS, LEVER_SECONDS, rotatePoint,
-} from "../OnlineResume/wwwroot/webgpu/mechanisms.js?v=3";
+    stepAside, ASIDE_ROOM, ASIDE_REACH,
+} from "../OnlineResume/wwwroot/webgpu/mechanisms.js?v=4";
 
 import { PROFILES, PROFILE_ORDER, pickProfile, createGovernor, nextLower, simplifyIndices } from "../OnlineResume/wwwroot/webgpu/profiles.js?v=2";
 
@@ -587,7 +588,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=71"),
+    assert.ok(app.includes("webgpu3d.js?v=74"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -976,7 +977,7 @@ test("webgpu3d: party bone matrices use the party bake, not NPC fields", () => {
     const seg = src.split("function updateBoneMats")[1].split("updateBoneMats._last = time")[0];
     assert.ok(seg.includes("inst.kind === \"party\""),
         "party instances get their own bone placement branch");
-    assert.ok(seg.includes("C = [inst.mx, 0, inst.mz + step]; s = inst.es"),
+    assert.ok(seg.includes("C = [inst.mx, 0, inst.mz]; s = inst.es"),
         "party bones are placed at the stage slot with the stage scale");
 });
 
@@ -992,6 +993,34 @@ test("webgpu3d: patrols walk at a constant speed and never collapse to bind pose
         "bone translations must not be scaled toward bind pose at lane ends");
     assert.ok(!src.includes("patrol.blend"),
         "the walk pose must not fade out as the patrol turns");
+});
+
+test("town: a walker and the party do not go through each other", () => {
+    // meet them head on, up a lane, on their line and a little off it
+    for (const off of [0, 0.3, -0.3]) {
+        for (const lane of [0, 1]) {
+            const inst = {};
+            let least = 9, last = null, jump = 0;
+            for (let a = 6; a > -6; a -= 0.04) {    // 2.4 m/s together, at 60 a second
+                const p = lane ? [off, a] : [a, off];
+                const o = stepAside(inst, p[0], p[1], 0, 0, 1 / 60);
+                least = Math.min(least, Math.hypot(p[0] + o[0], p[1] + o[1]));
+                assert.ok(Math.abs(o[0]) + Math.abs(o[1]) <= ASIDE_ROOM + 1e-6, "they stay in the street");
+                if (last) jump = Math.max(jump, Math.hypot(o[0] - last[0], o[1] - last[1]));
+                last = [...o];
+            }
+            assert.ok(least > 0.8, `they pass with room between: ${least}`);
+            assert.ok(jump < 0.08, `and move over smoothly: ${jump}`);
+            assert.ok(Math.hypot(...last) < 0.01, "then go back to their line");
+        }
+    }
+    const far = {};
+    assert.deepEqual(stepAside(far, ASIDE_REACH + 1, 0, 0, 0, 1 / 60), [0, 0], "no one far off moves over");
+});
+
+test("town: only a door that opens is drawn as a door", () => {
+    const src = rendererSource();
+    assert.ok(!src.includes("house.door"), "no plain house has a door drawn on it");
 });
 
 test("spell-vfx: every ability has its own effect signature", async () => {
@@ -1887,7 +1916,7 @@ test("webgpu3d: omens run every frame, dim the lights they put out, and each has
     const shaders = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/shaders.js"), "utf8");
     assert.ok(shaders.includes("omen: vec4f,"), "the shader is told the floor's burden");
     for (let b = 1; b <= 6; b++) assert.ok(shaders.includes(`burden == ${b}`), `burden ${b} has its own motes`);
-    assert.ok(src.includes("size: 496,") && src.includes("new Float32Array(124)"), "the uniforms have room for it");
+    assert.ok(src.includes("size: 624,") && src.includes("new Float32Array(156)"), "the uniforms have room for it");
 });
 
 test("scene-mesh: a notice is nailed to the wall beside its cell, with a candle to read it by", () => {
@@ -1936,16 +1965,20 @@ test("town-trouble: each trouble dresses the town its own way, and the board sta
     const floor = ["#######", "#..N..#", "#.....#", "#..E..#", "#######"];
     assert.equal(fingerprint(meshBuilder({ kind: "dungeon", rows: floor, town: "flood" })), fingerprint(meshBuilder({ kind: "dungeon", rows: floor })),
         "only the town has a town's trouble");
-    // the board: papered timber on the wall south of its cell, at reading height
+    // the board: papered timber standing free, its notices to the stair, a
+    // lantern lit on each post
     const ky = thresholdRows.findIndex((r) => r.includes("K")), kx = thresholdRows[ky].indexOf("K");
+    const ey = thresholdRows.findIndex((r) => r.includes("E"));
     const noBoard = meshBuilder({ kind: "town", rows: thresholdRows.map((r) => r.replace("K", ".")) });
     assert.ok(plain.vertices.length > noBoard.vertices.length, "the board is drawn");
+    assert.equal(plain.lanterns.length, noBoard.lanterns.length + 2, "with two lanterns of its own");
     let paper = 0;
     for (let i = 0; i < plain.vertices.length; i += VERTEX_FLOATS) {
         const x = plain.vertices[i] / 2.8, y = plain.vertices[i + 1], z = plain.vertices[i + 2] / 2.8;
-        if (plain.vertices[i + 12] === 2 && plain.vertices[i + 5] < -0.9 && x > kx && x < kx + 1 && z > ky + 0.9 && z < ky + 1 && y > 1 && y < 2) paper++;
+        if (plain.vertices[i + 12] === 2 && plain.vertices[i + 5] * (ey >= ky ? 1 : -1) > 0.9 &&
+            x > kx && x < kx + 1 && z > ky + 0.4 && z < ky + 0.6 && y > 0.9 && y < 2.1) paper++;
     }
-    assert.ok(paper >= 20, `its notices face the street (${paper})`);
+    assert.ok(paper >= 20, `its notices face the stair (${paper})`);
 });
 
 test("town-trouble: blue lamps burn blue, glass and light; wolves and the voice are heard; ash falls", async () => {
@@ -2292,6 +2325,38 @@ test("battle fx: a move lands on the monster it was aimed at", () => {
     assert.ok(/lead: foe \? 0 : 0\.45/.test(src), "and does not wait for a hero's blow");
 });
 
+test("battle fx: all a move reaches are struck, and the beaten dissolve", () => {
+    const fx = { type: 2, foe: false, ...strikeSpots("rrrr", "0011", { struck: 0b1011, fell: 0b1000 }) };
+    const stage = [0, 1, 2, 3].map((i) => ({ ...strikeSpots("rrrr", "0011", { aimed: i }), i }))
+        .map((s) => ({ x: s.tx, h: 2.5 }));
+    assert.equal(fx.spots.length, 3, "the effect has a place on each it reached");
+    assert.ok(fx.spots[2].z < fx.spots[0].z, "further off for one in the back row");
+    const early = foeMarks(fx, stage, 0.1);
+    assert.deepEqual(early.map((m) => m[1] !== 0), [true, true, false, true], "each of them flinches and flashes");
+    assert.ok(early.every((m) => m[2] === 0), "none dissolves before the blow has landed");
+    const mid = foeMarks(fx, stage, FALL_START + FALL_SECONDS / 2);
+    assert.deepEqual(mid.map((m) => +m[2].toFixed(3)), [0, 0, 0, 0.5], "then the beaten one goes, and it alone");
+    assert.equal(foeMarks(fx, stage, 9)[3][2], 1, "and stays gone");
+    assert.ok(foeMarks(fx, stage.slice(0, 3), 1).every((m) => m[2] === 0), "the line-up after it has no mark of it");
+    const src = rendererSource();
+    assert.ok(/on\.forEach\(\(p, k\) => state\.fxBursts\.spawn/.test(src), "the move's own effect plays on every one");
+    assert.ok(src.includes('sfx.play("fell")'), "and a monster's end is heard");
+});
+
+test("quests: what the board sends the party after is on the floor to be seen", () => {
+    const with_ = (c) => meshBuilder({ kind: "dungeon", rows: ["#######", `#..${c}..#`, "#.....#", "#..E..#", "#######"] });
+    const bare = with_(".");
+    for (const c of ["h", "g", "v"]) {
+        const m = with_(c);
+        assert.ok(m.vertices.length > bare.vertices.length, `${c} is drawn`);
+        assert.equal(m.lanterns.length, bare.lanterns.length + 1, `${c} is lit`);
+    }
+    const asked = [];
+    meshBuilder({ kind: "dungeon", rows: ["#####", "#.v.#", "#.E.#", "#####"] },
+        { models: { get: () => undefined, load: (n) => { asked.push(n); } } });
+    assert.ok(asked.some((n) => n.startsWith("npc_townsfolk")), "somebody lost has a townsperson's body");
+});
+
 test("battle fx: a lost party has a song of its own", () => {
     const t = TRACKS.gameover;
     for (const part of ["harm", "bass", "drum"]) assert.equal(t[part].length, t.lead.length);
@@ -2302,4 +2367,88 @@ test("battle fx: a lost party has a song of its own", () => {
     assert.equal(bgm.track(), "gameover");
     bgm.setTrack("town");
     assert.equal(bgm.track(), "town", "and going back to a save ends it");
+});
+
+// A model's bones and skin as the page reads them.
+async function heroModel(calling) {
+    const { createModelCache } = await import("../OnlineResume/wwwroot/webgpu/models.js?v=5");
+    const buf = fs.readFileSync(path.resolve(import.meta.dirname, `../OnlineResume/wwwroot/webgpu/models/party_${calling}.bin`));
+    const old = globalThis.fetch;
+    globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length) });
+    try {
+        return await createModelCache(() => {}).load(`party_${calling}`);
+    } finally { globalThis.fetch = old; }
+}
+const HEROES = ["warden", "wayfarer", "arcwright", "cantor", "mender"];
+
+test("attacks: a hero's limbs keep their length and the blow goes forward as it lands", async () => {
+    const m = await import("../OnlineResume/wwwroot/webgpu/models.js?v=5");
+    const { handOf } = await import("../OnlineResume/wwwroot/webgpu/weapons.js?v=1");
+    const src = rendererSource();
+    const LAND = Number(src.match(/LAND = ([0-9.]+);/)[1]);
+    const SWING = Number(src.match(/SWING = ([0-9.]+),/)[1]);
+    for (const calling of HEROES) {
+        const mesh = await heroModel(calling);
+        const hand = handOf(mesh), left = handOf(mesh, true);
+        const at = (bones, b, p) => {
+            const M = new Float32Array(16);
+            m.writeBoneMatrix(M, 0, [1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0], 1, bones[b]);
+            return [0, 1, 2].map((r) => M[r] * p[0] + M[4 + r] * p[1] + M[8 + r] * p[2] + M[12 + r]);
+        };
+        const elbow = [hand[0] * 0.8, 1.2, hand[2]];
+        for (const clip of ["attack", "smash", "thrust", "shoot", "cast"]) {
+            for (let t = 0; t <= SWING; t += 0.03) {
+                const bones = m.sampleClipBones(mesh, clip, t, false);
+                const held = at(bones, 7, hand), palm = at(bones, 11, hand);
+                assert.ok(Math.hypot(...held.map((v, i) => v - palm[i])) < 0.06, `${calling} ${clip}: the weapon stays in the hand`);
+                // the forearm and the arm agree about where the elbow is, to a few cm
+                const a = at(bones, 4, elbow), b = at(bones, 11, elbow);
+                assert.ok(Math.hypot(...a.map((v, i) => v - b[i])) < 0.2, `${calling} ${clip}: the arm is in one piece`);
+                assert.ok(Math.hypot(...palm) < 2.6, `${calling} ${clip}: a hand keeps to its body`);
+            }
+        }
+        for (const clip of ["attack", "smash", "thrust"]) {
+            const reach = (t) => at(m.sampleClipBones(mesh, clip, t, false), 11, hand)[2];
+            assert.ok(reach(LAND) > 0.45, `${calling} ${clip}: the hand is out in front when the blow lands`);
+            assert.ok(reach(0.23) < reach(LAND) - 0.3, `${calling} ${clip}: having been drawn back first`);
+        }
+        const bow = at(m.sampleClipBones(mesh, "shoot", LAND, false), 10, left);
+        assert.ok(bow[2] > 0.35, `${calling}: the bow is held out at the mark`);
+    }
+});
+
+test("attacks: who steps out to strike goes whole, and the blow waits for the swing", () => {
+    const src = rendererSource();
+    assert.ok(src.includes("data[off + 14] += step;"), "a step carries every bone alike");
+    assert.ok(!/inst\.mz \+ step/.test(src), "and does not move the point the bones turn about");
+    assert.ok(src.includes("state.landing = { at: state.fx.startTime, land }"), "the effect and number are held");
+    assert.ok(src.includes("if (state.landing) state.landing.land();"), "and none is lost to the next");
+});
+
+test("attacks: a hero holds what they have equipped", async () => {
+    const w = await import("../OnlineResume/wwwroot/webgpu/weapons.js?v=1");
+    const { appended, bones } = await (async () => {
+        const mesh = await heroModel("warden");
+        const models = { get: (n) => (n === "party_warden" ? mesh : undefined), load: () => null };
+        const build = (who) => meshBuilder({ rows: ["r", "0"], kind: "battle-dungeon" }, { models, party: [who] });
+        const bare = build("warden"), armed = build("warden/maul");
+        const from = bare.vertices.length / 16;
+        return { appended: armed.vertices.length / 16 - from,
+            bones: new Set([...armed.anim].map((a) => a.holds)) };
+    })();
+    assert.equal(appended, w.weaponShape("maul").length * 3, "the weapon is drawn, and nothing else changes");
+    assert.ok(bones.has("maul"));
+    const kinds = new Set([...fs.readFileSync(path.resolve(import.meta.dirname,
+        "../OnlineResume/wwwroot/data/vaultfall/items.tab"), "utf8").matchAll(/^\twtype=(\S+)/gm)].map((k) => k[1]));
+    assert.ok(kinds.size >= 15);
+    for (const kind of kinds) {
+        const shape = w.weaponShape(kind);
+        assert.ok(shape && shape.length > 0, `${kind} has a shape`);
+        assert.ok(shape.every((t) => t.p.every(Number.isFinite) && Math.abs(Math.hypot(...t.n) - 1) < 1e-6), `${kind} is sound`);
+        assert.ok(Math.max(...shape.flatMap((t) => t.p.map(Math.abs))) < 1.3, `${kind} is of a size to be held`);
+    }
+    assert.equal(w.weaponShape(""), null, "bare hands are bare");
+    assert.equal(w.carry("maul", 0.5), 0);
+    assert.ok(Math.abs(w.carry("spear", -1)) > 1.5 && Math.abs(w.carry("spear", 0.45)) < 1e-9, "a spear stands upright until it is used");
+    assert.ok(!w.away("boomerang", 0.2) && w.away("boomerang", 0.6) && !w.away("blade", 0.6), "what is thrown leaves the hand");
 });

@@ -8,12 +8,13 @@
 // wanted was in (town: null when the grid is no town), so the renderer can
 // build it again when they arrive.
 
-import { MONSTER_MAP, MAX_ANIM_INSTANCES, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=4";
+import { MONSTER_MAP, MAX_ANIM_INSTANCES, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=5";
 import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
 import {
     ladderEnds, layoutKey, rotatePoint, LEVER_SECONDS, SEAL_SECONDS, DOOR_SECONDS, LEAF_SECONDS, GATE_SECONDS,
-} from "./mechanisms.js?v=3";
+} from "./mechanisms.js?v=4";
+import { weaponShape, handOf, leftHanded } from "./weapons.js?v=1";
 import { burdenDresser } from "./burdens.js?v=2";
 import { troubleDresser } from "./town-trouble.js?v=2";
 import {
@@ -67,6 +68,11 @@ export const PENS_GLOW = [1.0, 0.64, 0.32];
 // depth do. Metres a second; the enemy line stands still.
 export const TRAIL_PARALLAX = { ground: 2.0, clouds: -14.0, horizon: -90, cloudY: 9.0 };
 
+// Where along its line the i-th of n heroes stands.
+export function partySpot(i, n) {
+    return n <= 1 ? 0 : (i - (n - 1) * 0.5) * (n === 2 ? 1.5 : 1.25);
+}
+
 // How the i-th foe of a battle stands, from the digit the game sends for it:
 // odd in the back row; boss 1 for a boss, 2 for one under half its health.
 export function rankOf(row, i) {
@@ -77,16 +83,36 @@ export function rankOf(row, i) {
 // Where a battle turn's effects go: on the monster it was aimed at, by its
 // place in the row, or in the middle when it was aimed at none.  struck and
 // acted hold a bit for each monster reached and each that attacked.
-export function strikeSpots(row, ranks, { aimed = -1, struck = 0, acted = 0 } = {}) {
+export function strikeSpots(row, ranks, { aimed = -1, struck = 0, acted = 0, fell = 0 } = {}) {
     const n = [...row].filter((ch) => MONSTER_MAP[ch.toLowerCase()]).length;
-    const out = { tx: 0, tz: -1.15, struck: [], attackers: [] };
+    const out = { tx: 0, tz: -1.15, n, struck: [], spots: [], fell: [], attackers: [] };
     for (let i = 0; i < n; i++) {
         const { x, z } = stageSpot(i, n, rankOf(ranks, i).back);
         if (i === aimed) { out.tx = x; out.tz = z + 1.2; }
-        if (struck & (1 << i)) out.struck.push(x);
+        if (struck & (1 << i)) { out.struck.push(x); out.spots.push({ x, z: z + 1.2, i }); }
+        if (fell & (1 << i)) out.fell.push(x);
         if (acted & (1 << i)) out.attackers.push(x);
     }
     return out;
+}
+
+// A beaten monster dissolves from the feet up, when the blow has landed.
+export const FALL_START = 0.42, FALL_SECONDS = 0.8;
+export const MAX_FOES = 8;
+
+// What each monster on the stage is going through, age seconds into a turn's
+// effects: its x, the z its effects play at while it is being struck (0 when it
+// is not), how far it has dissolved from 0 to 1, and its height.  Nothing is
+// carried over to a line-up that is not the one the turn was played on.
+export function foeMarks(fx, stage, age) {
+    const same = fx && fx.n === stage.length && age >= 0;
+    return stage.slice(0, MAX_FOES).map(({ x, h }) => {
+        const at = (l) => (l || []).some((v) => Math.abs(v - x) < 0.01);
+        const spot = same && !fx.foe && age < FALL_START &&
+            (fx.spots || []).find((p) => Math.abs(p.x - x) < 0.01);
+        const gone = same && at(fx.fell) ? Math.min(1, Math.max(0, (age - FALL_START) / FALL_SECONDS)) : 0;
+        return [x, spot ? spot.z : 0, gone, h];
+    });
 }
 
 export function meshBuilder(grid, env = {}) {
@@ -233,14 +259,17 @@ function battleMesh(grid, env) {
         }
     }
     const n = enemies.length;
+    const stage = [];
     for (let i = 0; i < n; i++) {
         const e = enemies[i];
         const { x: mx, z: mz } = stageSpot(i, n, e.back);
         const mesh = models.get(e.name);
         // Not in yet: ask for it now, ahead of the models being preloaded.
         if (!mesh) models.load(e.name);
+        stage.push({ x: mx, h: 2.6 });
         if (mesh) {
             const es = stageScale(e.name, mesh, n);
+            stage[i] = { x: mx, h: es * mesh.height };
             const shade = stageShade(e.name, grid.kind);
             const base = vertices.length / VERTEX_FLOATS;
             const mv = mesh.verts;
@@ -303,15 +332,15 @@ function battleMesh(grid, env) {
     };
     const party = Array.isArray(env.party) ? env.party : [];
     const pn = Math.min(party.length, 5);
-    const pspacing = pn <= 1 ? 0 : pn === 2 ? 1.5 : 1.25;
     for (let i = 0; i < pn; i++) {
-        const calling = String(party[i]).toLowerCase();
+        // A calling, and after a slash the kind of weapon they hold.
+        const [calling, holds = ""] = String(party[i]).toLowerCase().split("/");
         const modelName = PARTY_MODELS[calling];
         if (!modelName) continue;
         const mesh = models.get(modelName);
         if (!mesh) { models.load(modelName); continue; }
         const tint = PARTY_TINTS[calling] || [1, 1, 1];
-        const mx = (i - (pn - 1) * 0.5) * pspacing;
+        const mx = partySpot(i, pn);
         const mz = PARTY_Z;
         const es = 1.75 / mesh.height;
         const base = vertices.length / VERTEX_FLOATS;
@@ -319,7 +348,7 @@ function battleMesh(grid, env) {
         let clipIdx = -1;
         if (mesh.clips && anim.length < MAX_ANIM_INSTANCES) {
             clipIdx = anim.length;
-            anim.push({ kind: "party", name: "", mesh, mx, mz, es, phase: i * 2.13 });
+            anim.push({ kind: "party", name: "", mesh, mx, mz, es, phase: i * 2.13, holds });
         }
         for (let k = 0; k < mv.length; k += 16) {
             const packed = clipIdx >= 0
@@ -347,9 +376,29 @@ function battleMesh(grid, env) {
         for (let k = 0; k + 2 < mi.length; k += 3) {
             indices.push(base + mi[k], base + mi[k + 2], base + mi[k + 1]);
         }
+        const shape = clipIdx >= 0 && mesh.skin ? weaponShape(holds) : null;
+        if (!shape) continue;
+        const left = leftHanded(holds), bone = left ? 10 : 7, hand = handOf(mesh, left);
+        const size = mesh.height / 1.82;
+        for (const t of shape) {
+            const first = vertices.length / VERTEX_FLOATS;
+            for (let k = 0; k < 9; k += 3) {
+                skin.push(bone, 0, 0, 0, 1, 0, 0, 0, 0, 0);
+                vertices.push(
+                    mx - (hand[0] + t.p[k] * size) * es,
+                    (hand[1] + t.p[k + 1] * size) * es,
+                    mz - (hand[2] + t.p[k + 2] * size) * es,
+                    -t.n[0], t.n[1], -t.n[2],
+                    mx, clipIdx,
+                    t.color[0], t.color[1], t.color[2], 1,
+                    MAT_ORGANIC, t.glow, bone * 100 + 20, 1
+                );
+            }
+            indices.push(first, first + 1, first + 2);
+        }
     }
 
-    return finish(torches, lanterns, { anim, pending });
+    return finish(torches, lanterns, { anim, pending, stage });
 }
 
 function mapMesh(grid, env) {
@@ -860,17 +909,27 @@ function mapMesh(grid, env) {
             faceBox(x, y, dir, 0.92, 0.98, 0.0, 2.75, 0.0, 0.07, timber, MAT_WOOD, 0, 0.92, seed);
             faceBox(x, y, dir, 0.0, 1.0, 1.72, 1.80, 0.0, 0.065, timber, MAT_WOOD, 0, 0.95, seed);
 
-            // Recessed wooden door with heavy timber surround & step
-            faceBox(x, y, dir, 0.34, 0.66, 0.0, 0.08, 0.0, 0.12, stoneTrim, MAT_TRIM, 0, 0.85, seed);
-            faceBox(x, y, dir, 0.35, 0.40, 0.08, 1.74, 0.0, 0.07, timber, MAT_WOOD, 0, 0.9, seed);
-            faceBox(x, y, dir, 0.60, 0.65, 0.08, 1.74, 0.0, 0.07, timber, MAT_WOOD, 0, 0.9, seed);
-            faceQuad(x, y, dir, 0.39, 0.61, 0.08, 1.72, [0.16, 0.10, 0.06], 0.02, MAT_WOOD, 0, 0.65, seed);
+            // The door, the plainest thing on the front to see: broad, its
+            // planks painted in the shop's colour, a lit pane over it, a
+            // brass ring, and a worn step.
+            faceBox(x, y, dir, 0.27, 0.73, 0.0, 0.08, 0.0, 0.20, stoneTrim, MAT_TRIM, 0, 1.0, seed);
+            faceBox(x, y, dir, 0.28, 0.34, 0.08, 1.74, 0.0, 0.10, timber, MAT_WOOD, 0, 0.9, seed);
+            faceBox(x, y, dir, 0.66, 0.72, 0.08, 1.74, 0.0, 0.10, timber, MAT_WOOD, 0, 0.9, seed);
+            const paint = awningCol.map((c) => Math.min(0.75, c * 1.15 + 0.05));
+            for (let p = 0; p < 4; p++)
+                faceBox(x, y, dir, 0.342 + p * 0.08, 0.418 + p * 0.08, 0.08, 1.40, 0.02, 0.05,
+                    paint, MAT_WOOD, 0.10, 1.0, seed + p * 0.2);
+            for (const v of [0.34, 1.10])
+                faceBox(x, y, dir, 0.34, 0.60, v, v + 0.06, 0.05, 0.065, iron, MAT_IRON, 0, 0.95, seed);
+            faceBox(x, y, dir, 0.60, 0.635, 0.70, 0.80, 0.05, 0.10, [0.95, 0.72, 0.28], MAT_IRON, 0.35, 1.0, seed);
+            faceBox(x, y, dir, 0.34, 0.66, 1.40, 1.45, 0.0, 0.08, timber, MAT_WOOD, 0, 0.9, seed);
+            faceQuad(x, y, dir, 0.34, 0.66, 1.45, 1.72, [1.0, 0.80, 0.42], 0.04, MAT_WINDOW, 1.44, 1.0, seed, true);
 
-            // Framed mullioned warm lit windows with sills & shutters
-            for (const [wu0, wu1] of [[0.10, 0.30], [0.70, 0.90]]) {
-                faceBox(x, y, dir, wu0 - 0.02, wu1 + 0.02, 0.84, 0.90, 0.0, 0.09, timber, MAT_WOOD, 0, 0.9, seed);
+            // Small dark shop windows either side, so the lit door stands out
+            for (const [wu0, wu1] of [[0.09, 0.23], [0.77, 0.91]]) {
+                faceBox(x, y, dir, wu0 - 0.02, wu1 + 0.02, 0.94, 1.00, 0.0, 0.09, timber, MAT_WOOD, 0, 0.9, seed);
                 faceBox(x, y, dir, wu0 - 0.02, wu1 + 0.02, 1.48, 1.54, 0.0, 0.07, timber, MAT_WOOD, 0, 0.9, seed);
-                faceQuad(x, y, dir, wu0, wu1, 0.90, 1.48, [1.0, 0.78, 0.42], 0.035, MAT_WINDOW, 1.35, 1.0, seed + wu0 * 10, true);
+                faceQuad(x, y, dir, wu0, wu1, 1.00, 1.48, [0.16, 0.20, 0.26], 0.035, MAT_WINDOW, 0.0, 1.0, seed + wu0 * 10, true);
             }
 
             // Carved framed wooden signboard above doorway
@@ -905,6 +964,29 @@ function mapMesh(grid, env) {
             [0, 0, 1], 1.0, [0.62, 0.96, 0.88], MAT_PORTAL, 0.5, 1.0, seed);
         lanterns.push([x + 0.5, 1.6, y + 0.5, RUIN_GLOW[0], RUIN_GLOW[1], RUIN_GLOW[2], 1.6]);
     }
+
+    // A still model of the pipeline's, height metres tall, turned by yaw, at a
+    // place in cells.  0 while it is still to come, and asked for.
+    function prop(name, cx, cz, height, yaw, seed) {
+        const mesh = models.get(name);
+        if (!mesh) { models.load(name); return 0; }
+        const s = height / mesh.height, cy = Math.cos(yaw), sy = Math.sin(yaw);
+        // a prop has its own proportions; the grid's x and z are scaled later
+        const across = name === "prop_portal" ? s : s / CELL;
+        const base = vertices.length / VERTEX_FLOATS, v = mesh.verts;
+        for (let k = 0; k < v.length; k += 16) {
+            skin.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            const px = v[k] * across, pz = v[k + 2] * across, nx = v[k + 3], nz = v[k + 5];
+            vertices.push(cx + px * cy + pz * sy, v[k + 1] * s, cz - px * sy + pz * cy,
+                nx * cy + nz * sy, v[k + 4], -nx * sy + nz * cy,
+                v[k + 6], v[k + 7], v[k + 8], v[k + 9], v[k + 10], v[k + 11], MAT_ORGANIC, 0, seed, 0.0);
+        }
+        const ix = mesh.indices;
+        for (let k = 0; k + 2 < ix.length; k += 3) indices.push(base + ix[k], base + ix[k + 1], base + ix[k + 2]);
+        return 1;
+    }
+
+    const lost = [];	// people a quest is after, stood with the town's below
 
     function feature(x, y, c) {
         const seed = hb(x, y) / 255.0;
@@ -964,30 +1046,77 @@ function mapMesh(grid, env) {
             addBox(cx, 1.35, cz, 0.07, 0.13, 0.07, [0.25, 0.24, 0.22], MAT_IRON, 0, 0.9, seed);
         }
         else if (c === 'K') {
-            // The town board: a roofed timber board on the wall, papered
-            // with the faction's notices, and beside it the memorial stone
-            // cut with the keepers' names. What they say is the game's
-            // (history.b board).
-            const dir = wallDir(x, y);
-            const wood = [0.34, 0.23, 0.12], paper = [0.70, 0.64, 0.50], ink = [0.10, 0.08, 0.07];
-            faceBox(x, y, dir, 0.08, 0.62, 0.95, 2.05, 0.0, 0.05, [0.26, 0.18, 0.10], MAT_WOOD, 0, 0.9, seed);
-            faceBox(x, y, dir, 0.05, 0.65, 2.05, 2.13, 0.0, 0.20, wood, MAT_WOOD, 0, 0.9, seed);	// its little roof
-            for (const u of [0.10, 0.60]) faceBox(x, y, dir, u - 0.02, u + 0.02, 0, 0.95, 0.0, 0.05, wood, MAT_WOOD, 0, 0.9, seed);
-            // the notices, five of them, overlapping, a seal on the faction's
-            for (const [u0, u1, v0, v1, d] of [[0.12, 0.30, 1.50, 1.98, 0.052], [0.32, 0.58, 1.58, 1.98, 0.054],
-                [0.14, 0.36, 1.00, 1.46, 0.056], [0.34, 0.50, 1.10, 1.52, 0.058], [0.48, 0.60, 1.02, 1.40, 0.060]]) {
-                faceBox(x, y, dir, u0, u1, v0, v1, d, d + 0.004, paper, MAT_PLASTER, 0, 0.9, seed);
-                for (let i = 0; v1 - 0.06 - i * 0.05 > v0 + 0.04; i++)
-                    faceBox(x, y, dir, u0 + 0.02, u1 - 0.02 - (i % 3) * 0.02, v1 - 0.07 - i * 0.05, v1 - 0.058 - i * 0.05,
-                        d + 0.004, d + 0.006, ink, MAT_PLASTER, 0, 0.8, seed);
+            // The town board, free-standing in the square and turned to the
+            // stair the party comes up by, a lantern lit on each post; and
+            // at its foot the memorial stone cut with the keepers' names.
+            // What they say is the game's (history.b).
+            let ey = y + 1;
+            for (let r = 0; r < gh; r++) if (rows[r].includes('E')) ey = r;
+            const f = ey >= y ? 1 : -1;	// the way its face looks, along z
+            if (!prop("prop_notice_board", x + 0.5, y + 0.5, 2.6, f > 0 ? 0 : Math.PI, seed)) {
+                const wood = [0.34, 0.23, 0.12], paper = [0.78, 0.71, 0.55], ink = [0.10, 0.08, 0.07];
+                for (const u of [0.08, 0.92]) addBox(x + u, 1.2, y + 0.5, 0.07, 2.4, 0.07, wood, MAT_WOOD, 0, 0.9, seed);
+                addBox(x + 0.5, 1.45, y + 0.5, 0.80, 1.25, 0.04, [0.26, 0.18, 0.10], MAT_WOOD, 0, 0.9, seed);
+                addBox(x + 0.5, 2.42, y + 0.5, 1.02, 0.10, 0.34, [0.48, 0.17, 0.12], MAT_ROOF, 0, 0.95, seed);
+                for (const [u, v, du, dv] of [[0.24, 1.74, 0.17, 0.46], [0.50, 1.78, 0.24, 0.40], [0.75, 1.70, 0.16, 0.50],
+                    [0.30, 1.16, 0.22, 0.44], [0.62, 1.18, 0.26, 0.48]]) {
+                    for (const side of [f, -f]) {
+                        addBox(x + u, v, y + 0.5 + side * 0.026, du, dv, 0.006, paper, MAT_PLASTER, 0.10, 1.0, seed);
+                        for (let k = 0; k * 0.06 < dv - 0.14; k++)
+                            addBox(x + u - (k % 3) * 0.008, v + dv / 2 - 0.08 - k * 0.06, y + 0.5 + side * 0.031,
+                                du * (0.80 - (k % 3) * 0.10), 0.014, 0.003, ink, MAT_PLASTER, 0, 0.8, seed);
+                    }
+                }
+                addBox(x + 0.54, 1.64, y + 0.5 + f * 0.034, 0.045, 0.07, 0.01, [0.62, 0.08, 0.06], MAT_PLASTER, 0, 1.0, seed);
+                for (const u of [0.08, 0.92]) {
+                    addBox(x + u, 2.02, y + 0.5 + f * 0.09, 0.09, 0.22, 0.09, [1.0, 0.76, 0.34], MAT_WINDOW, 2.0, 1.0, seed);
+                    addBox(x + u, 2.16, y + 0.5 + f * 0.09, 0.11, 0.05, 0.11, [0.14, 0.13, 0.13], MAT_IRON, 0, 0.9, seed);
+                }
             }
-            faceBox(x, y, dir, 0.40, 0.46, 1.62, 1.68, 0.058, 0.064, [0.55, 0.08, 0.06], MAT_PLASTER, 0, 0.9, seed);
-            // the memorial stone, its names cut in lines, the last part smooth
-            faceBox(x, y, dir, 0.70, 0.94, 0.0, 1.35, 0.02, 0.22, [0.50, 0.49, 0.46], MAT_STONE, 0, 0.9, seed);
-            faceBox(x, y, dir, 0.68, 0.96, 1.35, 1.42, 0.0, 0.24, [0.44, 0.43, 0.40], MAT_STONE, 0, 0.9, seed);
-            for (let i = 0; i < 5; i++)
-                faceBox(x, y, dir, 0.73, 0.91 - (i % 2) * 0.03, 1.20 - i * 0.12, 1.215 - i * 0.12, 0.22, 0.224,
-                    [0.20, 0.19, 0.18], MAT_STONE, 0, 0.8, seed);
+            for (const u of [0.08, 0.92]) lanterns.push([x + u, 2.0, y + 0.5 + f * 0.16, 1.0, 0.76, 0.36, 2.6]);
+            addBox(x + 0.5, 0.30, y + 0.5 - f * 0.30, 0.34, 0.60, 0.10, [0.50, 0.49, 0.46], MAT_STONE, 0, 0.9, seed);
+        }
+        else if (c === 'h') {
+            // The lair of what the board wants dead: what it has eaten,
+            // and the claw marks it keeps count with.
+            const bone = [0.74, 0.70, 0.58];
+            for (let i = 0; i < 9; i++) {
+                const a = i * 2.4 + seed * 6, r = 0.10 + 0.035 * i;
+                const len = 0.10 + ((i * 7) % 5) * 0.03, along = i % 2;
+                addBox(x + 0.5 + Math.cos(a) * r, 0.05 + (i % 3) * 0.05, y + 0.5 + Math.sin(a) * r,
+                    along ? len : 0.025, 0.06, along ? 0.025 : len, bone, MAT_ORGANIC, 0, 0.9, seed);
+            }
+            for (const [u, v] of [[0.38, 0.44], [0.60, 0.58]]) {
+                addBox(x + u, 0.17, y + v, 0.09, 0.22, 0.10, bone, MAT_ORGANIC, 0, 0.95, seed);
+                addBox(x + u - 0.02, 0.19, y + v + 0.052, 0.022, 0.05, 0.004, [0.05, 0.03, 0.03], MAT_ORGANIC, 0, 0.9, seed);
+                addBox(x + u + 0.02, 0.19, y + v + 0.052, 0.022, 0.05, 0.004, [0.05, 0.03, 0.03], MAT_ORGANIC, 0, 0.9, seed);
+            }
+            for (let i = 0; i < 4; i++)
+                addBox(x + 0.29 + i * 0.05, 0.012, y + 0.80, 0.012, 0.012, 0.24, [0.30, 0.03, 0.02], MAT_ORGANIC, 0, 0.9, seed);
+            lanterns.push([x + 0.5, 0.9, y + 0.5, 1.0, 0.22, 0.12, 1.8]);
+        }
+        else if (c === 'g') {
+            // A lost thing in its wrappings, corded, with a tag, and a
+            // lamp somebody left by it that has not gone out.
+            addBox(x + 0.5, 0.16, y + 0.5, 0.22, 0.32, 0.17, [0.48, 0.38, 0.24], MAT_PLASTER, 0, 0.95, seed);
+            addBox(x + 0.5, 0.35, y + 0.5, 0.10, 0.08, 0.09, [0.52, 0.42, 0.27], MAT_PLASTER, 0, 0.95, seed);
+            addBox(x + 0.5, 0.17, y + 0.5, 0.228, 0.035, 0.178, [0.55, 0.12, 0.08], MAT_WOOD, 0, 0.95, seed);
+            addBox(x + 0.5, 0.17, y + 0.5, 0.03, 0.33, 0.178, [0.55, 0.12, 0.08], MAT_WOOD, 0, 0.95, seed);
+            addBox(x + 0.57, 0.24, y + 0.592, 0.06, 0.10, 0.004, [0.80, 0.74, 0.58], MAT_PLASTER, 0.1, 1.0, seed);
+            addBox(x + 0.74, 0.11, y + 0.56, 0.06, 0.20, 0.06, [1.0, 0.78, 0.36], MAT_WINDOW, 2.0, 1.0, seed);
+            addBox(x + 0.74, 0.23, y + 0.56, 0.08, 0.04, 0.08, [0.14, 0.13, 0.13], MAT_IRON, 0, 0.9, seed);
+            lanterns.push([x + 0.74, 0.6, y + 0.56, 1.0, 0.78, 0.38, 2.0]);
+        }
+        else if (c === 'v') {
+            // Somebody lost, standing by the last of a candle.
+            addBox(x + 0.72, 0.08, y + 0.60, 0.035, 0.16, 0.035, [0.86, 0.80, 0.64], MAT_PLASTER, 0.2, 1.0, seed);
+            addBox(x + 0.72, 0.19, y + 0.60, 0.016, 0.06, 0.016, [1.0, 0.72, 0.30], MAT_WINDOW, 2.4, 1.0, seed);
+            lanterns.push([x + 0.72, 0.9, y + 0.60, 1.0, 0.72, 0.34, 2.2]);
+            let yaw = 0;	// towards the way in
+            for (const [dx, dy, a] of [[0, 1, 0], [1, 0, Math.PI / 2], [0, -1, Math.PI], [-1, 0, -Math.PI / 2]])
+                if (isOpen(x + dx, y + dy)) { yaw = a; break; }
+            lost.push([seed < 0.34 ? "npc_townsfolk" : seed < 0.67 ? "npc_townsfolk_b" : "npc_townsfolk_c",
+                x + 0.5, y + 0.5, yaw]);
         }
         else if (c === 'R')
             facade(x, y, wallDir(x, y), false, false, [0.18, 0.34, 0.62], seed);
@@ -1160,26 +1289,7 @@ function mapMesh(grid, env) {
         } else if (c === 'P') {
             // A deep portal: carved stone archway (prop_portal.bin) with the
             // far-side destination floor preview framed inside the arch.
-            const pmesh = models.get("prop_portal");
-            if (pmesh) {
-                const ps = 2.45 / pmesh.height;
-                const pbase = vertices.length / VERTEX_FLOATS;
-                const pv = pmesh.verts;
-                for (let k = 0; k < pv.length; k += 16) {
-                    skin.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-                    vertices.push(
-                        x + 0.5 + pv[k + 0] * ps, pv[k + 1] * ps, y + 0.5 + pv[k + 2] * ps,
-                        pv[k + 3], pv[k + 4], pv[k + 5],
-                        pv[k + 6], pv[k + 7],
-                        pv[k + 8], pv[k + 9], pv[k + 10], pv[k + 11],
-                        MAT_ORGANIC, 0, seed, 0.0
-                    );
-                }
-                const pi = pmesh.indices;
-                for (let k = 0; k + 2 < pi.length; k += 3)
-                    indices.push(pbase + pi[k], pbase + pi[k + 1], pbase + pi[k + 2]);
-            } else {
-                models.load("prop_portal");
+            if (!prop("prop_portal", x + 0.5, y + 0.5, 2.45, 0, seed)) {
                 addBox(x + 0.12, 1.2, y + 0.5, 0.12, 2.4, 0.12, [0.20, 0.16, 0.26], MAT_TRIM, 0, 0.8, seed);
                 addBox(x + 0.88, 1.2, y + 0.5, 0.12, 2.4, 0.12, [0.20, 0.16, 0.26], MAT_TRIM, 0, 0.8, seed);
                 addBox(x + 0.5, 2.42, y + 0.5, 0.88, 0.12, 0.12, [0.20, 0.16, 0.26], MAT_TRIM, 0, 0.8, seed);
@@ -1545,14 +1655,8 @@ function mapMesh(grid, env) {
                 }
                 if (!hasFeature && hh >= 4.0 && hb(x * 7 + dir, y * 3 + 1) % 3 !== 0)
                     houseWindow(x, y, dir, 2.92, house ? house.shutter : timber, seed + 0.3);
-                // A plain house has its own front door on some of its fronts.
-                if (!hasFeature && house && house.door && hb(x * 17 + dir, y * 13) % 3 === 0) {
-                    const doorCol = [house.shutter[0] * 0.8, house.shutter[1] * 0.8, house.shutter[2] * 0.8];
-                    wallBox(x, y, dir, 0.32, 0.68, 0, 1.62, 0, 0.07, [0.16, 0.11, 0.07], MAT_WOOD, 0, 0.9, seed);
-                    wallBox(x, y, dir, 0.36, 0.64, 0, 1.56, 0.02, 0.09, doorCol, MAT_WOOD, 0, 0.88, seed);
-                    wallBox(x, y, dir, 0.56, 0.60, 0.78, 0.84, 0.09, 0.12, [0.20, 0.19, 0.18], MAT_IRON, 0, 0.9, seed);
-                    wallBox(x, y, dir, 0.28, 0.72, 0, 0.06, 0, 0.18, [0.40, 0.37, 0.33], MAT_STONE, 0, 0.9, seed);
-                }
+                // No house has a door drawn on it: every door in town is one
+                // the party can go in at (the facades above).
                 if (!hasFeature && hh >= 3.0 && hb(x * 3 + dir, y * 5) % 2 === 0) {
                     hasWin = true;
                     const wTrim = style === 2 ? [0.34, 0.32, 0.30] : timber;
@@ -2001,11 +2105,11 @@ function mapMesh(grid, env) {
     // The town's people, where its streets put them (grid.places), in
     // metres, with the cloth they and the town's banners wear.
     let cloth = null;
-    if (town) {
-        pending.town = grid;
+    if (town || lost.length) {
+        if (town) pending.town = grid;
         const placeNpc = (name, gx, gz, yaw, scale = 0.96, phase = 0, walkTag = 0, walkCells = 0) => {
             const mesh = models.get(name);
-            if (!mesh) return;
+            if (!mesh) { if (!town) models.load(name); return; }
             // Clamp the patrol to the open cells around the lane, so an
             // NPC can never stroll through a wall at either end.
             if (walkTag === 10 || walkTag === 11) {
@@ -2014,7 +2118,9 @@ function mapMesh(grid, env) {
                 const pos = alongX ? gx : gz;
                 const isWallAt = (c) => {
                     const ch = alongX ? at(c, lane) : at(lane, c);
-                    return ch === '#' || ch === '~' || ch === 'D' || ch === undefined;
+                    // nor through someone standing in the lane
+                    if (pl.npcs.some((n) => (alongX ? n.x === c && n.y === lane : n.x === lane && n.y === c))) return true;
+                    return ch === '#' || ch === '~' || ch === 'D' || ch === 'K' || ch === undefined;
                 };
                 let lo = Math.floor(pos), hi = Math.floor(pos);
                 while (!isWallAt(lo - 1) && lo > -64) lo--;
@@ -2076,8 +2182,9 @@ function mapMesh(grid, env) {
             }
         };
 
+        for (const p of lost) placeNpc(...p);
         const pl = townPlaces(grid.places);
-        cloth = townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox);
+        if (town) cloth = townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox);
     } else {
         pending.town = null;
     }
@@ -2091,7 +2198,7 @@ function mapMesh(grid, env) {
 // house), its height (2.5, 3.4 or 4.5 m: one, two or three storeys; a house
 // with a shop's or the inn's door on it two at least), a tint of its walls,
 // its shutters' colour, its roof (TOWN_ROOFS, and hipped, ridged or steep),
-// whether it has a door of its own, and the cell its chimney stands on.
+// and the cell its chimney stands on.
 const SHUTTERS = [[0.20, 0.26, 0.32], [0.34, 0.14, 0.10], [0.18, 0.26, 0.18], [0.24, 0.17, 0.11], [0.30, 0.28, 0.20]];
 export function townHouses(at, gw, gh, hb, H) {
     const isHouse = (x, y) => x > 0 && y > 0 && x < gw - 1 && y < gh - 1 && at(x, y) === '#';
@@ -2140,7 +2247,6 @@ export function townHouses(at, gw, gh, hb, H) {
                     shutter: SHUTTERS[(h2 >> 2) % SHUTTERS.length],
                     roof: TOWN_ROOFS[(h1 + h2) % TOWN_ROOFS.length],
                     roofKind: (h2 >> 4) % 3,
-                    door: h2 % 3 !== 0,
                     chimney: -1,
                     cells: [],
                 });
@@ -2201,7 +2307,7 @@ const WALKERS = ["npc_guard", "npc_townsfolk_b", "npc_merchant", "npc_townsfolk_
 // on the houses about the square. Returns the cloth (banners and capes,
 // in metres) and the gate's hero banner.
 function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox) {
-    const open = (x, y) => { const c = at(x, y); return c !== undefined && c !== '#' && c !== '~' && c !== 'D' && c !== 'O'; };
+    const open = (x, y) => { if (pl.npcs.some((n) => n.x === x && n.y === y)) return false; const c = at(x, y); return c !== undefined && c !== '#' && c !== '~' && c !== 'D' && c !== 'O'; };
     const pieces = [];
     let seedN = 0;
     // whoever stands by a door faces out of it, the rest face down the town

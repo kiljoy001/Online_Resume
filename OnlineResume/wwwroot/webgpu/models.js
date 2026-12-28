@@ -101,6 +101,27 @@ export function sampleClipBones(mesh, clipName, time, loop = true) {
     return out;
 }
 
+/** Bones between two poses: k of the way from a to b. */
+export function blendBones(a, b, k) {
+    if (!a) return b;
+    return b.map((to, i) => {
+        const from = a[i] || to;
+        const near = from.q.reduce((m, v, j) => m + v * to.q[j], 0) < 0 ? -1 : 1;
+        const q = from.q.map((v, j) => v * near * (1 - k) + to.q[j] * k), l = Math.hypot(...q);
+        return { q: q.map((v) => v / l), t: from.t.map((v, j) => v + (to.t[j] - v) * k) };
+    });
+}
+
+/** Turns what a bone carries about a point of it, by an angle about x. */
+export function turnBone(bone, [px, py, pz], angle) {
+    if (!angle) return;
+    const c = Math.cos(angle), s = Math.sin(angle), R = quatToMat3(bone.q);
+    const d = [0, py - (py * c - pz * s), pz - (py * s + pz * c)];
+    bone.t = bone.t.map((v, i) => v + R[i * 3] * d[0] + R[i * 3 + 1] * d[1] + R[i * 3 + 2] * d[2]);
+    const [w, x, y, z] = bone.q, h = Math.cos(angle / 2), g = Math.sin(angle / 2);
+    bone.q = [w * h - x * g, x * h + w * g, y * h + z * g, z * h - y * g];
+}
+
 function quatToMat3(q) {
     const [w, x, y, z] = q;
     return [
@@ -140,11 +161,11 @@ export function writeBoneMatrix(dst, off, yaw, C, s, bone) {
 const NPC_MODELS = [
     "npc_guard", "npc_merchant", "npc_townsfolk", "npc_townsfolk_b", "npc_townsfolk_c", "npc_keeper",
     "party_warden", "party_wayfarer", "party_arcwright", "party_cantor", "party_mender",
-    "prop_portal",
+    "prop_portal", "prop_notice_board",
 ];
 
 // Bump when any model .bin is rebuilt, so browsers drop cached meshes.
-export const MODEL_REV = "mazat8";
+export const MODEL_REV = "mazat9";
 
 // The model cache. onLoaded(name) runs once a model is in, so a scene
 // built while it was loading can be built again with it.

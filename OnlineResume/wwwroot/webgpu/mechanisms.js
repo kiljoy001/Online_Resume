@@ -188,3 +188,35 @@ export function layoutKey(rows) {
         }
     return h.toString(36) + ":" + rows.length + "x" + (rows[0] || "").length;
 }
+
+// ---- people stepping aside -------------------------------------------------
+//
+// A walker in the street keeps clear of the party: as the two come together
+// they move over to one side, and back when past, so neither goes through the
+// other. (px, pz) is where their walk has them, (cx, cz) the eye. Which way
+// they go is settled as they meet and held until they part. Returns how far
+// over they are now; inst keeps it between frames.
+export const ASIDE_ROOM = 1.0;    // metres kept between them, side to side
+export const ASIDE_REACH = 2.4;   // metres off at which they start to move over
+
+export function stepAside(inst, px, pz, cx, cz, dt) {
+    const ox = px - cx, oz = pz - cz;
+    let want = [0, 0];
+    if (Math.hypot(ox, oz) < ASIDE_REACH) {
+        if (!inst._aside) {
+            // they meet along the longer way between them, and part across it
+            const alongX = Math.abs(ox) > Math.abs(oz);
+            const across = alongX ? oz : ox;
+            inst._aside = { alongX, side: across < 0 ? -1 : 1 };
+        }
+        const { alongX, side } = inst._aside;
+        const along = alongX ? ox : oz, across = alongX ? oz : ox;
+        const need = ASIDE_ROOM * Math.sqrt(Math.max(0, 1 - (along / ASIDE_REACH) ** 2));
+        const over = side * Math.max(0, need - side * across);
+        want = alongX ? [0, over] : [over, 0];
+    } else inst._aside = null;
+    const k = 1 - Math.exp(-Math.max(0, dt) * 14);
+    const now = inst._over || [0, 0];
+    inst._over = [now[0] + (want[0] - now[0]) * k, now[1] + (want[1] - now[1]) * k];
+    return inst._over;
+}

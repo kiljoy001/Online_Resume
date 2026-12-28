@@ -154,7 +154,7 @@ public sealed class InMemoryNinePServer
 
                 var data = fid.Node.IsDirectory ? DirectoryBytes(fid.Node) : fid.Node.Data;
                 var offset = request.Offset > (ulong)data.Length ? data.Length : (int)request.Offset;
-                var count = Math.Min((int)request.Count, data.Length - offset);
+                var count = (int)Math.Min(Math.Min(request.Count, messageSize - 11), (uint)(data.Length - offset));
                 await WriteAsync(new Rread(tag, data.AsMemory(offset, count)), cancellationToken);
                 return;
             }

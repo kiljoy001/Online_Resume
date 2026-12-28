@@ -30,7 +30,7 @@ if [ -d "$DUNGEON_DIR" ]; then
     (cd "$DUNGEON_DIR" && make && make check)
     cp "$DUNGEON_DIR/build/root/dis/vault/vaultfall.dis" "$ROOT/OnlineResume/wwwroot/dis/vault/vaultfall.dis"
     cp "$DUNGEON_DIR/build/root/dis/lib/vault/"*.dis "$ROOT/OnlineResume/wwwroot/dis/lib/vault/"
-    cp "$DUNGEON_DIR/data/"*.tab "$ROOT/OnlineResume/wwwroot/data/vaultfall/"
+    cp "$DUNGEON_DIR/data/"*.tab "$DUNGEON_DIR/data/"*.bin "$ROOT/OnlineResume/wwwroot/data/vaultfall/"
 else
     echo "    (Skipping Limbo rebuild — $DUNGEON_DIR not present, using committed .dis/.tab assets)"
 fi

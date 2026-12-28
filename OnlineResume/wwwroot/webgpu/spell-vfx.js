@@ -474,7 +474,7 @@ export class BellNoteSystem {
 // effects: the cloth looked good but cost a full cloth sim per
 // spell; these are a handful of instanced draws.
 
-const MAX_FX = 48;
+const MAX_FX = 128;
 const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb", "fx_slash", "fx_spike", "fx_bolt", "fx_fang",
     "fx_shield", "fx_wings", "fx_leaves", "fx_sun", "fx_moon", "fx_knives", "fx_cage", "fx_pillar", "fx_shards", "fx_skull",
     "fx_boomerang", "fx_greatboomerang", "fx_vortex", "fx_cross", "fx_hand"];
@@ -1022,9 +1022,11 @@ export class FxBurstSystem {
             this.bursts.splice(0, this.bursts.length - MAX_FX);
     }
 
-    _spawnSpec(spec, targetX, time, targetZ) {
+    _spawnSpec(spec, targetX, time, targetZ, first = true) {
         for (const b of spec) {
             const party = b.at === "party", foes = b.at === "foes" || b.at === "row";
+            // What plays over the whole row or the party is played once.
+            if (!first && (party || foes)) continue;
             this._push({
                 mesh: b.m,
                 x: (party || foes ? 0 : targetX) + (b.dx || 0),
@@ -1047,16 +1049,18 @@ export class FxBurstSystem {
     // ftype follows triggerSpellCloth: 1 hit, 2 ember, 3 arcane,
     // 4 heal/item, 7 wind spirit, 8 bell.  A named move uses its
     // own visual from MOVE_FX when it has one.
-    spawn(ftype, targetX, time, move = "", targetZ = -1.15) {
+    // A move that reaches several is spawned on each, first on one of them.
+    spawn(ftype, targetX, time, move = "", targetZ = -1.15, first = true) {
         const key = String(move || "").toLowerCase().replace(/\s+/g, "-");
         if (key && MOVE_FX[key]) {
-            this._spawnSpec(MOVE_FX[key], targetX, time, targetZ);
+            this._spawnSpec(MOVE_FX[key], targetX, time, targetZ, first);
             return;
         }
         if (key && WEAPON_FX[key]) {
-            this._spawnSpec(WEAPON_FX[key], targetX, time, targetZ);
+            this._spawnSpec(WEAPON_FX[key], targetX, time, targetZ, first);
             return;
         }
+        if (ftype === 4 && !first) return;
         const Z = targetZ;
         if (ftype === 1) {
             // A weapon hit is a sword slash across the target:

@@ -183,7 +183,7 @@ public sealed class NinePSnapshot
 
                 foreach (var commit in (await TryListAsync(session, path + "/commit", cancellationToken))
                     .Where(entry => !entry.IsDirectory)
-                    .OrderBy(entry => entry.Name, StringComparer.Ordinal))
+                    .OrderBy(entry => ParseInt(entry.Name)))
                 {
                     repository.Commits.Add(await ReadAsync(session, path + "/commit/" + commit.Name, cancellationToken));
                 }

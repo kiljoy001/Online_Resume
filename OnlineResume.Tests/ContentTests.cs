@@ -96,7 +96,7 @@ public sealed class ContentTests
         Assert.Contains("Plan 9", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Orleans", text, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("9P2000", text, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("1,600+", text, StringComparison.Ordinal);
+        Assert.Contains("over 3,000 tests", text, StringComparison.Ordinal);
         Assert.DoesNotContain("production-ready", text, StringComparison.OrdinalIgnoreCase);
     }
 

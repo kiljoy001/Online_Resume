@@ -24,6 +24,34 @@ public sealed class NinePTreeTests
         TestAssertions.AssertNoSensitiveContent(Text(tree, "/resume/contact"));
     }
 
+    [Theory]
+    [InlineData(8181)]
+    [InlineData(8182)]
+    [InlineData(100_000)]
+    public async Task ReadsAFileLargerThanOneMessage(int length)
+    {
+        var data = Enumerable.Range(0, length).Select(i => (byte)(i % 251)).ToArray();
+        NinePNode Node(string path, string name, bool directory, byte[] bytes) => new()
+        {
+            Path = path,
+            Name = name,
+            IsDirectory = directory,
+            Mode = directory ? 0x8000016Du : 0x124u,
+            QidPath = NinePNode.PathHash(path),
+            QidType = (byte)(directory ? 0x80 : 0),
+            MTime = DateTimeOffset.UnixEpoch,
+            Data = bytes
+        };
+        var root = Node("/resume", "resume", true, []);
+        var file = Node("/resume/big", "big", false, data);
+        root.Children.Add(file);
+        var tree = new NinePTree(root, new() { ["/resume"] = root, ["/resume/big"] = file });
+
+        await using var session = await NinePClientSession.StartAsync(tree, TestContext.Current.CancellationToken);
+
+        Assert.Equal(data, await session.ReadBytesAsync("/resume/big", TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public void MapsSkillsExperienceEducationAndCertifications()
     {

@@ -184,6 +184,12 @@ export function createRetroSfx({ screenKind }) {
                     tone(f, f * 1.06, 0.18, "triangle", 0.17, i * 0.055);
                     tone(f * 2.0, f * 2.04, 0.14, "sine", 0.09, i * 0.055 + 0.02);
                 });
+            } else if (name === "fell") {
+                // A beaten monster comes apart: a hiss that climbs away over a sinking growl
+                noise(0.70, 900, 0.16, 0.0);
+                noise(0.40, 3200, 0.08, 0.30);
+                tone(240, 44, 0.62, "sawtooth", 0.16, 0.0);
+                tone(660, 1480, 0.55, "triangle", 0.07, 0.12);
             } else if (name === "use") {
                 // Bright JRPG potion/item restore sparkle
                 tone(523.25, 659.25, 0.11, "sine", 0.18, 0.00);

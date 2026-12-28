@@ -32,9 +32,9 @@ public sealed class NuGetPageTests : BunitContext
 
         Assert.Contains("Published packages", cut.Markup);
         Assert.Contains("21 NuGet packages", text);
-        Assert.Contains("20,047 downloads", text);
-        Assert.Contains("as of 2026-12-23", text);
-        Assert.Contains("NuGet profile lists 27 packages with 17,547 downloads", text);
+        Assert.Contains("22,661 downloads", text);
+        Assert.Contains("as of 2026-12-27", text);
+        Assert.Contains("NuGet profile lists 30 packages with 23,822 downloads", text);
         Assert.Contains("data-nuget-packages", cut.Markup);
         Assert.Contains("data-nuget-downloads", cut.Markup);
         Assert.Contains("NinePSharp family", cut.Markup);
@@ -48,7 +48,7 @@ public sealed class NuGetPageTests : BunitContext
             .Where(href => href is not null && href.StartsWith(PackagePrefix, StringComparison.Ordinal))
             .ToArray();
 
-        Assert.Equal(20, links.Length);
+        Assert.Equal(23, links.Length);
         Assert.Contains(PackagePrefix + "NinePSharp", links);
         Assert.Contains(PackagePrefix + "Dp9ik", links);
         Assert.Contains(PackagePrefix + "Plan9.Utf", links);

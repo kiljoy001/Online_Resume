@@ -23,7 +23,7 @@ public sealed class GitHubCacheTests
         Stars = 12,
         LastPush = "2026-11-30T12:00:00Z",
         Commits = ["Add cluster membership", "Fix 9P attach handling"],
-        ReadmeExcerpt = "# Fog\nA Plan 9 cluster."
+        ReadmeExcerpt = "# Fog\nA Plan 9 cluster.\n\nWrite to the authors."
     };
 
     [Fact]

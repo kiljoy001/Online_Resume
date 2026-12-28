@@ -32,6 +32,9 @@ public sealed class NinePClientSession : IAsyncDisposable
 
     public IReadOnlyList<NinePMessageEvent> Messages => messages;
 
+    // What one read may ask for: a reply is its data and an 11-byte header, and must fit the message size.
+    private uint ReadSize => client.MessageSize - 11;
+
     public NinePTree Tree { get; private set; } = null!;
 
     public static async Task<NinePClientSession> StartAsync(NinePTree tree, CancellationToken cancellationToken = default)
@@ -82,7 +85,7 @@ public sealed class NinePClientSession : IAsyncDisposable
             while (true)
             {
                 var read = await client.ExchangeAsync<Rread>(
-                    tag => new Tread(tag, fid, offset, 8192),
+                    tag => new Tread(tag, fid, offset, ReadSize),
                     cancellationToken);
                 if (read.Count == 0)
                 {
@@ -211,7 +214,7 @@ public sealed class NinePClientSession : IAsyncDisposable
             while (true)
             {
                 var read = await client.ExchangeAsync<Rread>(
-                    tag => new Tread(tag, fid, offset, 8192),
+                    tag => new Tread(tag, fid, offset, ReadSize),
                     cancellationToken);
                 if (read.Count == 0)
                 {

@@ -66,9 +66,9 @@ public sealed class PrerenderTests
             Assert.Contains("data-github-live-status", github, StringComparison.Ordinal);
             Assert.Contains("/js/github-live.js", github, StringComparison.Ordinal);
             Assert.Contains("data-nuget-packages>21<", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
-            Assert.Contains("data-nuget-downloads>20,047<", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
+            Assert.Contains("data-nuget-downloads>22,661<", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("downloads", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
-            Assert.Contains("data-nuget-asof>2026-12-23<", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
+            Assert.Contains("data-nuget-asof>2026-12-27<", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("https://www.nuget.org/packages/NinePSharp", await File.ReadAllTextAsync(Path.Combine(output, "index.html"), cancellationToken));
             Assert.Contains("Not found", await File.ReadAllTextAsync(Path.Combine(output, "404.html"), cancellationToken));
             Assert.Contains("GitHub activity", await File.ReadAllTextAsync(Path.Combine(output, "github/index.html"), cancellationToken));

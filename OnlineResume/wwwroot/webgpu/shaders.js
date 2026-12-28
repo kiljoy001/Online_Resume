@@ -23,9 +23,36 @@ struct Globals {
     fx: vec4f,          // x = fxType (1=hit,2=magic,3=psycho,4=item,5=guard), y = prog 0..1, zw = target xz
     lights: array<Light, 6>,
     omen: vec4f,        // x = the floor's burden (burdens.js BURDEN_SLUGS, 1-based; 0 none); y = 1 for the short path (profiles.js lite); zw = the scene's size in pixels
+    foes: array<vec4f, 8>, // the monsters on the stage (scene-mesh.js foeMarks): x; the z its effects play at while struck, or 0; how far dissolved, 0..1; height
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
+
+// The marks of the monster that stands at x; none has a height of 0.
+fn foeAt(x: f32) -> vec4f {
+    for (var i = 0; i < 8; i = i + 1) {
+        if (g.foes[i].w > 0.0 && abs(g.foes[i].x - x) < 0.02) { return g.foes[i]; }
+    }
+    return vec4f(0.0);
+}
+
+// Whether a point of a monster has dissolved.  A band climbs it from the feet,
+// and in the band a checker of cells goes, more of it the lower down.
+fn dissolved(x: f32, world: vec3f) -> bool {
+    let f = foeAt(x);
+    if (f.z <= 0.0 || world.z > 1.0) { return false; }
+    let band = f.w * 0.22;
+    let row = f.w / 80.0;
+    let cell = vec2i(floor(world.xy / row));
+    let front = floor(f.z * (f.w * 1.1 + band) / (row * 2.0)) * row * 2.0;
+    let eaten = clamp((front - f32(cell.y) * row) / band, 0.0, 1.0);
+    let a = cell.x & 3;
+    let b = cell.y & 3;
+    // 4 by 4 ordered dither
+    let e = (a ^ b);
+    let rank = ((e & 1) << 3) | ((b & 1) << 2) | ((e & 2)) | ((b & 2) >> 1);
+    return eaten >= (f32(rank) + 1.0) / 16.0;
+}
 `;
 
 export const SHADOW_WGSL = GLOBALS_WGSL + `
@@ -105,7 +132,18 @@ fn vs(@builtin(vertex_index) vid: u32) -> POut {
         }
         let fi = f32(pid - 96u);
         let frac = fi / 128.0;
-        let center = vec3f(g.fx.z, 1.15, g.fx.w);
+        // The sparks are shared out among all the monsters struck.
+        var center = vec3f(g.fx.z, 1.15, g.fx.w);
+        var hit = 0u;
+        for (var k = 0; k < 8; k = k + 1) { if (g.foes[k].y != 0.0) { hit += 1u; } }
+        if (hit > 1u) {
+            var turn = pid % hit;
+            for (var k = 0; k < 8; k = k + 1) {
+                if (g.foes[k].y == 0.0) { continue; }
+                if (turn == 0u) { center = vec3f(g.foes[k].x, 1.15, g.foes[k].y); break; }
+                turn -= 1u;
+            }
+        }
         let a1 = phash(fi * 3.17 + 0.5) * 6.28318;
         let a2 = (phash(fi * 5.71 + 1.3) - 0.5) * 3.14159;
         let spd = 0.6 + phash(fi * 7.31 + 2.1) * 1.9;
@@ -649,7 +687,7 @@ fn sceneVert(v: VSIn) -> VSOut {
         if (tag >= 1 && tag <= 5) {
             let fxt = i32(g.fx.x + 0.5);
             // Phase 1 (fxt 1..3): Knockback recoil + squash-and-stretch on struck monster
-            if ((fxt == 1 || fxt == 2 || fxt == 3) && g.fx.y > 0.0 && g.fx.y < 1.0 && abs(mx - g.fx.z) < 0.45) {
+            if ((fxt == 1 || fxt == 2 || fxt == 3) && g.fx.y > 0.0 && g.fx.y < 1.0 && foeAt(mx).y != 0.0) {
                 let p = clamp(g.fx.y, 0.0, 1.0);
                 let recoil = sin(p * 3.14159);
                 pos.z -= recoil * 0.48;
@@ -741,6 +779,7 @@ fn vsInk(v: VSIn) -> VSOut {
 
 @fragment
 fn fsInk(v: VSOut) -> @location(0) vec4f {
+    if ((v.texuv.x > 0.0001 || v.texuv.y > 0.0001) && dissolved(v.uv.x, v.world)) { discard; }
     let viewDir = normalize(g.camPos.xyz - v.world);
     if (dot(normalize(v.normal), viewDir) > 0.0) {
         discard;
@@ -1052,7 +1091,7 @@ fn evalMaterial(matId: i32, uv: vec2f, world: vec3f, n: vec3f, tint: vec3f,
         }
         // Bright impact hit-flash on the struck monster (decays smoothly over ~180ms)
         let fxt = i32(g.fx.x + 0.5);
-        if ((fxt == 1 || fxt == 2 || fxt == 3) && g.fx.y > 0.0 && g.fx.y < 0.75 && abs(uv.x - g.fx.z) < 0.45) {
+        if ((fxt == 1 || fxt == 2 || fxt == 3) && g.fx.y > 0.0 && g.fx.y < 0.75 && world.z < 1.0 && foeAt(uv.x).y != 0.0) {
             let fl = pow(1.0 - g.fx.y / 0.75, 1.4);
             let fcol = select(vec3f(1.0, 0.95, 0.82), select(vec3f(1.0, 0.52, 0.15), vec3f(0.82, 0.40, 1.0), fxt == 3), fxt >= 2);
             m.emissive += fcol * fl * 2.2;
@@ -1167,6 +1206,9 @@ fn fs(v: VSOut) -> @location(0) vec4f {
 
     let ms = evalMaterial(matId, v.uv, mw, baseN, v.color.rgb, v.mat.y, v.mat.z, time);
     if ((matId == 12 || matId == 13 || matId == 16) && ms.rough < 0.32) {
+        discard;
+    }
+    if ((v.texuv.x > 0.0001 || v.texuv.y > 0.0001) && dissolved(v.uv.x, v.world)) {
         discard;
     }
 

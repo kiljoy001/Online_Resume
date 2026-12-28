@@ -50,7 +50,7 @@ public sealed class GitHubDataFileTests
         Assert.Equal("https://github.com/kiljoy001/Fog", fog.Url);
         Assert.Contains("Plan 9", fog.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Plan 9", fog.Summary, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("1,600", fog.Summary, StringComparison.Ordinal);
+        Assert.Contains("3,000", fog.Summary, StringComparison.Ordinal);
         Assert.Contains("Coyote", fog.Summary, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Stryker", fog.Summary, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("892", fog.Summary, StringComparison.Ordinal);

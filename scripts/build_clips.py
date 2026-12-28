@@ -1,0 +1,541 @@
+#!/usr/bin/env python3
+"""Give the people of the game their motions.
+
+  cd OnlineResume/wwwroot/webgpu/models
+  python3 ../../../../scripts/build_clips.py party_*.bin npc_*.bin pilgrim.bin sentinel.bin warden.bin
+
+Reads a rigged VMSH v5 model, finds its joints from the clips and the skin it
+already has, and writes the motions below over the clips of the same names, in
+place: how it stands and walks, how it takes a blow, and its battle moves.
+The town's people stand at ease; the party and the monsters, who are only met
+in battle, stand on guard.  The monsters keep battle moves of their own.
+Any other clip keeps its frames.  Running it again
+changes nothing.
+
+Standing and walking are made from the feet up: each foot is put where it is
+on the ground, the hips are carried over them, and hip and knee bend to reach.
+A walk covers STRIDE of the model's height each time round, which is what
+webgpu3d.js moves a walker by, so a foot on the ground stays where it is.
+
+Every battle move lands its blow at LAND seconds: webgpu3d.js holds the effect,
+the number and the shake until then.
+
+Angles are in degrees about the model's own axes, in the parent's frame: it
+faces +z, x is its left and y is up.  About x, minus raises a limb forward and
+plus leans the back forward; about y, minus turns to its right; about z, minus
+takes the right arm out from the side.  WEAPON is the Cape bone.  On a model
+that is not skinned to it, it carries what is in the right hand, and is given
+where that points: (down from level, to its left).  On one that is, it is a
+cape, and hangs from the back.
+"""
+import math
+import struct
+import sys
+
+import numpy as np
+
+BONES = ["Pelvis", "Spine", "Head", "Arm_L", "Arm_R", "Leg_L", "Leg_R", "Weapon",
+         "Shin_L", "Shin_R", "Fore_L", "Fore_R", "Foot_L", "Foot_R"]
+PARENT = {"Spine": "Pelvis", "Head": "Spine", "Arm_L": "Spine", "Arm_R": "Spine",
+          "Leg_L": "Pelvis", "Leg_R": "Pelvis", "Shin_L": "Leg_L", "Shin_R": "Leg_R",
+          "Fore_L": "Arm_L", "Fore_R": "Arm_R", "Foot_L": "Shin_L", "Foot_R": "Shin_R"}
+ORDER = ["Pelvis", "Spine", "Head", "Arm_L", "Arm_R", "Fore_L", "Fore_R",
+         "Leg_L", "Leg_R", "Shin_L", "Shin_R", "Foot_L", "Foot_R"]
+W = BONES.index("Weapon")
+
+FPS = 72
+LAND = 0.30
+LENGTH = 0.72
+# How far below level a weapon points in a hanging hand (weapons.js: REST).
+REST = 30
+
+# How far a walk goes in one time round, in the model's heights (webgpu3d.js).
+STRIDE = 0.73
+
+# On guard, from the waist up; the legs are GUARD_FEET's.  Every battle move
+# starts and ends here.
+GUARD = {"Spine": (9, -14, 0), "Head": (-7, 12, 0), "Arm_R": (-20, -6, -12), "Fore_R": (-66, 0, 0),
+         "Arm_L": (-32, -8, 12), "Fore_L": (-62, 0, 0), "Weapon": (-14, 6)}
+LUNGE = {"Leg_L": (-46, 0, 0), "Shin_L": (44, 0, 0), "Leg_R": (26, 0, 0), "Shin_R": (12, 0, 0)}
+BRACE = {"Leg_L": (-16, 0, 0), "Shin_L": (14, 0, 0), "Leg_R": (12, 0, 0), "Shin_R": (16, 0, 0)}
+
+MOVES = {
+    # Blades: from high on the right, down across the body.
+    "attack": [
+        (0.16, {**BRACE, "Spine": (-6, -34, 0), "Head": (4, 26, 0), "Arm_R": (-128, -28, 0),
+                "Fore_R": (-58, 0, 0), "Arm_L": (-38, 0, 14), "Fore_L": (-40, 0, 0), "Weapon": (-118, -30)}),
+        (0.23, {**BRACE, "Spine": (-8, -40, 0), "Head": (5, 30, 0), "Arm_R": (-136, -30, 0),
+                "Fore_R": (-64, 0, 0), "Arm_L": (-44, 0, 16), "Fore_L": (-44, 0, 0), "Weapon": (-128, -34)}),
+        (0.30, {**LUNGE, "Spine": (16, 16, 0), "Head": (-8, -12, 0), "Arm_R": (-84, -6, 0),
+                "Fore_R": (-8, 0, 0), "Arm_L": (10, 0, 22), "Fore_L": (-30, 0, 0), "Weapon": (2, 8)}),
+        (0.37, {**LUNGE, "Spine": (22, 40, 0), "Head": (-10, -30, 0), "Arm_R": (-58, 34, 0),
+                "Fore_R": (-10, 0, 0), "Arm_L": (28, 0, 24), "Fore_L": (-24, 0, 0), "Weapon": (38, 66)}),
+        (0.50, {**LUNGE, "Spine": (22, 42, 0), "Head": (-10, -32, 0), "Arm_R": (-54, 38, 0),
+                "Fore_R": (-14, 0, 0), "Arm_L": (26, 0, 22), "Fore_L": (-26, 0, 0), "Weapon": (42, 72)}),
+    ],
+    # Mauls and axes: up over the head in both hands, and down.
+    "smash": [
+        (0.17, {**BRACE, "Spine": (-14, -8, 0), "Head": (6, 6, 0), "Arm_R": (-158, 8, 0),
+                "Fore_R": (-46, 0, 0), "Arm_L": (-150, -14, 0), "Fore_L": (-52, 0, 0), "Weapon": (-128, 0)}),
+        (0.24, {**BRACE, "Spine": (-18, -8, 0), "Head": (8, 6, 0), "Arm_R": (-166, 8, 0),
+                "Fore_R": (-54, 0, 0), "Arm_L": (-158, -14, 0), "Fore_L": (-58, 0, 0), "Weapon": (-142, 0)}),
+        (0.30, {**LUNGE, "Spine": (28, 6, 0), "Head": (-14, -4, 0), "Arm_R": (-92, 12, 0),
+                "Fore_R": (-8, 0, 0), "Arm_L": (-90, -26, 0), "Fore_L": (-16, 0, 0), "Weapon": (8, 0)}),
+        (0.36, {**LUNGE, "Spine": (40, 8, 0), "Head": (-20, -6, 0), "Arm_R": (-70, 12, 0),
+                "Fore_R": (-8, 0, 0), "Arm_L": (-68, -26, 0), "Fore_L": (-16, 0, 0), "Weapon": (42, 0)}),
+        (0.52, {**LUNGE, "Spine": (38, 8, 0), "Head": (-18, -6, 0), "Arm_R": (-68, 12, 0),
+                "Fore_R": (-10, 0, 0), "Arm_L": (-66, -26, 0), "Fore_L": (-18, 0, 0), "Weapon": (44, 0)}),
+    ],
+    # Spears, rapiers and knives: drawn back to the hip, then the whole
+    # body behind the point.
+    "thrust": [
+        (0.16, {**BRACE, "Spine": (-2, -42, 0), "Head": (2, 36, 0), "Arm_R": (34, 0, -10),
+                "Fore_R": (-92, 0, 0), "Arm_L": (-62, 20, 0), "Fore_L": (-24, 0, 0), "Weapon": (0, 0)}),
+        (0.23, {**BRACE, "Spine": (-4, -48, 0), "Head": (2, 42, 0), "Arm_R": (42, 0, -12),
+                "Fore_R": (-98, 0, 0), "Arm_L": (-68, 24, 0), "Fore_L": (-20, 0, 0), "Weapon": (0, 0)}),
+        (0.30, {**LUNGE, "Spine": (16, 34, 0), "Head": (-8, -28, 0), "Arm_R": (-96, -30, 0),
+                "Fore_R": (-4, 0, 0), "Arm_L": (32, 0, 18), "Fore_L": (-18, 0, 0), "Weapon": (0, 0)}),
+        (0.46, {**LUNGE, "Spine": (18, 38, 0), "Head": (-8, -32, 0), "Arm_R": (-98, -34, 0),
+                "Fore_R": (-2, 0, 0), "Arm_L": (36, 0, 20), "Fore_L": (-18, 0, 0), "Weapon": (0, 0)}),
+    ],
+    # The bow: side on, the left arm at the mark and the right hand at the cheek.
+    "shoot": [
+        (0.14, {**BRACE, "Spine": (0, -50, 0), "Head": (0, 46, 0), "Arm_L": (-88, 50, 0),
+                "Arm_R": (-84, 14, 0), "Fore_R": (-30, 0, 0)}),
+        (0.28, {**BRACE, "Spine": (-3, -56, 0), "Head": (0, 52, 0), "Arm_L": (-90, 56, 0),
+                "Arm_R": (-86, -56, 0), "Fore_R": (-138, 0, 0)}),
+        (0.33, {**BRACE, "Spine": (-4, -58, 0), "Head": (0, 54, 0), "Arm_L": (-92, 58, 0),
+                "Arm_R": (-80, -78, 0), "Fore_R": (-84, 0, 0)}),
+        (0.50, {**BRACE, "Spine": (-3, -56, 0), "Head": (0, 52, 0), "Arm_L": (-90, 56, 0),
+                "Arm_R": (-76, -76, 0), "Fore_R": (-78, 0, 0)}),
+    ],
+    # Staves, wands and voices: gathered in, then up and out.
+    "cast": [
+        (0.18, {**BRACE, "Spine": (10, -14, 0), "Head": (8, 8, 0), "Arm_R": (-40, 18, 0),
+                "Fore_R": (-92, 0, 0), "Arm_L": (-44, -18, 0), "Fore_L": (-84, 0, 0), "Weapon": (-86, 0)}),
+        (0.30, {**BRACE, "Spine": (-6, 14, 0), "Head": (-10, -8, 0), "Arm_R": (-132, -8, 0),
+                "Fore_R": (-10, 0, 0), "Arm_L": (-66, 24, 0), "Fore_L": (-14, 0, 0), "Weapon": (-58, 0)}),
+        (0.54, {**BRACE, "Spine": (-8, 14, 0), "Head": (-14, -8, 0), "Arm_R": (-138, -10, 0),
+                "Fore_R": (-8, 0, 0), "Arm_L": (-72, 28, 0), "Fore_L": (-12, 0, 0), "Weapon": (-62, 0)}),
+    ],
+}
+
+
+def turn(rx, ry, rz):
+    a, b, c = (math.radians(v) for v in (rx, ry, rz))
+    x = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
+    y = np.array([[math.cos(b), 0, math.sin(b)], [0, 1, 0], [-math.sin(b), 0, math.cos(b)]])
+    z = np.array([[math.cos(c), -math.sin(c), 0], [math.sin(c), math.cos(c), 0], [0, 0, 1]])
+    return y @ x @ z
+
+
+def matrix(q):
+    w, x, y, z = q
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+                     [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+                     [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+
+
+def quaternion(m):
+    w = math.sqrt(max(0.0, 1 + m[0, 0] + m[1, 1] + m[2, 2])) / 2
+    x = math.copysign(math.sqrt(max(0.0, 1 + m[0, 0] - m[1, 1] - m[2, 2])) / 2, m[2, 1] - m[1, 2])
+    y = math.copysign(math.sqrt(max(0.0, 1 - m[0, 0] + m[1, 1] - m[2, 2])) / 2, m[0, 2] - m[2, 0])
+    z = math.copysign(math.sqrt(max(0.0, 1 - m[0, 0] - m[1, 1] + m[2, 2])) / 2, m[1, 0] - m[0, 1])
+    q = np.array([w, x, y, z])
+    return q / np.linalg.norm(q)
+
+
+def read(path):
+    data = open(path, "rb").read()
+    magic, version, verts, indices = struct.unpack("<4sIII", data[:16])
+    if version != 5:
+        raise SystemExit(f"{path}: VMSH v{version}, not v5")
+    at = 16 + verts * 64 + indices * 4
+    skin = np.frombuffer(data, "<f4", verts * 10, at).reshape(verts, 10)
+    pos = np.frombuffer(data, "<f4", verts * 16, 16).reshape(verts, 16)[:, :3]
+    at += verts * 40
+    head = data[:at]
+    bones, count = struct.unpack("<II", data[at:at + 8])
+    at += 8
+    clips = {}
+    for _ in range(count):
+        n = data[at]
+        name = data[at + 1:at + 1 + n].decode()
+        at += 1 + n
+        dur, frames, fps = struct.unpack("<fII", data[at:at + 12])
+        at += 12
+        size = frames * bones * 7
+        clips[name] = (dur, fps, np.frombuffer(data, "<f4", size, at).reshape(frames, bones, 7).copy())
+        at += size * 4
+    if bones != len(BONES) or at != len(data):
+        raise SystemExit(f"{path}: not a model this can read")
+    return head, pos, skin, clips
+
+
+def slice_end(pos, share, low):
+    """The middle of the lowest (or highest) 9 cm of what a bone moves."""
+    own = pos[share > 0.6 * share.max()]
+    y = own[:, 1]
+    return own[y < y.min() + 0.09].mean(0) if low else own[y > y.max() - 0.09].mean(0)
+
+
+def ankles(head, pos, skin):
+    """Give feet to a model whose shins reach the ground: the skin below the
+    ankle is handed to the foot, by degrees across the joint."""
+    skin = skin.copy()
+    high = 0.066 * pos[skin[:, 0] == BONES.index("Head")][:, 1].max()
+    part = np.clip((high * 1.25 - pos[:, 1]) / (high * 0.5), 0, 1)
+    for side in "LR":
+        shin, foot = BONES.index("Shin_" + side), BONES.index("Foot_" + side)
+        if ((skin[:, :4] == foot) & (skin[:, 4:8] > 0.6)).any() or not ((skin[:, :4] == shin) & (skin[:, 4:8] > 0.5)).any():
+            continue
+        for v in np.nonzero(part > 0)[0]:
+            for j in range(4):
+                if skin[v, j] == shin and skin[v, 4 + j] > 0:
+                    had = [i for i in range(4) if skin[v, i] == foot]
+                    free = had[0] if had else int(np.argmin(skin[v, 4:8]))
+                    moved = skin[v, 4 + j] * part[v]
+                    if had:
+                        skin[v, 4 + j] -= moved
+                        skin[v, 4 + free] += moved
+                    elif part[v] >= 1 or free == j:
+                        skin[v, j] = foot
+                    else:
+                        skin[v, 4 + j] -= moved
+                        skin[v, free], skin[v, 4 + free] = foot, moved
+                    break
+    return head[:len(head) - skin.nbytes] + skin.astype("<f4").tobytes(), skin
+
+
+def meeting(clips, name, parent):
+    """The point a bone and its parent agree on in every frame."""
+    a, b = [], []
+    for clip in ("walk", "idle", "hit"):
+        for f in clips[clip][2]:
+            c, p = f[BONES.index(name)], f[BONES.index(parent)]
+            a.append(matrix(c[:4]) - matrix(p[:4]))
+            b.append(p[4:] - c[4:])
+    return np.linalg.lstsq(np.vstack(a), np.hstack(b), rcond=1e-5)[0]
+
+
+def joints(pos, skin, clips):
+    share = np.zeros((len(pos), len(BONES)))
+    for j in range(4):
+        np.add.at(share, (np.arange(len(pos)), skin[:, j].astype(int)), skin[:, 4 + j])
+    at = {}
+    for name, parent in PARENT.items():
+        if name[:4] in ("Fore", "Foot"):
+            continue
+        at[name] = meeting(clips, name, parent)
+    # Limbs that only hinge fix no single point: their joint is taken from the skin.
+    for side in "LR":
+        # The weapon a monster is made with is part of its arm, and longer: the
+        # elbow is where the forearm starts.
+        arm, fore = (share[:, BONES.index(b + side)] for b in ("Arm_", "Fore_"))
+        made = "Weapon" in at or at["Arm_L"][0] < 0
+        at["Fore_" + side] = (slice_end(pos, fore, False) if made and fore.max() > 0.6 else
+                              slice_end(pos, arm, True))
+        at["Foot_" + side] = at["Shin_" + side]
+        if share[:, BONES.index("Foot_" + side)].max() > 0.6:
+            at["Foot_" + side] = slice_end(pos, share[:, BONES.index("Foot_" + side)], False)
+        leg = share[:, BONES.index("Leg_" + side)]
+        if at["Arm_L"][0] < 0 and leg.max() > 0.6:
+            # A monster's legs only swing, which leaves where across them open.
+            at["Leg_" + side][0] = np.median(pos[leg > 0.6 * leg.max()][:, 0])
+        x = at["Leg_" + side][0]
+        at["Shin_" + side] = np.array([x, at["Shin_" + side][1], at["Shin_" + side][2]])
+    at["Pelvis"] = np.array([0.0, at["Leg_L"][1], at["Leg_L"][2]])
+    if share[:, W].max() > 0.01:
+        # It hangs from the middle of its top edge.
+        at["Weapon"] = slice_end(pos, share[:, W], False) * (0, 1, 1)
+    hand = slice_end(pos, share[:, BONES.index("Fore_R")], True)
+    soles = [pos[share[:, BONES.index("Foot_" + s)] > 0.6] for s in "LR"]
+    return at, hand, soles
+
+
+def between(keys, t):
+    """The angles at t: eased between keys, quick into the blow."""
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if t <= t1:
+            k = (t - t0) / (t1 - t0)
+            k = k * k if abs(t1 - LAND) < 1e-6 else k * k * (3 - 2 * k)
+            out = {}
+            for name in set(a) | set(b):
+                zero = (REST, 0) if name == "Weapon" else (0, 0, 0)
+                p, q = a.get(name, zero), b.get(name, zero)
+                out[name] = tuple(u + (v - u) * k for u, v in zip(p, q))
+            return out
+    return keys[-1][1]
+
+
+def mirrored(pose):
+    """The same pose the other way about."""
+    out = {}
+    for name, v in pose.items():
+        if name == "Hips":
+            out[name] = (-v[0], v[1], v[2])
+        elif name == "Feet":
+            out[name] = [((-x, y, z), pitch, -turned) for (x, y, z), pitch, turned in v]
+        elif name in ("Weapon", "Cape"):
+            out[name] = v
+        else:
+            out[name] = (v[0], -v[1], -v[2])
+    return out
+
+
+def onto(a, b):
+    """The least turn that points a along b."""
+    a, b = a / np.linalg.norm(a), b / np.linalg.norm(b)
+    v, c = np.cross(a, b), a @ b
+    k = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + k + k @ k / (1 + c)
+
+
+def reach(hip, knee, ankle, goal):
+    """Turns of the thigh and the shin that put the ankle on goal, a vector
+    from the hip; knee and ankle are where they are when standing straight."""
+    far = np.linalg.norm(goal)
+    lo, hi = math.radians(3), math.radians(150)
+    for _ in range(40):
+        bend = (lo + hi) / 2
+        if np.linalg.norm(knee - hip + turn(math.degrees(bend), 0, 0) @ (ankle - knee)) > far:
+            lo = bend
+        else:
+            hi = bend
+    shin = turn(math.degrees(lo), 0, 0)
+    thigh = onto(knee - hip + shin @ (ankle - knee), goal)
+    return thigh, thigh @ shin
+
+
+def frame(pose, at, hand, soles):
+    """One frame.  A pose with "Feet" gives, for the left and the right, where
+    the foot stands from its own place, its pitch (plus is up on the toes, minus
+    back on the heel) and its turn outwards; "Hips" is how far the hips are
+    moved.  Without, the legs have angles as the arms do."""
+    rot, pos = {}, {}
+    feet = pose.get("Feet")
+    for name in ORDER:
+        if feet and name[:4] in ("Leg_", "Shin", "Foot"):
+            continue
+        angles = pose.get(name, (0, 0, 0))
+        if name.startswith("Foot"):
+            # The soles stay level whatever the legs do.
+            side = name[-1]
+            angles = (-pose.get("Leg_" + side, (0,))[0] - pose.get("Shin_" + side, (0,))[0], 0, 0)
+        own = turn(*angles)
+        parent = PARENT.get(name)
+        if parent is None:
+            rot[name], pos[name] = own, at[name] - own @ at[name] + np.array(pose.get("Hips", (0, 0, 0)))
+        else:
+            r = rot[parent] @ own
+            rot[name] = r
+            pos[name] = rot[parent] @ at[name] + pos[parent] - r @ at[name]
+    if feet:
+        for (place, pitch, out), sole, side in zip(feet, soles, "LR"):
+            leg, shin, foot = "Leg_" + side, "Shin_" + side, "Foot_" + side
+            low, z = sole[:, 1].min(), sole[:, 2]
+            # It rolls over the ball of the foot, or back on the heel.
+            over = np.array([at[foot][0], low, z.max() - 0.28 * (z.max() - z.min()) if pitch > 0 else z.min()])
+            r = turn(0, out if side == "L" else -out, 0) @ turn(pitch, 0, 0)
+            ankle = over + np.array(place) + r @ (at[foot] - over)
+            # The toes past the ball do not go into the ground.
+            ankle[1] += max(0.0, low - ((sole - at[foot]) @ r.T + ankle)[:, 1].min())
+            hip = rot["Pelvis"] @ at[leg] + pos["Pelvis"]
+            rot[leg], rot[shin] = reach(at[leg], at[shin], at[foot], ankle - hip)
+            pos[leg] = hip - rot[leg] @ at[leg]
+            pos[shin] = rot[leg] @ at[shin] + pos[leg] - rot[shin] @ at[shin]
+            rot[foot], pos[foot] = r, rot[shin] @ at[foot] + pos[shin] - r @ at[foot]
+    held = rot["Fore_R"] @ hand + pos["Fore_R"]
+    if "Weapon" in at:
+        # A cape hangs down of itself, whatever the back under it does.
+        lean = pose.get("Spine", (0, 0, 0))[0]
+        rot["Weapon"] = rot["Spine"] @ turn(max(0.0, -lean) + pose.get("Cape", 0), 0, 0)
+        pos["Weapon"] = rot["Spine"] @ at["Weapon"] + pos["Spine"] - rot["Weapon"] @ at["Weapon"]
+    else:
+        if "Weapon" in pose:
+            down, left = pose["Weapon"]
+            rot["Weapon"] = turn(0, left, 0) @ turn(down - REST, 0, 0)
+        else:
+            rot["Weapon"] = rot["Fore_R"]
+        pos["Weapon"] = held - rot["Weapon"] @ hand
+    # Bent legs lower the hips until the lower foot is on the ground.
+    lift = 0
+    if not feet and len(soles[0]):
+        lift = min((s @ rot[f].T + pos[f])[:, 1].min() for s, f in zip(soles, ("Foot_L", "Foot_R")))
+        lift -= min(s[:, 1].min() for s in soles)
+    return np.array([[*quaternion(rot[b]), *(pos[b] - (0, lift, 0))] for b in BONES], "<f4")
+
+
+def wave(u, turns=1, late=0.0):
+    return math.sin(2 * math.pi * (u * turns - late))
+
+
+def smooth(k):
+    k = min(1.0, max(0.0, k))
+    return k * k * (3 - 2 * k)
+
+
+def ease(u, h):
+    """At ease: the weight on the right leg, the left foot out before it.
+    Two breaths and one look about each time round."""
+    sway, breath = wave(u), wave(u, 2)
+    return {
+        "Hips": ((-0.020 + 0.004 * sway) * h, (-0.012 + 0.001 * breath) * h, 0.003 * h * wave(u, 1, 0.2)),
+        "Feet": [((0.022 * h, 0, 0.045 * h), 0, 16), ((0, 0, -0.008 * h), 0, 8)],
+        "Pelvis": (0, 3, -2.5 + 0.5 * sway),
+        "Spine": (2 - 1.3 * breath, -3 + 1.5 * sway, 3.2 - 0.8 * sway),
+        "Head": (1 + 0.9 * breath, 9 * wave(u, 1, 0.12), -1.5),
+        "Arm_R": (5 + 1.0 * wave(u, 2, 0.1), 0, -7 - 0.8 * breath),
+        "Fore_R": (-19 - 1.5 * wave(u, 2, 0.16), 0, 0),
+        "Arm_L": (-3 + 1.2 * wave(u, 2, 0.14), 0, 8 + 0.8 * breath),
+        "Fore_L": (-24 - 1.5 * wave(u, 2, 0.2), 0, 0),
+        "Weapon": (REST, 0),
+        "Cape": 1.5 + 1.5 * wave(u, 1, 0.3),
+    }
+
+
+GUARD_FEET = [(0.030, 0.085, 6), (-0.018, -0.080, 34)]
+
+
+def guard(u, h):
+    """On guard: knees bent, the left foot leading, ready to move."""
+    breath = wave(u, 2)
+    out = {k: v for k, v in GUARD.items()}
+    out["Spine"] = (9 - 1.4 * breath, -14 + 1.2 * wave(u), 0)
+    out["Head"] = (-7 + 1.2 * breath, 12 - 1.0 * wave(u), 0)
+    for arm, late in (("Arm_R", 0.08), ("Arm_L", 0.12)):
+        x, y, z = GUARD[arm]
+        out[arm] = (x + 1.8 * wave(u, 2, late), y, z)
+    for arm, late in (("Fore_R", 0.14), ("Fore_L", 0.18)):
+        out[arm] = (GUARD[arm][0] - 2.2 * wave(u, 2, late), 0, 0)
+    out["Weapon"] = (GUARD["Weapon"][0] - 1.5 * wave(u, 2, 0.16), GUARD["Weapon"][1])
+    out["Hips"] = (0.004 * h * wave(u), (-0.034 - 0.004 * breath) * h, 0.004 * h * wave(u, 1, 0.25))
+    out["Feet"] = [((x * h, 0, z * h), 0, turned) for x, z, turned in GUARD_FEET]
+    out["Cape"] = 4 + 2 * wave(u, 1, 0.3)
+    return out
+
+
+def looming(u, h):
+    """A monster on guard.  Its weapon is made one with its arm, which moves little."""
+    out = guard(u, h)
+    out["Spine"] = (7 - 1.8 * wave(u, 2), -7 + 1.5 * wave(u), 0)
+    out["Head"] = (-3 + 1.4 * wave(u, 2, 0.05), 7 + 5 * wave(u, 1, 0.12), 0)
+    out["Arm_R"] = (-7 + 1.6 * wave(u, 2, 0.08), 0, -5)
+    out["Fore_R"] = (0, 0, 0)
+    out["Arm_L"] = (-10 + 2.0 * wave(u, 2, 0.12), 0, 10)
+    out["Fore_L"] = (-30 - 3.0 * wave(u, 2, 0.18), 0, 0)
+    return out
+
+
+def flinch(u, h, on=None):
+    """Struck: thrown back from the waist, and up again."""
+    k = smooth(u / 0.22) if u < 0.22 else 1 - smooth((u - 0.30) / 0.70)
+    out = on or guard(0, h)
+    there = {"Spine": (-20, -26, 4), "Head": (16, 14, 0), "Arm_R": (14, 0, -34), "Fore_R": (-44, 0, 0),
+             "Arm_L": (-46, 0, 36), "Fore_L": (-70, 0, 0), "Weapon": (20, -24)}
+    for name, to in there.items():
+        out[name] = tuple(a + (b - a) * k for a, b in zip(out[name], to))
+    if on:
+        # The arm with the weapon goes with the body.
+        out["Arm_R"], out["Fore_R"] = (-7 + 12 * k, 0, -5 - 6 * k), (0, 0, 0)
+    x, y, z = out["Hips"]
+    out["Hips"] = (x, y - 0.018 * h * k, z - 0.045 * h * k)
+    out["Cape"] += 10 * k
+    return out
+
+
+def stride(u, h):
+    """Walking: u is 0 as the left heel comes down."""
+    down = 0.60     # how much of the time a foot is on the ground
+    feet = []
+    for v in (u % 1.0, (u + 0.5) % 1.0):
+        half = down * STRIDE / 2
+        if v < down:
+            # On the ground it goes back as fast as the walker goes on.
+            z, y = half - v * STRIDE, 0.0
+            pitch = -16 * (1 - smooth(v / 0.10)) if v < 0.10 else 34 * smooth((v - 0.36) / (down - 0.36)) ** 1.5
+        else:
+            k = (v - down) / (1 - down)
+            # It leaves and lands at the ground's own pace, not with a jerk.
+            slope = -STRIDE * (1 - down)
+            e = k * k * (3 - 2 * k)
+            z = -half + 2 * half * e + slope * (k - 3 * k * k + 2 * k ** 3)
+            y = 0.034 * math.sin(math.pi * k) ** 1.4
+            pitch = 34 * (1 - smooth(k / 0.45)) - 16 * smooth((k - 0.45) / 0.55)
+        feet.append(((0, y * h, z * h), pitch, 5))
+    swing = math.cos(2 * math.pi * u)           # 1 as the left foot leads
+    lag = math.cos(2 * math.pi * (u - 0.04))
+    return {
+        # Highest over a straight leg, lowest with both feet down.
+        "Hips": (0.012 * h * math.sin(2 * math.pi * u + 0.3),
+                 (-0.020 - 0.010 * math.cos(4 * math.pi * (u - 0.03))) * h, 0),
+        "Feet": feet,
+        "Pelvis": (2, -5 * swing, 2.2 * math.sin(2 * math.pi * u)),
+        "Spine": (3, 9 * swing, -2.0 * math.sin(2 * math.pi * u)),
+        "Head": (-3 + 1.0 * math.cos(4 * math.pi * u), -4 * swing, 0),
+        "Arm_L": (4 + 21 * lag, 0, 6),
+        "Fore_L": (-24 + 11 * math.cos(2 * math.pi * (u - 0.09)), 0, 0),
+        "Arm_R": (4 - 21 * lag, 0, -6),
+        "Fore_R": (-24 - 11 * math.cos(2 * math.pi * (u - 0.09)), 0, 0),
+        "Weapon": (REST, 0),
+        "Cape": 9 + 3 * math.cos(4 * math.pi * (u - 0.1)),
+    }
+
+
+def rebuild(path):
+    head, pos, skin, clips = read(path)
+    head, skin = ankles(head, pos, skin)
+    at, hand, soles = joints(pos, skin, clips)
+    h = float(pos[:, 1].max() - pos[:, 1].min())
+    kind = path.rsplit("/", 1)[-1].split("_")[0]
+    monster = kind not in ("npc", "party")
+    if monster:
+        # A raised spear is no part of its height.
+        h = float(pos[skin[:, 0] == BONES.index("Head")][:, 1].max())
+
+    def put(name, seconds, fps, poses, loops=True):
+        n = round(seconds * fps) + (0 if loops else 1)
+        frames = []
+        for i in range(n):
+            pose = poses(i / (n if loops else n - 1))
+            if at["Arm_L"][0] < 0:
+                pose = mirrored(pose)
+            if not len(soles[0]):
+                # Under a robe there are no legs to stand on.
+                pose = {k: v for k, v in pose.items() if k not in ("Feet", "Hips")}
+                # and its arms are half in the cloth
+                for limb in ("Arm_L", "Arm_R", "Fore_L", "Fore_R"):
+                    pose[limb] = tuple(a * 0.35 for a in pose[limb])
+            frames.append(frame(pose, at, hand, soles))
+        clips[name] = (n / fps, fps, np.stack(frames))
+
+    stand = {"npc": ease, "party": guard}.get(kind, looming)
+    put("idle", 5.0 if kind == "npc" else 3.2, 24, lambda u: stand(u, h))
+    # Robes to the ground keep the walk they came with.
+    if len(soles[0]):
+        put("walk", 1.2, 40, lambda u: stride(u, h))
+    put("hit", 0.5, 48, lambda u: flinch(u, h, looming(0, h) if monster else None), loops=False)
+    if not monster:
+        start = {**GUARD, **BRACE}
+        for name, keys in MOVES.items():
+            full = [(0.0, start), *keys, (LENGTH, start)]
+            if name == "shoot":
+                still = {k: v for k, v in start.items() if k != "Weapon"}
+                full = [(0.0, still), *keys, (LENGTH, still)]
+            put(name, LENGTH, FPS, lambda u: between(full, u * LENGTH), loops=False)
+    out = bytearray(head)
+    out += struct.pack("<II", len(BONES), len(clips))
+    for name in sorted(clips):
+        dur, fps, frames = clips[name]
+        out += bytes([len(name)]) + name.encode() + struct.pack("<fII", dur, len(frames), fps)
+        out += frames.astype("<f4").tobytes()
+    with open(path, "wb") as f:
+        f.write(out)
+    print(f"{path}: {h:.2f} high, {'a cape' if 'Weapon' in at else 'hand at ' + str(np.round(hand, 2))}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        raise SystemExit(__doc__)
+    for model in sys.argv[1:]:
+        rebuild(model)

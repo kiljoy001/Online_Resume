@@ -1218,11 +1218,11 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     let B = cross(baseN, T);
     var n = normalize(baseN + T * ms.bump.x * 0.42 + B * ms.bump.y * 0.42);
     var albedo = ms.albedo;
-    // Baked texture for creatures: vertices carry an atlas UV and an
-    // animation weight (mat.w); scenery has neither and keeps the
-    // procedural material colour untouched.
+    // Baked texture, for what carries an atlas UV: creatures, and a prop
+    // seen up close.  Other scenery has none and keeps the procedural
+    // material colour untouched.
     let tex = textureSampleLevel(creatureTex, creatureSamp, v.texuv, 0.0);
-    if (v.mat.w > 0.001 && (v.texuv.x > 0.0001 || v.texuv.y > 0.0001)) {
+    if (v.texuv.x > 0.0001 || v.texuv.y > 0.0001) {
         albedo = pow(max(tex.rgb, vec3f(0.0)), vec3f(2.2));
         // A figure kept in the dark: its paint is as dim as it is.
         if (v.color.a < 0.05) { albedo *= 0.12; }

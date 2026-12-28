@@ -91,7 +91,7 @@ stood on to the camera the record gives.
 
 Map cells: `#` rock, `.` floor, `E` entry, `>` stair (sealed while any `L`
 remains), `L` a sleeping rune-lever and `l` a turned one, `D` a secret door
-still hidden and `d` one found, `U` a ladder end, `X` a waystone out, `P` a deep portal, `C`/`T`
+still hidden and `d` one found, `U` a ladder end, `<` a stair up in the wall to the surface and `u` one to a floor above, `X` the door out of the pens, `P` a deep portal, `C`/`T`
 chests, `^` a trap, `A` a shrine, `F` a fountain, `S` a trader, `B` a boss.
 
 A moving part's vertices carry `[slot + 1, bone]` in their skin indices with

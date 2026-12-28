@@ -4,16 +4,16 @@ import { FxBurstSystem, BellNoteSystem, armClip } from "./spell-vfx.js?v=12";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
 import { createRetroSfx } from "./retro-sfx.js?v=11";
-import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=11";
+import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=12";
 import { mat4Multiply, mat4Perspective, mat4Ortho, vec3Normalize, vec3Cross, mat4LookAt } from "./gpu-math.js?v=1";
 import {
     MONSTER_MAP, MODEL_REV, MAX_ANIM_INSTANCES,
     createModelCache, sampleClipBones, blendBones, turnBone, writeBoneMatrix,
     PARTY_Z, STAGE_WIDTH, stageSpot, stageScale, stageShade, stageStep,
-} from "./models.js?v=5";
+} from "./models.js?v=6";
 import { PROFILES, PROFILE_ORDER, detectProfile, saveProfile, createGovernor, nextLower } from "./profiles.js?v=2";
 import { VERTEX_FLOATS } from "./mesh-writer.js?v=4";
-import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, FALL_START } from "./scene-mesh.js?v=20";
+import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, FALL_START } from "./scene-mesh.js?v=21";
 import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside } from "./mechanisms.js?v=4";
 import { handOf, carry, away } from "./weapons.js?v=1";
 import { trackOmens, stepOmens, omenBones } from "./omens.js?v=2";
@@ -1337,7 +1337,7 @@ function updateCamera(dt) {
 // ---------------------------------------------------------------- frame
 
 // A hero's move, in seconds, and when in it the blow lands: the clips of
-// scripts/build_battle_clips.py are made to these.
+// scripts/build_clips.py are made to these.
 const SWING = 0.72, LAND = 0.30;
 // And when a monster's does.
 const FOE_LAND = 0.21;
@@ -1413,6 +1413,7 @@ function updateBoneMats(time) {
                     ? state.fx.struck.some((x) => Math.abs(inst.mx - x) < 0.01)
                     : Math.abs(inst.mx - state.fx.tx) < 0.01)) {
                     clipName = "hit"; ct = (fxAge / 0.42) * mesh.clips.hit.duration; loop = false;
+                    ease = Math.min(1, fxAge / 0.04, (0.42 - fxAge) / 0.10);
                 } else if (state.fx.attackers && state.fx.attackers.length > 0) {
                     const rel = fxAge - state.fx.lead;
                     const slot = Math.floor(rel / 0.50), slotAge = rel - slot * 0.50;
@@ -1432,6 +1433,7 @@ function updateBoneMats(time) {
                             "chime-staff": "cast" })[fam] || "attack";
                         if (!mesh.clips[clipName]) clipName = "attack";
                         ct = (slotAge / 0.48) * mesh.clips[clipName].duration; loop = false;
+                        ease = Math.min(1, slotAge / 0.08, (0.48 - slotAge) / 0.10);
                     }
                 }
             }

@@ -164,8 +164,12 @@ const NPC_MODELS = [
     "prop_portal", "prop_notice_board",
 ];
 
+// Props with a tile of their own on creature_atlas.png; the rest are painted
+// by the vertex.
+export const BAKED_PROPS = new Set(["prop_notice_board"]);
+
 // Bump when any model .bin is rebuilt, so browsers drop cached meshes.
-export const MODEL_REV = "mazat9";
+export const MODEL_REV = "mazat10";
 
 // The model cache. onLoaded(name) runs once a model is in, so a scene
 // built while it was loading can be built again with it.

@@ -8,7 +8,7 @@
 // wanted was in (town: null when the grid is no town), so the renderer can
 // build it again when they arrive.
 
-import { MONSTER_MAP, MAX_ANIM_INSTANCES, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=5";
+import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=6";
 import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
 import {
@@ -435,7 +435,9 @@ function mapMesh(grid, env) {
     const at = (x, y) =>
         x >= 0 && y >= 0 && y < gh && x < rows[y].length
             ? rows[y][x] : '#';
-    const isWall = (x, y) => at(x, y) === '#' || at(x, y) === '~' || at(x, y) === 'D';
+    // A stair up cut into the wall: '<' climbs to daylight, 'u' to a floor above.
+    const isStair = (x, y) => at(x, y) === '<' || at(x, y) === 'u';
+    const isWall = (x, y) => at(x, y) === '#' || at(x, y) === '~' || at(x, y) === 'D' || isStair(x, y);
     const isOpen = (x, y) => !isWall(x, y);
     setTreeOpen(isOpen);
     const hb = (a, b) => (((a * 73856093) ^ (b * 19349663)) >>> 0) & 255;
@@ -529,6 +531,12 @@ function mapMesh(grid, env) {
         } else {
             const biomeSeed = cistern ? 202 : vault ? 303 : 101;
             blockPlan = planDungeonBlocks(rows, isOpen, manifest, biomeSeed);
+            // A kit block brings its own walls, which would close a stair up.
+            for (let y = 0; y < gh; y++)
+                for (let x = 0; x < gw; x++)
+                    if (isStair(x, y))
+                        for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]])
+                            blockPlan.delete(`${x + dx},${y + dy}`);
             const needed = new Set();
             for (const p of blockPlan.values()) needed.add(p.block.slug);
             blocks.requestBiome(dungeonBiome, Array.from(needed));
@@ -616,6 +624,50 @@ function mapMesh(grid, env) {
             addBox(x + um, vm, y + 1 + dm, us, vs, ds, col, matId, emissive, ao, seed, uvScale);
         else
             addBox(x - dm, vm, y + um, ds, vs, us, col, matId, emissive, ao, seed, uvScale);
+    }
+
+    // The stair up: a flight of real steps rising into the rock of its own
+    // wall cell, through an arch, to a landing lit from above. dir is the side
+    // of the cell it is walked at from; depth below 0 is into the rock.
+    function stairUp(x, y, dir) {
+        const seed = hb(x, y) / 255.0;
+        const day = at(x, y) === '<';
+        const wallMat = dungeonWallMat, wallCol = dungeonWallCol;
+        const trim = ruin || pens ? RUIN_RAIL : cistern ? [0.26, 0.38, 0.44] : vault ? [0.42, 0.22, 0.18] : [0.50, 0.46, 0.41];
+        const light = day ? [0.80, 0.90, 1.0] : ruin ? RUIN_GLOW : [1.0, 0.70, 0.34];
+        const U0 = 0.17, U1 = 0.83, ARCH = 2.55, TOP = 5.2, BACK = -0.97;
+        const box = (u0, u1, v0, v1, d0, d1, col, mat, glow = 0, ao = 0.95) =>
+            wallBox(x, y, dir, u0, u1, v0, v1, d0, d1, col, mat, glow, ao, seed);
+        const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+        // The rock either side and over the arch, as thick as the cell, so
+        // the well has walls of its own; and the shaft it climbs into.
+        box(0.0, U0, 0, TOP, BACK, 0, wallCol, wallMat, 0, 0.9);
+        box(U1, 1.0, 0, TOP, BACK, 0, wallCol, wallMat, 0, 0.9);
+        box(U0, U1, ARCH, TOP, -0.16, 0, wallCol, wallMat, 0, 0.9);
+        box(0.0, 1.0, 0, TOP, BACK - 0.02, BACK, shade(wallCol, 0.8), wallMat, 0, 0.8);
+        // Steps: 11 risers of 22 cm, each a full block down to the floor.
+        const STEPS = 11, RISE = 0.22, GOING = 0.072;
+        for (let s = 0; s < STEPS; s++) {
+            const front = -0.03 - s * GOING, top = RISE * (s + 1);
+            box(U0, U1, 0, top - 0.05, BACK, front, shade(trim, 0.62 + 0.03 * s), MAT_STONE, 0, 0.75 + 0.02 * s);
+            // the tread, proud of its riser, so every step has an edge
+            box(U0, U1, top - 0.05, top, BACK, front + 0.012, shade(trim, 0.95 + 0.03 * s), MAT_TRIM);
+        }
+        // The landing's light: the sky, or the lamps of the floor above.
+        box(U0, U1, STEPS * RISE + 0.02, TOP - 0.1, BACK, BACK + 0.012, light, MAT_PLASTER, day ? 2.8 : 1.3, 1.0);
+        // The arch: jambs on footings, a stepped head and its keystone.
+        for (const [a, b] of [[U0 - 0.09, U0 + 0.01], [U1 - 0.01, U1 + 0.09]]) {
+            box(a, b, 0, ARCH - 0.2, -0.05, 0.07, trim, MAT_TRIM);
+            box(a - 0.02, b + 0.02, 0, 0.26, -0.05, 0.10, shade(trim, 0.85), MAT_TRIM);
+            box(a - 0.02, b + 0.02, ARCH - 0.34, ARCH - 0.2, -0.05, 0.10, trim, MAT_TRIM);
+        }
+        box(U0 - 0.09, U0 + 0.10, ARCH - 0.2, ARCH + 0.12, -0.05, 0.07, trim, MAT_TRIM);
+        box(U1 - 0.10, U1 + 0.09, ARCH - 0.2, ARCH + 0.12, -0.05, 0.07, trim, MAT_TRIM);
+        box(U0 + 0.10, U1 - 0.10, ARCH - 0.06, ARCH + 0.22, -0.05, 0.07, trim, MAT_TRIM);
+        box(0.45, 0.55, ARCH - 0.12, ARCH + 0.30, -0.05, 0.10, shade(trim, 1.15), MAT_TRIM);
+        const [ox, oz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][dir];
+        lanterns.push([x + 0.5 - ox * 0.25, 3.1, y + 0.5 - oz * 0.25, light[0], light[1], light[2], day ? 3.0 : 2.0]);
+        lanterns.push([x + 0.5 + ox * 0.45, 1.5, y + 0.5 + oz * 0.45, light[0], light[1], light[2], 1.0]);
     }
 
     // Crossed billboard-style animated procedural torch flame
@@ -974,8 +1026,9 @@ function mapMesh(grid, env) {
         // a prop has its own proportions; the grid's x and z are scaled later
         const across = name === "prop_portal" ? s : s / CELL;
         const base = vertices.length / VERTEX_FLOATS, v = mesh.verts;
+        const baked = BAKED_PROPS.has(name);
         for (let k = 0; k < v.length; k += 16) {
-            skin.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            skin.push(0, 0, 0, 0, 0, 0, 0, 0, baked ? v[k + 6] : 0, baked ? v[k + 7] : 0);
             const px = v[k] * across, pz = v[k + 2] * across, nx = v[k + 3], nz = v[k + 5];
             vertices.push(cx + px * cy + pz * sy, v[k + 1] * s, cz - px * sy + pz * cy,
                 nx * cy + nz * sy, v[k + 4], -nx * sy + nz * cy,
@@ -1073,7 +1126,7 @@ function mapMesh(grid, env) {
                     addBox(x + u, 2.16, y + 0.5 + f * 0.09, 0.11, 0.05, 0.11, [0.14, 0.13, 0.13], MAT_IRON, 0, 0.9, seed);
                 }
             }
-            for (const u of [0.08, 0.92]) lanterns.push([x + u, 2.0, y + 0.5 + f * 0.16, 1.0, 0.76, 0.36, 2.6]);
+            for (const u of [0.08, 0.92]) lanterns.push([x + u, 2.0, y + 0.5 + f * 0.16, 1.0, 0.76, 0.36, 1.2]);
             addBox(x + 0.5, 0.30, y + 0.5 - f * 0.30, 0.34, 0.60, 0.10, [0.50, 0.49, 0.46], MAT_STONE, 0, 0.9, seed);
         }
         else if (c === 'h') {
@@ -1124,23 +1177,6 @@ function mapMesh(grid, env) {
             facade(x, y, wallDir(x, y), true, false, [0.58, 0.24, 0.16], seed);
         else if (c === 'Y')
             sealedDoor(x, y, wallDir(x, y), seed);
-        else if (c === 'X') {
-            // A waystone, not a portal: a grey standing stone
-            // with a carved golden ring.  The vortex look
-            // belongs to the deep portal ('P') alone; dressing
-            // the exit as one taught players that every portal
-            // leads outside.
-            addBox(x + 0.5, 1.05, y + 0.5, 0.34, 2.1, 0.16, [0.46, 0.48, 0.54], MAT_TRIM, 0, 0.9, seed);
-            addBox(x + 0.5, 2.16, y + 0.5, 0.44, 0.14, 0.20, [0.38, 0.40, 0.46], MAT_TRIM, 0, 0.9, seed);
-            addBox(x + 0.5, 0.10, y + 0.5, 0.60, 0.20, 0.34, [0.34, 0.36, 0.42], MAT_TRIM, 0, 0.9, seed);
-            addQuad([x + 0.30, 0.85, y + 0.40], [x + 0.70, 0.85, y + 0.40],
-                [x + 0.70, 1.65, y + 0.40], [x + 0.30, 1.65, y + 0.40],
-                [0, 0, 1], 1.0, [1.0, 0.80, 0.30], MAT_PORTAL, 1.6, 1.0, seed);
-            addQuad([x + 0.08, 0.04, y + 0.92], [x + 0.92, 0.04, y + 0.92],
-                [x + 0.92, 0.04, y + 0.08], [x + 0.08, 0.04, y + 0.08],
-                [0, 1, 0], 1.0, [1.0, 0.80, 0.30], MAT_PORTAL, 1.2, 1.0, seed);
-            lanterns.push([x + 0.5, 1.6, y + 0.5, 1.0, 0.78, 0.30, 2.4]);
-        }
         else if (c === 'C' || c === 'T') {
             // Iron-bound wooden treasure chest with lid, brass bands & warm golden glint
             addBox(x + 0.5, 0.24, y + 0.5, 0.60, 0.48, 0.42, [0.40, 0.24, 0.12], MAT_WOOD, 0, 0.9, seed);
@@ -1763,6 +1799,10 @@ function mapMesh(grid, env) {
                     const ny = d === 0 ? y - 1 : d === 2 ? y + 1 : y;
                     if (isOpen(nx, ny)) {
                         anyOpen = true;
+                        if (isStair(x, y)) {
+                            stairUp(x, y, d);
+                            continue;
+                        }
                         if (!blockCovered(nx, ny)) {
                             wallFace(x, y, d);
                         }
@@ -1967,7 +2007,8 @@ function mapMesh(grid, env) {
                     }
 
                     // Dead-end recessed alcove door in dungeon
-                    if (!outdoor && c !== '>' && c !== 'X' && openCount(x, y) === 1) {
+                    if (!outdoor && c !== '>' && openCount(x, y) === 1
+                        && !isStair(x, y - 1) && !isStair(x + 1, y) && !isStair(x, y + 1) && !isStair(x - 1, y)) {
                         const dd = wallDir(x, y);
                         faceQuad(x, y, dd, 0.32, 0.68, 0, 2.22, [0.05, 0.04, 0.035], 0.02, MAT_WOOD, 0, 0.45, seed);
                         faceBox(x, y, dd, 0.26, 0.33, 0, 2.30, 0, 0.08, [0.48, 0.43, 0.38], MAT_TRIM, 0, 0.9, seed);

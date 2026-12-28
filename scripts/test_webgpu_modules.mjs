@@ -588,7 +588,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=74"),
+    assert.ok(app.includes("webgpu3d.js?v=75"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -927,13 +927,8 @@ test("webgpu3d: battle stands the party with backs to camera", () => {
         "scene party reaches the stage state");
 });
 
-test("webgpu3d: the waystone is not dressed as a portal", () => {
-    const src = rendererSource();
-    const xSeg = src.split("c === 'X'")[1].split("else if")[0];
-    assert.ok(!xSeg.includes("facade("), "waystone must not use the vortex facade");
-    assert.ok(xSeg.includes("MAT_PORTAL") && xSeg.includes("1.0, 0.80, 0.30"),
-        "waystone shows the golden exit ring");
-    const pSeg = src.split("c === 'P'")[1].split("else if")[0];
+test("webgpu3d: the deep portal shows its far side", () => {
+    const pSeg = rendererSource().split("c === 'P'")[1].split("else if")[0];
     assert.ok(pSeg.includes("dropRows"), "deep portal still shows its far side");
 });
 
@@ -1577,6 +1572,75 @@ test("scene-mesh: a maze's one-way door has its handle on the near side, and its
     assert.ok(handleX("4") > 0.02, "the way west is opened from the east");
     const hall = (c) => meshBuilder({ kind: "dungeon", rows: ["##########", "#E" + c.repeat(7) + "#", "##########"] });
     assert.ok(hall(".").torches.length > hall(",").torches.length, "the dark has fewer torches");
+});
+
+test("scene-mesh: a stair up is a flight of steps rising into the wall", () => {
+    const build = (c) => meshBuilder({ kind: "dungeon", rows: ["###" + c + "###", "#E....#", "#######"] });
+    // the tops drawn within the stair's own cell, by how far into the rock
+    const tops = (mesh) => {
+        const out = new Map();
+        for (let i = 0; i < mesh.vertices.length; i += VERTEX_FLOATS) {
+            const [x, y, z] = [mesh.vertices[i] / 2.8, mesh.vertices[i + 1], mesh.vertices[i + 2] / 2.8];
+            if (Math.abs(x - 3.17) < 1e-3 && z > 0.01 && z < 0.99 && y > 0.1 && y < 2.5 && mesh.vertices[i + 4] > 0.9)
+                out.set(y.toFixed(2), Math.max(out.get(y.toFixed(2)) || 0, z));
+        }
+        return [...out].map(([y, z]) => [Number(y), z]).sort((a, b) => a[0] - b[0]);
+    };
+    for (const c of ["<", "u"]) {
+        const steps = tops(build(c));
+        assert.ok(steps.length >= 20, `a flight of steps (got ${steps.length})`);
+        // each tread lies on a block of its own, a finger behind its edge
+        for (let i = 2; i < steps.length; i++)
+            assert.ok(steps[i][0] - steps[i - 2][0] < 0.3 && steps[i][1] < steps[i - 2][1], "each a step up, and further in");
+    }
+    assert.strictEqual(tops(build("#")).length, 0, "plain wall has none");
+    const blue = (mesh) => mesh.lanterns.some((l) => l[5] > l[3]);
+    assert.ok(blue(build("<")) && !blue(build("u")), "only the way out is lit by the sky");
+});
+
+test("scene-mesh: the notice board wears its baked texture", () => {
+    const src = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/scene-mesh.js"), "utf8");
+    assert.ok(/import \{[^}]*BAKED_PROPS[^}]*\} from "\.\/models\.js/.test(src), "the list of baked props is imported");
+    assert.ok(src.includes("baked ? v[k + 6] : 0, baked ? v[k + 7] : 0"), "a baked prop hands on its place on the sheet");
+    const buf = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/models/prop_notice_board.bin"));
+    // its own tile is the last: a quarter across from the right, a fifth down from the bottom
+    for (let v = 0, n = buf.readUInt32LE(8); v < n; v++) {
+        const u = buf.readFloatLE(16 + v * 64 + 24), w = buf.readFloatLE(16 + v * 64 + 28);
+        assert.ok(u >= 0.75 && u <= 1 && w >= 0.8 && w <= 1, `vertex ${v} is on the board's tile (${u}, ${w})`);
+    }
+});
+
+test("clips: nobody hangs from the ceiling: knees and elbows bend at rest", () => {
+    const dir = path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/models");
+    const people = fs.readdirSync(dir).filter((f) => /^(party|npc)_.*\.bin$/.test(f));
+    assert.ok(people.length >= 11, "the party and the townspeople");
+    // bones: 3 4 upper arms, 10 11 forearms, 5 6 thighs, 8 9 shins
+    const JOINTS = [[3, 10, "left elbow"], [4, 11, "right elbow"], [5, 8, "left knee"], [6, 9, "right knee"]];
+    for (const f of [...people, "sentinel.bin", "warden.bin"]) {
+        const buf = fs.readFileSync(path.join(dir, f));
+        let off = 16 + buf.readUInt32LE(8) * 104 + buf.readUInt32LE(12) * 4;
+        const bones = buf.readUInt32LE(off), clips = buf.readUInt32LE(off + 4);
+        off += 8;
+        let idle = null;
+        for (let c = 0; c < clips; c++) {
+            const nl = buf.readUInt8(off), name = buf.toString("utf8", off + 1, off + 1 + nl);
+            off += 1 + nl + 4;
+            const nf = buf.readUInt32LE(off); off += 8;
+            if (name === "idle") idle = { off, nf };
+            off += nf * bones * 28;
+        }
+        assert.ok(idle, `${f}: idles`);
+        // the angle between two bones' turns
+        const bend = (fr, a, b) => {
+            const q = (k) => [0, 1, 2, 3].map((i) => buf.readFloatLE(idle.off + (fr * bones + k) * 28 + i * 4));
+            const [p, r] = [q(a), q(b)];
+            return 2 * Math.acos(Math.min(1, Math.abs(p.reduce((s, v, i) => s + v * r[i], 0)))) * 180 / Math.PI;
+        };
+        for (let fr = 0; fr < idle.nf; fr += 5)
+            for (const [upper, lower, what] of JOINTS)
+                // a monster's weapon is modelled as one piece with its right arm
+                assert.ok((lower === 11 && /^(sentinel|warden)/.test(f)) || bend(fr, upper, lower) > 8, `${f}: ${what} is bent at frame ${fr} (${bend(fr, upper, lower).toFixed(1)})`);
+    }
 });
 
 test("scene-mesh: a ladder climbs to a ceiling hatch, and its gallery end rises from a floor hatch", () => {

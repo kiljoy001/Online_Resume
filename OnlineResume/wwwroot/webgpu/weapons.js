@@ -4,7 +4,7 @@
 // A weapon is made along +z from the grip at the origin, x across it and y its
 // back: a blade's edge and an axe's bit face -y, the way a blow travels.  The
 // party's models carry it on the bone they have no other use for
-// (scripts/build_battle_clips.py), in the right hand.  A bow is in the left,
+// (scripts/build_clips.py), in the right hand.  A bow is in the left,
 // made as it hangs there: its limbs along z and the string above.
 
 const RAD = Math.PI / 180;

@@ -214,6 +214,23 @@ type=project
 	limitation=The XMX kernels are proposed in open PRs #327 and #328 and are not merged upstream.
 
 type=project
+	slug=hunyuan-sycl
+	name=hunyuan-sycl
+	tagline=Image-to-3D on Intel GPUs: Hunyuan3D-2.1 in native SYCL
+	kind=software
+	language=C++ / SYCL
+	status=Active
+	repo=https://github.com/kiljoy001/hunyuan-sycl
+	featured=true
+	paragraph=hunyuan-sycl is a port of Tencent's Hunyuan3D-2.1 to C++ and SYCL. One picture goes in and a textured 3D model comes out, on an Intel Arc GPU, with no PyTorch, CUDA or OpenVINO at run time.
+	paragraph=It covers the whole pipeline: the DINOv2 image encoders, the shape diffusion transformer and its decoder, marching cubes, a software rasterizer that was CUDA, the multiview paint UNet, and the texture bake.
+	paragraph=It was written to make props and creatures for Vaultfall.
+	highlight=Each stage checked against the original code, or the library it uses, on the same inputs.
+	highlight=About an hour for a full-quality model on an Intel Arc Pro B50 (16 GB), one stage on the GPU at a time.
+	limitation=Run only on the Arc Pro B50 so far.
+	limitation=Under Tencent's community licence, as the original is; it is not an open source licence.
+
+type=project
 	slug=ninepsharp
 	name=NinePSharp
 	tagline=A modular .NET 9P toolkit and server

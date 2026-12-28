@@ -1,6 +1,6 @@
 // Real-time WebGPU Compute implementation of NVIDIA/DUT's
 // Neural Deformable Optimizer (NeDO — 113,574 pretrained parameters from zhojyu/nedo).
-// Uses only 6 storage buffers (strictly <= WebGPU's guaranteed maxStorageBuffersPerShaderStage=8)
+// Uses only 6 storage buffers and 2 uniform ones (strictly <= WebGPU's guaranteed maxStorageBuffersPerShaderStage=8)
 // and validates with pushErrorScope so it can never poison the main 3D render pass.
 
 const NEDO_WGSL = /* wgsl */ `
@@ -83,6 +83,49 @@ const OFF_SCL2_B: u32 = 113571u;
 @group(0) @binding(5) var<storage, read_write> scratch: array<f32>;
 @group(0) @binding(6) var<storage, read_write> renderVerts: array<f32>;
 
+// Who wears a cape: x = its first vertex, y = columns, z = rows, w = how many
+// limbs; how far they have gone since the last step, and w = 1 when the last
+// column is sewn to the first, as a skirt is; and the limbs, each two
+// points with the body's thickness there.
+struct Wearer {
+    info: vec4f,
+    shift: vec4f,
+    limbs: array<vec4f, 18>,
+};
+@group(0) @binding(7) var<uniform> wearers: array<Wearer, 5>;
+
+// Keep a point where it may be: above the floor, before its wall, no further
+// from where it hangs than the cloth is long, and outside whoever wears it.
+fn hold(i: u32, v: VertexState, to: vec3f) -> vec3f {
+    var np = vec3f(to.x, max(0.08, to.y), to.z);
+    let wn = vec2f(v.vel.w, v.grad.w);
+    if (dot(wn, wn) > 0.5) {
+        let d = np.x * wn.x + np.z * wn.y - v.lastGrad.w;
+        if (d < 0.0) {
+            np.x -= d * wn.x;
+            np.z -= d * wn.y;
+        }
+    }
+    let who = u32(v.lastUpd.w + 0.5);
+    if (who == 0u) { return np; }
+    let info = vec4u(wearers[who - 1u].info);
+    let pin = verts[info.x + (i - info.x) % info.y].pos.xyz;
+    let line = np - pin;
+    let far = length(line);
+    if (far > v.lastGrad.w) { np = pin + line * (v.lastGrad.w / far); }
+    for (var k = 0u; k < info.w; k++) {
+        let a = wearers[who - 1u].limbs[k * 2u];
+        let b = wearers[who - 1u].limbs[k * 2u + 1u];
+        let ab = b.xyz - a.xyz;
+        let t = clamp(dot(np - a.xyz, ab) / max(1e-6, dot(ab, ab)), 0.0, 1.0);
+        let off = np - (a.xyz + ab * t);
+        let r = mix(a.w, b.w, t);
+        let d = length(off);
+        if (d < r && d > 1e-5) { np += off * ((r - d) / d); }
+    }
+    return np;
+}
+
 fn offH0(i: u32) -> u32 { return 4u + i * 96u; }
 fn offHN1(i: u32) -> u32 { return 4u + p.numVerts * 96u + i * 96u; }
 fn offHOut(i: u32) -> u32 { return 4u + p.numVerts * 192u + i * 96u; }
@@ -106,25 +149,24 @@ fn predict(@builtin(global_invocation_id) gid: vec3u) {
     let i = gid.x;
     if (i >= p.numVerts) { return; }
     var v = verts[i];
+    // Cloth goes most of the way with who wears it, and trails the rest.
+    let who = u32(v.lastUpd.w + 0.5);
+    if (who > 0u && v.pos.w < 0.5) {
+        // A short skirt keeps closer, or a lunge would throw it up.
+        let gone = wearers[who - 1u].shift;
+        v.pos = vec4f(v.pos.xyz + gone.xyz * mix(0.8, 0.97, gone.w), v.pos.w);
+    }
     v.prevPos = vec4f(v.pos.xyz, v.prevPos.w);
     if (v.pos.w < 0.5) {
         let inert = v.pos.xyz + (p.dt * p.damping) * v.vel.xyz;
         v.inert = vec4f(inert, v.inert.w);
-        var np = vec3f(inert.x, max(0.08, inert.y - p.gravity * p.dt * p.dt), inert.z);
-        let wn = vec2f(v.vel.w, v.grad.w);
-        if (dot(wn, wn) > 0.5) {
-            let d = np.x * wn.x + np.z * wn.y - v.lastGrad.w;
-            if (d < 0.0) {
-                np.x -= d * wn.x;
-                np.z -= d * wn.y;
-            }
-        }
+        let np = hold(i, v, vec3f(inert.x, inert.y - p.gravity * p.dt * p.dt, inert.z));
         v.pos = vec4f(np, 0.0);
     } else {
         v.inert = vec4f(v.pos.xyz, v.inert.w);
     }
     v.lastGrad = vec4f(0.0, 0.0, 0.0, v.lastGrad.w);
-    v.lastUpd = vec4f(0.0);
+    v.lastUpd = vec4f(0.0, 0.0, 0.0, v.lastUpd.w);
     verts[i] = v;
     if (i == 0u) {
         scratch[0] = 1.0;
@@ -479,22 +521,54 @@ fn applyStep(@builtin(global_invocation_id) gid: vec3u) {
         let sc = vec3f(exp(scratch[1]), exp(scratch[2]), exp(scratch[3]));
         let bDir = offDir(i);
         let d3 = vec3f(scratch[bDir], scratch[bDir + 1u], scratch[bDir + 2u]);
-        let upd = clamp(sc * d3, vec3f(-0.18), vec3f(0.18));
-        var np = v.pos.xyz + upd;
-        np.y = max(0.08, np.y);
-        let wn = vec2f(v.vel.w, v.grad.w);
-        if (dot(wn, wn) > 0.5) {
-            let d = np.x * wn.x + np.z * wn.y - v.lastGrad.w;
-            if (d < 0.0) {
-                np.x -= d * wn.x;
-                np.z -= d * wn.y;
-            }
+        var upd = clamp(sc * d3, vec3f(-0.18), vec3f(0.18));
+        if (v.lastUpd.w > 0.5) {
+            // The network's steps are sized by the whole cloth's need and
+            // never grow small, which shivers.  A cape's point goes no
+            // further than what pulls on it could take it.
+            let most = 1.5 * length(v.grad.xyz) / (v.prevPos.w / max(1e-5, p.dt * p.dt) + p.stiffness * 5.0);
+            let len = length(upd);
+            if (len > most) { upd *= most / len; }
         }
+        let np = hold(i, v, v.pos.xyz + upd);
         v.pos = vec4f(np, 0.0);
         v.lastGrad = vec4f(v.grad.xyz, v.lastGrad.w);
-        v.lastUpd = vec4f(upd, 0.0);
+        v.lastUpd = vec4f(upd, v.lastUpd.w);
         verts[i] = v;
     }
+}
+
+// A cape is looked at closely, and few steps of the solver leave its threads
+// long and short by turns: draw each point to where its threads would have
+// it, all at once (easeTo finds the place, easeOn goes there).
+@compute @workgroup_size(64)
+fn easeTo(@builtin(global_invocation_id) gid: vec3u) {
+    let i = gid.x;
+    if (i >= p.numVerts) { return; }
+    let v = verts[i];
+    if (v.lastUpd.w < 0.5 || v.pos.w > 0.5) { return; }
+    var sum = vec3f(0.0);
+    var n = 0.0;
+    for (var e = rowPtr[i]; e < rowPtr[i + 1u]; e++) {
+        let ed = edges[e];
+        let o = verts[ed.other].pos;
+        let line = o.xyz - v.pos.xyz;
+        let len = length(line);
+        // The one that hangs fast does not come to meet it.
+        let share = select(0.5, 1.0, o.w > 0.5) * ed.stiffScale;
+        if (len > 1e-5) { sum += line * ((len - ed.restLen) / len * share); }
+        n += ed.stiffScale;
+    }
+    verts[i].grad = vec4f(v.pos.xyz + sum * (1.6 / max(n, 1.0)), v.grad.w);
+}
+
+@compute @workgroup_size(64)
+fn easeOn(@builtin(global_invocation_id) gid: vec3u) {
+    let i = gid.x;
+    if (i >= p.numVerts) { return; }
+    let v = verts[i];
+    if (v.lastUpd.w < 0.5 || v.pos.w > 0.5) { return; }
+    verts[i].pos = vec4f(hold(i, v, v.grad.xyz), 0.0);
 }
 
 @compute @workgroup_size(64)
@@ -505,7 +579,15 @@ fn finalizeVel(@builtin(global_invocation_id) gid: vec3u) {
     if (v.pos.w < 0.5) {
         let invDt = 1.0 / max(1e-4, p.dt);
         let vel = clamp((v.pos.xyz - v.prevPos.xyz) * invDt, vec3f(-8.0), vec3f(8.0));
-        v.vel = vec4f(vel, v.vel.w);
+        // Heavy cloth close to a body soon comes to rest, a skirt sooner, and
+        // that does not fly upwards.
+        let who = u32(v.lastUpd.w + 0.5);
+        var keep = vec3f(1.0);
+        if (who > 0u) {
+            let sewn = wearers[who - 1u].shift.w > 0.5;
+            keep = select(vec3f(0.90), vec3f(0.80, select(0.80, 0.25, vel.y > 0.0), 0.80), sewn);
+        }
+        v.vel = vec4f(vel * keep, v.vel.w);
         verts[i] = v;
     }
 }
@@ -539,6 +621,22 @@ fn writeRenderVerts(@builtin(global_invocation_id) gid: vec3u) {
         nrm = normalize(nrm);
     }
 
+    // A cape's grid tells its own outside.
+    let who = u32(v.lastUpd.w + 0.5);
+    if (who > 0u) {
+        let info = vec4u(wearers[who - 1u].info);
+        let c = (i - info.x) % info.y;
+        let r = (i - info.x) / info.y;
+        let sewn = wearers[who - 1u].shift.w > 0.5;
+        let row = info.x + r * info.y;
+        let right = select(min(c + 1u, info.y - 1u), (c + 1u) % info.y, sewn);
+        let left = select(max(c, 1u) - 1u, (c + info.y - 1u) % info.y, sewn);
+        let east = verts[row + right].pos.xyz - verts[row + left].pos.xyz;
+        let south = verts[i + select(0u, info.y, r + 1u < info.z)].pos.xyz - verts[i - select(0u, info.y, r > 0u)].pos.xyz;
+        let outward = cross(south, east);
+        if (dot(outward, outward) > 1e-12) { nrm = normalize(outward); }
+    }
+
     let o = i * 16u;
     renderVerts[o + 0u] = pos.x;
     renderVerts[o + 1u] = pos.y;
@@ -555,9 +653,13 @@ fn writeRenderVerts(@builtin(global_invocation_id) gid: vec3u) {
     renderVerts[o + 12u] = v.uvMeta.z;
     renderVerts[o + 13u] = v.inert.w;
     renderVerts[o + 14u] = v.uvMeta.w;
-    renderVerts[o + 15u] = 0.0;
+    renderVerts[o + 15u] = select(0.0, 1.0, who > 0u);
 }
 `;
+
+// As Wearer is laid out in the shader.
+const EASINGS = 12;
+export const MAX_WEARERS = 5, WEARER_FLOATS = (2 + 18) * 4;
 
 export class NedoClothSystem {
     constructor(device) {
@@ -595,6 +697,7 @@ export class NedoClothSystem {
                     { binding: 4, visibility: GPUShaderStage.COMPUTE, buffer: { type: "read-only-storage" } },
                     { binding: 5, visibility: GPUShaderStage.COMPUTE, buffer: { type: "storage" } },
                     { binding: 6, visibility: GPUShaderStage.COMPUTE, buffer: { type: "storage" } },
+                    { binding: 7, visibility: GPUShaderStage.COMPUTE, buffer: { type: "uniform" } },
                 ],
             });
             const layout = this.device.createPipelineLayout({ bindGroupLayouts: [this.bgl] });
@@ -610,6 +713,8 @@ export class NedoClothSystem {
                 blockPass: mk("blockPass"),
                 scaleAvg: mk("scaleAvg"),
                 applyStep: mk("applyStep"),
+                easeTo: mk("easeTo"),
+                easeOn: mk("easeOn"),
                 finalizeVel: mk("finalizeVel"),
                 writeRenderVerts: mk("writeRenderVerts"),
             };
@@ -633,7 +738,7 @@ export class NedoClothSystem {
     destroyScene() {
         if (!this.scene) return;
         const s = this.scene;
-        for (const k of ["paramBuf", "vertBuf", "rowPtrBuf", "edgeBuf", "scratchBuf", "renderVertBuf", "indexBuf"]) {
+        for (const k of ["paramBuf", "wearerBuf", "vertBuf", "rowPtrBuf", "edgeBuf", "scratchBuf", "renderVertBuf", "indexBuf"]) {
             if (s[k]) s[k].destroy();
         }
         this.scene = null;
@@ -650,6 +755,7 @@ export class NedoClothSystem {
         const vStates = [];
         const adj = [];
         const indices = [];
+        const wearers = [];
 
         for (const pc of pieces) {
             const cols = pc.cols || 5;
@@ -728,6 +834,16 @@ export class NedoClothSystem {
                         wz = pc.z - lx1 * sy + lz2 * cy;
                     }
 
+                    const cape = pc.cape, spot = r * cols + c;
+                    let fallen = 0;
+                    if (cape) {
+                        [wx, wy, wz] = cape.points[spot].p;
+                        for (let q = r; q > 0; q--) {
+                            const a = cape.points[q * cols + c].p, b = cape.points[(q - 1) * cols + c].p;
+                            fallen += Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+                        }
+                    }
+
                     let pinned = 0.0;
                     if (pinMode === "top") pinned = (r === 0) ? 1.0 : 0.0;
                     else if (pinMode === "leading") pinned = (c === 0) ? 1.0 : 0.0;
@@ -737,15 +853,16 @@ export class NedoClothSystem {
 
                     const shade = 1.0 - vf * 0.18;
                     const isBorder = (c === 0 || c === cols - 1 || r === rows - 1);
-                    const cr = isBorder ? Math.min(1.0, col[0] * 0.65 + 0.35) : col[0] * shade;
-                    const cg = isBorder ? Math.min(1.0, col[1] * 0.65 + 0.28) : col[1] * shade;
-                    const cb = isBorder ? Math.min(1.0, col[2] * 0.55 + 0.08) : col[2] * shade;
+                    const dyed = cape && cape.colors[spot];
+                    const cr = dyed ? dyed[0] : isBorder ? Math.min(1.0, col[0] * 0.65 + 0.35) : col[0] * shade;
+                    const cg = dyed ? dyed[1] : isBorder ? Math.min(1.0, col[1] * 0.65 + 0.28) : col[1] * shade;
+                    const cb = dyed ? dyed[2] : isBorder ? Math.min(1.0, col[2] * 0.55 + 0.08) : col[2] * shade;
 
                     const matId = pc.matId !== undefined ? pc.matId : 5.0;
                     const emissive = pc.emissive !== undefined ? pc.emissive : 0.0;
                     const wnx = pc.wall ? pc.wall[0] : 0.0;
                     const wnz = pc.wall ? pc.wall[1] : 0.0;
-                    const wdist = pc.wall ? pc.wall[2] : 0.0;
+                    const wdist = cape ? fallen * 1.03 : pc.wall ? pc.wall[2] : 0.0;
                     vStates.push(
                         wx, wy, wz, pinned,
                         wx, wy, wz, pc.mass || 0.08,
@@ -753,13 +870,15 @@ export class NedoClothSystem {
                         wx, wy, wz, emissive,
                         0, 0, 0, wnz,
                         0, 0, 0, wdist,
-                        0, 0, 0, 0,
+                        0, 0, 0, cape ? wearers.length + 1 : 0,
                         cr, cg, cb, 0.95,
-                        uf, vf, matId, seed
+                        cape ? cape.x : uf, cape ? 0 : vf, matId, seed
                     );
                     adj.push([]);
                 }
             }
+
+            if (pc.cape) wearers.push({ base, cols, rows });
 
             const addEdge = (a, b, stiffScale) => {
                 const ax = vStates[a * 36 + 0], ay = vStates[a * 36 + 1], az = vStates[a * 36 + 2];
@@ -772,12 +891,14 @@ export class NedoClothSystem {
             for (let r = 0; r < rows; r++) {
                 for (let c = 0; c < cols; c++) {
                     const id = base + r * cols + c;
-                    if (c + 1 < cols) addEdge(id, id + 1, 1.0);
+                    const sewn = !!(pc.cape && pc.cape.round), more = c + 1 < cols || sewn;
+                    const next = base + r * cols + (c + 1) % cols;
+                    if (more) addEdge(id, next, 1.0);
                     if (r + 1 < rows) addEdge(id, id + cols, 1.0);
-                    if (c + 1 < cols && r + 1 < rows) {
-                        addEdge(id, id + cols + 1, 0.55);
-                        addEdge(id + 1, id + cols, 0.55);
-                        const i00 = id, i10 = id + 1, i01 = id + cols, i11 = id + cols + 1;
+                    if (more && r + 1 < rows) {
+                        addEdge(id, next + cols, 0.55);
+                        addEdge(next, id + cols, 0.55);
+                        const i00 = id, i10 = next, i01 = id + cols, i11 = next + cols;
                         indices.push(i00, i01, i11, i00, i11, i10);
                         indices.push(i00, i11, i01, i00, i10, i11);
                     }
@@ -821,6 +942,10 @@ export class NedoClothSystem {
             size: 64,
             usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
         });
+        const wearerBuf = this.device.createBuffer({
+            size: MAX_WEARERS * WEARER_FLOATS * 4,
+            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        });
         const vertBuf = mkStorage(vStates.length * 4, new Float32Array(vStates));
         const rowPtrBuf = mkStorage(rowPtr.byteLength, rowPtr);
         const edgeBuf = mkStorage(edgeBufData.byteLength, edgeBufData);
@@ -844,6 +969,7 @@ export class NedoClothSystem {
                 { binding: 4, resource: { buffer: edgeBuf } },
                 { binding: 5, resource: { buffer: scratchBuf } },
                 { binding: 6, resource: { buffer: renderVertBuf } },
+                { binding: 7, resource: { buffer: wearerBuf } },
             ],
         });
 
@@ -852,6 +978,8 @@ export class NedoClothSystem {
             numEdges: totalEdges,
             indexCount: idxArr.length,
             paramBuf,
+            wearerBuf,
+            wearers,
             vertBuf,
             rowPtrBuf,
             edgeBuf,
@@ -860,6 +988,20 @@ export class NedoClothSystem {
             indexBuf,
             bindGroup,
         };
+    }
+
+    /** Before a step: what wear() of capes.js tells of each wearer, in the
+     *  order their pieces were set. */
+    setWearers(told) {
+        if (!this.ready || !this.scene || !told.length) return;
+        const s = this.scene, all = new Float32Array(MAX_WEARERS * WEARER_FLOATS);
+        told.slice(0, s.wearers.length).forEach((t, n) => {
+            const { base, cols, rows } = s.wearers[n], o = n * WEARER_FLOATS;
+            all.set([base, cols, rows, t.limbs.length >> 1, ...t.shift, t.round ? 1 : 0, ...t.limbs.flat()], o);
+            // A hung point has a place and nothing else that changes.
+            t.pins.forEach((p, c) => this.device.queue.writeBuffer(s.vertBuf, (base + c) * 36 * 4, new Float32Array([...p, 1])));
+        });
+        this.device.queue.writeBuffer(s.wearerBuf, 0, all);
     }
 
     step(encoder, dt, time, wind = [2.4, 0.2, 1.4], blast = [0, 1.2, -1.2, 0], numIters = 4) {
@@ -907,6 +1049,10 @@ export class NedoClothSystem {
             disp(this.pipelines.blockPass, s.numVerts);
             disp(this.pipelines.scaleAvg, 1);
             disp(this.pipelines.applyStep, wg);
+        }
+        for (let k = 0; k < (s.wearers.length ? EASINGS : 0); k++) {
+            disp(this.pipelines.easeTo, wg);
+            disp(this.pipelines.easeOn, wg);
         }
         disp(this.pipelines.finalizeVel, wg);
         disp(this.pipelines.writeRenderVerts, wg);

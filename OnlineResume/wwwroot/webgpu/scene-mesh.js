@@ -8,13 +8,15 @@
 // wanted was in (town: null when the grid is no town), so the renderer can
 // build it again when they arrive.
 
-import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=6";
+import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=7";
 import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
 import {
     ladderEnds, layoutKey, rotatePoint, LEVER_SECONDS, SEAL_SECONDS, DOOR_SECONDS, LEAF_SECONDS, GATE_SECONDS,
 } from "./mechanisms.js?v=4";
 import { weaponShape, handOf, leftHanded } from "./weapons.js?v=1";
+import { gearLook } from "./gear.js?v=3";
+import { capeOf } from "./capes.js?v=2";
 import { burdenDresser } from "./burdens.js?v=2";
 import { troubleDresser } from "./town-trouble.js?v=2";
 import {
@@ -333,8 +335,9 @@ function battleMesh(grid, env) {
     const party = Array.isArray(env.party) ? env.party : [];
     const pn = Math.min(party.length, 5);
     for (let i = 0; i < pn; i++) {
-        // A calling, and after a slash the kind of weapon they hold.
-        const [calling, holds = ""] = String(party[i]).toLowerCase().split("/");
+        // A calling, and after slashes the kind of weapon they hold and
+        // each thing they wear.
+        const [calling, holds = "", ...worn] = String(party[i]).toLowerCase().split("/");
         const modelName = PARTY_MODELS[calling];
         if (!modelName) continue;
         const mesh = models.get(modelName);
@@ -375,6 +378,33 @@ function battleMesh(grid, env) {
         const mi = mesh.indices;
         for (let k = 0; k + 2 < mi.length; k += 3) {
             indices.push(base + mi[k], base + mi[k + 2], base + mi[k + 1]);
+        }
+        const look = gearLook(worn);
+        const gear = clipIdx >= 0 && look.size ? models.get(`gear_${calling}`) : null;
+        if (look.size && !gear) models.load(`gear_${calling}`);
+        if (gear) {
+            const gv = gear.verts, gi = gear.indices, put = new Map();
+            // Where there is a solver for it, what falls from a cape or a waist is cloth.
+            const cape = env.cloth ? capeOf(gear, look, mx, mz, es) : null;
+            if (cape) { anim[clipIdx].cape = cape; look.delete(cape.part); }
+            const place = (v) => {
+                if (put.has(v)) return put.get(v);
+                const k = v * 16, so = v * 10, [r, g, b] = look.get(gv[k + 6])[gv[k + 8]], lit = gv[k + 9];
+                for (let n = 0; n < 10; n++) skin.push(gear.skin[so + n]);
+                const at = vertices.length / VERTEX_FLOATS;
+                vertices.push(
+                    mx - gv[k] * es, gv[k + 1] * es, mz - gv[k + 2] * es,
+                    -gv[k + 3], gv[k + 4], -gv[k + 5],
+                    mx, clipIdx,
+                    r * lit, g * lit, b * lit, 1,
+                    MAT_ORGANIC, gv[k + 13], 20, 1
+                );
+                put.set(v, at);
+                return at;
+            };
+            for (let k = 0; k + 2 < gi.length; k += 3)
+                if (look.has(gv[gi[k] * 16 + 6]))
+                    indices.push(place(gi[k]), place(gi[k + 2]), place(gi[k + 1]));
         }
         const shape = clipIdx >= 0 && mesh.skin ? weaponShape(holds) : null;
         if (!shape) continue;

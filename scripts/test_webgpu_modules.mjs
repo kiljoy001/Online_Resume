@@ -2434,13 +2434,14 @@ test("battle fx: a lost party has a song of its own", () => {
 });
 
 // A model's bones and skin as the page reads them.
-async function heroModel(calling) {
+const heroModel = (calling) => loadModel(`party_${calling}`);
+async function loadModel(name) {
     const { createModelCache } = await import("../OnlineResume/wwwroot/webgpu/models.js?v=5");
-    const buf = fs.readFileSync(path.resolve(import.meta.dirname, `../OnlineResume/wwwroot/webgpu/models/party_${calling}.bin`));
+    const buf = fs.readFileSync(path.resolve(import.meta.dirname, `../OnlineResume/wwwroot/webgpu/models/${name}.bin`));
     const old = globalThis.fetch;
     globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length) });
     try {
-        return await createModelCache(() => {}).load(`party_${calling}`);
+        return await createModelCache(() => {}).load(name);
     } finally { globalThis.fetch = old; }
 }
 const HEROES = ["warden", "wayfarer", "arcwright", "cantor", "mender"];
@@ -2487,6 +2488,99 @@ test("attacks: who steps out to strike goes whole, and the blow waits for the sw
     assert.ok(!/inst\.mz \+ step/.test(src), "and does not move the point the bones turn about");
     assert.ok(src.includes("state.landing = { at: state.fx.startTime, land }"), "the effect and number are held");
     assert.ok(src.includes("if (state.landing) state.landing.land();"), "and none is lost to the next");
+});
+
+test("gear: every item worn has parts and colours, and each hero a fitted copy of every part", async () => {
+    const g = await import("../OnlineResume/wwwroot/webgpu/gear.js?v=3");
+    const root = path.resolve(import.meta.dirname, "..");
+    const py = fs.readFileSync(path.join(root, "scripts/build_gear.py"), "utf8");
+    assert.deepEqual([...py.match(/PARTS = \[([^\]]*)\]/)[1].matchAll(/"(\w+)"/g)].map((m) => m[1]), g.PARTS, "both number the parts alike");
+    const items = fs.readFileSync(path.join(root, "OnlineResume/wwwroot/data/vaultfall/items.tab"), "utf8").split(/^(?=id=)/m).slice(1);
+    const worn = items.filter((i) => /^\tslot=(armor|helm|gloves|boots)$/m.test(i)).map((i) => i.match(/^id=(\S+)/)[1]);
+    assert.deepEqual(worn.sort(), g.wornIds().sort(), "every armour, helm, pair of gloves and boots in the game has a look");
+    const looks = new Set();
+    for (const id of worn) {
+        const look = g.gearLook([id]);
+        assert.ok(look.size > 0 && !look.has(-1), `${id} is made of parts there are`);
+        looks.add(JSON.stringify([...look]));
+    }
+    assert.equal(looks.size, worn.length, "no two items look the same");
+    const trim = (w) => JSON.stringify([...g.gearLook([w]).values()][0][2]);
+    assert.equal(new Set(["", "*uncommon", "*rare", "*epic", "*legendary"].map((r) => trim("vault-harness" + r))).size, 5, "a rarer find has another trim");
+    for (const calling of ["warden", "wayfarer", "arcwright", "cantor", "mender"]) {
+        const m = await loadModel(`gear_${calling}`);
+        const have = new Set();
+        for (let k = 0; k < m.verts.length; k += 16) {
+            have.add(m.verts[k + 6]);
+            assert.ok(m.verts[k + 8] >= 0 && m.verts[k + 8] <= 3 && Number.isFinite(m.verts[k]), `${calling}: a sound dye`);
+        }
+        assert.ok(have.delete(g.PARTS.length), `${calling} has limbs for a cape to feel`);
+        assert.equal(have.size, g.PARTS.length, `${calling} has every part`);
+        for (let v = 0; v < m.skin.length; v += 10)
+            assert.ok(Math.abs(m.skin[v + 4] + m.skin[v + 5] + m.skin[v + 6] + m.skin[v + 7] - 1) < 1e-4, `${calling}: gear moves with the body`);
+    }
+});
+
+test("gear: a hero on the stage is dressed in what they wear, and only that", async () => {
+    const mesh = await heroModel("warden"), gear = await loadModel("gear_warden");
+    const asked = [];
+    const build = (who, got = gear) => meshBuilder({ rows: ["r", "0"], kind: "battle-dungeon" }, { party: [who],
+        models: { get: (n) => (n === "party_warden" ? mesh : n === "gear_warden" ? got : undefined), load: (n) => { asked.push(n); } } }).vertices.length / 16;
+    const bare = build("warden/////");
+    const plain = build("warden//scale-coat///"), grand = build("warden//vault-harness/vault-helm/works-gauntlets/vault-sabatons");
+    assert.ok(bare < plain && plain < grand, "more is worn, more is drawn");
+    assert.equal(build("warden//no-such-thing///"), bare, "what the view does not know is not drawn");
+    assert.equal(build("warden//scale-coat///", null), bare, "a hero is drawn before their gear has come");
+    assert.ok(asked.includes("gear_warden"), "and it is sent for");
+});
+
+test("capes: a hero's cape is cloth hung from the shoulders and kept off the body", async () => {
+    const { wear } = await import("../OnlineResume/wwwroot/webgpu/capes.js?v=2");
+    const { NedoClothSystem, WEARER_FLOATS } = await import("../OnlineResume/wwwroot/webgpu/nedo-cloth.js?v=10");
+    for (const calling of ["warden", "wayfarer", "arcwright", "cantor", "mender"]) {
+        const mesh = await heroModel(calling), gear = await loadModel(`gear_${calling}`);
+        const build = (worn, cloth) => meshBuilder({ rows: ["r", "0"], kind: "battle-dungeon" }, { party: [`${calling}//${worn}///`], cloth,
+            models: { get: (n) => (n === `party_${calling}` ? mesh : n === `gear_${calling}` ? gear : undefined), load: () => null } });
+        for (const [worn, round] of [["quilted-robe", true], ["ward-plate", true], ["choir-mantle", false]]) {
+            const skirt = build(worn, true).anim.find((a) => a.kind === "party").cape;
+            assert.ok(skirt && skirt.points.length === skirt.cols * skirt.rows && skirt.rows > 3, `${calling}: the skirt of a ${worn} is cloth too`);
+            assert.equal(skirt.round, round, "a tunic's goes all round, a robe's is open before");
+            const c0 = skirt.points[0].p, c1 = skirt.points[1].p, last = skirt.points[skirt.cols - 1].p;
+            const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+            if (round) assert.ok(gap(last, c0) < gap(c0, c1) * 2 && gap(last, c0) > 1e-3, "its last column is sewn to its first");
+        }
+        const caped = build("eelskin-coat", true), baked = build("eelskin-coat", false);
+        const hero = caped.anim.find((a) => a.kind === "party"), cape = hero.cape;
+        assert.ok(cape && cape.cols * cape.rows === cape.points.length && cape.rows > 3, `${calling}: a whole grid of cloth`);
+        assert.equal(baked.vertices.length / 16 - caped.vertices.length / 16, cape.points.length, "without a solver it is drawn as it was made");
+        assert.ok(!baked.anim.some((a) => a.cape), "and is no cloth");
+        assert.ok(!build("scale-coat", true).anim.some((a) => a.cape), "who wears no cape has none");
+        const still = new Float32Array(14 * 16), gone = new Float32Array(14 * 16);
+        for (let b = 0; b < 14; b++) for (const m of [still, gone]) for (const d of [0, 5, 10, 15]) m[b * 16 + d] = 1;
+        for (let b = 0; b < 14; b++) gone[b * 16 + 14] = -1.5;
+        const first = wear(cape, still, 0), next = wear(cape, gone, 0);
+        assert.ok(Math.hypot(...first.shift) < 1e-6 && Math.abs(next.shift[2] + 1.5) < 1e-5, "the cloth is told how far its wearer went");
+        assert.ok(next.pins.every((p, i) => Math.abs(p[2] - first.pins[i][2] + 1.5) < 1e-5), "and hangs from where the shoulders are");
+        assert.ok(first.limbs.length % 2 === 0 && first.limbs.length <= 18 && first.limbs.every((l) => l[3] > 0.05 && l[3] < 0.3), "limbs are pairs, as thick as a body");
+        // As it was made it lies outside them all.
+        for (const { p } of cape.points) for (let k = 0; k < first.limbs.length; k += 2) {
+            const a = first.limbs[k], b = first.limbs[k + 1], ab = [0, 1, 2].map((n) => b[n] - a[n]);
+            const t = Math.max(0, Math.min(1, ab.reduce((q, x, n) => q + x * (p[n] - a[n]), 0) / ab.reduce((q, x) => q + x * x, 0)));
+            const d = Math.hypot(...[0, 1, 2].map((n) => p[n] - a[n] - ab[n] * t));
+            assert.ok(d > a[3] + (b[3] - a[3]) * t - 0.03, `${calling}: the cape is made to go round the body`);
+        }
+        const wrote = [];
+        const sys = Object.assign(Object.create(NedoClothSystem.prototype), { ready: true,
+            device: { queue: { writeBuffer: (buf, at, d) => wrote.push([buf, at, d]) } },
+            scene: { vertBuf: "verts", wearerBuf: "wearers", wearers: [{ base: 40, cols: cape.cols, rows: cape.rows }] } });
+        sys.setWearers([next]);
+        const told = wrote.find((w) => w[0] === "wearers")[2];
+        assert.deepEqual([...told.slice(0, 4)], [40, cape.cols, cape.rows, next.limbs.length / 2]);
+        assert.ok(8 + next.limbs.length * 4 <= WEARER_FLOATS, "the limbs fit what the shader keeps for one wearer");
+        assert.deepEqual(wrote.filter((w) => w[0] === "verts").map((w) => w[1]), next.pins.map((_, c) => (40 + c) * 144), "only the first row is put in its place");
+    }
+    const src = rendererSource().split("NeDO (113K-param")[1].split("Directional shadow map")[0];
+    assert.ok(src.includes("const stepDue = acting ||"), "a cape keeps up with a hero who moves");
 });
 
 test("attacks: a hero holds what they have equipped", async () => {

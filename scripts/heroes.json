@@ -1,0 +1,22 @@
+{
+  "party_warden": {"height": 1.82, "tile": 14, "recipe": {"name": "Warden", "body": "Male", "build": "PS2", "tone": 14, "hair": "Dark Brown", "eyeColor": "#4a6fb5",
+    "locks": {"AllHair": "AllHair-251"}, "sculpt": {"preset": "Muscular"},
+    "wear": {"Onepiece": "Onepiece-Initial_1001", "Shoes": "Shoes-Initial_070", "AccessoryArm": "AccessoryArm-101"},
+    "suit": "#2447b8", "values": {"eyeSize": -20, "jaw": 20, "browAngle": 24}}},
+  "party_wayfarer": {"height": 1.75, "tile": 15, "recipe": {"name": "Wayfarer", "body": "Male", "build": "PS2", "tone": 10, "hair": "White", "eyeColor": "#4d7f92",
+    "locks": {"AllHair": "AllHair-233"}, "sculpt": {"preset": "Slim"},
+    "wear": {"Onepiece": "Onepiece-Initial_1001", "Shoes": "Shoes-Initial_070", "AccessoryArm": "AccessoryArm-101"},
+    "suit": "#6a35a0", "values": {"eyeSize": -20, "tilt": 25}}},
+  "party_arcwright": {"height": 1.72, "tile": 16, "recipe": {"name": "Arcwright", "body": "Female", "build": "PS2", "tone": 6, "hair": "Orange", "eyeColor": "#a5582e",
+    "locks": {"AllHair": "AllHair-tempest"}, "sculpt": {"preset": "Athletic"},
+    "wear": {"Onepiece": "Onepiece-Initial_1001", "Shoes": "Shoes-Initial_070", "AccessoryArm": "AccessoryArm-101"},
+    "suit": "#d8622a", "values": {"tilt": 20}}},
+  "party_cantor": {"height": 1.70, "tile": 17, "recipe": {"name": "Cantor", "body": "Female", "build": "PS2", "tone": 8, "hair": "Purple", "eyeColor": "#7a58b0",
+    "locks": {"AllHair": "AllHair-222"}, "sculpt": {"preset": "Slim"},
+    "wear": {"Onepiece": "Onepiece-Initial_1001", "Shoes": "Shoes-Initial_070", "AccessoryArm": "AccessoryArm-101"},
+    "suit": "#2c2350", "values": {"tilt": -10}}},
+  "party_mender": {"height": 1.66, "tile": 18, "recipe": {"name": "Mender", "body": "Female", "build": "PS2", "tone": 11, "hair": "Green", "eyeColor": "#3f7f55",
+    "locks": {"AllHair": "AllHair-236"}, "sculpt": {"preset": "Slim"},
+    "wear": {"Onepiece": "Onepiece-Initial_1001", "Shoes": "Shoes-Initial_070", "AccessoryArm": "AccessoryArm-101"},
+    "suit": "#1f8f86", "values": {"eyeSize": 9}}}
+}

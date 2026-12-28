@@ -161,6 +161,7 @@ export function writeBoneMatrix(dst, off, yaw, C, s, bone) {
 const NPC_MODELS = [
     "npc_guard", "npc_merchant", "npc_townsfolk", "npc_townsfolk_b", "npc_townsfolk_c", "npc_keeper",
     "party_warden", "party_wayfarer", "party_arcwright", "party_cantor", "party_mender",
+    "gear_warden", "gear_wayfarer", "gear_arcwright", "gear_cantor", "gear_mender",
     "prop_portal", "prop_notice_board",
 ];
 
@@ -169,7 +170,7 @@ const NPC_MODELS = [
 export const BAKED_PROPS = new Set(["prop_notice_board"]);
 
 // Bump when any model .bin is rebuilt, so browsers drop cached meshes.
-export const MODEL_REV = "mazat10";
+export const MODEL_REV = "mazat14";
 
 // The model cache. onLoaded(name) runs once a model is in, so a scene
 // built while it was loading can be built again with it.

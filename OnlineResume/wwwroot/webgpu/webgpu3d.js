@@ -1,4 +1,5 @@
-import { NedoClothSystem } from "./nedo-cloth.js?v=8";
+import { NedoClothSystem } from "./nedo-cloth.js?v=10";
+import { wear } from "./capes.js?v=2";
 import { planMoodLayers } from "./nes-bgm.js?v=12";
 import { FxBurstSystem, BellNoteSystem, armClip } from "./spell-vfx.js?v=12";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
@@ -10,10 +11,10 @@ import {
     MONSTER_MAP, MODEL_REV, MAX_ANIM_INSTANCES,
     createModelCache, sampleClipBones, blendBones, turnBone, writeBoneMatrix,
     PARTY_Z, STAGE_WIDTH, stageSpot, stageScale, stageShade, stageStep,
-} from "./models.js?v=6";
+} from "./models.js?v=7";
 import { PROFILES, PROFILE_ORDER, detectProfile, saveProfile, createGovernor, nextLower } from "./profiles.js?v=2";
 import { VERTEX_FLOATS } from "./mesh-writer.js?v=4";
-import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, FALL_START } from "./scene-mesh.js?v=21";
+import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, FALL_START } from "./scene-mesh.js?v=24";
 import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside } from "./mechanisms.js?v=4";
 import { handOf, carry, away } from "./weapons.js?v=1";
 import { trackOmens, stepOmens, omenBones } from "./omens.js?v=2";
@@ -230,7 +231,7 @@ const models = createModelCache((name) => {
 // built before a model or block it wanted had loaded is kept, to be built
 // again when that arrives.
 function buildMesh(grid) {
-    const mesh = meshBuilder(grid, { models, blocks: dungeonBlocks, party: state.party });
+    const mesh = meshBuilder(grid, { models, blocks: dungeonBlocks, party: state.party, cloth: !!(state.nedo && state.nedo.ready) });
     animInstances = mesh.anim;
     state.stage = mesh.stage || [];
     trackMechanisms(state.mechSeen, mesh.anim, state.time, mesh.shut);
@@ -1150,6 +1151,9 @@ function updateCamera(dt) {
                                 });
                             }
                             state.showcaseUntil = 0;
+                            // The heroes' capes join these as they are drawn.
+                            state.stagePieces = pieces;
+                            state.capeKey = null;
                             state.nedo.setClothPieces(pieces);
                         } else {
                             state.showcaseUntil = 0;
@@ -1509,6 +1513,25 @@ function updateBoneMats(time) {
     }
     updateBoneMats._last = time;
     state.device.queue.writeBuffer(state.boneBuffer, 0, data);
+    state.boneData = data;
+}
+
+// The animation slots of the heroes whose capes or skirts are cloth.  When they, or what
+// they wear, are others than before, the stage's cloth is hung anew.
+function capedHeroes() {
+    if (!state.nedo || !state.nedo.ready || !state.kind.startsWith("battle")) return [];
+    const slots = [];
+    animInstances.forEach((a, slot) => { if (a.cape && slot < MAX_ANIM_INSTANCES) slots.push(slot); });
+    const key = slots.map((s) => [s, animInstances[s].cape.x, animInstances[s].cape.part, ...animInstances[s].cape.colors[0]].join()).join(";");
+    if (key !== (state.capeKey || "")) {
+        state.capeKey = key;
+        state.nedo.setClothPieces([...(state.stagePieces || []), ...slots.map((s) => {
+            const cape = animInstances[s].cape;
+            cape.mid = null;
+            return { cape, cols: cape.cols, rows: cape.rows, mass: 0.04, matId: 15, seed: 0.1 + s * 0.05 };
+        })]);
+    }
+    return slots;
 }
 
 function writeUniforms(time) {
@@ -1879,6 +1902,7 @@ function frame(now) {
     // Ambient cloth steps at 30Hz everywhere (double dt on step
     // frames): banners and capes do not need 60Hz updates, and
     // it halves the cloth cost in battle too.
+    const caped = capedHeroes();
     if (state.nedo && state.nedo.scene) {
         state.nedoTick = (state.nedoTick || 0) + 1;
         const isTownBanners = state.kind === "town";
@@ -1902,7 +1926,9 @@ function frame(now) {
             if (state.clothPlayPieces)
                 state.nedo.setClothPieces(state.clothPlayPieces);
         }
-        const stepDue = (showcase || isOutdoor || fxBlast > 0) ? true
+        // A cape keeps up with a hero who moves.
+        const acting = caped.length > 0 && fxAge >= 0 && fxAge < 1.6;
+        const stepDue = acting || (showcase || isOutdoor || fxBlast > 0) ? true
             : (state.nedoTick & 1) === 0;
         if (stepDue) {
             const gustSweep = 1.0 + 0.55 * Math.sin(state.time * 0.72);
@@ -1912,9 +1938,10 @@ function frame(now) {
                     ? [5.4 * gustSweep, 0.55, -7.8 * gustSweep]
                     : [0, 0, 0];
             const blast = [state.fx ? state.fx.tx : 0, 1.4, state.fx ? state.fx.tz : -1.2, fxBlast];
-            const iters = showcase ? 5 : fxBlast > 0 ? 3 : 2;
+            const iters = showcase ? 5 : fxBlast > 0 || acting ? 3 : 2;
+            state.nedo.setWearers(caped.map((s) => wear(animInstances[s].cape, state.boneData, s)));
             state.nedo.step(encoder,
-                dt * ((showcase || isOutdoor || fxBlast > 0) ? 1 : 2),
+                dt * ((acting || showcase || isOutdoor || fxBlast > 0) ? 1 : 2),
                 state.time, wind, blast, iters);
         }
     }

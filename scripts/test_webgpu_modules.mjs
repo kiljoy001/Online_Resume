@@ -494,8 +494,122 @@ test("rooms: a shop is shown full width and the street is as it was after", () =
     const enter = src.slice(src.indexOf("function enterRoom("), src.indexOf("function renderRoom("));
     assert.ok(!enter.includes("mapKey") && !enter.includes("state.kind ="), "the floor outside is kept");
     assert.ok(enter.includes('sfx.setTrack("shop-" + room)'));
-    assert.ok(src.includes("if (outside) sfx.setTrack(baseKind);"), "leaving brings the street's song back");
+    assert.ok(src.includes("if (outside) sfx.setTrack(baseKind, state.burden);"), "leaving brings the street's song back");
     assert.ok(src.includes('state.shop ? "100%" : "var(--view-w)"'), "no panel stands beside a room");
+});
+
+test("burden songs: every burden has a song to walk to and one to fight to", async () => {
+    const { SONGS, fieldSongs, fightSongs, tune, chord } = await import("../OnlineResume/wwwroot/webgpu/burden-songs.js");
+    const { BURDEN_SLUGS } = await import("../OnlineResume/wwwroot/webgpu/burdens.js");
+    assert.deepEqual(tune("C4/2 -/2 | A#4"), [60, -1, 0, 0, 70]);
+    assert.deepEqual(chord("Am"), { root: 45, notes: [57, 60, 64, 69] });
+    assert.throws(() => tune("H4/2")); assert.throws(() => chord("Xm"));
+    const heard = new Set();
+    for (const b of BURDEN_SLUGS) {
+        const [floor, own] = fieldSongs("vault", b);
+        assert.equal(floor, "vault", "the floor keeps its own song");
+        for (const name of [own, fightSongs(0, false, b).battle]) {
+            assert.ok(SONGS[name] && !heard.has(name), `${b}: ${name} is a song, and no other burden's`);
+            heard.add(name);
+        }
+    }
+    assert.deepEqual(fieldSongs("dungeon", ""), ["dungeon"]);
+    const leads = Object.values(TRACKS).map((t) => t.lead.join());
+    assert.equal(new Set(leads).size, leads.length, "no two songs have one tune");
+    for (const [name, t] of Object.entries(SONGS)) {
+        assert.equal(t.lead.length % t.bar, 0, `${name} is whole bars`);
+        assert.notEqual(t.lead[0], -1, `${name} does not open on a held note`);
+        assert.ok(t.lead.length * 60 / t.tempo / t.div > 22, `${name} is long enough to live with`);
+    }
+    // Whatever floors they are fought on, no two fights running share a song.
+    let last = "", x = 7;
+    const all = new Set();
+    for (let n = 0; n < 400; n++) {
+        x = (x * 1103515245 + 12345) % 2147483648;
+        const where = Math.floor(x / 65536) % 8;
+        const s = fightSongs(n, where === 7, BURDEN_SLUGS[where] || "", last);
+        assert.notEqual(s.battle, last, `fight ${n}`);
+        for (const k of Object.values(s)) assert.ok(TRACKS[k], k);
+        all.add(last = s.battle);
+    }
+    assert.equal(all.size, 10, "and every one of them comes up");
+});
+
+test("burden songs: a floor's songs take turns, and go on from where a fight broke in", async () => {
+    const { SongOrder } = await import("../OnlineResume/wwwroot/webgpu/burden-songs.js");
+    const o = new SongOrder(TRACKS), floor = ["dungeon", "rustField"];
+    o.play("dungeon", floor);
+    for (let i = 0; i < TRACKS.dungeon.lead.length; i++) o.advance();
+    assert.equal(o.song, "dungeon", "one whole time through");
+    assert.equal(o.advance(), 0);
+    assert.equal(o.song, "rustField", "then the burden's");
+    for (let i = 0; i < 18; i++) o.advance();
+    o.play("battle");
+    assert.equal(o.advance(), 0, "a fight's song is always from the top");
+    o.play("dungeon", floor);
+    assert.equal(o.song, "rustField", "and after it the floor's goes on");
+    assert.equal(o.advance(), 16, "from the bar it was in");
+    for (let i = 17; i < TRACKS.rustField.lead.length; i++) o.advance();
+    o.advance();
+    assert.equal(o.song, "dungeon", "and round again");
+    o.play("engineBattle");
+    o.advance(); o.then("battleLosing");
+    let steps = 1;
+    while (o.song === "engineBattle") { o.advance(); steps++; }
+    assert.equal(steps, 8, "a song of seven to the bar gives way after seven");
+
+    const sent = [];
+    const bgm = createNesBgm({ ensure: () => ({ currentTime: 0, state: "suspended", destination: {} }), tone() {}, noise() {},
+        open: async () => ({ post: (m) => sent.push(m) }) });
+    bgm.ensureStarted();
+    await new Promise((r) => setTimeout(r, 5));
+    bgm.setTrack("cistern", "drowned-saint");
+    assert.deepEqual(sent.at(-1).list, ["cistern", "saintField"], "the chips are given both");
+    const n = sent.length;
+    bgm.setTrack("cistern", "drowned-saint");
+    assert.equal(sent.length, n, "and a step does not start them again");
+    bgm.setTrack("battle-cistern", "drowned-saint");
+    assert.equal(sent.at(-1).play, "saintBattle", "the first fight there is the burden's");
+    bgm.setMood({ screen: "battle", party: 3, partyAtStart: 3, foes: 3, foesAtStart: 3, hp: 20, hpMax: 100 });
+    assert.equal(sent.at(-1).then, "battleLosing", "it still turns to dread");
+    bgm.setMood({ screen: "battle", party: 3, partyAtStart: 3, foes: 3, foesAtStart: 3, hp: 90, hpMax: 100 });
+    assert.equal(sent.at(-1).then, "saintBattle", "and comes back to the song it began with");
+    bgm.setTrack("cistern", "drowned-saint");
+    bgm.setTrack("battle-cistern", "drowned-saint");
+    assert.equal(sent.at(-1).play, "battle", "the next is another");
+    bgm.stop();
+});
+
+test("burden sounds: steps, a fight's opening and far-off sounds are each burden's own", async () => {
+    const { BURDEN_SOUNDS, createFarOff, FAR_FIRST, FAR_LEAST } = await import("../OnlineResume/wwwroot/webgpu/burden-sounds.js");
+    const { BURDEN_SLUGS } = await import("../OnlineResume/wwwroot/webgpu/burdens.js");
+    assert.deepEqual(Object.keys(BURDEN_SOUNDS).sort(), [...BURDEN_SLUGS].sort());
+    const made = new Set();
+    for (const b of BURDEN_SLUGS) {
+        const { step, fight, far } = BURDEN_SOUNDS[b];
+        for (const [name, play, most] of [["step", step, 0.12], ["fight", fight, 0.3], ...Object.entries(far).map(([n, f]) => [n, f, 0.1])]) {
+            const calls = [];
+            play({
+                tone: (f, t, d, w, v, at = 0) => { calls.push(["tone", f, t, d, v, at]); assert.ok(f > 0 && t > 0 && d > 0 && at >= 0 && v > 0 && v <= most, `${b} ${name}`); },
+                noise: (d, c, v, at = 0) => { calls.push(["noise", d, c, v, at]); assert.ok(d > 0 && c > 0 && at >= 0 && v > 0 && v <= most, `${b} ${name}`); },
+                swell: (ns, d, v, at = 0) => { calls.push(["swell", ...ns, d, v, at]); assert.ok(d > 0 && at >= 0 && v > 0 && v <= most, `${b} ${name}`); },
+            }, 1);
+            assert.ok(calls.length, `${b} ${name} makes a sound`);
+            made.add(JSON.stringify(calls));
+        }
+    }
+    assert.equal(made.size, BURDEN_SLUGS.length * 5, "none is another's");
+
+    const far = createFarOff(() => 0);
+    assert.equal(far(100, "rust-choir"), "", "not on the first step in");
+    const first = far(100 + FAR_FIRST, "rust-choir");
+    assert.ok(first);
+    assert.equal(far(100 + FAR_FIRST + FAR_LEAST - 1, "rust-choir"), "", "then quiet for a while");
+    assert.notEqual(far(100 + FAR_FIRST + FAR_LEAST, "rust-choir"), first, "and never the same twice running");
+    for (let t = 200; t < 400; t++) assert.equal(far(t, ""), "", "nothing where nothing is sealed");
+    const src = rendererSource();
+    for (const call of ["sfx.step(state.kind, state.burden)", "sfx.battleStart(state.burden)", "sfx.listen(state.time,"])
+        assert.ok(src.includes(call), call);
 });
 
 test("nes-bgm: a boss has its own song, and a final form", () => {
@@ -686,7 +800,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=81"),
+    assert.ok(app.includes("webgpu3d.js?v=82"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -1008,7 +1122,7 @@ test("webgpu3d: victory music resume follows the current scene", () => {
     assert.ok(!src.includes("victoryTimer"),
         "no fanfare timer: a cleared timer strands the victory loop");
     const seg = src.split("wasBattle && !isBattle")[1].split("} else {")[0];
-    assert.ok(seg.includes("sfx.setTrack(baseKind)"),
+    assert.ok(seg.includes("sfx.setTrack(baseKind, state.burden)"),
         "the first scene back in the world restarts its own music");
 });
 

@@ -2,7 +2,8 @@
 // first pointer, touch or key press unlocks audio; M toggles the music.
 // screenKind() names the screen showing, so the title song can start.
 
-import { createNesBgm } from "./nes-bgm.js?v=13";
+import { createNesBgm } from "./nes-bgm.js?v=14";
+import { BURDEN_SOUNDS, createFarOff } from "./burden-sounds.js?v=1";
 
 export function createRetroSfx({ screenKind }) {
     let ctx = null;
@@ -106,10 +107,17 @@ export function createRetroSfx({ screenKind }) {
         src.stop(t0 + dur + 0.02);
     }
 
+    const kit = { tone, noise, swell }, farOff = createFarOff();
+
     return {
-        setTrack(kind) { bgm.setTrack(kind); },
+        setTrack(kind, burden) { bgm.setTrack(kind, burden); },
         setMood(input) { bgm.setMood(input); },
-        step(kind) {
+        // Now and then, on a burden's floor, something is heard from far off.
+        listen(now, burden) {
+            const name = ctx && farOff(now, burden);
+            if (name) BURDEN_SOUNDS[burden].far[name](kit);
+        },
+        step(kind, burden) {
             const j = 0.92 + Math.random() * 0.16;
             if (kind === "trail") {
                 noise(0.07, 680 * j, 0.14);
@@ -120,6 +128,7 @@ export function createRetroSfx({ screenKind }) {
             } else {
                 tone(115 * j, 58 * j, 0.075, "sine", 0.16);
                 noise(0.05, 900 * j, 0.07);
+                if (BURDEN_SOUNDS[burden]) BURDEN_SOUNDS[burden].step(kit, j);
             }
         },
         turn() {
@@ -130,7 +139,8 @@ export function createRetroSfx({ screenKind }) {
             notes.forEach((n, i) => tone(n, n * 1.01, 0.24, "triangle", 0.22, i * 0.065));
             tone(1046.5, 1046.5, 0.38, "sine", 0.16, 0.20);
         },
-        battleStart() {
+        battleStart(burden) {
+            if (BURDEN_SOUNDS[burden]) BURDEN_SOUNDS[burden].fight(kit);
             tone(146.8, 142.0, 0.18, "sawtooth", 0.18, 0.00);
             tone(174.6, 170.0, 0.18, "sawtooth", 0.18, 0.09);
             tone(220.0, 212.0, 0.36, "sawtooth", 0.22, 0.18);

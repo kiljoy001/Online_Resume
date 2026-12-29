@@ -3,6 +3,8 @@
 // plucked FM strings, bell harmony, punchy same-ratio FM bass) plus PSG-style
 // noise percussion, sustained note ties (S = -1), vibrato, one-shot intros.
 
+import { SONGS, SongOrder, fieldSongs, fightSongs } from "./burden-songs.js?v=1";
+
 const R = 0;  // rest
 const S = -1; // sustain previous note
 
@@ -972,6 +974,7 @@ export const TRACKS = {
     shop: SHOP_TRACK,
     camp: CAMP_TRACK,
     inn: INN_TRACK,
+    ...SONGS,
 };
 
 // FM patch table. ratios[0] is the carrier; the rest are modulators
@@ -1044,7 +1047,7 @@ export const CHIP_SONGS = Object.keys(TRACKS);
 // The chips on the audio thread, or null where they cannot run.
 async function openChips(c) {
     if (!c || !c.audioWorklet || typeof AudioWorkletNode === "undefined") return null;
-    await c.audioWorklet.addModule(new URL("./md-worklet.js?v=4", import.meta.url));
+    await c.audioWorklet.addModule(new URL("./md-worklet.js?v=5", import.meta.url));
     const node = new AudioWorkletNode(c, "mega-drive", { numberOfInputs: 0, outputChannelCount: [2] });
     node.connect(c.destination);
     return { post: (m) => node.port.postMessage(m) };
@@ -1241,7 +1244,11 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
     let curTrack = "title";
     // A battle song waiting for the next bar line to take over.
     let pendingSong = null;
-    let step = 0;
+    let list = [];                          // a floor's songs, which go round
+    let role = null;                        // in a fight, how it goes: one of BATTLE_SONGS
+    let fights = 0;
+    let songs = fightSongs(0);
+    const order = new SongOrder(TRACKS);    // where the plain voices are
     let timer = null;
     let nextNoteTime = 0;
     let muted = false;
@@ -1250,27 +1257,20 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
     function scheduleStep(t0) {
         const c = ensure();
         if (!c || c.state !== "running") return;
-        if (pendingSong) {
-            const cur = TRACKS[curTrack] || TRACKS.dungeon;
-            const from = step >= (cur.loopStart || 0) ? (cur.loopStart || 0) : 0;
-            if ((step - from) % (4 * (cur.div || 2)) === 0) {
-                // On the bar line the new song comes in at its loop, past any
-                // opening sting: the battle has already started.
-                curTrack = pendingSong;
-                pendingSong = null;
-                step = TRACKS[curTrack].loopStart || 0;
-            }
+        // A song waiting for the bar line comes in at its loop, past any
+        // opening sting: the battle has already started.
+        const i = order.advance();
+        if (pendingSong === order.song) {
+            curTrack = pendingSong;
+            pendingSong = null;
         }
-        const tr = TRACKS[curTrack] || TRACKS.dungeon;
+        const tr = TRACKS[order.song];
         const stepDur = stepOf(tr);
         const level = tr.level || 1;
         const mix = { lead: mood.lead * level, harm: mood.harm * level,
             bass: mood.bass * level, drum: mood.drum * level };
         const len = tr.lead.length;
         const loopStart = tr.loopStart || 0;
-        const i = step;
-        step++;
-        if (step >= len) step = loopStart;
 
         const delay = Math.max(0, t0 - c.currentTime);
         const n1 = tr.lead[i];
@@ -1335,8 +1335,7 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
         while (nextNoteTime < horizon) {
             scheduleStep(nextNoteTime);
             // The step just scheduled may have begun a song of another tempo.
-            const tr = TRACKS[curTrack] || TRACKS.dungeon;
-            nextNoteTime += stepOf(tr);
+            nextNoteTime += stepOf(TRACKS[order.song]);
         }
     }
 
@@ -1345,11 +1344,13 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
         if (!started || muted) return;
         if (chips && CHIP_SONGS.includes(curTrack)) {
             onChips = true;
-            chips.post({ levels: { ...mood }, play: curTrack });
+            chips.post({ levels: { ...mood }, play: curTrack, list });
             return;
         }
         const c = ensure();
         nextNoteTime = c ? c.currentTime + 0.04 : 0;
+        order.play(curTrack, list);
+        if (pendingSong) order.then(pendingSong);
         tickScheduler();
         timer = setInterval(tickScheduler, 80);
     }
@@ -1361,7 +1362,8 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
             askChips();
             reschedule();
         },
-        setTrack(kind) {
+        // The screen showing, and the burden sealed there if there is one.
+        setTrack(kind, burden = "") {
             const next = !kind ? "title"
                 : kind === "title" ? "title"
                 : kind === "victory" || kind.startsWith("victory:") ? "victory"
@@ -1376,16 +1378,23 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
                 : kind === "vault" ? "vault"
                 : kind === "ruin" ? "works"
                 : "dungeon";
-            if (next === curTrack) return;
             // Every battle scene names the battle song; once a fight's song has
             // changed with the fight, the fight goes on with it.
-            if (next === "battle" && BATTLE_SONGS.includes(curTrack)) return;
+            const fight = next === "battle";
+            if (fight && role) return;
+            // A place's music is taken up again where a fight broke into it.
+            const now = ["dungeon", "cistern", "vault", "works"].includes(next) ? fieldSongs(next, burden)
+                : ["town", "trail"].includes(next) ? [next] : [];
+            if (!fight && !role && next === curTrack && now.join() === list.join()) return;
             // The screen changed: end the old song now, not when
             // its lookahead queue happens to run dry.
             cutBus();
             pendingSong = null;
-            curTrack = next;
-            step = 0;
+            role = fight ? "battle" : null;
+            if (fight) songs = fightSongs(fights++, kind.startsWith("battle-trail"), burden,
+                fights > 1 ? songs.battle : "");
+            list = now;
+            curTrack = fight ? songs.battle : next;
             reschedule();
         },
         setMood(input) {
@@ -1393,17 +1402,20 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
             mood = planMoodLayers(input);
             if (onChips && Object.keys(mood).some((k) => mood[k] !== was[k]))
                 chips.post({ levels: { ...mood } });
-            if (input && input.screen === "battle" && BATTLE_SONGS.includes(curTrack)) {
-                const want = planBattleSong(input, pendingSong || curTrack);
-                if (want.startsWith("boss") && !curTrack.startsWith("boss")) {
+            if (input && input.screen === "battle" && role) {
+                const before = role;
+                role = planBattleSong(input, role);
+                const want = songs[role] || role;
+                if (role.startsWith("boss") && !before.startsWith("boss")) {
                     // A boss does not wait for the bar: its song opens the fight.
                     cutBus();
                     pendingSong = null;
                     curTrack = want;
-                    step = 0;
                     reschedule();
-                } else
+                } else {
                     pendingSong = want === curTrack ? null : want;
+                    if (!onChips) order.then(want);
+                }
                 if (onChips && pendingSong) {
                     // The chips' driver waits for the bar line itself.
                     chips.post({ then: pendingSong });
@@ -1412,7 +1424,7 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
                 }
             }
         },
-        battleSong() { return pendingSong || (BATTLE_SONGS.includes(curTrack) ? curTrack : null); },
+        battleSong() { return role ? pendingSong || curTrack : null; },
         moodLayers() { return { ...mood }; },
         stop() {
             started = false;

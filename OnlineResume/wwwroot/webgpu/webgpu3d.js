@@ -1,11 +1,11 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=10";
 import { wear } from "./capes.js?v=2";
-import { planMoodLayers } from "./nes-bgm.js?v=13";
+import { planMoodLayers } from "./nes-bgm.js?v=14";
 import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=13";
 import { moveClip, staysBack, reachOf, helps, colourOf } from "./moves.js?v=1";
 import { createBattleOverlay, talkMarks } from "./battle-overlay.js?v=3";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
-import { createRetroSfx } from "./retro-sfx.js?v=12";
+import { createRetroSfx } from "./retro-sfx.js?v=13";
 import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=16";
 import { mat4Multiply, mat4Perspective, mat4Ortho, vec3Normalize, vec3Cross, mat4LookAt } from "./gpu-math.js?v=1";
 import {
@@ -1187,7 +1187,7 @@ function updateCamera(dt) {
                         }
                     }
                 }
-                if (outside) sfx.setTrack(baseKind);
+                if (outside) sfx.setTrack(baseKind, state.burden);
                 if (key !== state.mapKey) {
                     const prevKind = state.kind;
                     const wasBattle = prevKind && prevKind.startsWith("battle");
@@ -1196,8 +1196,8 @@ function updateCamera(dt) {
                     state.kind = baseKind;
                     const isBattle = state.kind.startsWith("battle");
                     if (!wasBattle && isBattle) {
-                        sfx.setTrack(baseKind);
-                        sfx.battleStart();
+                        sfx.setTrack(baseKind, state.burden);
+                        sfx.battleStart(state.burden);
                         state.trauma = Math.min(1.0, state.trauma + 0.30);
                     } else if (wasBattle && !isBattle) {
                         // The fanfare is a one-shot jingle; the
@@ -1206,9 +1206,9 @@ function updateCamera(dt) {
                         // the victory loop whenever anything
                         // cleared the timer first.
                         sfx.victory();
-                        sfx.setTrack(baseKind);
+                        sfx.setTrack(baseKind, state.burden);
                     } else {
-                        sfx.setTrack(baseKind);
+                        sfx.setTrack(baseKind, state.burden);
                         if (!isBattle && baseKind === prevKind && state.prevChestCount >= 0 && chestCount < state.prevChestCount) {
                             // A chest was just opened on this floor — chime + golden sparkle burst!
                             sfx.chest();
@@ -1343,7 +1343,7 @@ function updateCamera(dt) {
                 const yawDelta = state.targetCamera ? Math.abs(wrapAngle(nextCam.yaw - state.targetCamera.yaw)) : 0;
                 if (!mapChanged && !state.kind.startsWith("battle")) {
                     if (jump > 0.35 && jump <= 4.2) {
-                        sfx.step(state.kind);
+                        sfx.step(state.kind, state.burden);
                         state.stepBob = 1.0;
                     } else if (yawDelta > 0.25) {
                         sfx.turn();
@@ -2016,6 +2016,9 @@ function frame(now) {
         return;
     }
 
+    // On a burden's floor, and nowhere else, something is heard far off.
+    sfx.listen(state.time, state.shop || /^(town|trail|title|battle|victory|gameover)/.test(state.kind || "title")
+        ? "" : state.burden);
     // The burden's omens: what the party's coming near sets off.
     if (animInstances.some((a) => a.kind === "omen")) {
         const cam = state.camera;

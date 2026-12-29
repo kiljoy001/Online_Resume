@@ -8,6 +8,7 @@
 // glint over the harmony.
 
 import { Ym2612, Sn76489, CHIP_RATE, MASTER } from "./md-chip.js?v=1";
+import { SONG_BANDS, SongOrder } from "./burden-songs.js?v=1";
 
 // An instrument: how the operators are wired (alg), how hard the first feeds
 // itself (fb), and each operator's detune, multiple, level, attack, first
@@ -46,6 +47,22 @@ export const INSTRUMENTS = {
     organ: { alg: 7, fb: 2, ops: [
         op(0, 1, 6, 29, 2, 1, 0, 10), op(3, 2, 10, 29, 4, 1, 0, 10),
         op(7, 4, 18, 30, 8, 2, 1, 10), op(0, 6, 26, 31, 14, 6, 6, 10)] },
+    // Iron struck on iron, ringing out of tune with itself.
+    anvil: { alg: 4, fb: 6, ops: [
+        op(2, 7, 30, 31, 15, 7, 8, 7), op(1, 1, 4, 31, 13, 4, 8, 8),
+        op(6, 11, 36, 31, 17, 9, 9, 7), op(5, 3, 10, 31, 15, 6, 9, 8)] },
+    // A music box: small, bright and soon gone.
+    box: { alg: 4, fb: 0, ops: [
+        op(0, 10, 44, 31, 18, 10, 9, 7), op(1, 2, 4, 31, 13, 5, 7, 7),
+        op(0, 5, 48, 31, 16, 8, 8, 7), op(5, 4, 12, 31, 15, 6, 8, 7)] },
+    // A thin double reed that leans on its notes.
+    reed: { alg: 2, fb: 6, ops: [
+        op(0, 1, 30, 27, 6, 2, 1, 8), op(3, 3, 36, 26, 7, 2, 1, 8),
+        op(0, 2, 30, 25, 6, 2, 1, 8), op(7, 1, 0, 25, 4, 1, 1, 9)] },
+    // Voices with no words, slow to rise.
+    choir: { alg: 6, fb: 3, ops: [
+        op(0, 1, 34, 20, 4, 1, 0, 6), op(3, 1, 2, 18, 3, 1, 0, 6),
+        op(7, 1, 6, 17, 3, 1, 0, 6), op(1, 2, 16, 17, 4, 1, 0, 6)] },
     // A soft low string for the quiet places.
     low: { alg: 4, fb: 2, ops: [
         op(0, 1, 34, 28, 8, 2, 2, 8), op(0, 1, 0, 28, 5, 1, 3, 9),
@@ -72,6 +89,7 @@ export const BANDS = {
     inn:           { lead: "pipe", second: "pad", harm: "bell", bass: "low", drum: 0.4, level: 0.6 },
     boss:          { lead: "lead", second: "lead", harm: "stab", bass: "bass", drum: 1, level: 1 },
     bossFinal:     { lead: "lead", second: "lead", harm: "stab", bass: "bass", drum: 1, level: 1 },
+    ...SONG_BANDS,
 };
 const CARRIERS = [[3], [3], [3], [3], [1, 3], [1, 2, 3], [1, 2, 3], [0, 1, 2, 3]];
 
@@ -112,7 +130,7 @@ export class MdDriver {
     constructor(tracks) {
         this.tracks = tracks;
         this.drums = samples();
-        this.song = null;
+        this.order = new SongOrder(tracks);
         this.band = BANDS.battle;
         this.levels = { lead: 1, harm: 1, bass: 1, drum: 1 };
         this.reset();
@@ -126,7 +144,6 @@ export class MdDriver {
         this.hat = 15;
         this.drum = null;
         this.now = 0;
-        this.next = null;
         this.echo = [];
         this.wait = 0;
         this.low = [0, 0]; this.dc = [0, 0]; this.last = [0, 0]; this.held = [0, 0];
@@ -137,17 +154,20 @@ export class MdDriver {
         for (let c = 0; c < 4; c++) this.psg.write(0x9f | (c << 5));
     }
 
-    play(name) {
+    get song() { return this.order.song; }
+    get step() { return this.order.step; }
+
+    // A song from its start, or a floor's list of them from where it was left.
+    play(name, list) {
         if (!this.tracks[name]) return;
         this.reset();
-        this.song = name;
-        this.step = 0;
+        this.order.play(name, list);
     }
 
-    stop() { this.song = null; this.reset(); }
+    stop() { this.order.leave(); this.reset(); }
 
     // Another song, from the next bar line.
-    then(name) { if (this.tracks[name]) this.next = name === this.song ? null : name; }
+    then(name) { if (this.tracks[name]) this.order.then(name); }
 
     instrument(v, name, cut, pan) {
         const p = INSTRUMENTS[name], port = v > 2 ? 1 : 0, c = v % 3, W = (r, x) => this.fm.write(port, r + c, x);
@@ -219,16 +239,8 @@ export class MdDriver {
     }
 
     beat() {
-        let tr = this.tracks[this.song];
-        let from = tr.loopStart || 0;
-        if (this.next && (this.step - (this.step >= from ? from : 0)) % (4 * (tr.div || 2)) === 0) {
-            this.song = this.next;
-            this.next = null;
-            tr = this.tracks[this.song];
-            from = this.step = tr.loopStart || 0;
-        }
-        const i = this.step, len = tr.lead.length, L = this.levels;
-        if (++this.step >= len) this.step = from;
+        const i = this.order.advance(), tr = this.tracks[this.song];
+        const from = tr.loopStart || 0, len = tr.lead.length, L = this.levels;
         const band = this.band = BANDS[this.song] || BANDS.battle;
         const b = tr.bSectionRange;
         const tune = b && i >= b[0] && i < b[1] ? band.second : band.lead;

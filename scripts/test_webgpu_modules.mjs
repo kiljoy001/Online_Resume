@@ -588,7 +588,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=75"),
+    assert.ok(app.includes("webgpu3d.js?v=78"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -1074,7 +1074,7 @@ test("mpfb: every NPC skin comes from the rig, not distance guesses", () => {
 });
 
 test("walk: every humanoid model articulates its feet (heel strike to toe-off)", () => {
-    for (const model of ["npc_townsfolk", "pilgrim", "sentinel", "warden"]) {
+    for (const model of ["npc_townsfolk", "npc_guard"]) {
         const buf = fs.readFileSync(path.resolve(import.meta.dirname,
             `../OnlineResume/wwwroot/webgpu/models/${model}.bin`));
         const vc = buf.readUInt32LE(8), ic = buf.readUInt32LE(12);
@@ -1616,7 +1616,7 @@ test("clips: nobody hangs from the ceiling: knees and elbows bend at rest", () =
     assert.ok(people.length >= 11, "the party and the townspeople");
     // bones: 3 4 upper arms, 10 11 forearms, 5 6 thighs, 8 9 shins
     const JOINTS = [[3, 10, "left elbow"], [4, 11, "right elbow"], [5, 8, "left knee"], [6, 9, "right knee"]];
-    for (const f of [...people, "sentinel.bin", "warden.bin"]) {
+    for (const f of people) {
         const buf = fs.readFileSync(path.join(dir, f));
         let off = 16 + buf.readUInt32LE(8) * 104 + buf.readUInt32LE(12) * 4;
         const bones = buf.readUInt32LE(off), clips = buf.readUInt32LE(off + 4);
@@ -1638,8 +1638,7 @@ test("clips: nobody hangs from the ceiling: knees and elbows bend at rest", () =
         };
         for (let fr = 0; fr < idle.nf; fr += 5)
             for (const [upper, lower, what] of JOINTS)
-                // a monster's weapon is modelled as one piece with its right arm
-                assert.ok((lower === 11 && /^(sentinel|warden)/.test(f)) || bend(fr, upper, lower) > 8, `${f}: ${what} is bent at frame ${fr} (${bend(fr, upper, lower).toFixed(1)})`);
+                assert.ok(bend(fr, upper, lower) > 8, `${f}: ${what} is bent at frame ${fr} (${bend(fr, upper, lower).toFixed(1)})`);
     }
 });
 
@@ -2609,4 +2608,48 @@ test("attacks: a hero holds what they have equipped", async () => {
     assert.equal(w.carry("maul", 0.5), 0);
     assert.ok(Math.abs(w.carry("spear", -1)) > 1.5 && Math.abs(w.carry("spear", 0.45)) < 1e-9, "a spear stands upright until it is used");
     assert.ok(!w.away("boomerang", 0.2) && w.away("boomerang", 0.6) && !w.away("blade", 0.6), "what is thrown leaves the hand");
+});
+
+test("creatures: each has its model, its texture, its clips, and a letter to be sent by", async () => {
+    const m = await import("../OnlineResume/wwwroot/webgpu/models.js?v=5");
+    const letters = Object.values(m.MONSTER_MAP);
+    const dir = path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/models");
+    assert.ok(letters.every((name) => m.OWN_TEXTURE.has(name)), "every monster is one of these");
+    for (const name of m.OWN_TEXTURE) {
+        assert.ok(letters.includes(name), `${name} has a letter`);
+        assert.equal(fs.readFileSync(path.join(dir, `${name}_tex.webp`)).toString("latin1", 8, 12), "WEBP", `${name} has a texture`);
+        const mesh = await loadModel(name);
+        assert.ok(mesh.skin && mesh.clips, `${name} has bones and clips`);
+        for (const clip of ["idle", "attack", "hit"]) {
+            const c = mesh.clips[clip];
+            assert.ok(c && c.nframes > 1 && c.frames.every(Number.isFinite), `${name} has a ${clip} clip`);
+            const n = mesh.boneCount * 7;
+            assert.ok(c.frames.some((v, i) => i >= n && Math.abs(v - c.frames[i % n]) > 0.01), `${name}'s ${clip} moves`);
+        }
+        for (let v = 0; v < mesh.vcount; v++) {
+            const s = mesh.skin.subarray(v * 10, v * 10 + 10);
+            assert.ok(Math.abs(s[4] + s[5] + s[6] + s[7] - 1) < 0.01, `${name}: a vertex's weights come to one`);
+            assert.ok(s.subarray(0, 4).every((b) => b >= 0 && b < mesh.boneCount), `${name}: a vertex hangs on bones it has`);
+            assert.ok(s[8] >= 0 && s[8] <= 1 && s[9] >= 0 && s[9] <= 1, `${name}: its UV is on its texture`);
+        }
+    }
+});
+
+test("creatures: a fight gives each kind a layer, and past the last paints by the vertex", async () => {
+    const m = await import("../OnlineResume/wwwroot/webgpu/models.js?v=5");
+    const models = {};
+    for (const l of "kdvgt") models[m.MONSTER_MAP[l]] = { ...await loadModel(m.MONSTER_MAP[l]), image: { of: l } };
+    const layersOf = (row) => {
+        const mesh = meshBuilder({ kind: "battle-pens", rows: [row] }, { models: { get: (n) => models[n], load: () => {} } });
+        // u of 2 and up is a texture layer (shaders.js: paintOf)
+        const used = new Set();
+        for (let i = 8; i < mesh.skin.length; i += 10) if (mesh.skin[i] >= 2) used.add(Math.floor(mesh.skin[i]) - 2);
+        return { mesh, used: [...used].sort() };
+    };
+    const pair = layersOf("kkd");
+    assert.deepEqual(pair.mesh.foePaint.map((p) => p.name), ["pen_whelp", "stitched_hound"], "two of a kind share a layer");
+    assert.deepEqual(pair.used, [0, 1]);
+    const five = layersOf("kdvgt");
+    assert.equal(five.mesh.foePaint.length, m.FOE_LAYERS);
+    assert.deepEqual(five.used, [0, 1, 2, 3], "the fifth kind takes no layer");
 });

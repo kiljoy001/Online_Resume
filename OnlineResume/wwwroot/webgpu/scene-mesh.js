@@ -8,7 +8,7 @@
 // wanted was in (town: null when the grid is no town), so the renderer can
 // build it again when they arrive.
 
-import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=7";
+import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=9";
 import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
 import {
@@ -262,6 +262,8 @@ function battleMesh(grid, env) {
     }
     const n = enemies.length;
     const stage = [];
+    // The monsters on the stage with a texture of their own, by its layer.
+    const foePaint = [];
     for (let i = 0; i < n; i++) {
         const e = enemies[i];
         const { x: mx, z: mz } = stageSpot(i, n, e.back);
@@ -275,6 +277,15 @@ function battleMesh(grid, env) {
             const shade = stageShade(e.name, grid.kind);
             const base = vertices.length / VERTEX_FLOATS;
             const mv = mesh.verts;
+            const own = OWN_TEXTURE.has(e.name);
+            let layer = -1;
+            if (own && mesh.image) {
+                layer = foePaint.findIndex((p) => p.name === e.name);
+                if (layer < 0 && foePaint.length < FOE_LAYERS) layer = foePaint.push({ name: e.name, image: mesh.image }) - 1;
+            }
+            // Its u in the layer, past any on the atlas (shaders.js: paintOf);
+            // 0 and 0 for one with no layer, painted by the vertex.
+            const paintU = (u) => (layer < 0 ? 0 : 2 + layer + Math.min(0.9995, Math.max(0.0005, u)));
             // Blender clip playback (tag 20) when this model has clips.
             let clipIdx = -1;
             if (mesh.clips && anim.length < MAX_ANIM_INSTANCES) {
@@ -289,7 +300,8 @@ function battleMesh(grid, env) {
                     const so = (k / 16) * 10;
                     skin.push(mesh.skin[so], mesh.skin[so + 1], mesh.skin[so + 2], mesh.skin[so + 3],
                         mesh.skin[so + 4], mesh.skin[so + 5], mesh.skin[so + 6], mesh.skin[so + 7],
-                        mesh.skin[so + 8], mesh.skin[so + 9]);
+                        own ? paintU(mesh.skin[so + 8]) : mesh.skin[so + 8],
+                        own && layer < 0 ? 0 : mesh.skin[so + 9]);
                 } else {
                     skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, (mesh.wingPivotY || 0) * es, 0, 0, 0, 0);
                 }
@@ -428,7 +440,7 @@ function battleMesh(grid, env) {
         }
     }
 
-    return finish(torches, lanterns, { anim, pending, stage });
+    return finish(torches, lanterns, { anim, pending, stage, foePaint });
 }
 
 function mapMesh(grid, env) {

@@ -16,14 +16,39 @@ export const MONSTER_MAP = {
     w: "warden",
     b: "rat",
     f: "moth",
+    // the Rust Works' and the pens' own
+    k: "pen_whelp",
+    d: "stitched_hound",
+    v: "vat_born",
+    g: "graft_mother",
+    l: "first_litter",
+    t: "rust_tender",
+    o: "lens_wisp",
+    a: "pale_attendant",
+    z: "custodian",
 };
+
+// Monsters with a texture of their own (NAME_tex.webp) in place of a tile on
+// creature_atlas.png.  They are fetched when met, and at most FOE_LAYERS kinds
+// in a fight are textured; past that a kind is painted by the vertex.
+export const OWN_TEXTURE = new Set(["pen_whelp", "stitched_hound", "vat_born", "graft_mother",
+    "first_litter", "rust_tender", "lens_wisp", "pale_attendant", "custodian",
+    "rat", "hound", "moth", "crow", "eel", "pilgrim", "sentinel", "warden"]);
+// The road's and the first floor's, had ready before the first fight.
+const FIRST_FOES = ["rat", "moth", "hound", "crow"];
+export const FOE_LAYERS = 4;
+export const FOE_TEXTURE = 1024;
 
 // The battle stage, framed as Phantasy Star II's: the camera looks over the
 // heads of the party, which stands along the bottom of the picture, and each
 // monster fills a column of its own above them, whatever its size in life.
 export const STAGE_WIDTH = 11.6;
 export const PARTY_Z = 2.30;
-const STAGE_HEIGHT = { rat: 2.4, hound: 2.9, moth: 2.9, crow: 2.6, eel: 3.1, pilgrim: 3.4, sentinel: 3.6, warden: 4.1 };
+const STAGE_HEIGHT = {
+    rat: 2.4, hound: 2.9, moth: 2.9, crow: 2.6, eel: 3.1, pilgrim: 3.4, sentinel: 3.6, warden: 4.1,
+    pen_whelp: 2.3, stitched_hound: 3.0, vat_born: 3.2, graft_mother: 3.9, first_litter: 4.2,
+    rust_tender: 3.1, lens_wisp: 2.6, pale_attendant: 3.4, custodian: 4.2,
+};
 
 /** How much of the stage's light a monster takes: the hollow pilgrim keeps to
  *  the dark of the cistern, with only what glows on it to be seen by. */
@@ -170,7 +195,7 @@ const NPC_MODELS = [
 export const BAKED_PROPS = new Set(["prop_notice_board"]);
 
 // Bump when any model .bin is rebuilt, so browsers drop cached meshes.
-export const MODEL_REV = "mazat14";
+export const MODEL_REV = "mazat16";
 
 // The model cache. onLoaded(name) runs once a model is in, so a scene
 // built while it was loading can be built again with it.
@@ -194,9 +219,21 @@ export function createModelCache(onLoaded = () => {}, cells = () => 0) {
         return coming[name] ??= fetchModel(name).finally(() => { delete coming[name]; });
     }
 
+    // A monster's texture; without it the model is painted by the vertex.
+    async function fetchPaint(name) {
+        try {
+            const resp = await fetch(new URL(`./models/${name}_tex.webp?v=${MODEL_REV}`, import.meta.url));
+            return resp.ok ? await createImageBitmap(await resp.blob()) : null;
+        } catch (e) {
+            console.warn("monster texture unavailable:", name, e);
+            return null;
+        }
+    }
+
     async function fetchModel(name) {
         try {
             const url = new URL(`./models/${name}.bin?v=${MODEL_REV}`, import.meta.url);
+            const paint = OWN_TEXTURE.has(name) ? fetchPaint(name) : null;
             const resp = await fetch(url);
             if (!resp.ok) return null;
             const buf = await resp.arrayBuffer();
@@ -220,9 +257,6 @@ export function createModelCache(onLoaded = () => {}, cells = () => 0) {
                     let off = 16 + vcount * 16 * 4 + icount * 4;
                     if (version >= 5) {
                         skin = new Float32Array(buf, off, vcount * 10); off += vcount * 10 * 4;
-                        if (["rat", "hound", "crow", "moth", "eel", "pilgrim", "sentinel", "warden"].includes(name)) {
-                            for (let vi = 0; vi < vcount; vi++) skin[vi * 10 + 9] *= 0.6;
-                        }
                     }
                     else if (version >= 4) {
                         const s8 = new Float32Array(buf, off, vcount * 8); off += vcount * 8 * 4;
@@ -268,7 +302,8 @@ export function createModelCache(onLoaded = () => {}, cells = () => 0) {
                     wingPivotY = roots.reduce((s, w) => s + w[1], 0) / roots.length;
                 }
             }
-            cache[name] = { verts, indices, vcount, icount, height: Math.max(0.1, mxY - mnY), clips, boneCount, skin, wingPivotY };
+            const image = await paint;
+            cache[name] = { image, verts, indices, vcount, icount, height: Math.max(0.1, mxY - mnY), clips, boneCount, skin, wingPivotY };
             onLoaded(name);
             return cache[name];
         } catch (e) {
@@ -280,12 +315,12 @@ export function createModelCache(onLoaded = () => {}, cells = () => 0) {
     return {
         get: thinned,
         load,
-        // Load every enemy, town and party model; resolves when all are in.
+        // Load the town, party and first enemy models; resolves when all are in.
         // `serial` takes them one at a time, the town's people first, so a
         // phone is not downloading and unpacking them all at once.
         preload: async (serial = false) => {
-            if (!serial) return Promise.all([...Object.values(MONSTER_MAP), ...NPC_MODELS].map(load));
-            for (const name of [...NPC_MODELS, ...Object.values(MONSTER_MAP)]) await load(name);
+            if (!serial) return Promise.all([...NPC_MODELS, ...FIRST_FOES].map(load));
+            for (const name of [...NPC_MODELS, ...FIRST_FOES]) await load(name);
         },
     };
 }

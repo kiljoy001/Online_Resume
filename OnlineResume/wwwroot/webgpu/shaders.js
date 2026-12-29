@@ -507,6 +507,19 @@ struct VSOut {
 // Baked creature texture atlas (VMSH v5 Smart-UV bakes, one tile per model).
 @group(2) @binding(0) var creatureTex: texture_2d<f32>;
 @group(2) @binding(1) var creatureSamp: sampler;
+// The monsters of this fight that have a texture of their own, a layer each.
+@group(2) @binding(2) var foeTex: texture_2d_array<f32>;
+
+// The paint at a creature's UV: 2 + layer + u for one with its own texture,
+// else a place on the atlas.  px is the UV's change across a pixel.
+fn paintOf(uv: vec2f, px: f32) -> vec3f {
+    if (uv.x >= 2.0) {
+        let layer = i32(floor(uv.x)) - 2;
+        let lod = log2(max(px * f32(textureDimensions(foeTex).x), 1.0));
+        return textureSampleLevel(foeTex, creatureSamp, vec2f(fract(uv.x), uv.y), layer, lod).rgb;
+    }
+    return textureSampleLevel(creatureTex, creatureSamp, uv, 0.0).rgb;
+}
 
 fn sceneVert(v: VSIn) -> VSOut {
     var pos = v.pos;
@@ -1221,11 +1234,13 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     // Baked texture, for what carries an atlas UV: creatures, and a prop
     // seen up close.  Other scenery has none and keeps the procedural
     // material colour untouched.
-    let tex = textureSampleLevel(creatureTex, creatureSamp, v.texuv, 0.0);
+    // The texture is seen at half its sharpest: some shimmer for some edge.
+    let texPx = 0.5 * max(length(dpdx(v.texuv)), length(dpdy(v.texuv)));
+    let tex = paintOf(v.texuv, texPx);
     if (v.texuv.x > 0.0001 || v.texuv.y > 0.0001) {
-        albedo = pow(max(tex.rgb, vec3f(0.0)), vec3f(2.2));
+        albedo = pow(max(tex, vec3f(0.0)), vec3f(2.2));
         // A figure kept in the dark: its paint is as dim as it is.
-        if (v.color.a < 0.05) { albedo *= 0.12; }
+        if (v.color.a < 0.05) { albedo *= 0.55; }
     }
     var rough = ms.rough;
     var metal = ms.metal;

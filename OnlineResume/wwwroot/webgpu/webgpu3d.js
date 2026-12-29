@@ -5,16 +5,16 @@ import { FxBurstSystem, BellNoteSystem, armClip } from "./spell-vfx.js?v=12";
 import { createBattleOverlay } from "./battle-overlay.js?v=1";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
 import { createRetroSfx } from "./retro-sfx.js?v=11";
-import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=12";
+import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=14";
 import { mat4Multiply, mat4Perspective, mat4Ortho, vec3Normalize, vec3Cross, mat4LookAt } from "./gpu-math.js?v=1";
 import {
-    MONSTER_MAP, MODEL_REV, MAX_ANIM_INSTANCES,
+    MONSTER_MAP, MODEL_REV, MAX_ANIM_INSTANCES, FOE_LAYERS, FOE_TEXTURE,
     createModelCache, sampleClipBones, blendBones, turnBone, writeBoneMatrix,
     PARTY_Z, STAGE_WIDTH, stageSpot, stageScale, stageShade, stageStep,
-} from "./models.js?v=7";
+} from "./models.js?v=9";
 import { PROFILES, PROFILE_ORDER, detectProfile, saveProfile, createGovernor, nextLower } from "./profiles.js?v=2";
 import { VERTEX_FLOATS } from "./mesh-writer.js?v=4";
-import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, FALL_START } from "./scene-mesh.js?v=24";
+import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, FALL_START } from "./scene-mesh.js?v=26";
 import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside } from "./mechanisms.js?v=4";
 import { handOf, carry, away } from "./weapons.js?v=1";
 import { trackOmens, stepOmens, omenBones } from "./omens.js?v=2";
@@ -242,9 +242,49 @@ function buildMesh(grid) {
     return mesh;
 }
 
+function bindPaint() {
+    state.texBindGroup = state.device.createBindGroup({
+        layout: state.texBindGroupLayout,
+        entries: [
+            { binding: 0, resource: state.atlasTexture.createView() },
+            { binding: 1, resource: state.creatureSampler },
+            { binding: 2, resource: state.foeTexture.createView({ dimension: "2d-array" }) },
+        ],
+    });
+}
+
+// Puts the textures of a fight's monsters on their layers.  The texture is
+// made at the first fight that needs it, and a layer is kept while the same
+// monster stands on it.
+function setFoePaint(paint) {
+    if (!paint || !paint.length) return;
+    const device = state.device, levels = Math.log2(FOE_TEXTURE) - 3;
+    if (state.foeTexture.width !== FOE_TEXTURE) {
+        state.foeTexture = device.createTexture({
+            size: [FOE_TEXTURE, FOE_TEXTURE, FOE_LAYERS], format: "rgba8unorm", mipLevelCount: levels,
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+        });
+        state.foeLayers = [];
+        bindPaint();
+    }
+    paint.forEach(({ name, image }, layer) => {
+        if (state.foeLayers[layer] === name) return;
+        state.foeLayers[layer] = name;
+        for (let level = 0; level < levels; level++) {
+            const size = FOE_TEXTURE >> level;
+            const c = new OffscreenCanvas(size, size), g = c.getContext("2d");
+            g.imageSmoothingQuality = "high";
+            g.drawImage(image, 0, 0, size, size);
+            device.queue.copyExternalImageToTexture({ source: c },
+                { texture: state.foeTexture, mipLevel: level, origin: [0, 0, layer] }, [size, size]);
+        }
+    });
+}
+
 function setMesh(mesh) {
     const device = state.device;
     if (!device || !mesh) return;
+    setFoePaint(mesh.foePaint);
     if (state.vertexBuffer) state.vertexBuffer.destroy();
     if (state.skinBuffer) state.skinBuffer.destroy();
     if (state.indexBuffer) state.indexBuffer.destroy();
@@ -387,6 +427,7 @@ async function init() {
         entries: [
             { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float" } },
             { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "filtering" } },
+            { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "float", viewDimension: "2d-array" } },
         ],
     });
     {
@@ -396,15 +437,14 @@ async function init() {
         });
         device.queue.writeTexture({ texture: white }, new Uint8Array([255, 255, 255, 255]),
             { bytesPerRow: 4 }, [1, 1]);
-        const samp = device.createSampler({ magFilter: "linear", minFilter: "linear" });
-        state.creatureSampler = samp;
-        state.texBindGroup = device.createBindGroup({
-            layout: state.texBindGroupLayout,
-            entries: [
-                { binding: 0, resource: white.createView() },
-                { binding: 1, resource: samp },
-            ],
+        state.creatureSampler = device.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear" });
+        state.atlasTexture = white;
+        state.foeTexture = device.createTexture({
+            size: [1, 1, 1], format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
         });
+        state.foeLayers = [];
+        bindPaint();
         // Swap in the real baked atlas as soon as it arrives.
         (async () => {
             try {
@@ -419,13 +459,8 @@ async function init() {
                 });
                 device.queue.copyExternalImageToTexture({ source: bmp }, { texture: tex },
                     [bmp.width, bmp.height]);
-                state.texBindGroup = device.createBindGroup({
-                    layout: state.texBindGroupLayout,
-                    entries: [
-                        { binding: 0, resource: tex.createView() },
-                        { binding: 1, resource: state.creatureSampler },
-                    ],
-                });
+                state.atlasTexture = tex;
+                bindPaint();
             } catch (e) {
                 console.warn("creature atlas unavailable:", e);
             }
@@ -1122,34 +1157,6 @@ function updateCamera(dt) {
                                 { x: 6.8, y: 4.5, z: -8.6, w: 0.85, h: 1.95, yaw: -0.25, color: colA, cols: 5, rows: 7, seed: 0.8, wall: [0, 1, -9.2] },
                                 { x: 0.0, y: 4.6, z: -8.8, w: 1.55, h: 2.15, yaw: 0.0, color: [0.72, 0.20, 0.14], cols: 6, rows: 8, seed: 0.9, wall: [0, 1, -9.2] },
                             ];
-                            // Real NeDO cloth capes on the caped humanoids, pinned at
-                            // shoulder height behind each monster (same placement
-                            // math as the battle mesh), so spells and wind move them.
-                            // Warden keeps its modeled cape; pilgrim and sentinel get live cloth.
-                            const CAPES = { pilgrim: [0.30, 0.22, 0.52], sentinel: [0.46, 0.12, 0.16] };
-                            const erowC = (rows[0] || "").trim();
-                            const namesC = [];
-                            for (let i = 0; i < erowC.length; i++) {
-                                const lo = erowC[i].toLowerCase();
-                                if (MONSTER_MAP[lo]) namesC.push(MONSTER_MAP[lo]);
-                            }
-                            const nC = namesC.length;
-                            for (let i = 0; i < nC; i++) {
-                                const capeCol = CAPES[namesC[i]];
-                                if (!capeCol) continue;
-                                const meshC = models.get(namesC[i]);
-                                if (!meshC) continue;
-                                const esC = stageScale(namesC[i], meshC, nC);
-                                const worldH = meshC.height * esC;
-                                const spotC = stageSpot(i, nC, rankOf(rows[1], i).back);
-                                pieces.push({
-                                    x: spotC.x,
-                                    y: worldH * 0.74,
-                                    z: spotC.z - 0.30 * esC,
-                                    w: worldH * 0.34, h: worldH * 0.62, yaw: 0.0,
-                                    color: capeCol.map((v) => v * stageShade(namesC[i], state.kind)), cols: 6, rows: 8, seed: 0.15 + i * 0.07,
-                                });
-                            }
                             state.showcaseUntil = 0;
                             // The heroes' capes join these as they are drawn.
                             state.stagePieces = pieces;

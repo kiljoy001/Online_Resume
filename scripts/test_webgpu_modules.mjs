@@ -424,6 +424,70 @@ test("nes-bgm: scene kinds map to tracks and the track is readable", () => {
     assert.ok(TRACKS.works.tempo < TRACKS.dungeon.tempo, "and slower than it");
 });
 
+test("rooms: the shops have music of their own, and all of its band", () => {
+    const bgm = createNesBgm({
+        ensure: () => ({ currentTime: 0, state: "running", destination: {} }),
+        tone() {}, noise() {},
+    });
+    bgm.setTrack("town");
+    for (const [room, song] of [["smith", "shop"], ["goods", "shop"], ["relief", "shop"], ["camp", "camp"], ["inn", "inn"]]) {
+        bgm.setTrack("shop-" + room);
+        assert.equal(bgm.track(), song, `${room} plays ${song}`);
+    }
+    bgm.setTrack("town");
+    assert.equal(bgm.track(), "town", "and the street its own again");
+    for (const song of ["shop", "camp", "inn"]) {
+        const t = TRACKS[song];
+        assert.equal(t.lead.length % (song === "inn" ? 6 : 8), 0, `${song} is whole bars`);
+        assert.notEqual(t.lead[0], -1, `${song} does not open on a held note`);
+        for (const other of Object.keys(TRACKS))
+            if (other !== song) assert.notDeepEqual(t.lead, TRACKS[other].lead, `${song} is not ${other}`);
+    }
+    assert.deepEqual(planMoodLayers({ screen: "shop" }), planMoodLayers({ screen: "battle" }),
+        "a keeper's band plays in full for a party of one");
+});
+
+test("rooms: a counter is a picture of its room, the keeper always in it", async () => {
+    const { roomOf, cropFor, flicker, ROOMS, KEEPER_X, createRooms } = await import("../OnlineResume/wwwroot/webgpu/rooms.js");
+    assert.equal(roomOf("shop-smith"), "smith");
+    assert.equal(roomOf("shop-inn:rest:4"), "inn", "with a sound to be heard in it");
+    assert.equal(roomOf("shop-other"), "goods", "a trade without a picture has the trader's");
+    for (const k of ["town", "title", "battle-town", "", undefined]) assert.equal(roomOf(k), "", `${k} is no room`);
+    for (const r of ROOMS) {
+        const b = fs.readFileSync(path.resolve(import.meta.dirname, `../OnlineResume/wwwroot/webgpu/rooms/${r}.webp`));
+        assert.equal(b.toString("latin1", 8, 12), "WEBP", `${r} has its picture`);
+        assert.ok(b.length < 150000, `${r} is soon fetched`);
+    }
+    // a desktop's view, a wide phone's, and one taller than the picture
+    for (const [w, h] of [[438, 240], [600, 240], [240, 240]]) {
+        const c = cropFor(854, 480, w, h);
+        assert.ok(Math.abs(c.sw / c.sh - w / h) < 1e-6, "nothing is stretched");
+        assert.ok(c.sx >= 0 && c.sx + c.sw <= 854 + 1e-6 && c.sh <= 480 + 1e-6, "and all of it is picture");
+        assert.equal(c.sy, 0, "the keeper's head is not cut off");
+        assert.ok(c.sx < 854 * (KEEPER_X - 0.12) && c.sx + c.sw > 854 * (KEEPER_X + 0.12), "nor the keeper left out");
+    }
+    for (let t = 0; t < 20; t += 0.05) assert.ok(Math.abs(flicker(t)) <= 1.01);
+    let asked = 0, fails = true;
+    const warn = console.warn;
+    console.warn = () => {};
+    const rooms = createRooms({ open: async () => { asked++; if (fails) throw new Error("no line"); return { width: 1, height: 1 }; } });
+    await rooms.preload();
+    fails = false;
+    await rooms.preload();
+    console.warn = warn;
+    await rooms.preload();
+    assert.equal(asked, 2 * ROOMS.length, "a picture that did not come is asked for again, one that did is not");
+});
+
+test("rooms: a shop is shown full width and the street is as it was after", () => {
+    const src = rendererSource();
+    const enter = src.slice(src.indexOf("function enterRoom("), src.indexOf("function renderRoom("));
+    assert.ok(!enter.includes("mapKey") && !enter.includes("state.kind ="), "the floor outside is kept");
+    assert.ok(enter.includes('sfx.setTrack("shop-" + room)'));
+    assert.ok(src.includes("if (outside) sfx.setTrack(baseKind);"), "leaving brings the street's song back");
+    assert.ok(src.includes('state.shop ? "100%" : "var(--view-w)"'), "no panel stands beside a room");
+});
+
 test("nes-bgm: a boss has its own song, and a final form", () => {
     const say = { screen: "battle", party: 4, partyAtStart: 4, foes: 1, foesAtStart: 1, hp: 90, hpMax: 100 };
     const bgm = createNesBgm({
@@ -612,7 +676,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=79"),
+    assert.ok(app.includes("webgpu3d.js?v=80"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -620,7 +684,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
     assert.ok(src.includes('window.addEventListener("touchstart", unlock, { capture: true, passive: true })'),
         "touch also unlocks title music");
     assert.ok(src.includes('if (!kind || kind === "title") bgm.setTrack("title");')
-        && src.includes("createRetroSfx({ screenKind: () => state.kind })"),
+        && src.includes("createRetroSfx({ screenKind: () => state.shop ? \"shop\" : state.kind })"),
         "a gesture on the title screen explicitly selects the title song");
     assert.ok(src.includes('state.kind = "title";'),
         "title scenes record the title as the current screen");

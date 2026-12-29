@@ -863,6 +863,97 @@ const BOSS_FINAL_TRACK = buildTrack({
     drum: concat(rep(BOSS.march, 7), BOSS.roll, rep(BOSS.march, 7), BOSS.roll),
 });
 
+// ============================================================================
+// At the counters.  A shop is a rest from the road, so its song is the lightest
+// in the game: a bossa in G for the town's shops, a sly walking tune in A minor
+// for the trader below ground, and for the inn a slow waltz in F, the town's
+// own key.
+// ============================================================================
+
+// Eight steps of a chord under the tune: struck off the beat, and the root and
+// its fifth going the bossa's long-short.
+const offbeat = (a, b) => [R, a, R, b, R, a, b, R];
+const bossa = (root, fifth) => [root, S, R, fifth, root, S, R, fifth];
+const RIM = [1, 3, 3, 2, 3, 1, 2, 3];
+
+const SHOP_TRACK = buildTrack({
+    tempo: 138, pluck: true, loopStart: 0, bSectionRange: [128, 192],
+    lead: concat(
+        // A: a customer comes in humming
+        [74, S, 71, 74, R, 79, S, 78], [76, S, S, 74, 71, S, R, 71],
+        [72, S, 69, 72, R, 76, S, 74], [72, S, S, 71, 69, S, R, 66],
+        [67, S, 71, 74, R, 79, S, 78], [76, S, 79, S, 78, 76, S, 71],
+        [72, 76, 74, 72, 69, S, 66, S], [67, S, S, S, R, R, 62, 66],
+        // A again, and up at the end of it
+        [74, S, 71, 74, R, 79, S, 78], [76, S, S, 74, 71, S, R, 71],
+        [72, S, 69, 72, R, 76, S, 74], [72, S, S, 71, 69, S, R, 66],
+        [67, S, 71, 74, R, 79, S, 78], [76, S, 79, S, 78, 76, S, 71],
+        [72, 74, 76, S, 78, S, 81, S], [79, S, S, S, R, R, R, R],
+        // B: the haggling
+        [76, S, S, 72, 76, S, 79, S], [78, S, S, 74, 69, S, R, R],
+        [74, S, S, 71, 74, S, 78, S], [76, S, S, S, 71, S, R, R],
+        [72, 74, 76, S, 79, S, 76, S], [73, S, 76, S, 81, S, 79, S],
+        [78, S, 76, S, 74, S, 72, S], [69, 71, 72, 74, 76, S, 78, S]),
+    harm: concat(
+        ...[0, 1].flatMap(() => [
+            offbeat(59, 62), offbeat(59, 64), offbeat(60, 64), offbeat(60, 66),
+            offbeat(59, 62), offbeat(59, 64), offbeat(60, 66), offbeat(59, 62)]),
+        offbeat(60, 64), offbeat(62, 66), offbeat(62, 66), offbeat(59, 64),
+        offbeat(60, 64), offbeat(61, 67), offbeat(62, 66), offbeat(60, 66)),
+    bass: concat(
+        ...[0, 1].flatMap(() => [
+            bossa(43, 50), bossa(40, 47), bossa(45, 52), bossa(38, 45),
+            bossa(43, 50), bossa(40, 47), bossa(38, 45), bossa(43, 50)]),
+        bossa(48, 43), bossa(50, 45), bossa(47, 42), bossa(40, 47),
+        bossa(48, 43), bossa(45, 52), bossa(50, 45), bossa(38, 45)),
+    drum: rep(RIM, 24),
+});
+
+const walk = (a, b, c, d) => [a, S, b, S, c, S, d, S];
+const CAMP_TRACK = buildTrack({
+    tempo: 104, pluck: true, loopStart: 0, bSectionRange: [64, 128],
+    lead: concat(
+        [69, S, R, 72, 71, S, 69, S], [65, S, S, R, R, 69, 72, S],
+        [74, S, R, 77, 76, S, 74, S], [71, S, S, 68, 64, S, R, R],
+        [69, S, R, 72, 71, S, 69, S], [72, S, 77, S, 76, S, 72, S],
+        [74, 72, 71, S, 68, S, 71, S], [69, S, S, S, R, R, R, R],
+        [76, S, S, 74, 72, S, 67, S], [71, S, S, S, R, R, 67, 71],
+        [72, S, S, 71, 69, S, 65, S], [68, S, S, S, R, R, R, R],
+        [74, S, S, 72, 69, S, 65, S], [72, S, S, 71, 69, S, 64, S],
+        [65, S, 69, S, 74, S, 71, S], [68, S, S, S, R, 64, 68, 71]),
+    harm: concat(
+        offbeat(60, 64), offbeat(57, 60), offbeat(57, 62), offbeat(56, 62),
+        offbeat(60, 64), offbeat(57, 60), offbeat(56, 62), offbeat(57, 64),
+        offbeat(60, 64), offbeat(59, 62), offbeat(57, 60), offbeat(56, 62),
+        offbeat(57, 62), offbeat(57, 60), offbeat(57, 62), offbeat(56, 62)),
+    bass: concat(
+        walk(45, 48, 52, 48), walk(41, 45, 48, 45), walk(38, 41, 45, 41), walk(40, 44, 47, 44),
+        walk(45, 48, 52, 48), walk(41, 45, 48, 45), walk(40, 44, 47, 44), walk(45, 52, 45, 43),
+        walk(48, 52, 55, 52), walk(43, 47, 50, 47), walk(41, 45, 48, 45), walk(40, 44, 47, 44),
+        walk(38, 41, 45, 41), walk(45, 48, 52, 48), walk(38, 41, 47, 41), walk(40, 44, 47, 44)),
+    drum: rep([1, R, 3, 3, 2, R, 3, R], 16),
+});
+
+// Six steps to the bar: one, and then two and three above it.
+const lull = (a, b) => [R, R, a, S, b, S];
+const down = (n) => [n, S, S, S, S, S];
+const INN_TRACK = buildTrack({
+    tempo: 84, pluck: false, loopStart: 0, bSectionRange: [48, 96],
+    lead: concat(
+        [72, S, S, S, 69, S], [74, S, S, S, 72, S], [70, S, S, S, 74, S], [72, S, S, S, S, S],
+        [69, S, S, S, 65, S], [69, S, S, S, 67, 65], [67, S, S, S, 64, S], [65, S, S, S, S, R],
+        [77, S, S, S, 74, S], [72, S, S, S, 69, S], [70, S, S, 69, 67, S], [69, S, S, S, S, R],
+        [77, S, S, S, 74, S], [72, S, S, S, 69, S], [67, S, 70, S, 64, S], [65, S, S, S, S, R]),
+    harm: concat(
+        lull(57, 60), lull(57, 62), lull(58, 62), lull(58, 64),
+        lull(57, 60), lull(57, 62), lull(58, 64), lull(57, 60),
+        lull(58, 62), lull(57, 60), lull(58, 62), lull(57, 62),
+        lull(58, 62), lull(57, 60), lull(58, 64), lull(57, 60)),
+    bass: concat(down(41), down(38), down(46), down(36), down(41), down(38), down(36), down(41),
+        down(46), down(41), down(43), down(38), down(46), down(45), down(36), down(41)),
+    drum: Array(96).fill(R),
+});
+
 export const TRACKS = {
     title: TITLE_TRACK,
     town: TOWN_TRACK,
@@ -878,6 +969,9 @@ export const TRACKS = {
     bossFinal: BOSS_FINAL_TRACK,
     victory: VICTORY_TRACK,
     gameover: GAMEOVER_TRACK,
+    shop: SHOP_TRACK,
+    camp: CAMP_TRACK,
+    inn: INN_TRACK,
 };
 
 // FM patch table. ratios[0] is the carrier; the rest are modulators
@@ -895,11 +989,12 @@ export const FM_PATCHES = {
 // Adaptive music, after Phantasy Star III: in the field the band
 // fills in as the party grows; in battle the whole song changes
 // as the fight turns (planBattleSong), so the band plays in full.
+// A shop has its keeper's own band, however few the party are.
 // Pure, so the mapping can be tested without an audio context.
 export function planMoodLayers(mood) {
     const m = mood || {};
     const party = m.party | 0;
-    if (m.screen === "battle")
+    if (m.screen === "battle" || m.screen === "shop")
         return { lead: 1.0, harm: 0.9, bass: 1.0, drum: 1.0 };
     if (party <= 0)
         return { lead: 1.0, harm: 0.9, bass: 1.0, drum: 0.8 };
@@ -949,7 +1044,7 @@ export const CHIP_SONGS = Object.keys(TRACKS);
 // The chips on the audio thread, or null where they cannot run.
 async function openChips(c) {
     if (!c || !c.audioWorklet || typeof AudioWorkletNode === "undefined") return null;
-    await c.audioWorklet.addModule(new URL("./md-worklet.js?v=3", import.meta.url));
+    await c.audioWorklet.addModule(new URL("./md-worklet.js?v=4", import.meta.url));
     const node = new AudioWorkletNode(c, "mega-drive", { numberOfInputs: 0, outputChannelCount: [2] });
     node.connect(c.destination);
     return { post: (m) => node.port.postMessage(m) };
@@ -1272,6 +1367,9 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
                 : kind === "victory" || kind.startsWith("victory:") ? "victory"
                 : kind === "gameover" ? "gameover"
                 : kind.startsWith("battle") ? "battle"
+                : kind === "shop-camp" ? "camp"
+                : kind === "shop-inn" ? "inn"
+                : kind.startsWith("shop-") ? "shop"
                 : kind === "town" ? "town"
                 : kind === "trail" ? "trail"
                 : kind === "cistern" ? "cistern"

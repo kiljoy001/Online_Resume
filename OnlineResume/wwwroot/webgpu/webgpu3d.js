@@ -1,12 +1,12 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=10";
 import { wear } from "./capes.js?v=2";
-import { planMoodLayers } from "./nes-bgm.js?v=12";
+import { planMoodLayers } from "./nes-bgm.js?v=13";
 import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=13";
 import { moveClip, staysBack, reachOf, helps, colourOf } from "./moves.js?v=1";
 import { createBattleOverlay } from "./battle-overlay.js?v=2";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
-import { createRetroSfx } from "./retro-sfx.js?v=11";
-import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=15";
+import { createRetroSfx } from "./retro-sfx.js?v=12";
+import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=16";
 import { mat4Multiply, mat4Perspective, mat4Ortho, vec3Normalize, vec3Cross, mat4LookAt } from "./gpu-math.js?v=1";
 import {
     MONSTER_MAP, MODEL_REV, MAX_ANIM_INSTANCES, FOE_LAYERS, FOE_TEXTURE,
@@ -19,6 +19,7 @@ import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, struckAt, fallAt
 import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside } from "./mechanisms.js?v=4";
 import { handOf, carry, away } from "./weapons.js?v=2";
 import { trackOmens, stepOmens, omenBones } from "./omens.js?v=2";
+import { roomOf, createRooms, flicker } from "./rooms.js?v=1";
 import { BURDEN_AIR, BURDEN_SLUGS } from "./burdens.js?v=2";
 
 
@@ -102,6 +103,7 @@ const state = {
     animTime: 0,
     stepBob: 0,
     prevChestCount: -1,
+    shop: "",
 };
 
 // The rendering profile (profiles.js), and whether the player chose it.
@@ -123,7 +125,76 @@ function setProfile(name) {
     rebuildForModels();
 }
 
-const sfx = createRetroSfx({ screenKind: () => state.kind });
+const sfx = createRetroSfx({ screenKind: () => state.shop ? "shop" : state.kind });
+
+// The painted rooms, and the one the party is in ("" for none).  The floor
+// outside is kept as it was, to come back to.
+const rooms = createRooms();
+
+function placeView(battle) {
+    const host = canvas && canvas.closest(".vault-3d");
+    if (!host) return;
+    host.style.left = battle ? "42.2%" : "0";
+    host.style.top = battle ? "8.7%" : "7%";
+    host.style.width = battle ? "56.6%" : state.shop ? "100%" : "var(--view-w)";
+    host.style.height = battle ? "75.0%" : "93%";
+    resize();
+}
+
+function enterRoom(room, kind) {
+    const [, fxName, fxId] = String(kind).split(":");
+    const sfxKey = fxName + ":" + fxId;
+    if (fxId && sfxKey !== state.lastSfxId) {
+        state.lastSfxId = sfxKey;
+        sfx.play(fxName);
+    }
+    if (state.shop === room) return;
+    state.shop = room;
+    placeView(false);
+    sfx.setTrack("shop-" + room);
+    // The keeper's own band: all of it, however few the party are.
+    sfx.setMood({ screen: "shop" });
+}
+
+// A room is one picture through the last pass alone, its lamps flickering.
+function renderRoom() {
+    const { device } = state;
+    const painted = rooms.view(device, state.shop, state.renderWidth, state.renderHeight);
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginRenderPass({
+        colorAttachments: [{
+            view: state.context.getCurrentTexture().createView(),
+            clearValue: { r: 0.02, g: 0.02, b: 0.024, a: 1 },
+            loadOp: "clear",
+            storeOp: "store",
+        }],
+    });
+    if (painted) {
+        device.queue.writeBuffer(state.postUniform, 0,
+            new Float32Array([state.pixelScale, 0, 1, 0.09 * flicker(state.time)]));
+        if (state.paintedTexture !== painted) {
+            state.paintedTexture = painted;
+            state.paintedBindGroup = device.createBindGroup({
+                layout: state.postBindGroupLayout,
+                entries: [
+                    { binding: 0, resource: painted.createView() },
+                    { binding: 1, resource: state.pointSampler },
+                    { binding: 2, resource: { buffer: state.postUniform } },
+                ],
+            });
+        }
+        pass.setPipeline(state.postPipeline);
+        pass.setBindGroup(0, state.paintedBindGroup);
+        pass.draw(3);
+    }
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+}
+
+function leaveRoom() {
+    state.shop = "";
+    placeView(false);
+}
 
 let initialScene = window.webgpuScene && window.webgpuScene.pending;
 if (initialScene) pendingScene = initialScene;
@@ -939,6 +1010,13 @@ function updateCamera(dt) {
                 state.dropRows = drop;
                 state.dropKind = scene.dropKind || scene.DropKind || "";
             }
+            const counter = roomOf(kind);
+            if (counter) {
+                enterRoom(counter, kind);
+                continue;
+            }
+            const outside = state.shop !== "";
+            if (outside) leaveRoom();
             const leakKey = Array.isArray(state.leaks)
                 ? state.leaks.map((p) => p.join(",")).join("|") : "";
             if (kind === "title") {
@@ -1108,6 +1186,7 @@ function updateCamera(dt) {
                         }
                     }
                 }
+                if (outside) sfx.setTrack(baseKind);
                 if (key !== state.mapKey) {
                     const prevKind = state.kind;
                     const wasBattle = prevKind && prevKind.startsWith("battle");
@@ -1144,6 +1223,7 @@ function updateCamera(dt) {
                         }
                     }
                     state.prevChestCount = isBattle ? -1 : chestCount;
+                    if (baseKind === "town") rooms.preload();
                     state.worldScale = isBattle ? 1.0 : 2.8;
                     state.currentRows = rows;
                     state.leakKey = leakKey;
@@ -1210,23 +1290,9 @@ function updateCamera(dt) {
                             state.nedo.setClothPieces([]);
                         }
                     }
-                    const host = canvas && canvas.closest(".vault-3d");
                     // Only resize WebGPU render targets when entering/leaving battle
                     // (not on every battle button/target click, which caused audio/visual hitches!)
-                    if (host && (wasBattle !== isBattle || !prevKind)) {
-                        if (isBattle) {
-                            host.style.left = "42.2%";
-                            host.style.top = "8.7%";
-                            host.style.width = "56.6%";
-                            host.style.height = "75.0%";
-                        } else {
-                            host.style.left = "0";
-                            host.style.top = "7%";
-                            host.style.width = "var(--view-w)";
-                            host.style.height = "93%";
-                        }
-                        resize();
-                    }
+                    if (wasBattle !== isBattle || !prevKind) placeView(isBattle);
                     mapChanged = true;
                 }
                 // Adaptive music, Phantasy Star III style: the
@@ -1927,6 +1993,11 @@ function frame(now) {
     }
 
     updateCamera(dt);
+
+    if (state.shop) {
+        renderRoom();
+        return;
+    }
 
     if (state.waitForScene && (!state.driven || !state.vertexBuffer || state.indexCount === 0)) {
         const encoder = state.device.createCommandEncoder();

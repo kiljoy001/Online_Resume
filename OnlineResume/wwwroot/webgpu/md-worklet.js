@@ -1,8 +1,8 @@
 // The music's own place on the audio thread: the driver and its chips run
 // here, so a busy game cannot make the music stumble.
 
-import { MdDriver } from "./md-driver.js?v=3";
-import { TRACKS } from "./nes-bgm.js?v=12";
+import { MdDriver } from "./md-driver.js?v=4";
+import { TRACKS } from "./nes-bgm.js?v=13";
 
 registerProcessor("mega-drive", class extends AudioWorkletProcessor {
     constructor() {

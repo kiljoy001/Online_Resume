@@ -1346,7 +1346,8 @@ fn fs(v: VSOut) -> @location(0) vec4f {
 export const POST_WGSL = `
 @group(0) @binding(0) var sceneTex: texture_2d<f32>;
 @group(0) @binding(1) var sceneSamp: sampler;
-// x = how many canvas pixels each scene pixel covers
+// x = how many canvas pixels each scene pixel covers, y = the fade to black,
+// z = 1 for a painted room, whose colours are final, w = its light's flicker
 @group(0) @binding(2) var<uniform> post: vec4f;
 
 struct VOut {
@@ -1382,6 +1383,17 @@ fn brightPass(c: vec3f) -> vec3f {
     return c * k;
 }
 
+// Snap to a 512-colour palette (eight levels a channel) through a 4x4
+// Bayer matrix, cell by cell of the low-resolution scene.
+fn palette(c: vec3f, texelAt: vec2u) -> vec3f {
+    let cell = texelAt % vec2u(4u);
+    var bayer = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0,
+                               3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+    let threshold = ((bayer[cell.y * 4u + cell.x] + 0.5) / 16.0 - 0.5) * 0.6;
+    let p = floor(clamp(c, vec3f(0.0), vec3f(1.0)) * 7.0 + 0.5 + threshold) / 7.0;
+    return clamp(p, vec3f(0.0), vec3f(1.0));
+}
+
 @fragment
 fn fs(v: VOut) -> @location(0) vec4f {
     let dims = vec2f(textureDimensions(sceneTex));
@@ -1390,6 +1402,12 @@ fn fs(v: VOut) -> @location(0) vec4f {
     // Each scene pixel covers a whole square of canvas pixels.
     let texelAt = min(vec2u(v.pos.xy / post.x), vec2u(dims) - vec2u(1u));
     var c = textureLoad(sceneTex, texelAt, 0).rgb;
+
+    // A painted room is only put through the palette; what glows in it flickers.
+    if (post.z > 0.5) {
+        let glow = smoothstep(0.55, 0.95, c.r) * smoothstep(0.0, 0.35, c.r - c.b);
+        return vec4f(palette(c * (1.0 + post.w * glow), texelAt), 1.0);
+    }
 
     // Lightweight 9-tap soft bloom on HDR highlights (torches, windows, portal, sun).
     // The scene is drawn at a low resolution, so the taps are a few of its texels.
@@ -1428,13 +1446,6 @@ fn fs(v: VOut) -> @location(0) vec4f {
     // A fade to black (post.y), for the climb between a ladder's ends.
     c *= 1.0 - clamp(post.y, 0.0, 1.0);
 
-    // Snap to a 512-colour palette (eight levels a channel) through a 4x4
-    // Bayer matrix, cell by cell of the low-resolution scene.
-    let cell = texelAt % vec2u(4u);
-    var bayer = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0,
-                               3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-    let threshold = ((bayer[cell.y * 4u + cell.x] + 0.5) / 16.0 - 0.5) * 0.6;
-    c = floor(clamp(c, vec3f(0.0), vec3f(1.0)) * 7.0 + 0.5 + threshold) / 7.0;
-    return vec4f(clamp(c, vec3f(0.0), vec3f(1.0)), 1.0);
+    return vec4f(palette(c, texelAt), 1.0);
 }
 `;

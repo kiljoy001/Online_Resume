@@ -43,6 +43,10 @@
     {
         <script type="module" src="/webgpu/webgpu3d.js?v=81"></script>
     }
+    @if (VaultInC)
+    {
+        <script type="module" src="/js/vault-c.js?v=1"></script>
+    }
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/github") == true)
     {
         <script type="module" src="/js/github-live.js"></script>
@@ -60,7 +64,7 @@
     }
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/9p") == true
         || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/dis") == true
-        || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/vault") == true
+        || (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/vault") == true && !VaultInC)
         || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/webgpu-scene") == true
         || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/euro-social") == true)
     {
@@ -68,3 +72,9 @@
     }
 </body>
 </html>
+
+@code {
+    // This page runs the game on the C machine, so it loads no .NET.
+    private bool VaultInC =>
+        HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/vault/c") == true;
+}

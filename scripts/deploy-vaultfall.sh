@@ -30,13 +30,17 @@ if [ -d "$DUNGEON_DIR" ]; then
     (cd "$DUNGEON_DIR" && make && make check)
     cp "$DUNGEON_DIR/build/root/dis/vault/vaultfall.dis" "$ROOT/OnlineResume/wwwroot/dis/vault/vaultfall.dis"
     cp "$DUNGEON_DIR/build/root/dis/lib/vault/"*.dis "$ROOT/OnlineResume/wwwroot/dis/lib/vault/"
+    # /vault/c runs the same source compiled for the 32-bit C machine.
+    (cd "$DUNGEON_DIR" && make dis32)
+    cp "$DUNGEON_DIR/build/dis32/vaultfall.dis" "$ROOT/OnlineResume/wwwroot/dis/vault32/vaultfall.dis"
+    cp "$DUNGEON_DIR/build/dis32/lib/"*.dis "$ROOT/OnlineResume/wwwroot/dis/vault32/lib/"
     cp "$DUNGEON_DIR/data/"*.tab "$DUNGEON_DIR/data/"*.bin "$ROOT/OnlineResume/wwwroot/data/vaultfall/"
 else
     echo "    (Skipping Limbo rebuild — $DUNGEON_DIR not present, using committed .dis/.tab assets)"
 fi
 
 echo "==> [2/6] Syntax-checking WebGPU / NeDO / BGM / VFX / LLM JavaScript"
-for f in "$ROOT/OnlineResume/wwwroot/webgpu/"*.js; do
+for f in "$ROOT/OnlineResume/wwwroot/webgpu/"*.js "$ROOT/OnlineResume/wwwroot/js/vault-"*.js; do
     node --check "$f"
 done
 

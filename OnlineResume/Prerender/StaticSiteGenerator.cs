@@ -305,6 +305,7 @@ public static class StaticSiteGenerator
             ("/9p", "9p/index.html"),
             ("/dis", "dis/index.html"),
             ("/vault", "vault/index.html"),
+            ("/vault/c", "vault/c/index.html"),
             ("/webgpu-scene", "webgpu-scene/index.html"),
             ("/euro-social", "euro-social/index.html"),
             ("/not-found", "404.html"),

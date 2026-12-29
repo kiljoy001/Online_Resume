@@ -1,4 +1,6 @@
 @page "/vault"
+@page "/vault/c"
+@inject NavigationManager Nav
 @using Microsoft.AspNetCore.Components.Web
 
 <PageTitle>Vaultfall</PageTitle>
@@ -148,10 +150,33 @@
 
 <div class="vault-shell">
     <h1 class="vault-sr-only">Vaultfall</h1>
-    <VaultGame @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" />
+    @if (InC)
+    {
+        @* The same game on the C machine: js/vault-c.js runs it, with no .NET. *@
+        <div class="vault-game">
+            <div class="vault-frame">
+                <div class="vault-3d"><canvas id="gpu"></canvas></div>
+                <canvas id="vault-c" class="vault-canvas" width="1400" height="600" tabindex="0"></canvas>
+            </div>
+            <div class="vault-hud" id="vault-hud">
+                <span id="vault-status">Vaultfall</span>
+                <span class="vault-help">WASD/Arrows move · Double-click a turn button to sidestep · E/Space interact · B Bag · P Party · L Log · M Mute</span>
+                <button type="button" id="vault-restart">Restart</button>
+                <button type="button" class="vault-graphics" id="vault-graphics" hidden></button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <VaultGame @rendermode="@(new InteractiveWebAssemblyRenderMode(prerender: false))" />
+    }
     <div class="vault-turn">Turn your phone sideways<br>for a much bigger game</div>
     <div class="vault-loading" id="vault-loading" role="status">
         <strong>Vaultfall</strong>
         <span id="vault-loading-text">Loading…</span>
     </div>
 </div>
+
+@code {
+    private bool InC => Nav.ToBaseRelativePath(Nav.Uri).Trim('/') == "vault/c";
+}

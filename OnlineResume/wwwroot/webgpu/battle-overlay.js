@@ -1,6 +1,38 @@
 // Lightweight 2D HUD overlay for floating JRPG damage & heal numbers.
 // Projects 3D battle world coordinates into screen space and stays completely idle when empty.
 
+// Who in the town can be talked to and is in sight: within SIGHT cells of
+// (cx, cz), both in cells, with no wall between.  places are the scene's.
+export const SIGHT = 6;
+export function talkMarks(places, rows, cx, cz) {
+    const out = [];
+    for (const [name, x, y] of places || []) {
+        if (!String(name).startsWith("npc:")) continue;
+        const px = x + 0.5, pz = y + 0.5, d = Math.hypot(px - cx, pz - cz);
+        if (d > SIGHT) continue;
+        let clear = true;
+        for (let t = 0.2; t < d && clear; t += 0.2) {
+            const ch = (rows[Math.floor(cz + (pz - cz) * t / d)] || "")[Math.floor(cx + (px - cx) * t / d)];
+            clear = ch !== undefined && ch !== "#";
+        }
+        if (clear) out.push({ x: px, z: pz, d });
+    }
+    return out;
+}
+
+// A speech mark, in the scene's own big pixels: # ink, o paper.
+const BUBBLE = [
+    " ######### ",
+    "#ooooooooo#",
+    "#ooooooooo#",
+    "#oo#o#o#oo#",
+    "#ooooooooo#",
+    "#ooooooooo#",
+    " ###oo#### ",
+    "   #o#     ",
+    "   ##      ",
+];
+
 export function createBattleOverlay(gpuCanvas) {
     const host = gpuCanvas && gpuCanvas.parentElement;
     if (!host) {
@@ -111,8 +143,35 @@ export function createBattleOverlay(gpuCanvas) {
         }
     }
 
-    function render(dt, viewProj) {
+    // The bubbles over those who can be talked to, bobbing a pixel.
+    let clock = 0;
+    function drawMarks(marks, viewProj) {
+        const px = Math.max(1, Math.round(height / 240));
+        for (const m of marks) {
+            if (viewProj[3] * m.wx + viewProj[7] * m.wy + viewProj[11] * m.wz + viewProj[15] < 0.2) continue;
+            const pt = project(m.wx, m.wy, m.wz, viewProj);
+            const bob = Math.floor(clock * 2 + m.wx) % 2;
+            const x0 = (Math.round(pt.x / px) - 5) * px;
+            const y0 = Math.max(px * 2, (Math.round(pt.y / px) - BUBBLE.length - bob) * px);
+            BUBBLE.forEach((line, j) => {
+                for (let i = 0; i < line.length; i++) {
+                    if (line[i] === " ") continue;
+                    ctx.fillStyle = line[i] === "#" ? "#181420" : "#ffe9a8";
+                    ctx.fillRect(x0 + i * px, y0 + j * px, px, px);
+                }
+            });
+        }
+    }
+
+    function render(dt, viewProj, marks = []) {
         if (!ctx) return;
+        clock += dt;
+        if (floaters.length === 0 && marks.length > 0 && viewProj) {
+            ctx.clearRect(0, 0, width, height);
+            drawMarks(marks, viewProj);
+            dirty = true;
+            return;
+        }
         if (floaters.length === 0) {
             if (dirty) {
                 ctx.clearRect(0, 0, width, height);

@@ -3,7 +3,7 @@ import { wear } from "./capes.js?v=2";
 import { planMoodLayers } from "./nes-bgm.js?v=13";
 import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=13";
 import { moveClip, staysBack, reachOf, helps, colourOf } from "./moves.js?v=1";
-import { createBattleOverlay } from "./battle-overlay.js?v=2";
+import { createBattleOverlay, talkMarks } from "./battle-overlay.js?v=3";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
 import { createRetroSfx } from "./retro-sfx.js?v=12";
 import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=16";
@@ -150,6 +150,7 @@ function enterRoom(room, kind) {
     }
     if (state.shop === room) return;
     state.shop = room;
+    if (state.battleOverlay) state.battleOverlay.clear();
     placeView(false);
     sfx.setTrack("shop-" + room);
     // The keeper's own band: all of it, however few the party are.
@@ -2175,7 +2176,14 @@ function frame(now) {
     postPass.end();
 
     state.device.queue.submit([encoder.finish()]);
-    if (state.battleOverlay) state.battleOverlay.render(dt, state.lastViewProj);
+    if (state.battleOverlay) {
+        const cell = state.worldScale || 1;
+        const marks = state.kind === "town" && state.currentRows
+            ? talkMarks(state.townPlaces, state.currentRows, state.camera.x / cell, state.camera.z / cell)
+                .map((m) => ({ wx: m.x * cell, wy: 1.9, wz: m.z * cell }))
+            : [];
+        state.battleOverlay.render(dt, state.lastViewProj, marks);
+    }
 
     state.frames++;
     const elapsed = now - state.lastFpsTime;

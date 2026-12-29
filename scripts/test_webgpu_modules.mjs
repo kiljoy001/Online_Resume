@@ -424,6 +424,16 @@ test("nes-bgm: scene kinds map to tracks and the track is readable", () => {
     assert.ok(TRACKS.works.tempo < TRACKS.dungeon.tempo, "and slower than it");
 });
 
+test("town: those who can be talked to have a speech mark, in plain sight only", async () => {
+    const { talkMarks, SIGHT } = await import("../OnlineResume/wwwroot/webgpu/battle-overlay.js");
+    const rows = ["############", "#....#.....#", "#..........#", "############"];
+    const at = (...places) => talkMarks(places, rows, 1.5, 1.5).map((m) => [m.x, m.z]);
+    assert.deepEqual(at(["npc:town-gate", 4, 1, 4, 1]), [[4.5, 1.5]], "over one up the street");
+    assert.deepEqual(at(["npc:town-shop", 6, 1, 6, 1]), [], "not through a house");
+    assert.deepEqual(at(["well", 3, 1, 3, 1]), [], "nor over a well");
+    assert.deepEqual(talkMarks([["npc:town", 10, 2, 10, 2]], rows, 1.5, 2.5), [], `nor from more than ${SIGHT} steps off`);
+});
+
 test("rooms: the shops have music of their own, and all of its band", () => {
     const bgm = createNesBgm({
         ensure: () => ({ currentTime: 0, state: "running", destination: {} }),
@@ -676,7 +686,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=80"),
+    assert.ok(app.includes("webgpu3d.js?v=81"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),

@@ -1,4 +1,4 @@
-import { NedoClothSystem } from "./nedo-cloth.js?v=10";
+import { NedoClothSystem } from "./nedo-cloth.js?v=11";
 import { wear } from "./capes.js?v=2";
 import { planMoodLayers } from "./nes-bgm.js?v=15";
 import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=13";
@@ -19,7 +19,7 @@ import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, struckAt, fallAt
 import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside } from "./mechanisms.js?v=4";
 import { handOf, carry, away } from "./weapons.js?v=2";
 import { trackOmens, stepOmens, omenBones } from "./omens.js?v=2";
-import { roomOf, createRooms, flicker } from "./rooms.js?v=2";
+import { roomOf, createRooms, flicker } from "./rooms.js?v=3";
 import { BURDEN_AIR, BURDEN_SLUGS } from "./burdens.js?v=2";
 
 
@@ -213,7 +213,8 @@ window.webgpuScene = {
     hasScene: () => state.driven,
     setScene: (scene) => {
         if (!scene) return;
-        if (!state.device) { pendingScene = scene; return; }
+        // once it has begun, a scene waits its turn, though the device be lost
+        if (!state.begun) { pendingScene = scene; return; }
         if (state.manual) return;
         state.driven = true;
         if (driverEl) driverEl.textContent = "camera driven by DisVM · drag to take control";
@@ -315,6 +316,13 @@ function buildMesh(grid) {
     if ("town" in mesh.pending) pendingTownGrid = mesh.pending.town;
     if ("dungeon" in mesh.pending) pendingDungeonGrid = mesh.pending.dungeon;
     return mesh;
+}
+
+// The grid of the scene that has come. Kept as state.grid, the scene in view:
+// a shop's scene says nothing of the town outside, which is there still.
+function gridNow() {
+    return state.grid = { rows: state.currentRows, kind: state.kind, dropRows: state.dropRows, dropKind: state.dropKind,
+        leaks: state.leaks, burden: state.burden, town: state.townTrouble || "", places: state.townPlaces || [] };
 }
 
 function bindPaint() {
@@ -433,18 +441,48 @@ function makeShadowMap() {
     state.shadowStale = true;
 }
 
+// The view on a new device, once the browser has dropped the last (a machine
+// left on overnight, a driver reset): what the scene is drawn with, and then
+// the scene that was in view.
+async function reopen() {
+    const cloth = state.nedo && state.nedo.pieces;
+    if (!await openDevice()) return false;
+    const { device, nedo } = state;
+    state.vertexBuffer = state.skinBuffer = state.indexBuffer = state.inkBuffer = null;
+    state.indexCount = state.inkCount = 0;
+    state.paintedTexture = null;
+    rooms.lost();
+    if (cloth) nedo.setClothPieces(cloth);
+    loadFoliage();
+    state.width = 0;    // resize() skips a size it has
+    resize();
+    // whether capes are cloth or part of the mesh goes by the cloth being in
+    await nedo.opened;
+    if (state.device !== device) return true;      // lost again, and seen to
+    if (state.grid) setMesh(buildMesh(state.grid));
+    else if (!state.waitForScene) setMesh(buildMesh());
+    if (messageEl) messageEl.hidden = true;
+    return true;
+}
+
 async function init() {
     if (!navigator.gpu) {
         fail("WebGPU is not available in this browser. Open the page on localhost in a WebGPU-capable Chrome/Brave.");
         return;
     }
 
-    const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
-    if (!adapter) {
+    if (!await openDevice()) {
         fail("No WebGPU adapter. The page needs a real or software WebGPU adapter.");
         return;
     }
+    begin();
+}
 
+// A device, and everything on it that does not go by the scene. False when
+// there is none to be had.
+async function openDevice() {
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+    if (!adapter) return false;
     const device = await adapter.requestDevice();
     const context = canvas.getContext("webgpu");
     const format = navigator.gpu.getPreferredCanvasFormat();
@@ -460,8 +498,10 @@ async function init() {
     window.__wgpu = state;
 
     device.lost.then((info) => {
-        state.running = false;
-        fail("WebGPU device lost: " + info.message);
+        if (state.device !== device) return;
+        console.warn("WebGPU device lost, opening another:", info.message);
+        state.device = null;        // frame() waits
+        window.gpuAgain(reopen);
     });
 
     state.shadowBindGroupLayout = device.createBindGroupLayout({
@@ -527,6 +567,7 @@ async function init() {
                 const resp = await fetch(url);
                 if (!resp.ok) return;
                 const bmp = await createImageBitmap(await resp.blob());
+                if (state.device !== device) return;
                 const tex = device.createTexture({
                     size: [bmp.width, bmp.height], format: "rgba8unorm",
                     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST |
@@ -735,10 +776,16 @@ async function init() {
     });
     bindScene();
 
-    state.waitForScene = !!canvas.closest(".vault-3d");
     state.nedo = new NedoClothSystem(device);
     state.bellNotes = new BellNoteSystem(device, state.sceneBindGroupLayout);
     state.fxBursts = new FxBurstSystem(device, state.sceneBindGroupLayout);
+    return true;
+}
+
+// The first device is open: the page's own part, done once.
+function begin() {
+    state.begun = true;
+    state.waitForScene = !!canvas.closest(".vault-3d");
     state.battleOverlay = createBattleOverlay(canvas);
     if (!state.waitForScene) gameLoaded();
     else setTimeout(gameLoaded, 60000);
@@ -797,6 +844,7 @@ function bindScene() {
 // full image, and rebind the scene once they are in.
 async function loadFoliage() {
     const device = state.device;
+    if (!device) return;        // lost; the next loads its own
     try {
         const images = await Promise.all(FOLIAGE_LAYERS.map(async (name) => {
             const url = new URL(`./models/foliage/${name}?v=${MODEL_REV}`, import.meta.url);
@@ -822,6 +870,7 @@ async function loadFoliage() {
                     { texture: tex, mipLevel: level, origin: [0, 0, layer] }, [size, size]);
             }
         }
+        if (state.device !== device) { tex.destroy(); return; }
         state.foliageTexture.destroy();
         state.foliageTexture = tex;
         bindScene();
@@ -1234,15 +1283,7 @@ function updateCamera(dt) {
                         if (state.battleOverlay) state.battleOverlay.clear();
                     }
                     try {
-                        setMesh(buildMesh({
-                            rows, kind: state.kind,
-                            dropRows: state.dropRows,
-                            dropKind: state.dropKind,
-                            leaks: state.leaks,
-                            burden: state.burden,
-                            town: state.townTrouble || "",
-                            places: state.townPlaces || []
-                        }));
+                        setMesh(buildMesh(gridNow()));
                     } catch (buildErr) {
                         // A failed build must not strand the
                         // renderer on the previous scene: clear
@@ -1387,15 +1428,7 @@ function updateCamera(dt) {
             if (state.device && state.currentRows &&
                 leakKey !== (state.leakKey || "")) {
                 try {
-                    setMesh(buildMesh({
-                        rows: state.currentRows, kind: state.kind,
-                        dropRows: state.dropRows,
-                        dropKind: state.dropKind,
-                        leaks: state.leaks,
-                        burden: state.burden,
-                        town: state.townTrouble || "",
-                        places: state.townPlaces || []
-                    }));
+                    setMesh(buildMesh(gridNow()));
                     state.leakKey = leakKey;
                 } catch (buildErr) {
                     console.error("vaultfall: leak rebuild failed", buildErr);
@@ -2001,7 +2034,7 @@ function frame(now) {
         return;
     }
 
-    if (state.waitForScene && (!state.driven || !state.vertexBuffer || state.indexCount === 0)) {
+    if (!state.vertexBuffer || state.indexCount === 0 || (state.waitForScene && !state.driven)) {
         const encoder = state.device.createCommandEncoder();
         const clearPass = encoder.beginRenderPass({
             colorAttachments: [{

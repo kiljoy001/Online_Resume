@@ -63,6 +63,8 @@ export function createRooms({ open = fetchPicture, retryMs = RETRY_MS } = {}) {
         return pictures.get(room);
     };
     return {
+        // The device is lost, and the texture with it.
+        lost() { texture = null; shown = ""; },
         // Before the party gets to a door.
         preload() { return Promise.all(ROOMS.map((r) => get(r).ready)); },
         // Out of doors again: the next room is come into, not swept to.

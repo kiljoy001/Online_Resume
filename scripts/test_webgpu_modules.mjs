@@ -922,7 +922,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=83"),
+    assert.ok(app.includes("webgpu3d.js?v=84"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -969,7 +969,7 @@ test("webgpu3d: wandering leaks build without an out-of-scope seed", () => {
 
 test("webgpu3d: a failed floor build does not strand the battle layout", () => {
     const src = rendererSource();
-    const seg = src.split("setMesh(buildMesh({")[1].split("state.nedo")[0];
+    const seg = src.split("setMesh(buildMesh(gridNow()")[1].split("state.nedo")[0];
     assert.ok(seg.includes("catch"),
         "mesh build errors are caught instead of escaping the frame loop");
     assert.ok(seg.includes('state.mapKey = ""'),
@@ -2819,7 +2819,7 @@ test("gear: a hero on the stage is dressed in what they wear, and only that", as
 
 test("capes: a hero's cape is cloth hung from the shoulders and kept off the body", async () => {
     const { wear } = await import("../OnlineResume/wwwroot/webgpu/capes.js?v=2");
-    const { NedoClothSystem, WEARER_FLOATS } = await import("../OnlineResume/wwwroot/webgpu/nedo-cloth.js?v=10");
+    const { NedoClothSystem, WEARER_FLOATS } = await import("../OnlineResume/wwwroot/webgpu/nedo-cloth.js?v=11");
     for (const calling of ["warden", "wayfarer", "arcwright", "cantor", "mender"]) {
         const mesh = await heroModel(calling), gear = await loadModel(`gear_${calling}`);
         const build = (worn, cloth) => meshBuilder({ rows: ["r", "0"], kind: "battle-dungeon" }, { party: [`${calling}//${worn}///`], cloth,
@@ -2936,4 +2936,40 @@ test("creatures: a fight gives each kind a layer, and past the last paints by th
     const five = layersOf("kdvgt");
     assert.equal(five.mesh.foePaint.length, m.FOE_LAYERS);
     assert.deepEqual(five.used, [0, 1, 2, 3], "the fifth kind takes no layer");
+});
+
+test("webgpu3d: a graphics device the browser drops is opened again, and tried for until it comes", async () => {
+    const { runInNewContext } = await import("node:vm");
+    const src = fs.readFileSync(new URL("../OnlineResume/wwwroot/js/draw9-webgpu.js", import.meta.url), "utf8");
+    const heard = {}, waits = [];
+    let due = null;
+    const on = (what, fn) => { heard[what] = fn; }, off = (what) => { delete heard[what]; };
+    const document = { hidden: true, addEventListener: on, removeEventListener: off };
+    const window = { addEventListener: on, removeEventListener: off };
+    runInNewContext(src, { window, document, navigator: {}, console: { warn() {} },
+        setTimeout: (fn, ms) => { due = fn; waits.push(ms); return 1; }, clearTimeout: () => { due = null; } });
+    let tries = 0, back = false, done = false;
+    window.gpuAgain(async () => { tries++; if (tries === 1) throw new Error("no instance"); return back; }).then(() => { done = true; });
+    const turn = () => new Promise((r) => setImmediate(r));
+    await turn();
+    assert.equal(tries, 0, "not while the page is hidden");
+    document.hidden = false;
+    heard.visibilitychange();
+    await turn();
+    assert.equal(tries, 1, "but as soon as it is seen");
+    for (let i = 0; i < 9; i++) { due(); await turn(); }
+    assert.equal(tries, 10);
+    assert.ok(waits.every((w, i) => i === 0 || w >= waits[i - 1]) && waits.at(-1) === 30000, `less and less often, and never given up (${waits})`);
+    assert.equal(done, false);
+    back = true;
+    heard.pointerdown();
+    await turn();
+    assert.ok(done, "a click tries at once");
+    assert.equal(tries, 11);
+    assert.deepEqual(Object.keys(heard), [], "and then it is left be");
+    // both canvases ask for it, and the 3D view builds again the scene it had
+    assert.ok(src.includes("gpuAgain(() => reopen(canvas))"));
+    const view = rendererSource();
+    assert.ok(view.includes("window.gpuAgain(reopen)") && !view.includes("state.running = false"), "the view does not stop for good");
+    assert.ok(view.includes("setMesh(buildMesh(state.grid))"), "from the scene as last built, not from a shop's");
 });

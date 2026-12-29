@@ -669,7 +669,7 @@ export class NedoClothSystem {
         this.pipelines = null;
         this.bgl = null;
         this.scene = null;
-        this._initPromise = this._init();
+        this.opened = this._init();
     }
 
     async _init() {
@@ -745,6 +745,7 @@ export class NedoClothSystem {
     }
 
     setClothPieces(pieces) {
+        this.pieces = pieces;       // to hang again on another device
         if (!this.ready) {
             this._pendingBanners = pieces;
             return;

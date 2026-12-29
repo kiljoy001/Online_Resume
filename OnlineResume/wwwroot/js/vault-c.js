@@ -28,7 +28,7 @@ const hud = document.getElementById("vault-hud");
 const statusLine = document.getElementById("vault-status");
 const graphics = document.getElementById("vault-graphics");
 const WIDTH = canvas.width;
-const ctx = canvas.getContext("2d", { alpha: true });
+const ctx = canvas.getContext("2d", { alpha: true, willReadFrequently: true });   // in the page's own memory, so a lost graphics device leaves it be
 let app = null, shown = MIN_WIDTH, starting = false, files = null;
 
 const say = (text) => window.vaultFrame.loading(text);

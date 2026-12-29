@@ -67,6 +67,63 @@ fn fs(v: VOut) -> @location(0) vec4f {
         return out;
     }
 
+    /* Open a graphics device again after the browser has dropped it: a
+     * machine left on overnight, a driver reset, a phone short of memory.
+     * open() is tried until it answers true, less often as it goes on, not
+     * while the page is hidden, and at once when the player comes back. */
+    const AGAIN_MS = [500, 1000, 2000, 5000, 10000, 30000];
+    function gpuAgain(open) {
+        return new Promise((done) => {
+            let tries = 0, timer = 0, busy = false;
+            const go = async () => {
+                clearTimeout(timer);
+                if (busy || document.hidden) return;
+                busy = true;
+                let open_ = false;
+                try { open_ = await open(); }
+                catch (error) { console.warn("WebGPU is not back yet:", error); }
+                busy = false;
+                if (!open_) {
+                    timer = setTimeout(go, AGAIN_MS[Math.min(tries++, AGAIN_MS.length - 1)]);
+                    return;
+                }
+                document.removeEventListener("visibilitychange", go);
+                window.removeEventListener("focus", go);
+                window.removeEventListener("pointerdown", go);
+                done();
+            };
+            document.addEventListener("visibilitychange", go);
+            window.addEventListener("focus", go);
+            window.addEventListener("pointerdown", go);
+            go();
+        });
+    }
+    window.gpuAgain = gpuAgain;
+
+    // The interface on a new device: its images from the copies kept here,
+    // and the last frame, in place of the 2D canvas that stood in.
+    async function reopen(canvas) {
+        const gone = () => state.canvas !== canvas || !canvas.isConnected || state.gpu;
+        if (gone()) return true;        // started again, or left, meanwhile
+        const adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) return false;
+        const device = await adapter.requestDevice();
+        if (gone()) { device.destroy(); return true; }
+        openDevice(canvas, device);
+        for (const [id, sprite] of state.sprites) {
+            const image = ensureTexture(id, sprite.width, sprite.height);
+            const { width, height } = sprite.canvas;
+            device.queue.writeTexture({ texture: image.texture },
+                sprite.ctx.getImageData(0, 0, width, height).data,
+                { bytesPerRow: width * 4, rowsPerImage: height }, { width, height });
+        }
+        if (state.lastFrame) gpuFrame(state.lastFrame);
+        if (state.fallback) { state.fallback.remove(); state.fallback = null; }
+        state.two = null;
+        state.lastError = null;
+        return true;
+    }
+
     async function init(canvas, width, height, useGpu) {
         state.canvas = canvas;
         state.width = width;
@@ -78,90 +135,7 @@ fn fs(v: VOut) -> @location(0) vec4f {
             try {
                 const adapter = await navigator.gpu.requestAdapter();
                 if (adapter) {
-                    const device = await adapter.requestDevice();
-                    const context = canvas.getContext("webgpu");
-                    const format = navigator.gpu.getPreferredCanvasFormat();
-                    context.configure({ device, format, alphaMode: "premultiplied" });
-                    const module = device.createShaderModule({ code: WGSL });
-                    const bindGroupLayout = device.createBindGroupLayout({
-                        entries: [
-                            {
-                                binding: 0,
-                                visibility: GPUShaderStage.FRAGMENT,
-                                texture: { sampleType: "float" },
-                            },
-                            {
-                                binding: 1,
-                                visibility: GPUShaderStage.FRAGMENT,
-                                sampler: { type: "filtering" },
-                            },
-                        ],
-                    });
-                    const pipelineLayout = device.createPipelineLayout({
-                        bindGroupLayouts: [bindGroupLayout],
-                    });
-
-                    const makePipeline = (blend) => device.createRenderPipeline({
-                        layout: pipelineLayout,
-                        vertex: {
-                            module,
-                            entryPoint: "vs",
-                            buffers: [{
-                                arrayStride: 16,
-                                attributes: [
-                                    { shaderLocation: 0, offset: 0, format: "float32x2" },
-                                    { shaderLocation: 1, offset: 8, format: "float32x2" },
-                                ],
-                            }],
-                        },
-                        fragment: {
-                            module,
-                            entryPoint: "fs",
-                            targets: [{ format, blend }],
-                        },
-                        primitive: { topology: "triangle-list" },
-                    });
-
-                    // Work the device refuses is dropped without a word, and
-                    // the page would stay black: draw in 2D from then on.
-                    device.addEventListener("uncapturederror", (event) => {
-                        if (state.device !== device || !state.gpu) return;
-                        state.gpu = false;
-                        state.lastError = "gpu error: " + event.error.message;
-                        console.error("draw9: WebGPU error, using 2D fallback", event.error.message);
-                        ensureFallback();
-                        replayLastFrame();
-                    });
-                    device.lost.then(info => {
-                        if (state.device !== device) return;
-                        state.gpu = false;
-                        state.lastError = "device lost: " + info.message;
-                        console.error("draw9: WebGPU device lost", info);
-                        ensureFallback();
-                        // The game may be idle on this frame (blocked
-                        // on input), so replay it or the page stays
-                        // black until the next input arrives. A GPU
-                        // process reset can also clear every canvas
-                        // bitmap after the loss, so repaint again once
-                        // things settle.
-                        replayLastFrame();
-                        setTimeout(replayLastFrame, 1000);
-                        setTimeout(replayLastFrame, 3000);
-                    });
-                    state.gpu = true;
-                    state.device = device;
-                    state.context = context;
-                    state.format = format;
-                    state.bindGroupLayout = bindGroupLayout;
-                    state.pipelineOver = makePipeline({
-                        color: {
-                            srcFactor: "src-alpha",
-                            dstFactor: "one-minus-src-alpha",
-                            operation: "add",
-                        },
-                        alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
-                    });
-                    state.pipelineCopy = makePipeline(undefined);
+                    openDevice(canvas, await adapter.requestDevice());
                     return true;
                 }
             } catch (error) {
@@ -180,6 +154,97 @@ fn fs(v: VOut) -> @location(0) vec4f {
         return false;
     }
 
+    // Everything the interface is drawn with, on this device.
+    function openDevice(canvas, device) {
+        const context = canvas.getContext("webgpu");
+        const format = navigator.gpu.getPreferredCanvasFormat();
+        context.configure({ device, format, alphaMode: "premultiplied" });
+        const module = device.createShaderModule({ code: WGSL });
+        const bindGroupLayout = device.createBindGroupLayout({
+            entries: [
+                {
+                    binding: 0,
+                    visibility: GPUShaderStage.FRAGMENT,
+                    texture: { sampleType: "float" },
+                },
+                {
+                    binding: 1,
+                    visibility: GPUShaderStage.FRAGMENT,
+                    sampler: { type: "filtering" },
+                },
+            ],
+        });
+        const pipelineLayout = device.createPipelineLayout({
+            bindGroupLayouts: [bindGroupLayout],
+        });
+
+        const makePipeline = (blend) => device.createRenderPipeline({
+            layout: pipelineLayout,
+            vertex: {
+                module,
+                entryPoint: "vs",
+                buffers: [{
+                    arrayStride: 16,
+                    attributes: [
+                        { shaderLocation: 0, offset: 0, format: "float32x2" },
+                        { shaderLocation: 1, offset: 8, format: "float32x2" },
+                    ],
+                }],
+            },
+            fragment: {
+                module,
+                entryPoint: "fs",
+                targets: [{ format, blend }],
+            },
+            primitive: { topology: "triangle-list" },
+        });
+
+        // Work the device refuses is dropped without a word, and
+        // the page would stay black: draw in 2D from then on.
+        device.addEventListener("uncapturederror", (event) => {
+            if (state.device !== device || !state.gpu) return;
+            state.gpu = false;
+            state.lastError = "gpu error: " + event.error.message;
+            console.error("draw9: WebGPU error, using 2D fallback", event.error.message);
+            ensureFallback();
+            replayLastFrame();
+        });
+        device.lost.then(info => {
+            if (state.device !== device) return;
+            state.gpu = false;
+            state.lastError = "device lost: " + info.message;
+            console.error("draw9: WebGPU device lost", info);
+            ensureFallback();
+            // The game may be idle on this frame (blocked
+            // on input), so replay it or the page stays
+            // black until the next input arrives. A GPU
+            // process reset can also clear every canvas
+            // bitmap after the loss, so repaint again once
+            // things settle.
+            replayLastFrame();
+            setTimeout(replayLastFrame, 1000);
+            setTimeout(replayLastFrame, 3000);
+            gpuAgain(() => reopen(canvas));
+        });
+        state.images.clear();       // those of the device before, if any
+        state.quadBuffer = state.vertexBuffer = null;
+        state.vertexBufferSize = 0;
+        state.gpu = true;
+        state.device = device;
+        state.context = context;
+        state.format = format;
+        state.bindGroupLayout = bindGroupLayout;
+        state.pipelineOver = makePipeline({
+            color: {
+                srcFactor: "src-alpha",
+                dstFactor: "one-minus-src-alpha",
+                operation: "add",
+            },
+            alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+        });
+        state.pipelineCopy = makePipeline(undefined);
+    }
+
     function replayLastFrame() {
         if (!state.lastFrame || !state.two) return;
         try { twoFrame(state.lastFrame); }
@@ -187,8 +252,9 @@ fn fs(v: VOut) -> @location(0) vec4f {
     }
 
     /* Present 2D frames on an overlay canvas above the WebGPU one.
-     * Used when the GPU device is lost: the WebGPU canvas can never
-     * show another frame, and its context type cannot change. */
+     * Used from when the GPU device is lost until there is another: the
+     * WebGPU canvas shows no frame till then, and its context type cannot
+     * change. */
     function ensureFallback() {
         if (state.two || !state.canvas) return;
         const overlay = document.createElement("canvas");
@@ -401,7 +467,8 @@ fn fs(v: VOut) -> @location(0) vec4f {
         const canvas = document.createElement("canvas");
         canvas.width = Math.max(1, width);
         canvas.height = Math.max(1, height);
-        sprite = { canvas, ctx: canvas.getContext("2d"), width, height };
+        // kept in the page's own memory: these outlive a lost device
+        sprite = { canvas, ctx: canvas.getContext("2d", { willReadFrequently: true }), width, height };
         state.sprites.set(id, sprite);
         return sprite;
     }

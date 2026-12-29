@@ -41,7 +41,7 @@ id=falling-embers
 	power=60
 	target=all-enemies
 	effect=sear
-	text="Every knife comes down lit."
+	text="What went up burning comes down burning."
 
 id=thunderhead
 	name=Thunderhead

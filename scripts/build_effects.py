@@ -191,25 +191,22 @@ def build_canopy():
 
 
 def build_slash():
-    # Sword slash: one broad tapered crescent blade with a bright
-    # core, in the camera plane.  Distinct from fx_arc's two thin
-    # counter-curved ribbons: this reads as a swung edge.
+    # A cut: a thin crescent, widest past the middle and drawn out to a point
+    # at both ends, white at the edge that leads and coloured behind it.
     clear_scene()
     parts = []
-    make_ribbon(parts, "SlashBlade", [
-        (-0.95, 0.0, -0.72), (-0.58, 0.0, 0.10),
-        (0.05, 0.0, 0.58), (0.88, 0.0, 0.38),
-    ], 0.13, (0.92, 0.95, 1.0), 1.5)
-    make_ribbon(parts, "SlashCore", [
-        (-0.88, 0.0, -0.66), (-0.52, 0.0, 0.12),
-        (0.08, 0.0, 0.52), (0.80, 0.0, 0.34),
-    ], 0.05, (1.0, 1.0, 1.0), 1.7)
-    bpy.ops.mesh.primitive_cone_add(
-        vertices=6, radius1=0.11, radius2=0.0, depth=0.42,
-        location=(0.98, 0.0, 0.30))
-    obj = bpy.context.active_object
-    orient(obj, (0.75, 0.0, -0.35))
-    add_part(parts, obj, (0.92, 0.95, 1.0), 1.5)
+    n = 22
+
+    def at(k, back):
+        u = k / n
+        a = math.radians(168 - 150 * u)
+        w = 0.30 * math.sin(math.pi * u ** 1.35) ** 1.2
+        r = 1.0 - w * back
+        return math.cos(a) * r, math.sin(a) * r
+
+    for k in range(n):
+        for lo, hi, depth, color, e in ((0.0, 0.32, 0.05, (1.0, 1.0, 0.98), 1.9), (0.32, 1.0, 0.02, (0.72, 0.82, 1.0), 1.0)):
+            plate(parts, "Cut", [at(k, lo), at(k, hi), at(k + 1, hi), at(k + 1, lo)], depth, color, e)
     export_model("fx_slash", parts)
 
 
@@ -574,6 +571,245 @@ def build_hand():
     plate(parts, "Thumb", [(0.24, -0.42), (0.34, -0.12), (0.66, 0.16), (0.72, 0.08), (0.5, -0.24)], 0.13, skin, 1.3)
     ball(parts, (0, -0.1, -0.24), 0.14, glow, 1.9, 1, (1, 0.5, 1))
     export_model("fx_hand", parts)
+
+
+# ---- Things that are thrown, swung, rung or dropped (moves.js).  What flies
+# points along +x, so that it can be aimed.
+
+def disc(cx, cz, r, n=12, squash=1.0):
+    return [(cx + math.cos(k * 2 * math.pi / n) * r, cz + math.sin(k * 2 * math.pi / n) * r * squash) for k in range(n)]
+
+
+def band(parts, r0, r1, a0, a1, n, depth, color, emissive):
+    # Part of a flat ring, in pieces, as plates must be convex.
+    for k in range(n):
+        a, b = a0 + (a1 - a0) * k / n, a0 + (a1 - a0) * (k + 1) / n
+        plate(parts, "Band", [(math.cos(a) * r0, math.sin(a) * r0), (math.cos(a) * r1, math.sin(a) * r1),
+                              (math.cos(b) * r1, math.sin(b) * r1), (math.cos(b) * r0, math.sin(b) * r0)],
+              depth, color, emissive)
+
+
+def build_arrow():
+    clear_scene()
+    parts = []
+    tube(parts, [(-0.9, 0, 0), (0.7, 0, 0)], 0.035, (0.7, 0.45, 0.22), 1.0, 5)
+    for flat in (0, 1):
+        head = [(0.62, -0.13), (1.0, 0.0), (0.62, 0.13)]
+        vane = [(-0.95, -0.17), (-0.62, 0.0), (-0.95, 0.17), (-0.82, 0.0)]
+        for shape, col, e in ((head, (0.85, 0.95, 1.0), 1.7), (vane, (1.0, 0.85, 0.5), 1.3)):
+            obj = plate(parts, "Flat", shape, 0.03, col, e)
+            obj.rotation_euler = (flat * math.pi / 2, 0, 0)
+    bpy.context.view_layer.update()
+    export_model("fx_arrow", parts)
+
+
+def build_beam():
+    # One long, for stretching between two places.
+    clear_scene()
+    parts = []
+    tube(parts, [(-1, 0, 0), (1, 0, 0)], 0.075, (1.0, 1.0, 0.95), 2.0, 6)
+    tube(parts, [(-0.98, 0, 0), (0.98, 0, 0)], 0.14, (0.75, 0.85, 1.0), 1.0, 6)
+    export_model("fx_beam", parts)
+
+
+def build_fork():
+    # Lightning, from the top down.
+    clear_scene()
+    parts = []
+    main = [(0.1, 0, 1.3), (-0.2, 0, 0.8), (0.12, 0, 0.55), (-0.1, 0, 0.05), (0.2, 0, -0.2), (0.0, 0, -1.0)]
+    tube(parts, main, 0.055, (0.9, 0.97, 1.0), 2.0, 4)
+    for side in ([main[1], (-0.55, 0, 0.45), (-0.45, 0, 0.15)], [main[3], (-0.45, 0, -0.3), (-0.35, 0, -0.6)],
+                 [main[2], (0.5, 0, 0.25), (0.45, 0, -0.05)]):
+        tube(parts, side, 0.03, (0.7, 0.88, 1.0), 1.8, 4)
+    export_model("fx_fork", parts)
+
+
+def build_note():
+    clear_scene()
+    parts = []
+    plate(parts, "Head", disc(-0.2, -0.55, 0.3, 10, 0.72), 0.16, (1.0, 0.95, 0.85), 1.5)
+    plate(parts, "Stem", [(0.0, -0.55), (0.1, -0.55), (0.1, 0.8), (0.0, 0.8)], 0.12, (1.0, 0.95, 0.85), 1.4)
+    plate(parts, "Flag", [(0.1, 0.8), (0.1, 0.45), (0.5, 0.08), (0.42, 0.42)], 0.1, (1.0, 0.9, 0.7), 1.6)
+    export_model("fx_note", parts)
+
+
+def build_bell():
+    clear_scene()
+    parts = []
+    brass = (1.0, 0.76, 0.34)
+    rim = [(0.0, 0.62), (0.3, 0.52), (0.4, 0.2), (0.46, -0.2), (0.72, -0.5)]
+    for (r0, z0), (r1, z1) in zip(rim, rim[1:]):
+        bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=r1, radius2=r0, depth=z0 - z1, location=(0, 0, (z0 + z1) / 2))
+        add_part(parts, bpy.context.active_object, brass, 1.15)
+    bpy.ops.mesh.primitive_torus_add(major_segments=16, minor_segments=5, major_radius=0.71, minor_radius=0.06, location=(0, 0, -0.5))
+    add_part(parts, bpy.context.active_object, (1.0, 0.92, 0.6), 1.6)
+    ball(parts, (0, 0, -0.66), 0.15, (0.6, 0.4, 0.2), 1.0)
+    ball(parts, (0, 0, 0.7), 0.12, brass, 1.3)
+    export_model("fx_bell", parts)
+
+
+def build_needle():
+    clear_scene()
+    parts = []
+    plate(parts, "Blade", [(-0.55, -0.045), (0.7, -0.03), (1.0, 0.0), (0.7, 0.03), (-0.55, 0.045)], 0.07, (0.9, 0.97, 1.0), 1.8)
+    plate(parts, "Guard", [(-0.62, -0.16), (-0.54, -0.16), (-0.54, 0.16), (-0.62, 0.16)], 0.12, (1.0, 0.82, 0.4), 1.4)
+    plate(parts, "Grip", [(-0.92, -0.04), (-0.62, -0.04), (-0.62, 0.04), (-0.92, 0.04)], 0.08, (0.5, 0.3, 0.2), 0.9)
+    export_model("fx_needle", parts)
+
+
+def build_sword():
+    # Point down, to fall or stand.
+    clear_scene()
+    parts = []
+    plate(parts, "Blade", [(-0.15, 0.5), (-0.12, -0.75), (0.0, -1.1), (0.12, -0.75), (0.15, 0.5)], 0.06, (0.8, 0.9, 1.0), 1.5)
+    plate(parts, "Fuller", [(-0.035, 0.5), (-0.03, -0.7), (0.03, -0.7), (0.035, 0.5)], 0.09, (1.0, 1.0, 1.0), 1.9)
+    plate(parts, "Guard", [(-0.42, 0.5), (0.42, 0.5), (0.36, 0.63), (-0.36, 0.63)], 0.14, (1.0, 0.8, 0.35), 1.4)
+    plate(parts, "Grip", [(-0.06, 0.63), (0.06, 0.63), (0.06, 0.98), (-0.06, 0.98)], 0.1, (0.5, 0.28, 0.16), 0.9)
+    ball(parts, (0, 0, 1.04), 0.1, (1.0, 0.8, 0.35), 1.4)
+    export_model("fx_sword", parts)
+
+
+def build_spear():
+    clear_scene()
+    parts = []
+    tube(parts, [(-1.5, 0, 0), (0.7, 0, 0)], 0.045, (0.6, 0.4, 0.22), 1.0, 5)
+    for flat in (0, 1):
+        obj = plate(parts, "Head", [(0.66, 0.0), (0.82, -0.17), (1.35, 0.0), (0.82, 0.17)], 0.05, (0.9, 0.97, 1.0), 1.7)
+        obj.rotation_euler = (flat * math.pi / 2, 0, 0)
+    bpy.context.view_layer.update()
+    export_model("fx_spear", parts)
+
+
+def build_maul():
+    clear_scene()
+    parts = []
+    iron, edge = (0.5, 0.55, 0.66), (1.0, 0.85, 0.5)
+    plate(parts, "Haft", [(-0.06, -0.3), (0.06, -0.3), (0.06, 1.2), (-0.06, 1.2)], 0.12, (0.6, 0.38, 0.2), 1.0)
+    plate(parts, "Head", [(-0.62, -0.62), (0.62, -0.62), (0.62, -0.08), (-0.62, -0.08)], 0.5, iron, 1.0)
+    for sx in (-1, 1):
+        plate(parts, "Cap", [(sx * 0.5, -0.7), (sx * 0.72, -0.7), (sx * 0.72, 0.0), (sx * 0.5, 0.0)][::sx], 0.6, edge, 1.4)
+    export_model("fx_maul", parts)
+
+
+def build_axe():
+    clear_scene()
+    parts = []
+    plate(parts, "Haft", [(-0.05, -1.0), (0.05, -1.0), (0.05, 0.85), (-0.05, 0.85)], 0.1, (0.6, 0.38, 0.2), 1.0)
+    for sx in (-1, 1):
+        plate(parts, "Bit", [(sx * 0.05, 0.25), (sx * 0.55, 0.0), (sx * 0.62, 0.42), (sx * 0.55, 0.85), (sx * 0.05, 0.6)][::sx],
+              0.09, (0.62, 0.7, 0.82), 1.2)
+        plate(parts, "Edge", [(sx * 0.55, 0.0), (sx * 0.7, 0.05), (sx * 0.78, 0.42), (sx * 0.7, 0.8), (sx * 0.55, 0.85), (sx * 0.62, 0.42)][::sx],
+              0.05, (1.0, 0.98, 0.9), 1.9)
+    export_model("fx_axe", parts)
+
+
+def build_coil():
+    # A spring of current, standing.
+    clear_scene()
+    parts = []
+    pts = [(math.cos(k * math.pi / 5) * (0.7 - 0.006 * k), math.sin(k * math.pi / 5) * (0.7 - 0.006 * k), -0.9 + k * 0.045) for k in range(41)]
+    tube(parts, pts, 0.045, (0.7, 0.92, 1.0), 1.8, 4)
+    export_model("fx_coil", parts)
+
+
+def build_drop():
+    clear_scene()
+    parts = []
+    ball(parts, (0, 0, -0.2), 0.32, (1.0, 0.5, 0.45), 1.2, 1)
+    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.29, radius2=0.0, depth=0.75, location=(0, 0, 0.28))
+    add_part(parts, bpy.context.active_object, (1.0, 0.55, 0.5), 1.3)
+    export_model("fx_drop", parts)
+
+
+def build_feather():
+    clear_scene()
+    parts = []
+    for sx in (-1, 1):
+        for k in range(6):
+            z = 0.75 - k * 0.25
+            w = 0.28 * math.sin(math.pi * (k + 1.2) / 7.5)
+            plate(parts, "Vane", [(0, z), (sx * w, z + 0.12), (sx * w * 0.9, z - 0.08), (0, z - 0.24)][::sx], 0.03, (0.95, 0.97, 1.0), 1.3)
+    plate(parts, "Quill", [(-0.02, -1.0), (0.02, -1.0), (0.015, 0.8), (-0.015, 0.8)], 0.06, (1.0, 0.9, 0.7), 1.5)
+    export_model("fx_feather", parts)
+
+
+def build_eye():
+    clear_scene()
+    parts = []
+    lid = [(-1.0, 0.0), (-0.5, -0.36), (0.0, -0.48), (0.5, -0.36), (1.0, 0.0), (0.5, 0.36), (0.0, 0.48), (-0.5, 0.36)]
+    plate(parts, "Rim", [(x * 1.12, z * 1.2) for x, z in lid], 0.06, (0.75, 0.45, 1.0), 1.6)
+    plate(parts, "White", lid, 0.12, (0.95, 0.92, 0.85), 1.1)
+    plate(parts, "Iris", disc(0, 0, 0.36, 12), 0.18, (0.85, 0.3, 1.0), 1.7)
+    plate(parts, "Slit", [(0, -0.33), (0.09, 0), (0, 0.33), (-0.09, 0)], 0.24, (0.05, 0.0, 0.1), 0.2)
+    export_model("fx_eye", parts)
+
+
+def build_rune():
+    # A drawn circle, seen face on.
+    clear_scene()
+    parts = []
+    band(parts, 0.94, 1.0, 0, 2 * math.pi, 28, 0.05, (1.0, 0.95, 0.75), 1.7)
+    band(parts, 0.68, 0.72, 0, 2 * math.pi, 22, 0.05, (1.0, 0.9, 0.65), 1.5)
+    for k in range(6):
+        a, b = k * math.pi / 3 + math.pi / 6, (k + 2) * math.pi / 3 + math.pi / 6
+        tube(parts, [(math.cos(a) * 0.68, 0, math.sin(a) * 0.68), (math.cos(b) * 0.68, 0, math.sin(b) * 0.68)], 0.018, (1.0, 0.95, 0.8), 1.5, 4)
+    for k in range(12):
+        a = k * math.pi / 6
+        c, s = math.cos(a), math.sin(a)
+        plate(parts, "Mark", [(c * 0.77 - s * 0.03, s * 0.77 + c * 0.03), (c * 0.77 + s * 0.03, s * 0.77 - c * 0.03),
+                              (c * 0.89 + s * (0.03 + 0.03 * (k % 3)), s * 0.89 - c * (0.03 + 0.03 * (k % 3))),
+                              (c * 0.89 - s * 0.03, s * 0.89 + c * 0.03)], 0.05, (1.0, 1.0, 0.9), 1.8)
+    export_model("fx_rune", parts)
+
+
+def build_lantern():
+    # A censer on its chain: it hangs from the top.
+    clear_scene()
+    parts = []
+    brass = (0.95, 0.68, 0.3)
+    for sx in (-1, 1):
+        tube(parts, [(0, 0, 1.5), (sx * 0.28, 0, 0.25)], 0.02, brass, 1.2, 4)
+    ball(parts, (0, 0, 0), 0.38, brass, 1.0, 2, (1, 1, 0.85))
+    for k in range(6):
+        a = k * math.pi / 3
+        ball(parts, (math.cos(a) * 0.33, math.sin(a) * 0.33, 0.05), 0.09, (1.0, 0.55, 0.15), 2.0)
+    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.26, radius2=0.05, depth=0.3, location=(0, 0, 0.38))
+    add_part(parts, bpy.context.active_object, brass, 1.3)
+    export_model("fx_lantern", parts)
+
+
+def build_smoke():
+    clear_scene()
+    parts = []
+    for k in range(9):
+        a = k * 2.4
+        r = 0.12 * math.sqrt(k) * 1.6
+        ball(parts, (math.cos(a) * r, math.sin(a) * r * 0.4, math.sin(a) * r * 0.8), 0.34 - 0.02 * k,
+             (0.78, 0.8, 0.82) if k % 2 else (0.62, 0.64, 0.68), 0.7, 1)
+    export_model("fx_smoke", parts)
+
+
+def build_ribbon():
+    # A strip of bandage, waving.
+    clear_scene()
+    parts = []
+    for k in range(12):
+        x0, x1 = -1 + k / 6, -1 + (k + 1) / 6
+        z0, z1 = 0.16 * math.sin(x0 * 4), 0.16 * math.sin(x1 * 4)
+        plate(parts, "Strip", [(x0, z0 - 0.12), (x1, z1 - 0.12), (x1, z1 + 0.12), (x0, z0 + 0.12)], 0.03,
+              (1.0, 0.98, 0.92) if k % 3 else (0.7, 1.0, 0.8), 1.3)
+    export_model("fx_ribbon", parts)
+
+
+def build_spark():
+    # Four long points and four short.
+    clear_scene()
+    parts = []
+    for k in range(8):
+        a, ln = k * math.pi / 4, 1.0 if k % 2 == 0 else 0.45
+        c, s = math.cos(a), math.sin(a)
+        plate(parts, "Ray", [(-s * 0.1, c * 0.1), (s * 0.1, -c * 0.1), (c * ln, s * ln)], 0.06, (1.0, 1.0, 0.9), 1.9)
+    export_model("fx_spark", parts)
 
 
 # With names after "--", only those are built again.

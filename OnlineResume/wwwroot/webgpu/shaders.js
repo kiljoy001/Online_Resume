@@ -24,6 +24,7 @@ struct Globals {
     lights: array<Light, 6>,
     omen: vec4f,        // x = the floor's burden (burdens.js BURDEN_SLUGS, 1-based; 0 none); y = 1 for the short path (profiles.js lite); zw = the scene's size in pixels
     foes: array<vec4f, 8>, // the monsters on the stage (scene-mesh.js foeMarks): x; the z its effects play at while struck, or 0; how far dissolved, 0..1; height
+    fxTint: vec4f,      // rgb = the colour of the move being shown
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -123,7 +124,8 @@ fn vs(@builtin(vertex_index) vid: u32) -> POut {
         // Phantasy Star 3D combat VFX particles (128 dedicated particles)
         let fxt = i32(g.fx.x + 0.5);
         let prog = g.fx.y;
-        if (fxt == 0 || prog <= 0.0 || prog >= 1.0) {
+        // A monster's attack (6) is drawn by moves.js alone.
+        if (fxt == 0 || fxt == 6 || prog <= 0.0 || prog >= 1.0) {
             var dead: POut;
             dead.clip = vec4f(2.0, 2.0, 2.0, 1.0);
             dead.uv = vec2f(0.0);
@@ -148,42 +150,13 @@ fn vs(@builtin(vertex_index) vid: u32) -> POut {
         let a2 = (phash(fi * 5.71 + 1.3) - 0.5) * 3.14159;
         let spd = 0.6 + phash(fi * 7.31 + 2.1) * 1.9;
 
-        if (fxt == 1) {
-            // HIT: Glowing diagonal blade slash arc + flying hot sparks
-            if (pid < 144u) {
-                let s = f32(pid - 96u) / 48.0;
-                let sweep = smoothstep(s * 0.45, s * 0.45 + 0.25, prog);
-                let fade = (1.0 - prog) * sweep;
-                let arcX = (s - 0.5) * 1.85;
-                let arcY = (0.5 - s) * 1.55 + sin(s * 3.14159) * 0.28;
-                wp = center + vec3f(arcX, arcY, 0.55 + sin(s * 3.14159) * 0.22);
-                sz = mix(0.14, 0.04, prog) * (0.45 + sin(s * 3.14159) * 0.85);
-                col = vec4f(2.4, 2.0, 1.1, fade * 1.1);
-            } else {
-                let dir = vec3f(cos(a1) * cos(a2), sin(a2) + 0.35, sin(a1) * cos(a2));
-                wp = center + vec3f(0.0, 0.0, 0.45) + dir * (prog * spd * 1.4) - vec3f(0.0, prog * prog * 1.3, 0.0);
-                sz = mix(0.075, 0.015, prog);
-                col = vec4f(2.6, 1.35, 0.35, (1.0 - prog) * 0.95);
-            }
-        } else if (fxt == 2) {
-            // MAGIC: Fiery crimson-gold arcane burst + spiraling flame pillars
-            let ringA = a1 + prog * 5.5;
-            let rad = (0.15 + prog * 1.75) * (0.45 + 0.55 * frac);
-            let rise = sin(prog * 3.14159) * 1.35 * (0.3 + frac) + (r2 - 0.5) * 0.8;
-            wp = center + vec3f(cos(ringA) * rad, rise - 0.2, sin(ringA) * rad + 0.35);
-            sz = mix(0.18, 0.04, prog) * (0.5 + 0.5 * r1);
-            let hot = mix(vec3f(2.2, 0.45, 0.10), vec3f(2.6, 1.85, 0.55), r3);
-            col = vec4f(hot, sin(prog * 3.14159) * 0.95);
-        } else if (fxt == 3) {
-            // PSYCHO: Counter-rotating electric violet & cyan psychic rings
-            let sign = select(-1.0, 1.0, (pid % 2u) == 0u);
-            let ringA = frac * 12.566 + prog * 7.5 * sign;
-            let rad = (0.25 + sin(prog * 3.14159) * 1.45) * (0.5 + 0.5 * r1);
-            let yOff = cos(ringA * 2.0) * 0.55 + (r2 - 0.5) * 0.9;
-            wp = center + vec3f(cos(ringA) * rad, yOff, sin(ringA) * rad + 0.35);
-            sz = mix(0.14, 0.03, prog);
-            let pCol = mix(vec3f(1.6, 0.35, 2.6), vec3f(0.45, 2.2, 2.6), f32(pid % 2u));
-            col = vec4f(pCol, sin(prog * 3.14159) * 0.95);
+        if (fxt >= 1 && fxt <= 3) {
+            // What strikes is drawn by moves.js; here are only the sparks of
+            // it, in its own colour.
+            let dir = vec3f(cos(a1) * cos(a2), sin(a2) + 0.35, sin(a1) * cos(a2));
+            wp = center + vec3f(0.0, 0.0, 0.45) + dir * (prog * spd * 1.4) - vec3f(0.0, prog * prog * 1.3, 0.0);
+            sz = mix(0.075, 0.015, prog) * select(1.0, 0.0, pid % 2u == 0u && fxt != 1);
+            col = vec4f(g.fxTint.rgb * mix(1.6, 2.6, r3), (1.0 - prog) * 0.95);
         } else if (fxt == 4) {
             // ITEM / HEAL: Rising emerald & gold Phantasy Star healing shimmer
             let ang = frac * 12.566 + prog * 4.5;
@@ -191,7 +164,7 @@ fn vs(@builtin(vertex_index) vid: u32) -> POut {
             let yPos = 0.25 + fract(r2 + prog * 1.25) * 2.1;
             wp = vec3f(cos(ang) * rad, yPos, g.camPos.z - 1.7 + sin(ang) * 0.45);
             sz = (0.065 + r3 * 0.055) * sin(prog * 3.14159);
-            let hCol = mix(vec3f(0.35, 2.2, 0.95), vec3f(2.4, 2.0, 0.65), f32(pid % 2u));
+            let hCol = mix(vec3f(0.35, 2.2, 0.95), g.fxTint.rgb * 1.8, f32(pid % 2u));
             col = vec4f(hCol, sin(prog * 3.14159) * 0.95);
         } else {
             // GUARD: Shimmering azure-gold protective ward ring

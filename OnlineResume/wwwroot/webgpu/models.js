@@ -195,7 +195,7 @@ const NPC_MODELS = [
 export const BAKED_PROPS = new Set(["prop_notice_board"]);
 
 // Bump when any model .bin is rebuilt, so browsers drop cached meshes.
-export const MODEL_REV = "mazat16";
+export const MODEL_REV = "mazat17";
 
 // The model cache. onLoaded(name) runs once a model is in, so a scene
 // built while it was loading can be built again with it.

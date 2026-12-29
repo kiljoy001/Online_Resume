@@ -8,13 +8,13 @@
 // wanted was in (town: null when the grid is no town), so the renderer can
 // build it again when they arrive.
 
-import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=9";
+import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=10";
 import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
 import {
     ladderEnds, layoutKey, rotatePoint, LEVER_SECONDS, SEAL_SECONDS, DOOR_SECONDS, LEAF_SECONDS, GATE_SECONDS,
 } from "./mechanisms.js?v=4";
-import { weaponShape, handOf, leftHanded } from "./weapons.js?v=1";
+import { weaponShape, handOf, leftHanded } from "./weapons.js?v=2";
 import { gearLook } from "./gear.js?v=3";
 import { capeOf } from "./capes.js?v=2";
 import { burdenDresser } from "./burdens.js?v=2";
@@ -102,6 +102,16 @@ export function strikeSpots(row, ranks, { aimed = -1, struck = 0, acted = 0, fel
 export const FALL_START = 0.42, FALL_SECONDS = 0.8;
 export const MAX_FOES = 8;
 
+// When the monster standing at x is reached, in seconds after the blow is let
+// go, and when it then begins to come apart.
+export function struckAt(fx, x) {
+    const p = (fx.spots || []).find((v) => Math.abs(v.x - x) < 0.01);
+    return p && p.when || 0;
+}
+export function fallAt(fx, x) {
+    return Math.max(FALL_START, struckAt(fx, x) + 0.2);
+}
+
 // What each monster on the stage is going through, age seconds into a turn's
 // effects: its x, the z its effects play at while it is being struck (0 when it
 // is not), how far it has dissolved from 0 to 1, and its height.  Nothing is
@@ -110,9 +120,9 @@ export function foeMarks(fx, stage, age) {
     const same = fx && fx.n === stage.length && age >= 0;
     return stage.slice(0, MAX_FOES).map(({ x, h }) => {
         const at = (l) => (l || []).some((v) => Math.abs(v - x) < 0.01);
-        const spot = same && !fx.foe && age < FALL_START &&
+        const spot = same && !fx.foe && age >= struckAt(fx, x) && age < struckAt(fx, x) + FALL_START &&
             (fx.spots || []).find((p) => Math.abs(p.x - x) < 0.01);
-        const gone = same && at(fx.fell) ? Math.min(1, Math.max(0, (age - FALL_START) / FALL_SECONDS)) : 0;
+        const gone = same && at(fx.fell) ? Math.min(1, Math.max(0, (age - fallAt(fx, x)) / FALL_SECONDS)) : 0;
         return [x, spot ? spot.z : 0, gone, h];
     });
 }

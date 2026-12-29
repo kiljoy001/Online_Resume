@@ -2,6 +2,9 @@
 // 1) Translucent additive NeDO magical silk cloth ribbons
 // 2) Instanced 3D Blender-sculpted musical notes (eighth, beamed, treble clef) for Bellringer spells
 
+import { stageMove, pose } from "./moves.js?v=1";
+export { MOVE_FX, WEAPON_MOVES } from "./moves.js?v=1";
+
 const VERTEX_BUFFER_LAYOUT = [{
     arrayStride: 64,
     attributes: [
@@ -253,7 +256,10 @@ fn rotZ(p: vec3f, a: f32) -> vec3f {
 fn vsNote(i: VSIn, @builtin(instance_index) idx: u32) -> VSOut {
     let inst = instances[idx];
     let sc = inst.posScale.w;
-    let p0 = rotY(rotZ(i.pos * sc, inst.rotAlpha.z), inst.rotAlpha.x);
+    // rotAlpha.y holds whether it covers (1) and, from 2 up, its half length in 64ths.
+    let long = floor(inst.rotAlpha.y * 0.5);
+    let size = vec3f(select(sc, long / 64.0, long > 0.0), sc, sc);
+    let p0 = rotY(rotZ(i.pos * size, inst.rotAlpha.z), inst.rotAlpha.x);
     let n0 = normalize(rotY(rotZ(i.normal, inst.rotAlpha.z), inst.rotAlpha.x));
     let world = p0 + inst.posScale.xyz;
 
@@ -263,7 +269,7 @@ fn vsNote(i: VSIn, @builtin(instance_index) idx: u32) -> VSOut {
     o.color = i.color.rgb * inst.tint.rgb;
     o.alpha = inst.rotAlpha.w;
     o.emissive = i.mat.y * inst.tint.w;
-    o.solid = inst.rotAlpha.y;
+    o.solid = inst.rotAlpha.y - long * 2.0;
     o.clip = g.viewProj * vec4f(world, 1.0);
     return o;
 }
@@ -337,7 +343,7 @@ export class BellNoteSystem {
 
     _preload() {
         for (const name of NOTE_FILES) {
-            fetch(`/webgpu/models/${name}.bin?v=1`)
+            fetch(`/webgpu/models/${name}.bin?v=2`)
                 .then((r) => (r.ok ? r.arrayBuffer() : null))
                 .then((buf) => {
                     if (!buf || buf.byteLength < 16) return;
@@ -474,477 +480,19 @@ export class BellNoteSystem {
 // effects: the cloth looked good but cost a full cloth sim per
 // spell; these are a handful of instanced draws.
 
-const MAX_FX = 128;
+const MAX_FX = 256;
 const FX_FILES = ["fx_ring", "fx_burst", "fx_arc", "fx_canopy", "fx_orb", "fx_slash", "fx_spike", "fx_bolt", "fx_fang",
     "fx_shield", "fx_wings", "fx_leaves", "fx_sun", "fx_moon", "fx_knives", "fx_cage", "fx_pillar", "fx_shards", "fx_skull",
-    "fx_boomerang", "fx_greatboomerang", "fx_vortex", "fx_cross", "fx_hand"];
+    "fx_boomerang", "fx_greatboomerang", "fx_vortex", "fx_cross", "fx_hand",
+    "fx_arrow", "fx_beam", "fx_fork", "fx_note", "fx_bell", "fx_needle", "fx_sword", "fx_spear", "fx_maul", "fx_axe",
+    "fx_coil", "fx_drop", "fx_feather", "fx_eye", "fx_rune", "fx_lantern", "fx_smoke", "fx_ribbon", "fx_spark"];
 
 // Shapes that are a thing, not a light: drawn over what is behind them, so
 // their own colours show.  The rest are added to it, and glow.
 const SOLID = new Set(["fx_shield", "fx_wings", "fx_leaves", "fx_sun", "fx_moon", "fx_knives",
     "fx_cage", "fx_pillar", "fx_shards", "fx_skull", "fx_boomerang", "fx_greatboomerang",
-    "fx_vortex", "fx_cross", "fx_hand"]);
-
-// Every special move gets its own visual, in line with its
-// description.  Keys are ability ids (player skills) or enemy
-// attack names normalised the same way ("Ember lance" ->
-// "ember-lance").  Each entry is a list of burst templates;
-// "at: party" centres the effect on the party instead of the
-// targeted enemy, and "at: foes" on the middle of the enemy side,
-// for the moves that reach all of it.  "roll" turns a flat shape
-// in the plane of the screen.
-export const MOVE_FX = {
-    "cleave": [
-        { m: "fx_slash", y: 1.35, g0: 1.2, g1: 2.3, spin: -7, yaw: 0.15, pitch: 0.1, life: 0.55, t: [1.35, 1.30, 1.15] },
-        { m: "fx_ring", y: 1.0, g0: 0.4, g1: 2.0, spin: 0.5, life: 0.55, t: [1.2, 1.1, 0.9] },
-    ],
-    "sunder": [
-        { m: "fx_slash", y: 1.5, g0: 1.1, g1: 2.0, spin: 6, yaw: -0.2, pitch: -0.9, life: 0.5, t: [1.3, 1.2, 0.8] },
-        { m: "fx_spike", y: 0.45, g0: 0.5, g1: 1.6, spin: 0, life: 0.55, t: [1.3, 0.95, 0.5] },
-    ],
-    "slipstep": [
-        { m: "fx_arc", dx: -0.2, y: 1.3, g0: 0.75, g1: 1.5, spin: -11, yaw: 0.2, life: 0.36, t: [0.55, 1.3, 0.6] },
-        { m: "fx_arc", dx: 0.2, y: 1.3, g0: 0.75, g1: 1.5, spin: 11, yaw: 3.34, d: 0.06, life: 0.36, t: [0.55, 1.3, 0.6] },
-    ],
-    "phantom-rend": [
-        { m: "fx_slash", y: 1.4, g0: 0.9, g1: 1.9, spin: -8, yaw: 0.3, pitch: 0.3, life: 0.6, t: [0.95, 0.6, 1.3] },
-        { m: "fx_slash", dx: 0.25, y: 1.3, g0: 0.8, g1: 1.7, spin: 8, yaw: -0.4, pitch: -0.2, d: 0.13, life: 0.6, t: [0.7, 0.85, 1.3] },
-    ],
-    "throat-cut": [
-        { m: "fx_slash", y: 1.05, g0: 0.8, g1: 1.5, spin: -13, yaw: 0.1, life: 0.4, t: [1.35, 0.55, 0.45] },
-        { m: "fx_fang", y: 0.95, g0: 0.5, g1: 1.0, spin: -2, d: 0.1, life: 0.45, t: [1.3, 0.4, 0.3] },
-    ],
-    "ash-ward": [
-        { m: "fx_canopy", at: "party", y: 0.9, g0: 0.6, g1: 1.6, spin: 0.5, rise: 0.4, life: 0.95, t: [0.75, 0.95, 1.3] },
-    ],
-    "iron-oath": [
-        { m: "fx_canopy", at: "party", y: 0.9, g0: 0.7, g1: 1.9, spin: 0.5, rise: 0.4, life: 0.95, t: [1.3, 1.1, 0.6] },
-        { m: "fx_ring", at: "party", y: 0.4, g0: 0.4, g1: 2.4, spin: 0.4, life: 0.8, t: [1.3, 1.1, 0.6] },
-    ],
-    "last-stand": [
-        { m: "fx_canopy", at: "party", y: 0.8, g0: 0.5, g1: 1.3, spin: 0.6, rise: 0.6, life: 0.95, t: [0.8, 1.25, 0.7] },
-        { m: "fx_spike", at: "party", y: 0.4, g0: 0.4, g1: 1.2, spin: 0, life: 0.7, t: [0.8, 1.25, 0.7] },
-    ],
-    "ember-lance": [
-        { m: "fx_bolt", y: 1.25, g0: 0.45, g1: 1.7, spin: 0, yaw: 0.2, life: 0.42, t: [1.3, 0.85, 0.4] },
-        { m: "fx_ring", y: 1.1, g0: 0.25, g1: 1.3, spin: 0.4, d: 0.08, life: 0.5, t: [1.25, 0.7, 0.3] },
-    ],
-    "cinder-burst": [
-        { m: "fx_burst", y: 1.25, g0: 0.6, g1: 2.2, spin: 5.5, rise: 0.25, life: 0.9, t: [1.2, 1.05, 0.9] },
-        { m: "fx_ring", y: 0.45, g0: 0.4, g1: 2.8, spin: 0.4, life: 0.9, t: [1.2, 0.75, 0.35] },
-    ],
-    "immolate": [
-        { m: "fx_orb", y: 1.25, g0: 0.4, g1: 1.4, spin: -5, rise: 0.3, life: 0.85, t: [1.35, 1.3, 1.1] },
-        { m: "fx_burst", y: 1.25, g0: 0.5, g1: 1.9, spin: 6, rise: 0.3, life: 0.85, t: [1.35, 1.25, 1.05] },
-    ],
-    "soulfire-ruin": [
-        { m: "fx_burst", y: 1.3, g0: 0.6, g1: 2.3, spin: 5, rise: 0.3, life: 0.95, t: [1.2, 0.95, 1.3] },
-        { m: "fx_orb", y: 1.3, g0: 0.45, g1: 1.6, spin: -4.5, rise: 0.3, life: 0.95, t: [1.2, 1.05, 1.35] },
-        { m: "fx_arc", y: 1.45, g0: 0.9, g1: 1.9, spin: -7, yaw: 0.3, pitch: 0.3, life: 0.7, t: [1.05, 0.75, 1.3] },
-    ],
-    "dread-note": [
-        { m: "fx_canopy", y: 1.05, g0: 0.6, g1: 1.9, spin: 0.8, rise: 0.45, life: 0.95, t: [1.3, 0.75, 1.15] },
-        { m: "fx_arc", y: 1.4, g0: 0.8, g1: 1.6, spin: -5, yaw: 0.3, pitch: 0.3, d: 0.1, life: 0.7, t: [1.3, 0.75, 1.15] },
-    ],
-    "hollow-chime": [
-        { m: "fx_orb", y: 1.2, g0: 1.3, g1: 0.25, spin: -4, life: 0.8, t: [0.65, 1.1, 1.2] },
-    ],
-    "requiem": [
-        { m: "fx_arc", y: 1.4, g0: 0.8, g1: 1.6, spin: 5, yaw: -0.3, pitch: -0.3, life: 0.7, t: [0.95, 0.7, 1.3] },
-        { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.7, spin: -0.4, d: 0.08, life: 0.75, t: [0.95, 0.7, 1.3] },
-    ],
-    "sanctuary-bell": [
-        { m: "fx_canopy", y: 0.9, g0: 0.7, g1: 2.0, spin: 0.5, rise: 0.55, life: 1.0, t: [0.75, 1.3, 0.85] },
-        { m: "fx_ring", y: 0.4, g0: 0.4, g1: 2.4, spin: 0.4, d: 0.06, life: 0.85, t: [0.75, 1.3, 0.85] },
-    ],
-    "mend": [
-        { m: "fx_orb", at: "party", y: 0.9, g0: 0.35, g1: 1.0, spin: -3, rise: 0.7, life: 0.9, t: [0.6, 1.3, 0.8] },
-    ],
-    "field-dressing": [
-        { m: "fx_canopy", at: "party", y: 0.9, g0: 0.6, g1: 1.8, spin: 0.45, rise: 0.4, life: 0.95, t: [0.65, 1.25, 0.8] },
-        { m: "fx_arc", at: "party", y: 1.3, g0: 0.7, g1: 1.4, spin: 5, yaw: -0.3, d: 0.08, life: 0.7, t: [0.65, 1.25, 0.8] },
-    ],
-    "threshold-grace": [
-        { m: "fx_ring", at: "party", y: 0.35, g0: 0.3, g1: 2.0, spin: 1.0, life: 1.0, t: [1.1, 1.3, 0.75] },
-        { m: "fx_arc", at: "party", y: 1.5, g0: 0.8, g1: 1.6, spin: 6, yaw: 0.4, pitch: 0.4, rise: 0.5, d: 0.1, life: 0.9, t: [1.1, 1.3, 0.75] },
-    ],
-    "recall-chant": [
-        { m: "fx_ring", at: "party", y: 0.3, g0: 0.3, g1: 2.2, spin: 1.2, life: 1.1, t: [1.2, 1.05, 0.55] },
-        { m: "fx_canopy", at: "party", y: 1.2, g0: 0.7, g1: 1.2, spin: 0.8, rise: 1.6, life: 1.1, t: [1.2, 1.05, 0.55] },
-        { m: "fx_arc", at: "party", y: 1.8, g0: 0.7, g1: 1.4, spin: 6, yaw: 0.4, pitch: 0.4, life: 0.9, t: [1.2, 1.05, 0.55] },
-    ],
-    "windspirit": [
-        { m: "fx_arc", at: "party", dx: -0.2, y: 1.2, g0: 0.7, g1: 1.5, spin: -9, yaw: 0.2, life: 0.6, t: [0.6, 1.2, 0.95] },
-        { m: "fx_arc", at: "party", dx: 0.2, y: 1.2, g0: 0.7, g1: 1.5, spin: 9, yaw: 3.34, d: 0.06, life: 0.6, t: [0.6, 1.2, 0.95] },
-    ],
-    "bite": [
-        { m: "fx_fang", y: 1.25, g0: 0.7, g1: 1.3, spin: -2, yaw: 0.2, life: 0.35, t: [1.1, 1.0, 0.85] },
-    ],
-    "rend": [
-        { m: "fx_fang", y: 1.2, g0: 0.85, g1: 1.6, spin: 3, yaw: -0.2, life: 0.45, t: [1.35, 0.5, 0.4] },
-        { m: "fx_ring", y: 0.5, g0: 0.3, g1: 1.3, spin: 0.4, d: 0.12, life: 0.7, t: [1.3, 0.4, 0.3] },
-    ],
-    "maul": [
-        { m: "fx_spike", y: 0.7, g0: 0.7, g1: 2.0, spin: 0, life: 0.6, t: [1.3, 0.95, 0.5] },
-        { m: "fx_ring", y: 0.25, g0: 0.5, g1: 2.8, spin: 0.3, life: 0.7, t: [1.25, 0.9, 0.45] },
-    ],
-    "coil": [
-        { m: "fx_arc", y: 1.2, g0: 0.9, g1: 1.7, spin: 7, yaw: 0.4, life: 0.6, t: [0.6, 1.2, 0.6] },
-        { m: "fx_ring", y: 1.0, g0: 2.0, g1: 0.6, spin: -0.5, d: 0.1, life: 0.7, t: [0.55, 1.1, 0.55] },
-    ],
-    "latch": [
-        { m: "fx_burst", y: 1.1, g0: 0.35, g1: 1.1, spin: 4, life: 0.6, t: [1.25, 0.6, 0.45] },
-        { m: "fx_fang", y: 1.1, g0: 0.4, g1: 0.9, spin: -2, d: 0.14, life: 0.45, t: [1.25, 0.6, 0.45] },
-    ],
-    "screech": [
-        { m: "fx_canopy", y: 1.15, g0: 0.6, g1: 2.0, spin: 2.2, rise: 0.3, life: 0.8, t: [1.15, 0.8, 1.3] },
-        { m: "fx_burst", y: 1.2, g0: 0.4, g1: 1.4, spin: -5, d: 0.08, life: 0.6, t: [1.15, 0.8, 1.3] },
-    ],
-    "dust-wing": [
-        { m: "fx_arc", y: 1.1, g0: 0.8, g1: 1.6, spin: -6, yaw: 0.5, life: 0.65, t: [1.25, 1.15, 0.75] },
-        { m: "fx_burst", y: 1.0, g0: 0.5, g1: 1.5, spin: 3, d: 0.07, life: 0.7, t: [1.25, 1.15, 0.75] },
-    ],
-};
-
-// The later skills.  As in Phantasy Star, a skill keeps its shape as it
-// grows and gains to it: each form is the one before, larger, with more.
-const across = (m, xs, b) => xs.map((dx, i) => ({ m, at: "foes", dx, d: i * 0.07, ...b }));
-const GOLD = [1.35, 1.1, 0.55], STEEL = [1.1, 1.2, 1.35], WHITE = [1.3, 1.3, 1.25];
-const FIRE = [1.35, 0.8, 0.35], GREEN = [0.65, 1.3, 0.75], SKY = [0.55, 1.05, 1.35];
-const VIOLET = [1.0, 0.6, 1.35], DUSK = [0.7, 0.45, 1.2], BLOOD = [1.35, 0.4, 0.35];
-
-Object.assign(MOVE_FX, {
-    // Warden
-    "wide-swing": across("fx_slash", [-1.3, 0, 1.3],
-        { y: 1.2, g0: 1.0, g1: 1.8, spin: -5, life: 0.5, t: STEEL }),
-    "hew-the-root": [
-        { m: "fx_slash", y: 1.5, g0: 1.4, g1: 2.8, pitch: -1.3, life: 0.6, t: GOLD },
-        { m: "fx_shards", y: 0.7, g0: 0.5, g1: 2.4, roll: 1.5, d: 0.15, life: 0.9, t: [1.2, 0.9, 0.6] },
-        { m: "fx_ring", y: 0.2, g0: 0.5, g1: 3.0, d: 0.15, life: 0.8, t: GOLD },
-        { m: "fx_leaves", y: 0.9, g0: 0.5, g1: 2.2, roll: -2, d: 0.2, life: 0.9, t: [1.2, 0.7, 0.35] },
-    ],
-    "stand-fast": [
-        { m: "fx_shield", at: "party", dx: -1.2, y: 1.1, g0: 0.5, g1: 0.9, life: 1.1, t: GOLD },
-        { m: "fx_shield", at: "party", y: 1.2, g0: 0.7, g1: 1.25, d: 0.08, life: 1.1, t: GOLD },
-        { m: "fx_shield", at: "party", dx: 1.2, y: 1.1, g0: 0.5, g1: 0.9, d: 0.16, life: 1.1, t: GOLD },
-    ],
-    "lay-hands": [
-        { m: "fx_sun", at: "party", y: 1.0, g0: 0.2, g1: 0.7, roll: 0.8, rise: 0.3, life: 0.9, t: GOLD },
-    ],
-    "on-your-feet": [
-        { m: "fx_shield", at: "party", y: 0.6, g0: 0.4, g1: 0.9, rise: 0.8, life: 1.0, t: GOLD },
-        { m: "fx_ring", at: "party", y: 0.3, g0: 0.3, g1: 2.0, life: 0.9, t: GOLD },
-    ],
-    // Wayfarer
-    "knife-rain": across("fx_knives", [-1.0, 1.0],
-        { y: 2.6, g0: 0.8, g1: 0.9, rise: -2.0, life: 0.6, t: [0.9, 1.3, 1.1] }),
-    "vanishing-stroke": [
-        { m: "fx_moon", y: 1.5, g0: 0.6, g1: 1.7, life: 0.9, t: SKY },
-        { m: "fx_slash", y: 1.3, g0: 0.6, g1: 2.9, pitch: 0.5, d: 0.2, life: 0.4, t: WHITE },
-    ],
-    "poultice": [
-        { m: "fx_leaves", at: "party", y: 1.0, g0: 0.5, g1: 1.1, roll: 1.4, rise: 0.3, life: 0.95, t: GREEN },
-    ],
-    "call-them-home": [
-        { m: "fx_leaves", at: "party", y: 0.6, g0: 0.6, g1: 1.6, roll: 2.0, rise: 0.8, life: 1.1, t: GREEN },
-        { m: "fx_moon", at: "party", y: 1.7, g0: 0.3, g1: 0.8, life: 1.1, t: WHITE },
-    ],
-    "homeward-wind": [
-        { m: "fx_leaves", at: "party", y: 1.0, g0: 0.8, g1: 2.4, roll: 2.4, life: 1.1, t: GREEN },
-        { m: "fx_wings", at: "party", y: 1.2, g0: 0.6, g1: 1.6, rise: 0.4, life: 1.1, t: [0.7, 1.25, 1.1] },
-    ],
-    // Arcwright
-    "coil-snare": [
-        { m: "fx_cage", y: 1.1, g0: 1.7, g1: 0.9, spin: 3, life: 0.9, t: SKY },
-    ],
-    "coil-cage": [
-        ...across("fx_cage", [-1.4, 0, 1.4], { y: 1.1, g0: 2.0, g1: 1.0, spin: 3, life: 1.0, t: SKY }),
-        { m: "fx_bolt", at: "foes", y: 1.6, g0: 0.8, g1: 2.2, d: 0.2, life: 0.5, t: WHITE },
-    ],
-    "arc-screen": [
-        { m: "fx_cage", at: "party", y: 1.0, g0: 0.6, g1: 1.8, spin: 1.2, life: 0.95, t: SKY },
-    ],
-    "noon": [
-        { m: "fx_sun", y: 2.4, g0: 0.5, g1: 2.6, roll: 0.9, rise: -0.6, life: 1.15, t: GOLD },
-        { m: "fx_pillar", y: 1.1, g0: 0.7, g1: 1.7, spin: 2, d: 0.2, life: 0.9, t: WHITE },
-        { m: "fx_ring", y: 0.3, g0: 0.5, g1: 3.4, d: 0.25, life: 0.8, t: GOLD },
-    ],
-    // Cantor
-    "lullaby": [
-        { m: "fx_moon", at: "foes", y: 1.8, g0: 0.7, g1: 1.6, rise: 0.2, life: 1.1, t: SKY },
-        { m: "fx_ring", at: "foes", y: 0.4, g0: 0.6, g1: 3.2, life: 1.0, t: DUSK },
-    ],
-    "mercy-hymn": [
-        { m: "fx_wings", at: "party", y: 1.1, g0: 0.5, g1: 1.3, rise: 0.4, life: 1.0, t: [1.1, 1.3, 0.9] },
-    ],
-    "dirge": [
-        { m: "fx_skull", at: "foes", y: 1.6, g0: 0.5, g1: 1.5, life: 0.95, t: VIOLET },
-        { m: "fx_ring", at: "foes", y: 0.4, g0: 0.6, g1: 3.0, life: 0.9, t: DUSK },
-    ],
-    "the-last-note": [
-        { m: "fx_ring", y: 1.3, g0: 3.0, g1: 0.2, life: 0.6, t: VIOLET },
-        { m: "fx_skull", y: 1.5, g0: 0.3, g1: 2.2, d: 0.3, life: 0.9, t: WHITE },
-        { m: "fx_shards", y: 1.2, g0: 0.4, g1: 2.6, roll: 1.2, d: 0.35, life: 0.8, t: DUSK },
-    ],
-    // Mender
-    "rebuke": [
-        { m: "fx_sun", y: 1.3, g0: 0.4, g1: 1.4, roll: 1.2, life: 0.6, t: WHITE },
-    ],
-    "cauterise": [
-        { m: "fx_pillar", y: 1.0, g0: 0.4, g1: 1.0, spin: 3, life: 0.7, t: [1.2, 1.1, 1.0] },
-    ],
-    "vigil": [
-        { m: "fx_moon", at: "party", y: 1.6, g0: 0.5, g1: 1.1, life: 1.1, t: WHITE },
-        { m: "fx_canopy", at: "party", y: 0.8, g0: 0.8, g1: 1.7, spin: 0.3, life: 1.0, t: [0.8, 0.9, 1.2] },
-    ],
-    "morning": [
-        { m: "fx_sun", at: "party", y: 0.7, g0: 0.5, g1: 2.0, roll: 0.5, rise: 1.2, life: 1.2, t: GOLD },
-        { m: "fx_wings", at: "party", y: 1.1, g0: 0.5, g1: 1.5, d: 0.2, life: 1.0, t: WHITE },
-    ],
-});
-
-// id, the form before it, and what this form adds.
-const FORMS = [
-    ["deep-cleave", "cleave", { m: "fx_shards", y: 1.1, g0: 0.4, g1: 1.6, roll: 1, d: 0.1, life: 0.6, t: STEEL }],
-    ["world-cleave", "deep-cleave", { m: "fx_slash", y: 1.3, g0: 1.2, g1: 2.6, pitch: 1.4, d: 0.14, life: 0.55, t: GOLD }],
-    ["break-plate", "sunder", { m: "fx_shield", y: 1.2, g0: 1.0, g1: 1.3, life: 0.3, t: STEEL }],
-    ["break-gate", "break-plate", { m: "fx_shards", y: 1.2, g0: 0.6, g1: 2.6, roll: 0.8, d: 0.2, life: 0.85, t: STEEL }],
-    ["steel-oath", "iron-oath", { m: "fx_shield", at: "party", y: 1.2, g0: 0.5, g1: 1.0, d: 0.1, life: 1.0, t: STEEL }],
-    ["vault-oath", "steel-oath", { m: "fx_wings", at: "party", y: 1.2, g0: 0.7, g1: 1.6, d: 0.15, life: 1.0, t: GOLD }],
-    ["long-stand", "last-stand", { m: "fx_shield", at: "party", y: 1.1, g0: 0.5, g1: 1.2, d: 0.1, life: 1.0, t: GREEN }],
-    ["reaping-swing", "wide-swing", { m: "fx_moon", at: "foes", y: 1.4, g0: 0.9, g1: 2.4, roll: -5, life: 0.65, t: STEEL }],
-    ["firm-hands", "lay-hands", { m: "fx_ring", at: "party", y: 0.4, g0: 0.3, g1: 1.6, life: 0.9, t: GOLD }],
-    ["warm-hands", "firm-hands", { m: "fx_wings", at: "party", y: 1.1, g0: 0.4, g1: 1.1, d: 0.1, life: 1.0, t: GOLD }],
-    ["slipstream", "slipstep", { m: "fx_knives", y: 1.3, g0: 0.5, g1: 0.9, d: 0.1, life: 0.4, t: GREEN }],
-    ["nowhere-step", "slipstream", { m: "fx_moon", y: 1.4, g0: 0.5, g1: 1.5, d: 0.12, life: 0.6, t: SKY }],
-    ["second-smile", "throat-cut", { m: "fx_moon", y: 1.1, g0: 0.6, g1: 1.3, pitch: 1.57, d: 0.1, life: 0.5, t: BLOOD }],
-    ["last-smile", "second-smile", { m: "fx_skull", y: 1.4, g0: 0.4, g1: 1.3, d: 0.2, life: 0.7, t: BLOOD }],
-    ["phantom-flense", "phantom-rend", { m: "fx_knives", y: 1.3, g0: 0.6, g1: 1.2, d: 0.15, life: 0.55, t: VIOLET }],
-    ["phantom-host", "phantom-flense", { m: "fx_skull", y: 1.5, g0: 0.5, g1: 1.7, d: 0.2, life: 0.75, t: DUSK }],
-    ["gale-spirit", "windspirit", { m: "fx_leaves", at: "party", y: 1.1, g0: 0.6, g1: 1.7, roll: 3, life: 0.9, t: GREEN }],
-    ["storm-spirit", "gale-spirit", { m: "fx_bolt", at: "party", y: 1.8, g0: 0.5, g1: 1.6, d: 0.15, life: 0.55, t: SKY }],
-    ["knife-storm", "knife-rain", { m: "fx_knives", at: "foes", y: 3.0, g0: 1.2, g1: 1.4, rise: -2.4, d: 0.18, life: 0.6, t: WHITE },
-        { m: "fx_leaves", at: "foes", y: 1.2, g0: 0.8, g1: 2.6, roll: 5, life: 0.8, t: GREEN }],
-    ["road-medicine", "poultice", { m: "fx_ring", at: "party", y: 0.4, g0: 0.3, g1: 1.6, life: 0.9, t: GREEN }],
-    ["old-remedy", "road-medicine", { m: "fx_sun", at: "party", y: 1.2, g0: 0.2, g1: 0.8, roll: 0.8, d: 0.1, life: 0.95, t: GREEN }],
-    ["great-arc-lance", "ember-lance", { m: "fx_shards", y: 1.2, g0: 0.3, g1: 1.6, roll: 2, d: 0.1, life: 0.55, t: FIRE }],
-    ["white-arc-lance", "great-arc-lance", { m: "fx_sun", y: 1.25, g0: 0.4, g1: 2.0, roll: 1.5, d: 0.1, life: 0.6, t: WHITE }],
-    ["cinder-storm", "cinder-burst", ...across("fx_pillar", [-1.4, 1.4], { y: 1.0, g0: 0.5, g1: 1.3, spin: 3, life: 0.85, t: FIRE })],
-    ["cinder-sea", "cinder-storm", ...across("fx_pillar", [-0.7, 0, 0.7], { y: 1.1, g0: 0.6, g1: 1.7, spin: -3, life: 1.0, t: FIRE })],
-    ["pyre", "immolate", { m: "fx_pillar", y: 1.0, g0: 0.5, g1: 1.5, spin: 3, life: 0.95, t: FIRE }],
-    ["star-pyre", "pyre", { m: "fx_sun", y: 3.2, g0: 0.5, g1: 1.6, roll: 3, rise: -2.0, life: 0.7, t: GOLD }],
-    ["soulfire-storm", "soulfire-ruin", ...across("fx_pillar", [-1.3, 1.3], { y: 1.0, g0: 0.6, g1: 1.6, spin: 3, life: 0.95, t: VIOLET })],
-    ["soulfire-end", "soulfire-storm", { m: "fx_skull", at: "foes", y: 1.8, g0: 0.6, g1: 2.6, d: 0.2, life: 1.0, t: VIOLET },
-        { m: "fx_ring", at: "foes", y: 1.2, g0: 3.6, g1: 0.3, life: 0.7, t: DUSK }],
-    ["arc-wall", "arc-screen", { m: "fx_shield", at: "party", y: 1.2, g0: 0.6, g1: 1.1, d: 0.1, life: 1.0, t: SKY }],
-    ["arc-fortress", "arc-wall", { m: "fx_canopy", at: "party", y: 0.9, g0: 0.9, g1: 2.3, spin: 0.5, life: 1.1, t: SKY }],
-    ["dread-verse", "dread-note", { m: "fx_skull", y: 1.5, g0: 0.4, g1: 1.1, d: 0.1, life: 0.8, t: VIOLET }],
-    ["dread-choir", "dread-verse", { m: "fx_skull", dx: -0.8, y: 1.3, g0: 0.3, g1: 0.9, d: 0.2, life: 0.8, t: DUSK },
-        { m: "fx_skull", dx: 0.8, y: 1.3, g0: 0.3, g1: 0.9, d: 0.25, life: 0.8, t: DUSK }],
-    ["hollow-peal", "hollow-chime", { m: "fx_ring", y: 1.2, g0: 2.4, g1: 0.3, life: 0.8, t: SKY }],
-    ["hollow-knell", "hollow-peal", { m: "fx_shards", y: 1.2, g0: 2.8, g1: 0.3, roll: -3, life: 0.85, t: DUSK }],
-    ["great-requiem", "requiem", { m: "fx_moon", y: 1.6, g0: 0.6, g1: 1.6, life: 0.9, t: VIOLET }],
-    ["mercy-psalm", "mercy-hymn", { m: "fx_canopy", at: "party", y: 0.9, g0: 0.6, g1: 1.7, spin: 0.4, life: 1.0, t: GREEN }],
-    ["mercy-mass", "mercy-psalm", { m: "fx_sun", at: "party", y: 1.9, g0: 0.3, g1: 1.2, roll: 0.6, d: 0.1, life: 1.1, t: GOLD }],
-    ["black-dirge", "dirge", { m: "fx_moon", at: "foes", y: 2.0, g0: 1.0, g1: 2.4, life: 1.0, t: DUSK },
-        { m: "fx_shards", at: "foes", y: 1.2, g0: 3.2, g1: 0.4, roll: -2.5, life: 0.9, t: VIOLET }],
-    ["deep-mend", "mend", { m: "fx_leaves", at: "party", y: 1.0, g0: 0.4, g1: 1.1, roll: 1.2, life: 0.9, t: WHITE }],
-    ["whole-mend", "deep-mend", { m: "fx_wings", at: "party", y: 1.2, g0: 0.4, g1: 1.3, d: 0.1, life: 1.0, t: WHITE }],
-    ["field-surgery", "field-dressing", { m: "fx_leaves", at: "party", y: 1.0, g0: 0.5, g1: 1.6, roll: 1.4, life: 0.9, t: GREEN }],
-    ["field-hospital", "field-surgery", { m: "fx_sun", at: "party", y: 1.7, g0: 0.4, g1: 1.3, roll: 0.7, d: 0.1, life: 1.1, t: WHITE }],
-    ["threshold-mercy", "threshold-grace", { m: "fx_wings", at: "party", y: 0.8, g0: 0.5, g1: 1.5, rise: 0.9, life: 1.1, t: GOLD }],
-    ["bright-rebuke", "rebuke", { m: "fx_wings", y: 1.4, g0: 0.5, g1: 1.6, d: 0.1, life: 0.75, t: WHITE }],
-    ["clean-flame", "cauterise", { m: "fx_ring", y: 0.4, g0: 0.4, g1: 2.0, life: 0.8, t: WHITE }],
-    ["lamp-of-the-dead", "clean-flame", { m: "fx_skull", y: 1.7, g0: 0.4, g1: 1.3, d: 0.2, life: 0.9, t: GOLD }],
-];
-for (const [id, before, ...more] of FORMS)
-    MOVE_FX[id] = MOVE_FX[before].map((b) => ({ ...b, g0: b.g0 * 1.12, g1: b.g1 * 1.12 })).concat(more);
-
-// Skills of two or three heroes that meet (data/combos.tab), each across the
-// whole stage and longer than a skill of one hero's.
-Object.assign(MOVE_FX, {
-    "threefold-ruin": [
-        { m: "fx_sun", at: "foes", y: 2.2, g0: 0.6, g1: 3.2, roll: 1.2, life: 1.4, t: GOLD },
-        ...across("fx_pillar", [-1.6, -0.5, 0.5, 1.6], { y: 1.1, g0: 0.6, g1: 2.0, spin: 3, life: 1.2, t: FIRE }),
-        ...across("fx_bolt", [-1.1, 1.1], { y: 1.8, g0: 0.9, g1: 2.6, life: 0.7, t: SKY }),
-        { m: "fx_cross", at: "foes", y: 1.4, g0: 0.6, g1: 2.4, pitch: 0.78, d: 0.35, life: 0.9, t: WHITE },
-        { m: "fx_ring", at: "foes", y: 0.3, g0: 0.6, g1: 5.0, d: 0.35, life: 1.0, t: GOLD },
-    ],
-    "firestorm": [
-        ...across("fx_pillar", [-1.8, -0.9, 0, 0.9, 1.8], { y: 1.0, g0: 0.5, g1: 1.7, spin: 5, life: 1.0, t: FIRE }),
-        { m: "fx_leaves", at: "foes", y: 1.3, g0: 0.9, g1: 3.0, roll: 4, life: 1.2, t: FIRE },
-    ],
-    "falling-embers": [
-        ...across("fx_knives", [-1.2, 0, 1.2], { y: 3.0, g0: 0.9, g1: 1.1, rise: -2.3, life: 0.7, t: FIRE }),
-        ...across("fx_burst", [-1.2, 0, 1.2], { y: 0.7, g0: 0.2, g1: 1.3, spin: 4, life: 1.1, t: FIRE }),
-    ],
-    "thunderhead": [
-        { m: "fx_vortex", at: "foes", y: 2.7, g0: 1.2, g1: 2.0, roll: 3, life: 1.3, t: SKY },
-        ...across("fx_bolt", [-1.4, -0.4, 0.6, 1.5], { y: 1.5, g0: 0.9, g1: 2.0, life: 0.6, t: SKY }),
-        { m: "fx_ring", at: "foes", y: 0.3, g0: 0.6, g1: 3.6, d: 0.2, life: 0.9, t: SKY },
-    ],
-    "lightning-rod": [
-        { m: "fx_slash", y: 1.3, g0: 1.0, g1: 2.0, pitch: -1.3, life: 0.45, t: STEEL },
-        { m: "fx_bolt", y: 2.0, g0: 1.0, g1: 3.2, d: 0.2, life: 0.7, t: WHITE },
-        { m: "fx_cage", y: 1.1, g0: 0.8, g1: 1.7, spin: 6, d: 0.25, life: 0.9, t: SKY },
-    ],
-    "white-heat": [
-        { m: "fx_sun", y: 1.3, g0: 2.2, g1: 0.5, roll: 4, life: 0.6, t: WHITE },
-        { m: "fx_pillar", y: 1.3, g0: 0.6, g1: 2.6, spin: 5, d: 0.3, life: 1.0, t: WHITE },
-        { m: "fx_ring", y: 0.3, g0: 0.4, g1: 3.0, d: 0.3, life: 0.8, t: WHITE },
-    ],
-    "morning-cross": [
-        { m: "fx_cross", at: "foes", y: 1.7, g0: 0.5, g1: 2.7, life: 1.4, t: WHITE },
-        { m: "fx_slash", at: "foes", y: 1.5, g0: 1.4, g1: 3.0, pitch: 0.2, life: 0.4, t: GOLD },
-        { m: "fx_ring", at: "foes", y: 0.3, g0: 0.6, g1: 4.2, d: 0.25, life: 1.0, t: GOLD },
-    ],
-    "dead-star": [
-        { m: "fx_vortex", at: "foes", y: 1.6, g0: 0.4, g1: 3.0, roll: -5, life: 1.5, t: VIOLET },
-        { m: "fx_shards", at: "foes", y: 1.6, g0: 3.6, g1: 0.2, roll: -3, life: 1.1, t: FIRE },
-        { m: "fx_ring", at: "foes", y: 1.6, g0: 4.0, g1: 0.2, d: 0.2, life: 1.0, t: DUSK },
-    ],
-    "silent-wave": [
-        ...across("fx_ring", [0, 0, 0], { y: 1.0, g0: 0.4, g1: 4.4, life: 1.0, t: DUSK }),
-        { m: "fx_moon", at: "foes", y: 1.4, g0: 0.8, g1: 2.8, roll: -3, life: 0.9, t: STEEL },
-    ],
-    "borrowed-face": [
-        { m: "fx_skull", dx: -1.3, y: 1.5, g0: 0.7, g1: 1.2, life: 0.8, t: VIOLET },
-        { m: "fx_skull", dx: 1.3, y: 1.5, g0: 0.7, g1: 1.2, d: 0.1, life: 0.8, t: VIOLET },
-        { m: "fx_skull", y: 1.6, g0: 0.6, g1: 2.4, d: 0.35, life: 1.0, t: WHITE },
-        { m: "fx_slash", y: 1.3, g0: 1.0, g1: 2.6, pitch: 0.4, d: 0.45, life: 0.45, t: BLOOD },
-    ],
-    "last-rites": [
-        { m: "fx_cross", y: 1.6, g0: 2.4, g1: 1.3, life: 1.3, t: GOLD },
-        { m: "fx_skull", y: 1.2, g0: 0.4, g1: 1.2, rise: 1.4, d: 0.25, life: 1.1, t: DUSK },
-        { m: "fx_ring", y: 0.3, g0: 2.8, g1: 0.4, life: 0.9, t: VIOLET },
-    ],
-    "many-hands": [
-        { m: "fx_hand", at: "party", dx: -1.3, y: 0.9, g0: 0.4, g1: 0.9, pitch: -0.3, rise: 0.5, life: 1.3, t: WHITE },
-        { m: "fx_hand", at: "party", y: 1.0, g0: 0.5, g1: 1.1, rise: 0.5, d: 0.1, life: 1.3, t: GOLD },
-        { m: "fx_hand", at: "party", dx: 1.3, y: 0.9, g0: 0.4, g1: 0.9, pitch: 0.3, rise: 0.5, d: 0.2, life: 1.3, t: WHITE },
-        { m: "fx_ring", at: "party", y: 0.3, g0: 0.5, g1: 3.2, life: 1.0, t: GREEN },
-    ],
-    "hearth-wall": [
-        ...[-1.5, -0.5, 0.5, 1.5].map((dx, i) => ({ m: "fx_shield", at: "party", dx, y: 1.0,
-            g0: 0.4, g1: 0.75, d: i * 0.07, life: 1.3, t: GOLD })),
-        { m: "fx_pillar", at: "party", y: 0.8, g0: 0.5, g1: 1.2, spin: 2, d: 0.2, life: 1.0, t: FIRE },
-    ],
-});
-
-// Basic attacks read by weapon family, Phantasy Star style:
-// each weapon swings and lands differently, not one same
-// slash for everything.  Keys are weapon types.
-const WEAPON_FX = {
-    // "orbit": out from the thrower, along the row and back, this wide.
-    boomerang: [
-        { m: "fx_boomerang", at: "row", y: 1.3, g0: 0.5, g1: 0.5, roll: -26, orbit: 2.3, life: 0.85, t: [1.1, 1.15, 1.0] },
-        { m: "fx_ring", at: "row", y: 1.0, g0: 0.4, g1: 2.6, d: 0.35, life: 0.5, t: [0.6, 1.2, 0.8] },
-    ],
-    "great-boomerang": [
-        { m: "fx_greatboomerang", at: "row", y: 1.2, g0: 0.85, g1: 0.85, roll: 17, orbit: 2.3, life: 1.05, t: [1.1, 1.1, 1.15] },
-        { m: "fx_shards", at: "row", y: 0.6, g0: 0.5, g1: 2.6, roll: 1, d: 0.42, life: 0.6, t: [1.2, 1.0, 0.7] },
-        { m: "fx_ring", at: "row", y: 0.3, g0: 0.5, g1: 3.0, d: 0.42, life: 0.6, t: [1.3, 1.0, 0.55] },
-    ],
-    blade: [
-        { m: "fx_slash", y: 1.35, g0: 1.1, g1: 2.2, spin: -8, yaw: 0.15, pitch: 0.1, life: 0.5, t: [0.85, 1.05, 1.35] },
-        { m: "fx_ring", y: 0.9, g0: 0.35, g1: 1.7, spin: 0.4, life: 0.55, t: [0.8, 0.95, 1.25] },
-    ],
-    axe: [
-        { m: "fx_slash", y: 1.3, g0: 1.3, g1: 2.5, spin: -4, yaw: 0.0, pitch: -0.9, life: 0.62, t: [1.35, 1.0, 0.55] },
-        { m: "fx_ring", y: 0.4, g0: 0.4, g1: 2.2, spin: 0.4, life: 0.6, t: [1.3, 0.9, 0.45] },
-    ],
-    maul: [
-        { m: "fx_spike", y: 0.7, g0: 0.7, g1: 2.0, spin: 0, life: 0.6, t: [1.3, 0.95, 0.5] },
-        { m: "fx_ring", y: 0.25, g0: 0.5, g1: 2.8, spin: 0.3, life: 0.7, t: [1.25, 0.9, 0.45] },
-    ],
-    spear: [
-        { m: "fx_bolt", y: 1.25, g0: 0.45, g1: 1.6, spin: 0, yaw: 0.2, life: 0.38, t: [1.1, 1.15, 0.85] },
-        { m: "fx_ring", y: 1.1, g0: 0.25, g1: 1.2, spin: 0.4, life: 0.45, t: [1.0, 1.05, 0.8] },
-    ],
-    rapier: [
-        { m: "fx_arc", dx: -0.15, y: 1.3, g0: 0.7, g1: 1.5, spin: -12, life: 0.32, t: [0.6, 1.3, 0.65] },
-        { m: "fx_slash", dx: 0.15, y: 1.2, g0: 0.6, g1: 1.3, spin: 12, d: 0.11, life: 0.3, t: [0.6, 1.3, 0.65] },
-    ],
-    knives: [
-        { m: "fx_arc", dx: -0.2, y: 1.3, g0: 0.75, g1: 1.6, spin: -11, yaw: 0.2, life: 0.36, t: [0.55, 1.3, 0.6] },
-        { m: "fx_arc", dx: 0.2, y: 1.3, g0: 0.75, g1: 1.6, spin: 11, yaw: 3.34, d: 0.07, life: 0.36, t: [0.55, 1.3, 0.6] },
-    ],
-    bow: [
-        { m: "fx_bolt", at: "party", y: 1.3, g0: 0.4, g1: 1.2, spin: 0, life: 0.3, t: [1.15, 1.1, 0.7] },
-        { m: "fx_bolt", y: 1.25, g0: 0.5, g1: 1.7, spin: 0, d: 0.1, life: 0.34, t: [1.2, 1.15, 0.75] },
-        { m: "fx_ring", y: 1.1, g0: 0.25, g1: 1.3, spin: 0.4, d: 0.1, life: 0.45, t: [1.15, 1.1, 0.7] },
-    ],
-    staff: [
-        { m: "fx_burst", y: 1.25, g0: 0.5, g1: 1.9, spin: 4, life: 0.7, t: [1.2, 0.6, 0.35] },
-        { m: "fx_orb", y: 1.35, g0: 0.4, g1: 1.3, spin: 2.5, life: 0.6, t: [1.3, 0.55, 0.3] },
-    ],
-    wand: [
-        { m: "fx_bolt", y: 1.35, g0: 0.4, g1: 1.3, spin: 0, life: 0.4, t: [0.85, 0.6, 1.3] },
-    ],
-    orb: [
-        { m: "fx_orb", y: 1.3, g0: 0.6, g1: 1.7, spin: -3, life: 0.75, t: [0.55, 0.95, 1.3] },
-        { m: "fx_ring", y: 0.8, g0: 0.3, g1: 1.6, spin: 0.5, life: 0.6, t: [0.5, 0.9, 1.25] },
-    ],
-    handbell: [
-        { m: "fx_canopy", y: 1.1, g0: 0.55, g1: 1.9, spin: 1.2, rise: 0.3, life: 0.8, t: [1.3, 0.95, 1.1] },
-    ],
-    censer: [
-        { m: "fx_canopy", y: 1.1, g0: 0.55, g1: 1.9, spin: 1.2, rise: 0.3, life: 0.8, t: [0.75, 1.2, 0.65] },
-    ],
-    "chime-staff": [
-        { m: "fx_canopy", y: 1.2, g0: 0.6, g1: 2.0, spin: 1.4, rise: 0.3, life: 0.85, t: [1.15, 0.9, 1.3] },
-    ],
-    scalpel: [
-        { m: "fx_slash", y: 1.2, g0: 0.65, g1: 1.4, spin: -13, life: 0.3, t: [0.8, 1.25, 0.95] },
-    ],
-    beads: [
-        { m: "fx_canopy", y: 1.05, g0: 0.5, g1: 1.7, spin: 1.0, rise: 0.35, life: 0.8, t: [0.7, 1.2, 0.75] },
-    ],
-};
-
-// Skills struck with the weapon in hand: the weapon's own stroke, and the
-// caster's school in its wake.  Three forms each of a blow and of a sweep,
-// and each form gains a part: the last two of a line name them.
-const ARM_LINES = [
-    ["blade", "attack", "fx_burst", FIRE, "fx_bolt", "fx_sun",
-        ["coil-cut", "arc-cut", "furnace-cut"], ["live-wire", "storm-wire", "lightning-reap"]],
-    ["bell-mace", "smash", "fx_shards", VIOLET, "fx_canopy", "fx_skull",
-        ["knell-blow", "tolling-blow", "last-knell"], ["grave-swing", "funeral-swing", "great-knell"]],
-    ["censer", "attack", "fx_canopy", GREEN, "fx_orb", "fx_moon",
-        ["smoke-lash", "ash-lash", "pyre-lash"], ["smoke-ring", "low-pall", "burning-pall"]],
-];
-const ARM_CLIP = new Map();
-for (const [, clip, wake, t, second, third, blows, sweeps] of ARM_LINES) {
-    const gain = [null, second, third];
-    const parts = (k, at) => gain.slice(1, k + 1).map((m, i) => ({
-        m, ...at, y: 1.4, g0: 0.4, g1: 1.2 + 0.3 * i, spin: 1.5, d: 0.15 + 0.05 * i, life: 0.8, t }));
-    blows.forEach((id, k) => {
-        ARM_CLIP.set(id, clip);
-        const g = 1 + 0.12 * k;
-        MOVE_FX[id] = [
-            { m: "fx_slash", y: 1.3, g0: 0.8 * g, g1: 1.6 * g, spin: -11, life: 0.4, t },
-            { m: wake, y: 1.15, g0: 0.4 * g, g1: 1.7 * g, spin: 2, rise: 0.2, d: 0.1, life: 0.7, t },
-            ...parts(k, {}),
-        ];
-    });
-    sweeps.forEach((id, k) => {
-        ARM_CLIP.set(id, clip);
-        const g = 1 + 0.12 * k;
-        MOVE_FX[id] = [-1.1, 0, 1.1].flatMap((dx, i) => [
-            { m: "fx_slash", at: "row", dx, y: 1.2, g0: 0.7 * g, g1: 1.5 * g, spin: -9, d: 0.07 * i, life: 0.4, t },
-            { m: wake, at: "row", dx, y: 1.05, g0: 0.35 * g, g1: 1.4 * g, spin: 2, rise: 0.2, d: 0.1 + 0.07 * i, life: 0.7, t },
-        ]).concat(parts(k, { at: "row" }));
-    });
-}
-WEAPON_FX["bell-mace"] = [
-    { m: "fx_slash", y: 1.3, g0: 0.8, g1: 1.6, spin: -9, life: 0.4, t: [1.3, 1.1, 0.7] },
-    { m: "fx_ring", y: 1.1, g0: 0.35, g1: 1.8, spin: 0.5, d: 0.08, life: 0.6, t: [1.1, 0.75, 1.3] },
-];
-
-// How a hero moves to strike with such a skill, or undefined.
-export function armClip(move) {
-    return ARM_CLIP.get(move);
-}
+    "fx_vortex", "fx_cross", "fx_hand", "fx_arrow", "fx_note", "fx_bell", "fx_needle", "fx_sword", "fx_spear",
+    "fx_maul", "fx_axe", "fx_drop", "fx_feather", "fx_eye", "fx_lantern", "fx_smoke", "fx_ribbon"]);
 
 export class FxBurstSystem {
     constructor(device, sceneBindGroupLayout) {
@@ -989,7 +537,7 @@ export class FxBurstSystem {
 
     _preload() {
         for (const name of FX_FILES) {
-            fetch(`/webgpu/models/${name}.bin?v=1`)
+            fetch(`/webgpu/models/${name}.bin?v=2`)
                 .then((r) => (r.ok ? r.arrayBuffer() : null))
                 .then((buf) => {
                     if (!buf || buf.byteLength < 16) return;
@@ -1022,44 +570,19 @@ export class FxBurstSystem {
             this.bursts.splice(0, this.bursts.length - MAX_FX);
     }
 
-    _spawnSpec(spec, targetX, time, targetZ, first = true) {
-        for (const b of spec) {
-            const party = b.at === "party", foes = b.at === "foes" || b.at === "row";
-            // What plays over the whole row or the party is played once.
-            if (!first && (party || foes)) continue;
-            this._push({
-                mesh: b.m,
-                x: (party || foes ? 0 : targetX) + (b.dx || 0),
-                y: b.y,
-                z: (party ? -0.35 : b.at === "foes" ? -1.15 : targetZ) + (b.dz || 0),
-                start: time + (b.d || 0),
-                life: b.life || 0.8,
-                g0: b.g0, g1: b.g1,
-                spin: b.spin || 0,
-                yaw: b.yaw || 0,
-                pitch: b.pitch || 0,
-                rise: b.rise || 0,
-                roll: b.roll || 0,
-                orbit: b.orbit || 0,
-                tint: b.t,
-            });
-        }
+    // A named move, as moves.js has it.  False for one that has no name.
+    play(move, ctx, time) {
+        const parts = stageMove(move, ctx, time);
+        for (const b of parts) this._push(b);
+        return parts.length > 0;
     }
 
     // ftype follows triggerSpellCloth: 1 hit, 2 ember, 3 arcane,
     // 4 heal/item, 7 wind spirit, 8 bell.  A named move uses its
     // own visual from MOVE_FX when it has one.
-    // A move that reaches several is spawned on each, first on one of them.
+    // One without a name is spawned on each it reaches, first on one of them.
     spawn(ftype, targetX, time, move = "", targetZ = -1.15, first = true) {
-        const key = String(move || "").toLowerCase().replace(/\s+/g, "-");
-        if (key && MOVE_FX[key]) {
-            this._spawnSpec(MOVE_FX[key], targetX, time, targetZ, first);
-            return;
-        }
-        if (key && WEAPON_FX[key]) {
-            this._spawnSpec(WEAPON_FX[key], targetX, time, targetZ, first);
-            return;
-        }
+        if (this.play(move, { targets: [{ x: targetX, z: targetZ }] }, time)) return;
         if (ftype === 4 && !first) return;
         const Z = targetZ;
         if (ftype === 1) {
@@ -1129,25 +652,21 @@ export class FxBurstSystem {
             const first = cursor;
             for (const b of items) {
                 if (cursor >= MAX_FX) break;
-                const age = time - b.start;
-                const u = age / b.life;
-                const ease = 1.0 - Math.pow(1.0 - u, 3.0);
-                const sc = b.g0 + (b.g1 - b.g0) * ease;
+                const at = pose(b, time), solid = SOLID.has(b.mesh);
                 const o = cursor * 12;
-                const turn = u * Math.PI * 2;
-                this.instData[o + 0] = b.x - (b.orbit || 0) * Math.sin(turn);
-                this.instData[o + 1] = b.y + (b.rise || 0) * u;
-                this.instData[o + 2] = b.z + (b.orbit ? 0.75 * (1 + Math.cos(turn)) : 0);
-                this.instData[o + 3] = sc;
-                this.instData[o + 4] = b.yaw + age * b.spin;
-                this.instData[o + 5] = SOLID.has(b.mesh) ? 1 : 0;
-                this.instData[o + 6] = b.pitch + age * (b.roll || 0);
-                this.instData[o + 7] = (b.orbit ? Math.min(1, (1 - u) * 8)
-                    : SOLID.has(b.mesh) ? Math.min(1, (1 - u) * 2.2) : Math.pow(1.0 - u, 1.4)) * 0.95;
+                this.instData[o + 0] = at.x;
+                this.instData[o + 1] = at.y + (b.rise || 0) * at.u;
+                this.instData[o + 2] = at.z;
+                this.instData[o + 3] = at.size;
+                this.instData[o + 4] = at.yaw;
+                // Whether it covers, and how long it is drawn out, in one number.
+                this.instData[o + 5] = (solid ? 1 : 0) + 2 * Math.round((at.long || 0) * 64);
+                this.instData[o + 6] = at.roll;
+                this.instData[o + 7] = (solid ? 1 : Math.pow(1.0 - at.u, 0.8)) * at.f * 0.95;
                 this.instData[o + 8] = b.tint[0];
                 this.instData[o + 9] = b.tint[1];
                 this.instData[o + 10] = b.tint[2];
-                this.instData[o + 11] = 1.25 + 0.4 * Math.sin(age * 12.0);
+                this.instData[o + 11] = 1.25 + 0.4 * Math.sin((time - b.start) * 12.0);
                 cursor++;
             }
             const count = cursor - first;

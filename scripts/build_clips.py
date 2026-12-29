@@ -121,6 +121,164 @@ MOVES = {
 }
 
 
+# What each kind of weapon asks of the hero who holds it (webgpu/moves.js names
+# which kind has which).  Only the party fights with these.
+LEAN = {"Leg_L": (-30, 0, 0), "Shin_L": (30, 0, 0), "Leg_R": (20, 0, 0), "Shin_R": (12, 0, 0)}
+HERO_MOVES = {
+    # An axe: wound right round behind, and through at the waist.
+    "chop": [
+        (0.20, {**BRACE, "Spine": (4, -74, 0), "Head": (0, 58, 0), "Arm_R": (-62, -58, 0), "Fore_R": (-36, 0, 0),
+                "Arm_L": (-70, -26, 0), "Fore_L": (-60, 0, 0), "Weapon": (-24, -118)}),
+        (0.30, {**LUNGE, "Spine": (16, 12, 0), "Head": (-6, -8, 0), "Arm_R": (-78, 4, 0), "Fore_R": (-6, 0, 0),
+                "Arm_L": (-50, -30, 0), "Fore_L": (-50, 0, 0), "Weapon": (4, 10)}),
+        (0.40, {**LUNGE, "Spine": (18, 66, 0), "Head": (-6, -48, 0), "Arm_R": (-74, 46, 0), "Fore_R": (-10, 0, 0),
+                "Arm_L": (16, 0, 26), "Fore_L": (-30, 0, 0), "Weapon": (6, 104)}),
+        (0.52, {**LUNGE, "Spine": (18, 70, 0), "Head": (-6, -50, 0), "Arm_R": (-70, 50, 0), "Fore_R": (-14, 0, 0),
+                "Arm_L": (18, 0, 26), "Fore_L": (-30, 0, 0), "Weapon": (8, 112)}),
+    ],
+    # A rapier: two quick feints of the wrist, and the point.
+    "fence": [
+        (0.10, {**BRACE, "Spine": (4, -40, 0), "Head": (0, 36, 0), "Arm_R": (-84, -10, 0), "Fore_R": (-34, 0, 0),
+                "Arm_L": (36, 0, 40), "Fore_L": (-96, 0, 0), "Weapon": (-24, 12)}),
+        (0.17, {**BRACE, "Spine": (8, -26, 0), "Head": (-2, 24, 0), "Arm_R": (-88, -14, 0), "Fore_R": (-14, 0, 0),
+                "Arm_L": (40, 0, 42), "Fore_L": (-96, 0, 0), "Weapon": (18, -10)}),
+        (0.23, {**BRACE, "Spine": (2, -46, 0), "Head": (0, 42, 0), "Arm_R": (-70, -8, 0), "Fore_R": (-62, 0, 0),
+                "Arm_L": (36, 0, 44), "Fore_L": (-100, 0, 0), "Weapon": (-8, 0)}),
+        (0.30, {**LUNGE, "Spine": (20, -10, 0), "Head": (-10, 8, 0), "Arm_R": (-104, 2, 0), "Fore_R": (0, 0, 0),
+                "Arm_L": (52, 0, 34), "Fore_L": (-10, 0, 0), "Weapon": (0, 0)}),
+        (0.48, {**LUNGE, "Spine": (22, -8, 0), "Head": (-10, 6, 0), "Arm_R": (-106, 2, 0), "Fore_R": (0, 0, 0),
+                "Arm_L": (56, 0, 32), "Fore_L": (-10, 0, 0), "Weapon": (2, 0)}),
+    ],
+    # Knives: one across, and back the other way before the first is seen.
+    "flurry": [
+        (0.12, {**LEAN, "Spine": (14, -40, 0), "Head": (-6, 32, 0), "Arm_R": (-84, -46, 0), "Fore_R": (-70, 0, 0),
+                "Arm_L": (-80, -36, 0), "Fore_L": (-96, 0, 0), "Weapon": (-20, -70)}),
+        (0.21, {**LEAN, "Spine": (18, 34, 0), "Head": (-8, -26, 0), "Arm_R": (-82, 34, 0), "Fore_R": (-40, 0, 0),
+                "Arm_L": (-78, 40, 0), "Fore_L": (-56, 0, 0), "Weapon": (10, 74)}),
+        (0.30, {**LUNGE, "Spine": (22, -22, 0), "Head": (-10, 18, 0), "Arm_R": (-88, -20, 0), "Fore_R": (-10, 0, 0),
+                "Arm_L": (-88, -14, 0), "Fore_L": (-22, 0, 0), "Weapon": (0, -40)}),
+        (0.38, {**LUNGE, "Spine": (24, -52, 0), "Head": (-10, 42, 0), "Arm_R": (-66, -66, 0), "Fore_R": (-8, 0, 0),
+                "Arm_L": (-84, -40, 0), "Fore_L": (-50, 0, 0), "Weapon": (16, -96)}),
+        (0.50, {**LUNGE, "Spine": (22, -50, 0), "Head": (-10, 40, 0), "Arm_R": (-60, -64, 0), "Fore_R": (-14, 0, 0),
+                "Arm_L": (-80, -38, 0), "Fore_L": (-54, 0, 0), "Weapon": (18, -92)}),
+    ],
+    # A scalpel: held like a pen, one short exact stroke down.
+    "incise": [
+        (0.20, {**BRACE, "Spine": (12, -10, 0), "Head": (6, 8, 0), "Arm_R": (-104, 6, 0), "Fore_R": (-74, 0, 0),
+                "Arm_L": (-64, 10, 0), "Fore_L": (-30, 0, 0), "Weapon": (-50, 10)}),
+        (0.30, {**LEAN, "Spine": (22, 2, 0), "Head": (0, -2, 0), "Arm_R": (-86, 6, 0), "Fore_R": (-16, 0, 0),
+                "Arm_L": (-70, 14, 0), "Fore_L": (-22, 0, 0), "Weapon": (22, 4)}),
+        (0.42, {**LEAN, "Spine": (24, 6, 0), "Head": (0, -4, 0), "Arm_R": (-62, 8, 0), "Fore_R": (-14, 0, 0),
+                "Arm_L": (-70, 14, 0), "Fore_L": (-24, 0, 0), "Weapon": (64, 4)}),
+    ],
+    # A boomerang: side on, the arm drawn back, and let go at LAND.
+    "throw": [
+        (0.20, {**BRACE, "Spine": (-6, -62, 0), "Head": (0, 54, 0), "Arm_R": (-82, -74, 0), "Fore_R": (-64, 0, 0),
+                "Arm_L": (-84, 30, 0), "Fore_L": (-10, 0, 0), "Weapon": (-30, -130)}),
+        (0.30, {**LEAN, "Spine": (14, 26, 0), "Head": (-6, -20, 0), "Arm_R": (-92, -6, 0), "Fore_R": (-8, 0, 0),
+                "Arm_L": (24, 0, 26), "Fore_L": (-40, 0, 0), "Weapon": (-4, 20)}),
+        (0.40, {**LEAN, "Spine": (20, 50, 0), "Head": (-8, -40, 0), "Arm_R": (-76, 44, 0), "Fore_R": (-16, 0, 0),
+                "Arm_L": (32, 0, 28), "Fore_L": (-44, 0, 0), "Weapon": (0, 60)}),
+        # and the hand goes up to meet it
+        (0.62, {**BRACE, "Spine": (0, -20, 0), "Head": (-4, 16, 0), "Arm_R": (-108, -22, 0), "Fore_R": (-30, 0, 0),
+                "Arm_L": (-24, 0, 16), "Fore_L": (-50, 0, 0), "Weapon": (-20, 0)}),
+    ],
+    # A great boomerang: both hands, from low behind, with all the back.
+    "hurl": [
+        (0.21, {**BRACE, "Spine": (26, -84, 0), "Head": (-8, 66, 0), "Arm_R": (-34, -50, 0), "Fore_R": (-10, 0, 0),
+                "Arm_L": (-66, -48, 0), "Fore_L": (-20, 0, 0), "Weapon": (46, -120)}),
+        (0.30, {**LUNGE, "Spine": (-4, 20, 0), "Head": (-6, -14, 0), "Arm_R": (-112, 0, 0), "Fore_R": (-4, 0, 0),
+                "Arm_L": (-104, 0, 0), "Fore_L": (-8, 0, 0), "Weapon": (-30, 10)}),
+        (0.40, {**LUNGE, "Spine": (-12, 60, 0), "Head": (0, -44, 0), "Arm_R": (-138, 30, 0), "Fore_R": (-10, 0, 0),
+                "Arm_L": (-120, 40, 0), "Fore_L": (-10, 0, 0), "Weapon": (-70, 50)}),
+        (0.62, {**BRACE, "Spine": (-8, -16, 0), "Head": (-4, 12, 0), "Arm_R": (-116, -12, 0), "Fore_R": (-24, 0, 0),
+                "Arm_L": (-110, 12, 0), "Fore_L": (-24, 0, 0), "Weapon": (-30, 0)}),
+    ],
+    # A wand: a turn of the wrist, no more.
+    "flick": [
+        (0.18, {**BRACE, "Spine": (0, -30, 0), "Head": (0, 26, 0), "Arm_R": (-68, -22, 0), "Fore_R": (-98, 0, 0),
+                "Arm_L": (18, 0, 16), "Fore_L": (-70, 0, 0), "Weapon": (-110, -20)}),
+        (0.30, {**BRACE, "Spine": (8, 6, 0), "Head": (-6, -4, 0), "Arm_R": (-88, -4, 0), "Fore_R": (-12, 0, 0),
+                "Arm_L": (26, 0, 18), "Fore_L": (-60, 0, 0), "Weapon": (4, 0)}),
+        (0.46, {**BRACE, "Spine": (8, 8, 0), "Head": (-6, -6, 0), "Arm_R": (-90, -4, 0), "Fore_R": (-10, 0, 0),
+                "Arm_L": (26, 0, 18), "Fore_L": (-60, 0, 0), "Weapon": (-14, 0)}),
+    ],
+    # An orb: drawn in to the chest, and pushed out from it with both palms.
+    "push": [
+        (0.19, {**BRACE, "Spine": (-8, 0, 0), "Head": (6, 0, 0), "Arm_R": (-34, 24, 0), "Fore_R": (-118, 0, 0),
+                "Arm_L": (-34, -24, 0), "Fore_L": (-118, 0, 0), "Weapon": (-60, 10)}),
+        (0.30, {**LEAN, "Spine": (16, 0, 0), "Head": (-10, 0, 0), "Arm_R": (-96, 14, 0), "Fore_R": (-6, 0, 0),
+                "Arm_L": (-96, -14, 0), "Fore_L": (-6, 0, 0), "Weapon": (0, 0)}),
+        (0.50, {**LEAN, "Spine": (18, 0, 0), "Head": (-10, 0, 0), "Arm_R": (-98, 14, 0), "Fore_R": (-4, 0, 0),
+                "Arm_L": (-98, -14, 0), "Fore_L": (-4, 0, 0), "Weapon": (0, 0)}),
+    ],
+    # A handbell: held up high, and rung twice.
+    "ring": [
+        (0.18, {**BRACE, "Spine": (-4, -10, 0), "Head": (-12, 8, 0), "Arm_R": (-140, -14, 0), "Fore_R": (-44, 0, 0),
+                "Arm_L": (-40, -30, 0), "Fore_L": (-100, 0, 0), "Weapon": (-100, -40)}),
+        (0.30, {**BRACE, "Spine": (-2, 4, 0), "Head": (-14, -4, 0), "Arm_R": (-144, -6, 0), "Fore_R": (-6, 0, 0),
+                "Arm_L": (-40, -30, 0), "Fore_L": (-102, 0, 0), "Weapon": (-30, 36)}),
+        (0.40, {**BRACE, "Spine": (-4, -6, 0), "Head": (-14, 4, 0), "Arm_R": (-144, -12, 0), "Fore_R": (-36, 0, 0),
+                "Arm_L": (-40, -30, 0), "Fore_L": (-102, 0, 0), "Weapon": (-96, -36)}),
+        (0.50, {**BRACE, "Spine": (-2, 4, 0), "Head": (-14, -4, 0), "Arm_R": (-144, -6, 0), "Fore_R": (-8, 0, 0),
+                "Arm_L": (-40, -30, 0), "Fore_L": (-102, 0, 0), "Weapon": (-34, 34)}),
+    ],
+    # A chime staff: lifted straight, and its foot brought down on the stone.
+    "plant": [
+        (0.20, {**BRACE, "Spine": (-6, -6, 0), "Head": (-6, 4, 0), "Arm_R": (-112, 0, 0), "Fore_R": (-50, 0, 0),
+                "Arm_L": (-104, -16, 0), "Fore_L": (-56, 0, 0), "Weapon": (-90, 0)}),
+        (0.30, {**BRACE, "Spine": (14, 0, 0), "Head": (6, 0, 0), "Arm_R": (-52, 4, 0), "Fore_R": (-48, 0, 0),
+                "Arm_L": (-54, -20, 0), "Fore_L": (-46, 0, 0), "Weapon": (-88, 0)}),
+        (0.52, {**BRACE, "Spine": (12, 0, 0), "Head": (-8, 0, 0), "Arm_R": (-54, 4, 0), "Fore_R": (-50, 0, 0),
+                "Arm_L": (-56, -20, 0), "Fore_L": (-48, 0, 0), "Weapon": (-88, 0)}),
+    ],
+    # A bell mace: let swing from below, as a bell is rung, and up under the jaw.
+    "toll": [
+        (0.20, {**BRACE, "Spine": (24, -44, 0), "Head": (-12, 36, 0), "Arm_R": (46, -10, 0), "Fore_R": (-14, 0, 0),
+                "Arm_L": (-54, 14, 0), "Fore_L": (-40, 0, 0), "Weapon": (120, 0)}),
+        (0.30, {**LUNGE, "Spine": (4, 14, 0), "Head": (-4, -10, 0), "Arm_R": (-88, -4, 0), "Fore_R": (-10, 0, 0),
+                "Arm_L": (18, 0, 22), "Fore_L": (-40, 0, 0), "Weapon": (4, 0)}),
+        (0.40, {**LUNGE, "Spine": (-12, 32, 0), "Head": (2, -24, 0), "Arm_R": (-146, -4, 0), "Fore_R": (-20, 0, 0),
+                "Arm_L": (28, 0, 24), "Fore_L": (-40, 0, 0), "Weapon": (-86, 10)}),
+        (0.52, {**LUNGE, "Spine": (-12, 32, 0), "Head": (2, -24, 0), "Arm_R": (-150, -4, 0), "Fore_R": (-24, 0, 0),
+                "Arm_L": (28, 0, 24), "Fore_L": (-40, 0, 0), "Weapon": (-98, 10)}),
+    ],
+    # Prayer beads: palms together, head down, and then the face lifted.
+    "pray": [
+        (0.20, {**BRACE, "Spine": (18, 0, 0), "Head": (22, 0, 0), "Arm_R": (-52, 34, 0), "Fore_R": (-96, 0, 0),
+                "Arm_L": (-52, -34, 0), "Fore_L": (-96, 0, 0), "Weapon": (30, 0)}),
+        (0.30, {**BRACE, "Spine": (-4, 0, 0), "Head": (-16, 0, 0), "Arm_R": (-84, 28, 0), "Fore_R": (-76, 0, 0),
+                "Arm_L": (-84, -28, 0), "Fore_L": (-76, 0, 0), "Weapon": (20, 0)}),
+        (0.54, {**BRACE, "Spine": (-6, 0, 0), "Head": (-18, 0, 0), "Arm_R": (-88, 28, 0), "Fore_R": (-74, 0, 0),
+                "Arm_L": (-88, -28, 0), "Fore_L": (-74, 0, 0), "Weapon": (22, 0)}),
+    ],
+    # A censer: once about the head on its chain, and out to the end of it.
+    "whirl": [
+        (0.08, {**BRACE, "Spine": (0, -20, 0), "Head": (-2, 16, 0), "Arm_R": (-140, -20, 0), "Fore_R": (-40, 0, 0),
+                "Arm_L": (-20, 0, 24), "Fore_L": (-50, 0, 0), "Weapon": (-10, -110)}),
+        (0.15, {**BRACE, "Spine": (-4, -30, 0), "Head": (0, 26, 0), "Arm_R": (-152, -10, 0), "Fore_R": (-30, 0, 0),
+                "Arm_L": (-20, 0, 28), "Fore_L": (-50, 0, 0), "Weapon": (-14, -200)}),
+        (0.22, {**BRACE, "Spine": (0, -14, 0), "Head": (-2, 12, 0), "Arm_R": (-140, 0, 0), "Fore_R": (-24, 0, 0),
+                "Arm_L": (-20, 0, 30), "Fore_L": (-46, 0, 0), "Weapon": (-10, -290)}),
+        (0.30, {**LEAN, "Spine": (12, 14, 0), "Head": (-8, -10, 0), "Arm_R": (-98, -2, 0), "Fore_R": (-6, 0, 0),
+                "Arm_L": (14, 0, 30), "Fore_L": (-40, 0, 0), "Weapon": (0, -360)}),
+        (0.44, {**LEAN, "Spine": (14, 46, 0), "Head": (-8, -36, 0), "Arm_R": (-78, 36, 0), "Fore_R": (-10, 0, 0),
+                "Arm_L": (20, 0, 30), "Fore_L": (-40, 0, 0), "Weapon": (24, -290)}),
+        (LENGTH, {**GUARD, **BRACE, "Weapon": (-14, -354)}),
+    ],
+    # The shield arm: set down before everyone, and held.
+    "brace": [
+        (0.18, {**BRACE, "Spine": (-8, 16, 0), "Head": (0, -12, 0), "Arm_L": (-120, -10, 0), "Fore_L": (-60, 0, 0),
+                "Arm_R": (-10, 0, -20), "Fore_R": (-60, 0, 0), "Weapon": (10, 0)}),
+        (0.30, {**LUNGE, "Spine": (18, 34, 0), "Head": (-10, -28, 0), "Arm_L": (-84, -30, 0), "Fore_L": (-84, 0, 0),
+                "Arm_R": (30, 0, -26), "Fore_R": (-50, 0, 0), "Weapon": (30, -10)}),
+        (0.56, {**LUNGE, "Spine": (20, 34, 0), "Head": (-10, -28, 0), "Arm_L": (-82, -30, 0), "Fore_L": (-86, 0, 0),
+                "Arm_R": (32, 0, -26), "Fore_R": (-50, 0, 0), "Weapon": (30, -10)}),
+    ],
+}
+HERO_FPS = 50
+
+
 def turn(rx, ry, rz):
     a, b, c = (math.radians(v) for v in (rx, ry, rz))
     x = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
@@ -523,6 +681,9 @@ def rebuild(path):
                 still = {k: v for k, v in start.items() if k != "Weapon"}
                 full = [(0.0, still), *keys, (LENGTH, still)]
             put(name, LENGTH, FPS, lambda u: between(full, u * LENGTH), loops=False)
+        for name, keys in HERO_MOVES.items() if kind == "party" else ():
+            full = [(0.0, start), *keys] + ([] if keys[-1][0] == LENGTH else [(LENGTH, start)])
+            put(name, LENGTH, HERO_FPS, lambda u: between(full, u * LENGTH), loops=False)
     out = bytearray(head)
     out += struct.pack("<II", len(BONES), len(clips))
     for name in sorted(clips):

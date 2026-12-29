@@ -249,66 +249,90 @@ test("spell-vfx: FxBurstSystem maps spell types to pre-made effect models", () =
         "ember burst uses the Hunyuan orb when loaded");
 });
 
-test("spell-vfx: every special move has its own visual", () => {
-    const fx = Object.create(FxBurstSystem.prototype);
-    fx.bursts = [];
-    fx.meshes = new Map();
-    const sig = (move, ftype = 2) => {
-        fx.bursts = [];
-        fx.spawn(ftype, 0.5, 10.0, move);
-        assert.ok(fx.bursts.length > 0, `${move} spawns a visual`);
-        return JSON.stringify(fx.bursts.map((b) =>
-            [b.mesh, b.x.toFixed(2), b.y, b.g1, b.spin, b.tint.join(",")]));
-    };
-    const moves = ["cleave", "sunder", "slipstep", "phantom-rend",
-        "throat-cut", "ash-ward", "iron-oath", "last-stand",
-        "ember-lance", "cinder-burst", "immolate", "soulfire-ruin",
-        "dread-note", "hollow-chime", "requiem", "sanctuary-bell",
-        "mend", "field-dressing", "threshold-grace", "recall-chant"];
-    const seen = new Set(moves.map((mv) => sig(mv)));
-    assert.equal(seen.size, moves.length,
-        "no two special moves share the same visual");
-    // Sword moves slash with the sword model, not the arcane arc.
-    for (const mv of ["cleave", "sunder", "phantom-rend", "throat-cut"]) {
-        fx.bursts = [];
-        fx.spawn(1, 0.5, 10.0, mv);
-        assert.ok(fx.bursts.some((b) => b.mesh === "fx_slash"),
-            `${mv} uses fx_slash`);
-        assert.ok(!fx.bursts.some((b) => b.mesh === "fx_arc"),
-            `${mv} no longer borrows fx_arc`);
+test("moves: every skill, combination and weapon is shown in a way of its own", async () => {
+    const m = await import("../OnlineResume/wwwroot/webgpu/moves.js");
+    const table = (name) => fs.readFileSync(path.resolve(import.meta.dirname, "../../dungeon_crawler/data", name), "utf8");
+    const skills = table("abilities.tab").split(/^(?=id=)/m).filter((b) => b.startsWith("id=")).map((b) => ({
+        id: b.match(/^id=(\S+)/)[1], name: b.match(/^\tname=(.*)$/m)[1], prior: b.match(/^\tprior=(\S+)/m)?.[1] }));
+    const combos = [...table("combos.tab").matchAll(/^id=(\S+)/gm)].map((x) => x[1]);
+    const kinds = new Set([...table("items.tab").matchAll(/^\twtype=(\S+)/gm)].map((x) => x[1]));
+    assert.ok(skills.length >= 115 && combos.length >= 13 && kinds.size >= 18, "all are read from the game's data");
+    const models = path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/models");
+    const src = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/spell-vfx.js"), "utf8");
+    // Which shapes go which way: size, speed and colour alone make nothing new.
+    const ways = (id, all = m.MOVES) => all[id].slice(3).map((b) => `${b.m} ${b.p} ${b.at || "each"}`);
+    const seen = new Map();
+    for (const id of [...skills.map((s) => s.id).filter((id) => id !== "maul"), ...combos, ...kinds]) {
+        assert.ok(m.MOVES[id], `${id} has a move`);
+        for (const b of m.MOVES[id].slice(3)) {
+            assert.ok(m.PATHS[b.p], `${id}: ${b.p} is a way of going`);
+            assert.ok(src.includes(`"${b.m}"`) && fs.existsSync(path.join(models, `${b.m}.bin`)), `${id}: ${b.m} is there and fetched`);
+        }
+        const key = ways(id).sort().join("|");
+        assert.ok(!seen.has(key), `${id} is shown as ${seen.get(key)} is`);
+        seen.set(key, id);
     }
-    // Slipstep is a wind move: the green swirl arc.  The Yuan
-    // wind mesh came out as a solid slab, so it is not used.
-    fx.bursts = [];
-    fx.spawn(1, 0.5, 10.0, "slipstep");
-    assert.ok(fx.bursts.some((b) => b.mesh === "fx_arc"),
-        "slipstep uses the wind swirl");
-    // Teeth and claws use the fang model; a maul crushes.
-    for (const mv of ["bite", "rend"]) {
-        fx.bursts = [];
-        fx.spawn(1, 0.5, 10.0, mv);
-        assert.ok(fx.bursts.some((b) => b.mesh === "fx_fang"),
-            `${mv} uses fx_fang`);
+    for (const id of Object.keys(m.FOE_MOVES)) {
+        const key = ways(id, m.FOE_MOVES).sort().join("|");
+        assert.ok(!seen.has(key) || seen.get(key) === id && id !== "maul", `a monster's ${id} is shown as ${seen.get(key)} is`);
     }
-    fx.bursts = [];
-    fx.spawn(1, 0.5, 10.0, "maul");
-    assert.ok(fx.bursts.some((b) => b.mesh === "fx_spike"),
-        "maul crushes with fx_spike");
-    // The lance is a line of heat, not a floating orb.
-    fx.bursts = [];
-    fx.spawn(2, 0.5, 10.0, "ember-lance");
-    assert.ok(fx.bursts.some((b) => b.mesh === "fx_bolt"),
-        "ember-lance strikes with fx_bolt");
-    // Enemy attack names land on the same table.
-    fx.bursts = [];
-    fx.spawn(3, 0.5, 10.0, "Rend");
-    assert.ok(fx.bursts.some((b) => b.mesh === "fx_fang" &&
-        b.tint[0] > b.tint[1]), "enemy Rend is a red slash");
-    // A ward blooms over the party, not the enemy.
-    fx.bursts = [];
-    fx.spawn(2, 0.5, 10.0, "ash-ward");
-    assert.ok(fx.bursts.every((b) => Math.abs(b.x) < 0.01 &&
-        b.mesh === "fx_canopy"), "ash-ward covers the party");
+    // A greater form is not the lesser one with something added.
+    for (const { id, prior } of skills) {
+        if (!prior) continue;
+        const now = new Set(ways(id));
+        assert.ok(!ways(prior).every((w) => now.has(w)), `${id} is more than ${prior} over again`);
+    }
+    // A monster's move is sent by the name on the page.
+    for (const s of skills) assert.equal(m.moveOf(s.name, true), m.FOE_MOVES[s.id] || m.MOVES[s.id], `${s.name} is found by name`);
+    // Each kind of weapon asks something else of the hero.
+    const clips = [...kinds].map((k) => m.moveClip(k));
+    assert.equal(new Set(clips).size, clips.length, `each weapon has its own swing: ${clips}`);
+    for (const who of ["warden", "wayfarer", "arcwright", "cantor", "mender"]) {
+        const has = (await loadModel(`party_${who}`)).clips;
+        for (const [id, [clip]] of Object.entries(m.MOVES)) assert.ok(has[clip], `${who} can ${clip} (${id})`);
+    }
+});
+
+test("moves: what flies leaves the hand and comes to each in turn", async () => {
+    const m = await import("../OnlineResume/wwwroot/webgpu/moves.js");
+    const from = [-1.9, 1.25, 1.35], targets = [{ x: 3, z: -1.2 }, { x: -3, z: -1.2 }, { x: 0, z: -1.1 }];
+    const near = (p, x, y, z, by) => Math.hypot(p.x - x, p.y - y, p.z - z) < by;
+    for (const kind of ["boomerang", "great-boomerang"]) {
+        const b = m.stageMove(kind, { targets, from }, 10).find((x) => x.p === "slice");
+        assert.ok(near(m.pose(b, 10), ...from, 0.05), `${kind} starts in the hand`);
+        assert.ok(near(m.pose(b, 10 + m.flightOf(kind) - 0.001), ...from, 0.1), `${kind} comes home to it`);
+        const when = m.reachOf(kind, 3);
+        assert.ok(when[0] < when[1] && when[1] < when[2] && when[2] <= m.LONGEST + 1e-9, "one after another");
+        [-3, 0, 3].forEach((x, k) => assert.ok(Math.abs(m.pose(b, 10 + when[k]).x - x) < 0.05, `${kind} is on the ${k + 1}. as it is struck`));
+        assert.equal(m.stageMove(kind, { targets, from }, 10).filter((x) => x.p === "slice").length, 1, "there is one of it");
+    }
+    const arrow = m.stageMove("bow", { targets: [targets[0]], from }, 0)[0];
+    assert.ok(near(m.pose(arrow, 0), ...from, 0.05) && near(m.pose(arrow, 0.14), 3, 1.3, -1.2, 0.1), "an arrow goes from the hand to the mark");
+    // All of them, all the way through, are somewhere, and on the stage.
+    for (const id of Object.keys(m.MOVES)) {
+        const parts = m.stageMove(id, { targets, from, heroes: [-1.9, -0.6, 0.6, 1.9] }, 5);
+        assert.ok(parts.length > 0 && parts.length <= 80, `${id}: ${parts.length} parts`);
+        for (const b of parts) for (let k = 0; k <= 10; k++) {
+            const p = m.pose(b, b.start + b.life * k / 10);
+            for (const v of [p.x, p.y, p.z, p.size, p.yaw, p.roll, p.long, p.f]) assert.ok(Number.isFinite(v), `${id}: ${b.m} ${b.p}`);
+            assert.ok(Math.abs(p.x) < 9 && p.y > -2.5 && p.y < 7 && p.size >= 0 && p.size < 6, `${id}: ${b.m} goes to ${p.x}, ${p.y}`);
+        }
+        const end = Math.max(...parts.map((b) => b.start + b.life)) - 5;
+        assert.ok(end < 2.2, `${id} is over in ${end} s`);
+    }
+    // The knives of Knife rain are the burning ones, over every monster.
+    const rain = m.stageMove("knife-rain", { targets, from }, 0).filter((b) => b.m === "fx_knives");
+    assert.equal(rain.length, 3);
+    assert.ok(rain.every((b) => b.tint[0] > 1.2 && b.tint[2] < 0.5) && !m.MOVE_FX["falling-embers"].some((b) => b.m === "fx_knives"));
+    // What only helps the heroes is not a blow at a monster.
+    for (const id of ["ash-ward", "field-dressing", "iron-oath", "arc-screen", "hearth-wall"]) assert.ok(m.helps(id), `${id} helps`);
+    for (const id of ["cleave", "knife-rain", "dirge", "bow", ""]) assert.ok(!m.helps(id), `${id} does not`);
+    // What a monster took from the heroes is not shown as given back, nor its attack as a guard.
+    const main = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
+    assert.match(main, /if \(!foe && hurts\.some\(\(v\) => v > 0\)\)\s+hurts\.forEach\(\(v, i\) => state\.battleOverlay\.spawnHeal/);
+    assert.match(fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/shaders.js"), "utf8"), /fxt == 0 \|\| fxt == 6/);
+    // Healing one hero is seen on that hero.
+    assert.ok(m.stageMove("mend", { targets: [targets[2]], from, one: 1.9 }, 0).every((b) => b.x === 1.9));
 });
 
 test("spell-vfx: Blender effect model files are valid VMSH bins", () => {
@@ -588,7 +612,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=78"),
+    assert.ok(app.includes("webgpu3d.js?v=79"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -1018,32 +1042,6 @@ test("town: only a door that opens is drawn as a door", () => {
     assert.ok(!src.includes("house.door"), "no plain house has a door drawn on it");
 });
 
-test("spell-vfx: every ability has its own effect signature", async () => {
-    const { MOVE_FX } = await import(
-        "../OnlineResume/wwwroot/webgpu/spell-vfx.js");
-    const tab = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../../dungeon_crawler/data/abilities.tab"), "utf8");
-    const ids = [...tab.matchAll(/^id=(\S+)/gm)].map((m) => m[1]);
-    assert.ok(ids.length >= 115, "ability list read from the game data");
-    const combos = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../../dungeon_crawler/data/combos.tab"), "utf8");
-    ids.push(...[...combos.matchAll(/^id=(\S+)/gm)].map((m) => m[1]));
-    const models = path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/models");
-    const sig = (spec) => spec.map((b) => [
-        b.m, b.at || "enemy", b.g1 < b.g0 ? "shrink" : "grow",
-    ].join(":")).sort().join("|");
-    const seen = new Map();
-    for (const id of ids) {
-        assert.ok(MOVE_FX[id], `ability ${id} has an effect recipe`);
-        for (const b of MOVE_FX[id])
-            assert.ok(fs.existsSync(path.join(models, `${b.m}.bin`)), `${id}: model ${b.m} is there`);
-        const s = sig(MOVE_FX[id]);
-        assert.ok(!seen.has(s),
-            `ability ${id} repeats the effect of ${seen.get(s)}`);
-        seen.set(s, id);
-    }
-});
-
 test("mpfb: every NPC skin comes from the rig, not distance guesses", () => {
     for (const model of ["npc_guard", "npc_merchant", "npc_townsfolk",
         "npc_townsfolk_b", "npc_townsfolk_c", "npc_keeper"]) {
@@ -1180,30 +1178,6 @@ test("walk: exported clip does not squat (knee near-straight at contact)", () =>
     const flex = 180 - Math.acos(Math.max(-1, Math.min(1, dot / (m1 * m2)))) * 180 / Math.PI;
     assert.ok(flex < 35,
         `contact knee flex is ${flex.toFixed(1)} deg (squat would be 50+)`);
-});
-
-test("attacks: every weapon family has its own visual and swing", () => {
-    const vfx = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../OnlineResume/wwwroot/webgpu/spell-vfx.js"), "utf8");
-    assert.ok(vfx.includes("WEAPON_FX"), "weapon-family fx table exists");
-    for (const fam of ["blade", "axe", "maul", "spear", "rapier", "knives",
-        "bow", "staff", "wand", "orb", "handbell", "scalpel"])
-        assert.ok(vfx.includes(`${fam}:`), `fx spec for ${fam}`);
-    assert.ok(vfx.includes("WEAPON_FX[key]"), "spawn consults the weapon table");
-    const renderer = rendererSource();
-    assert.ok(renderer.includes("move: fxAbility"), "fx state carries the weapon family");
-    assert.ok(renderer.includes("\"smash\"") && renderer.includes("\"thrust\""),
-        "renderer picks smash and thrust clips by family");
-    assert.ok(renderer.includes("\"shoot\"") && renderer.includes("\"cast\""),
-        "renderer picks shoot and cast clips by family");
-    for (const rel of ["../scripts/build_npcs.py", "../scripts/build_monsters.py"]) {
-        const src = fs.readFileSync(path.resolve(import.meta.dirname, rel), "utf8");
-        for (const clip of ["thrust", "smash", "shoot", "cast"])
-            assert.ok(src.includes(`"${clip}"`), `${rel} authors the ${clip} clip`);
-    }
-    const game = fs.readFileSync(path.resolve(import.meta.dirname,
-        "../../dungeon_crawler/appl/cmd/vaultfall.b"), "utf8");
-    assert.ok(game.includes("battlemod->weapontype"), "game sends the attacker's weapon family");
 });
 
 test("mpfb: every town NPC model is MPFB-built and model fetches are cache-busted", () => {
@@ -1979,7 +1953,7 @@ test("webgpu3d: omens run every frame, dim the lights they put out, and each has
     const shaders = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/shaders.js"), "utf8");
     assert.ok(shaders.includes("omen: vec4f,"), "the shader is told the floor's burden");
     for (let b = 1; b <= 6; b++) assert.ok(shaders.includes(`burden == ${b}`), `burden ${b} has its own motes`);
-    assert.ok(src.includes("size: 624,") && src.includes("new Float32Array(156)"), "the uniforms have room for it");
+    assert.ok(src.includes("size: 640,") && src.includes("new Float32Array(160)"), "the uniforms have room for it");
 });
 
 test("scene-mesh: a notice is nailed to the wall beside its cell, with a candle to read it by", () => {
@@ -2485,8 +2459,8 @@ test("attacks: who steps out to strike goes whole, and the blow waits for the sw
     const src = rendererSource();
     assert.ok(src.includes("data[off + 14] += step;"), "a step carries every bone alike");
     assert.ok(!/inst\.mz \+ step/.test(src), "and does not move the point the bones turn about");
-    assert.ok(src.includes("state.landing = { at: state.fx.startTime, land }"), "the effect and number are held");
-    assert.ok(src.includes("if (state.landing) state.landing.land();"), "and none is lost to the next");
+    assert.ok(src.includes("state.hits.push({ at: state.fx.startTime, land })"), "the effect and number are held");
+    assert.ok(src.includes("settle(true);"), "and none is lost to the next");
 });
 
 test("gear: every item worn has parts and colours, and each hero a fitted copy of every part", async () => {
@@ -2607,7 +2581,7 @@ test("attacks: a hero holds what they have equipped", async () => {
     assert.equal(w.weaponShape(""), null, "bare hands are bare");
     assert.equal(w.carry("maul", 0.5), 0);
     assert.ok(Math.abs(w.carry("spear", -1)) > 1.5 && Math.abs(w.carry("spear", 0.45)) < 1e-9, "a spear stands upright until it is used");
-    assert.ok(!w.away("boomerang", 0.2) && w.away("boomerang", 0.6) && !w.away("blade", 0.6), "what is thrown leaves the hand");
+    assert.ok(!w.away("boomerang", -0.1) && w.away("boomerang", 0.3) && !w.away("boomerang", 0.9) && !w.away("blade", 0.3), "what is thrown leaves the hand");
 });
 
 test("creatures: each has its model, its texture, its clips, and a letter to be sent by", async () => {

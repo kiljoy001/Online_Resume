@@ -7,6 +7,8 @@
 // (scripts/build_clips.py), in the right hand.  A bow is in the left,
 // made as it hangs there: its limbs along z and the string above.
 
+import { flightOf } from "./moves.js?v=1";
+
 const RAD = Math.PI / 180;
 
 // How far below level a weapon points in a hanging hand, in degrees.
@@ -155,9 +157,10 @@ export function carry(kind, at) {
     return idle * (1 - k * k * (3 - 2 * k)) * RAD;
 }
 
-// Whether the thing has left the hand: a boomerang on its way.
-export function away(kind, at) {
-    return (kind === "boomerang" || kind === "great-boomerang") && at > 0.40 && at < 0.90;
+// Whether the thing has left the hand, "since" seconds after it was let go: a
+// boomerang on its way.
+export function away(kind, since) {
+    return since >= 0 && since < flightOf(kind) - 0.03;
 }
 
 export const leftHanded = (kind) => kind === "bow";

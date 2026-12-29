@@ -77,8 +77,17 @@ export function createBattleOverlay(gpuCanvas) {
         dirty = true;
     }
 
-    function spawnHeal(amount) {
+    // Over the one who got it back, or in the middle when it is not said who did.
+    function spawnHeal(amount, worldX, worldY = 2.0, worldZ = 2.3) {
         if (!amount || amount <= 0) return;
+        if (worldX !== undefined) {
+            floaters.push({
+                text: `+${amount}`, wx: worldX, wy: worldY, wz: worldZ, screenFixed: false,
+                age: 0, life: 1.15, risePx: 64 * dpr, fill: "#6bffb0", glow: "rgba(60,235,140,0.85)", size: 28 * dpr,
+            });
+            dirty = true;
+            return;
+        }
         floaters.push({
             text: `+${amount}`,
             sx: 0.50 + (Math.random() - 0.5) * 0.14,

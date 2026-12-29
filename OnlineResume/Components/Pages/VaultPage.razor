@@ -109,6 +109,24 @@
         margin-left: 12px;
         color: #8a8175;
     }
+    /* With a mouse the line has a strip of its own under the game: over it,
+       Restart lay on the game's own buttons. */
+    @@media not all and (pointer: coarse) {
+        .vault-game { bottom: 34px; }
+        .vault-hud {
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 34px;
+            padding: 0 12px;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+        }
+        .vault-hud button { flex: none; }
+        .vault-help { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+    }
     /* On a phone the screen is the game's alone: the line is shown only when
        the game has stopped, with the button that starts it again. */
     @@media (pointer: coarse) {

@@ -1500,4 +1500,49 @@ id=chart-pendant
 	tier=3
 	text="The stars on it are not the ones outside."
 
+id=small-beer
+	name=Small beer
+	slot=
+	use=drink:0:8
+	stackable=1
+	price=8
+	tier=1
+	text="Weak, brown and honest.  It steadies the nerves and does you no harm."
+
+id=black-stout
+	name=Black stout
+	slot=
+	use=drink:0:20:heavy
+	stackable=1
+	price=16
+	tier=1
+	text="A meal with a head on it.  Lifts the spirit, and slows the feet."
+
+id=ash-gin
+	name=Ash gin
+	slot=
+	use=drink:16:0:fuddled
+	stackable=1
+	price=22
+	tier=1
+	text="Distilled over something.  Spells come easily; so does everything else."
+
+id=choir-wine
+	name=Choir wine
+	slot=
+	use=drink:12:12:ringing
+	stackable=1
+	price=26
+	tier=1
+	text="The bottle hums.  Good for the mind, until your ears begin to ring."
+
+id=dead-mans-rum
+	name=Dead man's rum
+	slot=
+	use=drink:30:30:heavy,fuddled,ringing
+	stackable=1
+	price=60
+	tier=1
+	text="Kept for wakes.  Fills you to the brim, and you'll walk like the guest of honour."
+
 # end

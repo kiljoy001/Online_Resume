@@ -187,8 +187,12 @@ const NPC_MODELS = [
     "npc_guard", "npc_merchant", "npc_townsfolk", "npc_townsfolk_b", "npc_townsfolk_c", "npc_keeper",
     "party_warden", "party_wayfarer", "party_arcwright", "party_cantor", "party_mender",
     "gear_warden", "gear_wayfarer", "gear_arcwright", "gear_cantor", "gear_mender",
-    "prop_portal", "prop_notice_board",
+    "prop_portal", "prop_notice_board", "town_kit",
 ];
+
+// Four squares of a picture, a layer of the texture array each, that a place's
+// models share as a fight's monsters do (NAME.webp beside NAME.bin).
+const SHEETS = new Set(["town_kit"]);
 
 // Props with a tile of their own on creature_atlas.png; the rest are painted
 // by the vertex.
@@ -230,8 +234,20 @@ export function createModelCache(onLoaded = () => {}, cells = () => 0) {
         }
     }
 
+    // A sheet's four squares.
+    async function fetchSheet(name) {
+        const resp = await fetch(new URL(`./models/${name}.webp?v=${MODEL_REV}`, import.meta.url));
+        if (!resp.ok) throw new Error(`${name}.webp: HTTP ${resp.status}`);
+        const whole = await createImageBitmap(await resp.blob());
+        const half = whole.width / 2;
+        return Promise.all([0, 1, 2, 3].map(async (i) => ({ name: `${name}:${i}`,
+            image: await createImageBitmap(whole, (i & 1) * half, (i >> 1) * half, half, half) })));
+    }
+
     async function fetchModel(name) {
         try {
+            const sheet = SHEETS.has(name) ? fetchSheet(name) : null;
+            if (sheet) sheet.catch(() => {});       // answered for below
             const url = new URL(`./models/${name}.bin?v=${MODEL_REV}`, import.meta.url);
             const paint = OWN_TEXTURE.has(name) ? fetchPaint(name) : null;
             const resp = await fetch(url);
@@ -303,7 +319,7 @@ export function createModelCache(onLoaded = () => {}, cells = () => 0) {
                 }
             }
             const image = await paint;
-            cache[name] = { image, verts, indices, vcount, icount, height: Math.max(0.1, mxY - mnY), clips, boneCount, skin, wingPivotY };
+            cache[name] = { image, sheet: await sheet, verts, indices, vcount, icount, height: Math.max(0.1, mxY - mnY), clips, boneCount, skin, wingPivotY };
             onLoaded(name);
             return cache[name];
         } catch (e) {

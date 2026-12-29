@@ -129,4 +129,34 @@ id=knockout
 	chance=100
 	text="Out cold. Misses turns until the mind comes back."
 
+id=heavy
+	name=Heavy-footed
+	kind=stat
+	stat=agility
+	delta=-4
+	magnitude=0
+	turns=4
+	chance=100
+	text="Full of drink, and slow with it."
+
+id=fuddled
+	name=Fuddled
+	kind=stat
+	stat=willpower
+	delta=-4
+	magnitude=0
+	turns=4
+	chance=100
+	text="Too much drink to stand firm against a spell."
+
+id=ringing
+	name=Ringing ears
+	kind=stat
+	stat=intelligence
+	delta=-4
+	magnitude=0
+	turns=4
+	chance=100
+	text="It is hard to think over the sound."
+
 # end

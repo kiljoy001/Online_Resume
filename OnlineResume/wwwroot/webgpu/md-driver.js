@@ -87,6 +87,7 @@ export const BANDS = {
     shop:          { lead: "pluck", second: "pipe", harm: "stab", bass: "bass", drum: 0.5, level: 0.6 },
     camp:          { lead: "pluck", second: "pad", harm: "pluck", bass: "low", drum: 0.45, level: 0.62 },
     inn:           { lead: "pipe", second: "pad", harm: "bell", bass: "low", drum: 0.4, level: 0.6 },
+    pub:           { lead: "pipe", second: "pluck", harm: "pluck", bass: "bass", drum: 0.6, level: 0.62 },
     boss:          { lead: "lead", second: "lead", harm: "stab", bass: "bass", drum: 1, level: 1 },
     bossFinal:     { lead: "lead", second: "lead", harm: "stab", bass: "bass", drum: 1, level: 1 },
     ...SONG_BANDS,

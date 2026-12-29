@@ -7,15 +7,15 @@
 import { createApp } from "../disvm/apphost.js?v=1";
 import { newScene, applyScene, sceneRecord } from "./vault-scene.js?v=1";
 
-const VERSION = "1";
+const VERSION = "2";
 const MIN_WIDTH = 1024, HEIGHT = 600;
 const MODULES = ["rng", "vtab", "rules", "data", "battle", "explore", "material",
     "room", "view", "creature", "trail", "loot", "save", "input", "draw9", "icons",
-    "keepers", "ui", "screen", "game", "flow", "dialog", "battleui", "rumor", "spice", "history"];
+    "keepers", "ui", "screen", "game", "flow", "dialog", "battleui", "rumor", "spice", "history", "pub"];
 const TABLES = ["abilities.tab", "affixes.tab", "callings.tab", "combos.tab", "dialog.tab",
     "effects.tab", "encounters.tab", "enemies.tab", "floors.tab", "items.tab", "materials.tab",
     "names.tab", "npcs.tab", "spice.tab", "rarities.tab", "rumors.tab", "town.tab", "portraits.bin"];
-const SAVES = ["save.0", "save.1", "save.cur"];
+const SAVES = ["save.0", "save.1", "save.cur", "deeds"];
 const SAVE_DIR = "/n/private/vaultfall/", PREFIX = "vaultfall/";
 const KEYS = {
     ArrowUp: "up", w: "up", ArrowDown: "down", s: "down", ArrowLeft: "left", a: "left",

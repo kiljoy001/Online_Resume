@@ -41,11 +41,11 @@
     }
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/vault") == true)
     {
-        <script type="module" src="/webgpu/webgpu3d.js?v=82"></script>
+        <script type="module" src="/webgpu/webgpu3d.js?v=83"></script>
     }
     @if (VaultInC)
     {
-        <script type="module" src="/js/vault-c.js?v=1"></script>
+        <script type="module" src="/js/vault-c.js?v=2"></script>
     }
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/github") == true)
     {
@@ -60,7 +60,7 @@
                 setScene: function (scene) { this.pending = scene; }
             };
         </script>
-        <script type="module" src="/webgpu/webgpu3d.js?v=82"></script>
+        <script type="module" src="/webgpu/webgpu3d.js?v=83"></script>
     }
     @if (HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/9p") == true
         || HttpContextAccessor.HttpContext?.Request.Path.StartsWithSegments("/dis") == true

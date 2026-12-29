@@ -440,15 +440,15 @@ test("rooms: the shops have music of their own, and all of its band", () => {
         tone() {}, noise() {},
     });
     bgm.setTrack("town");
-    for (const [room, song] of [["smith", "shop"], ["goods", "shop"], ["relief", "shop"], ["camp", "camp"], ["inn", "inn"]]) {
+    for (const [room, song] of [["smith", "shop"], ["goods", "shop"], ["relief", "shop"], ["camp", "camp"], ["inn", "inn"], ["pub", "pub"], ["pub-singer", "pub"]]) {
         bgm.setTrack("shop-" + room);
         assert.equal(bgm.track(), song, `${room} plays ${song}`);
     }
     bgm.setTrack("town");
     assert.equal(bgm.track(), "town", "and the street its own again");
-    for (const song of ["shop", "camp", "inn"]) {
+    for (const song of ["shop", "camp", "inn", "pub"]) {
         const t = TRACKS[song];
-        assert.equal(t.lead.length % (song === "inn" ? 6 : 8), 0, `${song} is whole bars`);
+        assert.equal(t.lead.length % (song === "inn" || song === "pub" ? 6 : 8), 0, `${song} is whole bars`);
         assert.notEqual(t.lead[0], -1, `${song} does not open on a held note`);
         for (const other of Object.keys(TRACKS))
             if (other !== song) assert.notDeepEqual(t.lead, TRACKS[other].lead, `${song} is not ${other}`);
@@ -480,13 +480,135 @@ test("rooms: a counter is a picture of its room, the keeper always in it", async
     let asked = 0, fails = true;
     const warn = console.warn;
     console.warn = () => {};
-    const rooms = createRooms({ open: async () => { asked++; if (fails) throw new Error("no line"); return { width: 1, height: 1 }; } });
+    const rooms = createRooms({ open: async () => { asked++; if (fails) throw new Error("no line"); return { width: 1, height: 1 }; }, retryMs: 20 });
     await rooms.preload();
     fails = false;
     await rooms.preload();
+    assert.equal(asked, ROOMS.length, "a picture that did not come is not asked for again at once");
+    await new Promise((r) => setTimeout(r, 60));
+    await rooms.preload();
     console.warn = warn;
     await rooms.preload();
-    assert.equal(asked, 2 * ROOMS.length, "a picture that did not come is asked for again, one that did is not");
+    assert.equal(asked, 2 * ROOMS.length, "but after a while, and one that did come is not");
+});
+
+test("rooms: from one table to the next the picture sweeps over from the left", async () => {
+    const { createRooms, sweepAt, SWEEP_SECONDS, SWEEP_COLUMNS } = await import("../OnlineResume/wwwroot/webgpu/rooms.js");
+    assert.equal(sweepAt(0), 0);
+    assert.equal(sweepAt(SWEEP_SECONDS), 1);
+    const steps = new Set();
+    let last = 0;
+    for (let t = 0; t <= SWEEP_SECONDS; t += 0.002) { const p = sweepAt(t); assert.ok(p >= last); last = p; steps.add(p); }
+    assert.ok(steps.size >= SWEEP_COLUMNS, "a column at a time");
+    // what is drawn, by a canvas that writes it down
+    let drawn = [];
+    globalThis.OffscreenCanvas = class { getContext() { let clip = null, r = null; return {
+        save() {}, restore() { clip = null; }, beginPath() {}, rect(x, y, w) { r = w; }, clip() { clip = r; },
+        drawImage(im) { drawn.push([im.name, clip]); }, fillRect(x) { drawn.push(["bar", x]); } }; } };
+    globalThis.GPUTextureUsage ??= { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 };
+    const device = { createTexture: () => ({ destroy() {} }), queue: { copyExternalImageToTexture() {} } };
+    const pics = createRooms({ open: async (name) => ({ name, width: 854, height: 480 }) });
+    await pics.preload();
+    pics.view(device, "pub", 480, 240, 10);
+    assert.deepEqual(drawn, [["pub", null]], "come in from the street, the bar is just there");
+    drawn = [];
+    pics.view(device, "pub-singer", 480, 240, 11);
+    pics.view(device, "pub-singer", 480, 240, 11 + SWEEP_SECONDS / 2);
+    const mid = drawn.slice(-3);
+    assert.equal(mid[0][0], "pub", "the old picture under it");
+    assert.equal(mid[1][0], "pub-singer");
+    assert.ok(Math.abs(mid[1][1] - 240) <= 480 / SWEEP_COLUMNS, "the new one over the left half, half way through");
+    drawn = [];
+    const a = pics.view(device, "pub-singer", 480, 240, 12);
+    assert.deepEqual(drawn, [["pub-singer", null]], "then the new one alone");
+    assert.equal(pics.view(device, "pub-singer", 480, 240, 13), a, "and it is not drawn again");
+    pics.leave();
+    drawn = [];
+    pics.view(device, "smith", 480, 240, 20);
+    assert.deepEqual(drawn, [["smith", null]], "the next door in the street does not sweep");
+    delete globalThis.OffscreenCanvas;
+});
+
+test("town: each quarter is built in its own style, under roofs that fit its houses", async () => {
+    const { townHouses, townPlaces } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");
+    const { STYLES, styleOf, roofOf, EAVE } = await import("../OnlineResume/wwwroot/webgpu/town-kit.js?v=1");
+    const { rows } = GENERATED_TOWN;
+    const gw = rows[0].length, gh = rows.length;
+    const at = (x, y) => (y >= 0 && y < gh && x >= 0 && x < gw ? rows[y][x] : undefined);
+    const hb = (a, b) => (((a * 73856093) ^ (b * 19349663)) >>> 0) & 255;
+    const all = townHouses(at, gw, gh, hb, 3.4).list.filter((h) => h.cells.length);
+    const mx = gw >> 1, my = gh >> 1;
+    const pl = townPlaces([["build:stone", mx - 2, my - 2, mx + 2, my + 2], ["build:timber", 0, 0, mx, my], ["build:cob", mx, 0, gw - 1, my],
+        ["build:plank", 0, my, mx, gh - 1], ["build:brick", mx, my, gw - 1, gh - 1]]);
+    const seen = new Set();
+    for (const h of all) {
+        const style = styleOf(pl, h, hb);
+        assert.ok(STYLES[style], `a house has a style (${style})`);
+        seen.add(style);
+        const [x, y] = h.cells[0];
+        if (style !== "elven" && x < mx - 2 && y < my - 2) assert.equal(style, "timber", "its quarter's own");
+    }
+    for (const s of ["stone", "timber", "cob", "plank", "brick"]) assert.ok(seen.has(s), `there is ${s} in the town`);
+    assert.equal(styleOf({ npcs: [] }, all[0], hb), null, "a town whose game says nothing of its quarters keeps the old houses");
+    for (const gable of [false, true])
+        for (const h of all) {
+            const r = roofOf(h, { pitch: 1.4, gable });
+            const cells = new Set(h.cells.map(([x, y]) => `${x},${y}`));
+            assert.ok(r.rise > 0.5 && r.rise <= 2.4 + 1e-9, `a roof has a slope, and is no spire (${r.rise})`);
+            // from above it covers the house, all of it, once
+            let area = 0;
+            for (const [a, b, c, kind] of r.tris) {
+                for (const p of [a, b, c]) assert.ok(p.every(Number.isFinite));
+                if (kind !== "roof") continue;
+                const mid = [0, 1, 2].map((i) => (a[i] + b[i] + c[i]) / 3);
+                if (!cells.has(`${Math.floor(mid[0])},${Math.floor(mid[2])}`)) {
+                    assert.ok(Math.max(a[1], b[1], c[1]) <= r.rise + 1e-9);
+                    continue;
+                }
+                area += Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) / 2;
+            }
+            assert.ok(Math.abs(area - h.cells.length) < 1e-6, `the roof covers its house (${area} of ${h.cells.length})`);
+            for (const [a, b, c] of r.tris)
+                for (const p of [a, b, c])
+                    assert.ok(h.cells.some(([x, y]) => p[0] >= x - EAVE - 1e-9 && p[0] <= x + 1 + EAVE + 1e-9 && p[2] >= y - EAVE - 1e-9 && p[2] <= y + 1 + EAVE + 1e-9),
+                        "and hangs over it no further than its eaves");
+        }
+});
+
+test("town: every front and shop front is in the kit, and a town built of it stays inside the budget", async () => {
+    const { STYLES, DOOR_FRONTS, kitPart } = await import("../OnlineResume/wwwroot/webgpu/town-kit.js?v=1");
+    const { KIT_PARTS } = await import("../OnlineResume/wwwroot/webgpu/town-kit-parts.js?v=1");
+    const models = new URL("../OnlineResume/wwwroot/webgpu/models/", import.meta.url);
+    const bin = fs.readFileSync(new URL("town_kit.bin", models));
+    assert.ok(fs.statSync(new URL("town_kit.webp", models)).size > 100000, "the kit has its picture");
+    const buf = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
+    const [vcount, icount] = new Uint32Array(buf, 8, 2);
+    const kit = { verts: new Float32Array(buf, 16, vcount * 16), indices: new Uint32Array(buf, 16 + vcount * 64, icount), vcount, icount };
+    let end = 0;
+    for (const [name, part] of Object.entries(KIT_PARTS)) {
+        assert.equal(part.from, end, `${name} follows the part before it`);
+        end = part.to;
+        assert.ok(kitPart(kit, name).indices.length > 300, `${name} has its triangles`);
+    }
+    assert.equal(end, vcount, "the table and the mesh are of one making");
+    for (const name of [...Object.values(STYLES).map((s) => s.front), ...Object.values(DOOR_FRONTS), "front_rampart"])
+        assert.ok(KIT_PARTS[name], `${name} is in the kit`);
+    const { rows } = GENERATED_TOWN;
+    const gw = rows[0].length, gh = rows.length;
+    // the square and four quarters about it, as the game lays them out, in every style by turns
+    const names = Object.keys(STYLES), mx = gw >> 1, my = gh >> 1;
+    for (let k = 0; k < names.length; k++) {
+        const of = (i) => `build:${names[(k + i) % names.length]}`;
+        const grid = { kind: "town", rows, places: [[of(0), mx - 4, my - 3, mx + 4, my + 3], [of(1), 0, 0, mx, my],
+            [of(2), mx, 0, gw - 1, my], [of(3), 0, my, mx, gh - 1], [of(4), mx, my, gw - 1, gh - 1]] };
+        const plain = meshBuilder(grid);
+        const m = meshBuilder(grid, { models: { get: (n) => (n === "town_kit" ? kit : undefined), load() {} } });
+        const count = m.vertices.length / VERTEX_FLOATS;
+        assert.ok(count > plain.vertices.length / VERTEX_FLOATS + 10000, `${of(0)}: the houses are built of the kit`);
+        assert.ok(count < 500000, `${of(0)}: ${count} vertices`);
+        assert.ok(m.indices.length < 1350000, `${of(0)}: ${m.indices.length} indices`);
+        assert.ok(m.indices.every((i) => i < count), "every triangle has its corners");
+    }
 });
 
 test("rooms: a shop is shown full width and the street is as it was after", () => {
@@ -800,7 +922,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=82"),
+    assert.ok(app.includes("webgpu3d.js?v=83"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -2254,7 +2376,7 @@ test("town: a generated town stands its people, hangs its cloth and dresses its 
     const CELL = 2.8;
     // a stand-in for the model cache: every NPC model, one vertex, with clips
     const one = { verts: new Float32Array(16), indices: new Uint32Array(0), clips: [{}] };
-    const env = { models: { get: () => one, load() {} } };
+    const env = { models: { get: (n) => (n === "town_kit" ? undefined : one), load() {} } };
     const m = meshBuilder({ kind: "town", rows, places }, env);
     const npcs = m.anim.filter((a) => a.kind === "npc");
     const standing = npcs.filter((a) => !a.walkTag);
@@ -2356,7 +2478,7 @@ test("town: its blocks are many houses, and no two neighbours need look alike", 
             }
     assert.ok(pairs > 0 && same / pairs < 0.25, `neighbours mostly differ (${same} of ${pairs} alike)`);
     // and the mesh draws the step where a house stands over its neighbour
-    const tall = all.find((h) => h.h === 4.5);
+    const tall = all.find((h) => h.h === 4.4);
     const m = meshBuilder({ kind: "town", rows, places: GENERATED_TOWN.places });
     let high = 0;
     for (let i = 0; i < m.vertices.length; i += VERTEX_FLOATS) {

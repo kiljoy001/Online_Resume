@@ -2,7 +2,7 @@
 // first pointer, touch or key press unlocks audio; M toggles the music.
 // screenKind() names the screen showing, so the title song can start.
 
-import { createNesBgm } from "./nes-bgm.js?v=14";
+import { createNesBgm } from "./nes-bgm.js?v=15";
 import { BURDEN_SOUNDS, createFarOff } from "./burden-sounds.js?v=1";
 
 export function createRetroSfx({ screenKind }) {
@@ -214,6 +214,17 @@ export function createRetroSfx({ screenKind }) {
                 // Classic NES 2-note shop coin jingle (B5 -> E6)
                 tone(987.77, 987.77, 0.075, "square", 0.13, 0.0);
                 tone(1318.51, 1318.51, 0.22, "square", 0.13, 0.07);
+            } else if (name === "chair") {
+                // A chair drawn up: a wooden scrape and a creak
+                noise(0.13, 700, 0.10, 0.0);
+                tone(210, 260, 0.09, "sawtooth", 0.05, 0.03);
+                tone(120, 78, 0.07, "triangle", 0.16, 0.14);
+            } else if (name === "mugs") {
+                // A round set down: coins, then mugs on the table and one clink
+                tone(987.77, 987.77, 0.06, "square", 0.09, 0.0);
+                tone(1318.51, 1318.51, 0.12, "square", 0.09, 0.05);
+                [0.20, 0.29, 0.37].forEach((t) => { tone(150, 70, 0.07, "triangle", 0.20, t); noise(0.03, 900, 0.10, t); });
+                tone(2093, 2070, 0.22, "sine", 0.10, 0.52);
             } else if (name === "rest") {
                 // Warm inn lullaby harp chord
                 [261.63, 329.63, 392.0, 523.25, 659.25].forEach((f, i) => {

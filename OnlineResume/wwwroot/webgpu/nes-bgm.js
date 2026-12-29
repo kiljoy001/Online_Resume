@@ -956,6 +956,26 @@ const INN_TRACK = buildTrack({
     drum: Array(96).fill(R),
 });
 
+// The public house has the only dance in the game: a jig in D, in the old mode
+// with the flat seventh, six to the bar and each half played twice.
+const jig = (a, b) => [R, a, b, R, a, b];
+const stamp = (root, fifth) => [root, S, S, fifth, S, S];
+const JIG_A = concat(
+    [69, 65, 69, 74, S, 72], [67, 64, 67, 72, S, 67], [65, 64, 62, 69, S, 62], [64, 62, 60, 64, 67, 72],
+    [69, 65, 69, 74, S, 72], [76, S, 74, 72, 69, 67], [69, 72, 69, 67, 64, 60], [62, S, S, 62, S, R]);
+const JIG_B = concat(
+    [74, S, 77, 81, S, 77], [79, 77, 76, 74, S, 69], [72, S, 76, 79, S, 76], [77, 76, 74, 72, S, 67],
+    [77, S, 77, 76, 74, 72], [74, 71, 74, 79, S, 77], [76, 72, 67, 64, 67, 60], [62, S, 65, 62, S, R]);
+const [Dm, Cc, Ff, Gg] = [[57, 62], [60, 64], [57, 60], [59, 62]].map(([a, b]) => jig(a, b));
+const [dD, dC, dF, dG] = [[38, 45], [36, 43], [41, 48], [43, 50]].map(([a, b]) => stamp(a, b));
+const PUB_TRACK = buildTrack({
+    tempo: 172, pluck: true, loopStart: 0, bSectionRange: [96, 192],
+    lead: concat(JIG_A, JIG_A, JIG_B, JIG_B),
+    harm: concat(...rep([Dm, Cc, Dm, Cc, Dm, Cc, Cc, Dm], 2), ...rep([Dm, Dm, Cc, Cc, Ff, Gg, Cc, Dm], 2)),
+    bass: concat(...rep([dD, dC, dD, dC, dD, dC, dC, dD], 2), ...rep([dD, dD, dC, dC, dF, dG, dC, dD], 2)),
+    drum: rep([1, R, 3, 2, R, 3], 32),
+});
+
 export const TRACKS = {
     title: TITLE_TRACK,
     town: TOWN_TRACK,
@@ -974,6 +994,7 @@ export const TRACKS = {
     shop: SHOP_TRACK,
     camp: CAMP_TRACK,
     inn: INN_TRACK,
+    pub: PUB_TRACK,
     ...SONGS,
 };
 
@@ -1047,7 +1068,7 @@ export const CHIP_SONGS = Object.keys(TRACKS);
 // The chips on the audio thread, or null where they cannot run.
 async function openChips(c) {
     if (!c || !c.audioWorklet || typeof AudioWorkletNode === "undefined") return null;
-    await c.audioWorklet.addModule(new URL("./md-worklet.js?v=5", import.meta.url));
+    await c.audioWorklet.addModule(new URL("./md-worklet.js?v=6", import.meta.url));
     const node = new AudioWorkletNode(c, "mega-drive", { numberOfInputs: 0, outputChannelCount: [2] });
     node.connect(c.destination);
     return { post: (m) => node.port.postMessage(m) };
@@ -1371,6 +1392,7 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
                 : kind.startsWith("battle") ? "battle"
                 : kind === "shop-camp" ? "camp"
                 : kind === "shop-inn" ? "inn"
+                : kind.startsWith("shop-pub") ? "pub"
                 : kind.startsWith("shop-") ? "shop"
                 : kind === "town" ? "town"
                 : kind === "trail" ? "trail"

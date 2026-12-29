@@ -1,25 +1,25 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=10";
 import { wear } from "./capes.js?v=2";
-import { planMoodLayers } from "./nes-bgm.js?v=14";
+import { planMoodLayers } from "./nes-bgm.js?v=15";
 import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=13";
 import { moveClip, staysBack, reachOf, helps, colourOf } from "./moves.js?v=1";
 import { createBattleOverlay, talkMarks } from "./battle-overlay.js?v=3";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
-import { createRetroSfx } from "./retro-sfx.js?v=13";
+import { createRetroSfx } from "./retro-sfx.js?v=14";
 import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=16";
 import { mat4Multiply, mat4Perspective, mat4Ortho, vec3Normalize, vec3Cross, mat4LookAt } from "./gpu-math.js?v=1";
 import {
     MONSTER_MAP, MODEL_REV, MAX_ANIM_INSTANCES, FOE_LAYERS, FOE_TEXTURE,
     createModelCache, sampleClipBones, blendBones, turnBone, writeBoneMatrix,
     PARTY_Z, STAGE_WIDTH, stageSpot, stageScale, stageShade, stageStep,
-} from "./models.js?v=10";
+} from "./models.js?v=11";
 import { PROFILES, PROFILE_ORDER, detectProfile, saveProfile, createGovernor, nextLower } from "./profiles.js?v=2";
 import { VERTEX_FLOATS } from "./mesh-writer.js?v=4";
-import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, struckAt, fallAt } from "./scene-mesh.js?v=27";
+import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, struckAt, fallAt } from "./scene-mesh.js?v=28";
 import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside } from "./mechanisms.js?v=4";
 import { handOf, carry, away } from "./weapons.js?v=2";
 import { trackOmens, stepOmens, omenBones } from "./omens.js?v=2";
-import { roomOf, createRooms, flicker } from "./rooms.js?v=1";
+import { roomOf, createRooms, flicker } from "./rooms.js?v=2";
 import { BURDEN_AIR, BURDEN_SLUGS } from "./burdens.js?v=2";
 
 
@@ -160,7 +160,7 @@ function enterRoom(room, kind) {
 // A room is one picture through the last pass alone, its lamps flickering.
 function renderRoom() {
     const { device } = state;
-    const painted = rooms.view(device, state.shop, state.renderWidth, state.renderHeight);
+    const painted = rooms.view(device, state.shop, state.renderWidth, state.renderHeight, state.time);
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
         colorAttachments: [{
@@ -194,6 +194,7 @@ function renderRoom() {
 
 function leaveRoom() {
     state.shop = "";
+    rooms.leave();
     placeView(false);
 }
 

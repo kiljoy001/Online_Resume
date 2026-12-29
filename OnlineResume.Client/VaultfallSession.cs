@@ -22,7 +22,7 @@ public sealed class VaultfallSession : IAsyncDisposable
         "rng", "vtab", "rules", "data", "battle", "explore", "material",
         "room", "view", "creature", "trail", "loot", "save", "input",
         "draw9", "icons", "keepers", "ui", "screen", "game", "flow", "dialog", "battleui",
-        "rumor", "spice", "history",
+        "rumor", "spice", "history", "pub",
     ];
 
     private static readonly string[] Tables =
@@ -168,8 +168,11 @@ public sealed class VaultfallSession : IAsyncDisposable
         var save0 = new VaultSaveFile("save.0", 0xB000, store);
         var save1 = new VaultSaveFile("save.1", 0xB001, store);
         var saveCur = new VaultSaveFile("save.cur", 0xB002, store);
+        // What the player's parties have done, told in the public house; it
+        // outlives the run.
+        var deeds = new VaultSaveFile("deeds", 0xB003, store);
         var saveRoot = new NinePDirectory("vaultfall", 0xAFFF,
-            save0, save1, saveCur);
+            save0, save1, saveCur, deeds);
         var (saveClientStream, saveServerStream) = DuplexPipeStream.CreatePair();
         var saveServer = new NinePFileServer(saveServerStream, saveRoot);
         _servers.Add(saveServer.RunAsync(_cancellation.Token));
@@ -178,7 +181,7 @@ public sealed class VaultfallSession : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
-    private const string AssetVersion = "21";
+    private const string AssetVersion = "22";
 
     private void LoadModules(Dictionary<string, byte[]> fetched)
     {

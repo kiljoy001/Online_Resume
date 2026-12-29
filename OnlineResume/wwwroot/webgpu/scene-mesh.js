@@ -8,7 +8,7 @@
 // wanted was in (town: null when the grid is no town), so the renderer can
 // build it again when they arrive.
 
-import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=10";
+import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=11";
 import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
 import {
@@ -19,6 +19,7 @@ import { gearLook } from "./gear.js?v=3";
 import { capeOf } from "./capes.js?v=2";
 import { burdenDresser } from "./burdens.js?v=2";
 import { troubleDresser } from "./town-trouble.js?v=2";
+import { STYLES, DOOR_FRONTS, styleOf, putPart, roofOf, putRoof } from "./town-kit.js?v=1";
 import {
     createMeshWriter, VERTEX_FLOATS, GRID_CELL,
     MAT_STONE, MAT_FLAGSTONE, MAT_PLASTER, MAT_WOOD, MAT_COBBLE, MAT_ROOF, MAT_IRON, MAT_WINDOW,
@@ -1091,6 +1092,73 @@ function mapMesh(grid, env) {
         return 1;
     }
 
+    // The town's kit (town-kit.js), and what of it stands: a front on a wall
+    // cell's face, a door's front, a thing in the street.  Each is false until
+    // the kit is in, and the boxes are drawn instead.
+    const kit = town ? models.get("town_kit") : null;
+    if (town && !kit) models.load("town_kit");
+    const pen = { vertices, skin, indices };
+    const quarters = town ? townPlaces(grid.places) : {};
+    const styles = new Map();
+    function styleAt(x, y) {
+        const house = houseAt(x, y);
+        if (!house) return null;
+        if (!styles.has(house.id)) styles.set(house.id, styleOf(quarters, house, hb));
+        return STYLES[styles.get(house.id)] || null;
+    }
+    const OUT = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    function front(name, x, y, dir, h, seed, extra = {}) {
+        const [nx, nz] = OUT[dir];
+        return putPart(pen, kit, name, { cx: x + 0.5 + nx * 0.5, cz: y + 0.5 + nz * 0.5, w: CELL, h, d: 0.42,
+            yaw: Math.atan2(nx, nz), back: true, seed, cell: CELL, ...extra });
+    }
+    // A lamp on an iron arm, hung this far out (in cells) from the wall.
+    function wallLamp(x, y, dir, out, seed) {
+        const iron = [0.14, 0.14, 0.16];
+        wallBox(x, y, dir, 0.49, 0.51, 2.17, 2.20, 0, out + 0.045, iron, MAT_IRON, 0, 0.9, seed);
+        wallBox(x, y, dir, 0.465, 0.535, 2.11, 2.15, out, out + 0.07, iron, MAT_IRON, 0, 0.9, seed);
+        wallBox(x, y, dir, 0.475, 0.525, 1.94, 2.11, out + 0.01, out + 0.06, [1.0, 0.58, 0.16], MAT_IRON, 0.7, 1.0, seed);
+        wallBox(x, y, dir, 0.465, 0.535, 1.91, 1.94, out, out + 0.07, iron, MAT_IRON, 0, 0.9, seed);
+    }
+    // The door cell's front goes on the wall it is seen on; its lamp stays lit.
+    function doorFront(x, y, seed) {
+        const name = DOOR_FRONTS[at(x, y)];
+        if (!town || !name) return false;
+        const d = wallDir(x, y), [dx, dz] = OUT[d];
+        const house = houseAt(x + dx, y + dz);
+        if (!front(name, x + dx, y + dz, (d + 2) % 4, house ? house.h : H, seed, { d: 0.55, lit: () => true })) return false;
+        lanterns.push([x + 0.5 + dx * 0.2, 2.2, y + 0.5 + dz * 0.2, 1.0, 0.74, 0.36, 2.2]);
+        return true;
+    }
+    // Street furniture, out of the way of walking: a lamp at a house's corner,
+    // a cart or a stall in a recess no one stands in.
+    function furnish(x, y, seed) {
+        const roll = hb(x * 17 + 5, y * 31 + 9);
+        if (quarters.npcs.some((n) => n.x === x && n.y === y)) return;
+        if (quarters.hatch && quarters.hatch[0] === x && quarters.hatch[1] === y) return;
+        if (openCount(x, y) === 1) {
+            const dir = OUT.findIndex(([dx, dz]) => isOpen(x + dx, y + dz));
+            const [dx, dz] = OUT[dir];
+            putPart(pen, kit, roll % 2 ? "prop_cart" : "prop_stall", { cx: x + 0.5 - dx * 0.2, cz: y + 0.5 - dz * 0.2,
+                h: roll % 2 ? 1.5 : 2.3, yaw: Math.atan2(dx, dz), seed, cell: CELL });
+            return;
+        }
+        if (roll % 5 !== 0) return;
+        for (const [ax, az] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+            if (!isWall(x + ax, y + az) || !isOpen(x + ax, y) || !isOpen(x, y + az)) continue;
+            const cx = x + 0.5 + ax * 0.38, cz = y + 0.5 + az * 0.38;
+            if (putPart(pen, kit, "prop_lamp", { cx, cz, h: 2.9, seed, cell: CELL }))
+                lanterns.push([cx - ax * 0.05, 2.5, cz - az * 0.05, 1.0, 0.76, 0.38, 2.6]);
+            return;
+        }
+    }
+
+    // Whether the face d of a wall cell is the one a door is on.
+    function doorOn(x, y, d) {
+        const [dx, dz] = OUT[d];
+        return !!DOOR_FRONTS[at(x + dx, y + dz)] && wallDir(x + dx, y + dz) === (d + 2) % 4;
+    }
+
     const lost = [];	// people a quest is after, stood with the town's below
 
     function feature(x, y, c) {
@@ -1111,6 +1179,9 @@ function mapMesh(grid, env) {
             addBox(x + 0.68, 0.98, y + 0.44, 0.22, 0.12, 0.18, [0.55, 0.42, 0.20], MAT_WOOD, 0, 0.9, seed);
             lanterns.push([x + 0.5, 2.0, y + 0.5, 1.0, 0.76, 0.34, 2.0]);
         }
+        else if (doorFront(x, y, seed)) { /* the kit's own shop front */ }
+        else if (c === 'I')
+            facade(x, y, wallDir(x, y), false, false, [0.56, 0.36, 0.12], seed);
         else if (c === 'S')
             facade(x, y, wallDir(x, y), false, false, [0.68, 0.20, 0.14], seed);
         else if (c === 'W')
@@ -1141,6 +1212,8 @@ function mapMesh(grid, env) {
             // The town's well: a stone ring, its water, the frame and
             // bucket over it. town-trouble.js may spoil the water.
             const cx = x + 0.5, cz = y + 0.5;
+            const own = putPart(pen, kit, "prop_well", { cx, cz, h: 2.5, seed, cell: CELL });
+            if (own) return;
             addCylinder(cx, 0, 0.75, cz, 0.26, 0.26, 14, [0.46, 0.44, 0.40], MAT_STONE, seed);
             addCylinder(cx, 0.70, 0.78, cz, 0.28, 0.28, 14, [0.36, 0.34, 0.31], MAT_STONE, seed);
             addBox(cx, 0.64, cz, 0.38, 0.01, 0.38, [0.16, 0.22, 0.24], MAT_WATER, 0.04, 1.0, seed);
@@ -1223,6 +1296,23 @@ function mapMesh(grid, env) {
             lost.push([seed < 0.34 ? "npc_townsfolk" : seed < 0.67 ? "npc_townsfolk_b" : "npc_townsfolk_c",
                 x + 0.5, y + 0.5, yaw]);
         }
+        else if (c === 'b') {
+            // What a tale at the public house led to: bones laid along the
+            // wall, a pack and a dead lamp.
+            const bone = [0.70, 0.66, 0.55];
+            const [dx, dz] = OUT[wallDir(x, y)];
+            const cx = x + 0.5 + dx * 0.26, cz = y + 0.5 + dz * 0.26;
+            const lay = (a, o, len, wide) => addBox(cx + dz * a + dx * o, 0.05, cz + dx * a + dz * o,
+                dz ? len : wide, 0.05, dz ? wide : len, bone, MAT_ORGANIC, 0, 0.9, seed);
+            lay(-0.02, 0.05, 0.24, 0.02); lay(-0.04, -0.02, 0.22, 0.02);
+            for (let i = 0; i < 4; i++) lay(0.10 + i * 0.035, 0.015, 0.014, 0.12);
+            addBox(cx + dz * 0.27, 0.10, cz + dx * 0.27, 0.075, 0.20, 0.075, bone, MAT_ORGANIC, 0, 0.95, seed);
+            addBox(cx - dz * 0.24, 0.16, cz - dx * 0.24, 0.15, 0.32, 0.12, [0.34, 0.23, 0.13], MAT_WOOD, 0, 0.9, seed);
+            addBox(cx - dz * 0.24, 0.33, cz - dx * 0.24, 0.16, 0.06, 0.13, [0.26, 0.17, 0.10], MAT_WOOD, 0, 0.95, seed);
+            addBox(cx - dz * 0.09 - dx * 0.10, 0.09, cz - dx * 0.09 - dz * 0.10, 0.045, 0.18, 0.045, [0.42, 0.36, 0.20], MAT_IRON, 0.12, 0.9, seed);
+        }
+        else if (town && kit && c === '.')
+            furnish(x, y, seed);
         else if (c === 'R')
             facade(x, y, wallDir(x, y), false, false, [0.18, 0.34, 0.62], seed);
         else if (c === 'G' || c === 'H')
@@ -1549,6 +1639,14 @@ function mapMesh(grid, env) {
     // one to three cells, each its own style, height, roof and dressing.
     const houses = town ? townHouses(at, gw, gh, hb, H) : null;
     const houseAt = (x, y) => (houses ? houses.at(x, y) : null);
+    // a house's roof, made once: no eave over a neighbour as tall or taller
+    const roofs = new Map();
+    function roofFor(house, own) {
+        if (!roofs.has(house.id))
+            roofs.set(house.id, roofOf(house, { pitch: own.pitch, gable: own.gable && house.roofKind !== 0,
+                skip: (x, y) => { const o = houseAt(x, y); return !!o && o.h >= house.h; } }));
+        return roofs.get(house.id);
+    }
 
     // A small house window at sill height v0: frame, glass lit or dark,
     // shutters in the house's colour.
@@ -1638,10 +1736,37 @@ function mapMesh(grid, env) {
             const nx = dir === 1 ? x + 1 : dir === 3 ? x - 1 : x;
             const ny = dir === 0 ? y - 1 : dir === 2 ? y + 1 : y;
             const adj = at(nx, ny);
-            const hasFeature = adj === 'S' || adj === 'R' || adj === 'G' || adj === 'H';
+            const hasFeature = adj === 'G' || adj === 'H' || doorOn(x, y, dir);
             const isPerimeter = x === 0 || x === gw - 1 || y === 0 || y === gh - 1;
 
-            if (isPerimeter && !hasFeature) {
+            const own = isPerimeter ? null : styleAt(x, y);
+            if (kit && isPerimeter && !hasFeature && front("front_rampart", x, y, dir, H + 0.5, seed, { flip: (x + y) % 2 === 0 })) {
+                wallQuad(x, y, dir, 0, 1, 0, H, [0.40, 0.38, 0.35], 0, MAT_STONE, 0, 0.9, seed);
+                if (((x * 5 + y * 7 + dir) % 5) === 0) {
+                    wallLamp(x, y, dir, 0.17, seed);
+                    lanterns.push([x + 0.5 + OUT[dir][0] * 0.74, 1.96, y + 0.5 + OUT[dir][1] * 0.74]);
+                }
+            } else if (kit && own) {
+                // The house's own front, on the plain wall of its style: one
+                // house of many, so turned about and weathered cell by cell.
+                const house = houseAt(x, y), hv = hb(x * 7 + dir * 3, y * 13 + 1);
+                const wall = own.wall.map((c, i) => c * house.tint[i]);
+                wallQuad(x, y, dir, 0, 1, 0, house.h, wall, 0, own.mat, 0, 0.9, seed);
+                if (!doorOn(x, y, dir)) {
+                    const t = 0.90 + (hv % 9) / 45;
+                    front(own.front, x, y, dir, house.h, seed, { flip: hv % 2 === 1, d: 0.34,
+                        lit: (i) => hb(hv + i * 31, x + y * 7 + i) % 5 < 3,
+                        tint: [t, t * (0.98 + (hv % 3) / 100), t * (0.96 + (hv % 5) / 100)].map((c, i) => c * (own.tint ? own.tint[i] : 1)) });
+                    if (hv % 7 === 0) {
+                        lanterns.push([x + 0.5 + OUT[dir][0] * 0.72, 1.96, y + 0.5 + OUT[dir][1] * 0.72]);
+                        wallLamp(x, y, dir, 0.13, seed);
+                    } else if (hv % 9 === 1) {
+                        putPart(pen, kit, "prop_barrels", { cx: x + 0.5 + OUT[dir][0] * 0.67 + OUT[dir][1] * 0.24,
+                            cz: y + 0.5 + OUT[dir][1] * 0.67 + OUT[dir][0] * 0.24, h: 1.05,
+                            yaw: Math.atan2(OUT[dir][0], OUT[dir][1]), seed, cell: CELL });
+                    }
+                }
+            } else if (isPerimeter && !hasFeature) {
                 // Wall Type 0: Fortified Crenellated Stone Town Rampart (outer perimeter)
                 const rampart = [0.46 + (seed - 0.5) * 0.05, 0.43 + (seed - 0.5) * 0.05, 0.39 + (seed - 0.5) * 0.04];
                 const trim = [0.36, 0.33, 0.30];
@@ -1883,8 +2008,18 @@ function mapMesh(grid, env) {
                         const roofCol = [rc[0] + (seed - 0.5) * 0.04, rc[1] + (seed - 0.5) * 0.03, rc[2] + (seed - 0.5) * 0.02];
                         const dark = [roofCol[0] * 0.9, roofCol[1] * 0.9, roofCol[2] * 0.9];
                         const kind = house ? house.roofKind : 0;
-                        addBox(x + 0.5, hh + 0.22, y + 0.5, 1.08, 0.28, 1.08, roofCol, MAT_ROOF, 0, 0.98, seed);
-                        if (kind === 1) {
+                        const own = styleAt(x, y);
+                        const roof = house && own ? roofFor(house, own) : null;
+                        if (roof) {
+                            if (!roof.put) {
+                                roof.put = true;
+                                const wear = 0.9 + (hb(x * 11, y * 5) % 9) / 45;
+                                putRoof(pen, roof, { h: hh, color: own.roof.map((c) => c * wear), wall: own.wall.map((c, i) => c * house.tint[i]),
+                                    wallMat: own.mat, seed, cell: CELL });
+                            }
+                        } else addBox(x + 0.5, hh + 0.22, y + 0.5, 1.08, 0.28, 1.08, roofCol, MAT_ROOF, 0, 0.98, seed);
+                        if (roof) { /* one roof, over all of the house */ }
+                        else if (kind === 1) {
                             // a ridge: the tiers narrow across the house, not along it
                             const ax = house.axis === 0;
                             addBox(x + 0.5, hh + 0.50, y + 0.5, ax ? 1.0 : 0.66, 0.30, ax ? 0.66 : 1.0, dark, MAT_ROOF, 0, 1.0, seed);
@@ -1896,7 +2031,15 @@ function mapMesh(grid, env) {
                         } else {
                             addBox(x + 0.5, hh + 0.50, y + 0.5, 0.72, 0.30, 0.72, dark, MAT_ROOF, 0, 1.0, seed);
                         }
-                        if (house && house.chimney === y * gw + x) {
+                        if (roof && house.chimney === y * gw + x) {
+                            // beside the ridge, and clear of it
+                            const foot = Math.max(0, roof.heightAt(x + 0.5, y + 0.5) - 0.9);
+                            const tall = roof.rise + 0.8 - foot;
+                            if (!putPart(pen, kit, "prop_chimney", { cx: x + 0.66, cz: y + 0.34, y: hh + foot, h: tall, w: 0.75, seed, cell: CELL })) {
+                                addBox(x + 0.66, hh + foot + tall / 2, y + 0.34, 0.22, tall, 0.22, [0.38, 0.24, 0.18], MAT_STONE, 0, 0.95, seed);
+                                addBox(x + 0.66, hh + foot + tall, y + 0.34, 0.28, 0.08, 0.28, [0.16, 0.15, 0.14], MAT_STONE, 0, 0.9, seed);
+                            }
+                        } else if (house && house.chimney === y * gw + x) {
                             const ccol = house.style === 2 ? [0.42, 0.40, 0.37] : [0.38, 0.22, 0.16];
                             addBox(x + 0.72, hh + 0.75, y + 0.30, 0.22, 1.10, 0.22, ccol, MAT_STONE, 0, 0.95, seed);
                             addBox(x + 0.72, hh + 1.33, y + 0.30, 0.28, 0.08, 0.28, [0.16, 0.15, 0.14], MAT_STONE, 0, 0.9, seed);
@@ -1907,8 +2050,12 @@ function mapMesh(grid, env) {
                                 const nx = d === 1 ? x + 1 : d === 3 ? x - 1 : x;
                                 const ny = d === 0 ? y - 1 : d === 2 ? y + 1 : y;
                                 const other = houseAt(nx, ny);
-                                const low = other ? other.h + 0.36 : (isWall(nx, ny) ? H + 0.4 : hh);
-                                if (low >= hh || (other && other.id === house.id)) continue;
+                                const low = other ? other.h + (roof ? 0.4 : 0.36) : (isWall(nx, ny) ? H + 0.4 : hh);
+                                if (low >= hh + (roof ? 0.4 : 0) || (other && other.id === house.id)) continue;
+                                if (roof) {
+                                    wallQuad(x, y, d, 0, 1, low - 0.4, hh, own.wall.map((c, i) => c * house.tint[i]), 0, own.mat, 0, 0.95, seed);
+                                    continue;
+                                }
                                 const sideCol = house.style === 2 ? [0.50 * house.tint[0], 0.48 * house.tint[1], 0.45 * house.tint[2]]
                                     : [0.58 * house.tint[0], 0.53 * house.tint[1], 0.45 * house.tint[2]];
                                 wallQuad(x, y, d, 0, 1, low - 0.4, hh, sideCol, 0, house.style === 2 ? MAT_STONE : MAT_PLASTER, 0, 1.0, seed);
@@ -2277,18 +2424,18 @@ function mapMesh(grid, env) {
 
         for (const p of lost) placeNpc(...p);
         const pl = townPlaces(grid.places);
-        if (town) cloth = townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox);
+        if (town) cloth = townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, kit ? 0.3 : 0);
     } else {
         pending.town = null;
     }
-    return finish(torches, lanterns, { anim, pending, shut, torchColour: dress ? dress.torchColour || null : null,
+    return finish(torches, lanterns, { anim, pending, shut, foePaint: kit ? kit.sheet : undefined, torchColour: dress ? dress.torchColour || null : null,
         motes: trouble ? trouble.motes || null : null, cloth });
 }
 
 // The town's houses (townHouses): every house cell of a block (a wall cell
 // not in the town wall), split along the block's longer side into houses of
 // one to three cells. Each house has its style (0..3, the four kinds of
-// house), its height (2.5, 3.4 or 4.5 m: one, two or three storeys; a house
+// house), its height (2.7, 3.4 or 4.4 m: one, two or three storeys; a house
 // with a shop's or the inn's door on it two at least), a tint of its walls,
 // its shutters' colour, its roof (TOWN_ROOFS, and hipped, ridged or steep),
 // and the cell its chimney stands on.
@@ -2335,7 +2482,7 @@ export function townHouses(at, gw, gh, hb, H) {
                     id: base + i, axis,
                     style: (h1 >> 3) % 4,
                     storeys,
-                    h: storeys === 1 ? 2.5 : storeys === 2 ? H : 4.5,
+                    h: storeys === 1 ? 2.7 : storeys === 2 ? H : 4.4,
                     tint: [t, t * (0.97 + (h2 % 5) / 100), t * (0.95 + (h2 % 7) / 100)],
                     shutter: SHUTTERS[(h2 >> 2) % SHUTTERS.length],
                     roof: TOWN_ROOFS[(h1 + h2) % TOWN_ROOFS.length],
@@ -2355,7 +2502,7 @@ export function townHouses(at, gw, gh, hb, H) {
         // a house with a shop's, the inn's or the gate's door on it stands two storeys at least
         for (const [x, y] of h.cells)
             for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]])
-                if ("SWARGHK".includes(at(x + dx, y + dy) || "#") && h.h < H) { h.h = H; h.storeys = 2; }
+                if ("SWARIGHK".includes(at(x + dx, y + dy) || "#") && h.h < H) { h.h = H; h.storeys = 2; }
         if (hb(h.cells[0][0] * 3 + 1, h.cells[0][1] * 5 + 2) % 3 !== 0) {
             const [cx, cy] = h.cells[hb(h.cells[0][0], h.cells[0][1] + 7) % h.cells.length];
             h.chimney = cy * gw + cx;
@@ -2398,8 +2545,9 @@ const WALKERS = ["npc_guard", "npc_townsfolk_b", "npc_merchant", "npc_townsfolk_
 // Stand the town's people, set walkers on its longest streets, and hang
 // its banners: the gate's either side of it on the town wall, the guilds'
 // on the houses about the square. Returns the cloth (banners and capes,
-// in metres) and the gate's hero banner.
-function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox) {
+// in metres) and the gate's hero banner. proud is how far the houses' fronts
+// stand out from their walls.
+function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, proud = 0) {
     const open = (x, y) => { if (pl.npcs.some((n) => n.x === x && n.y === y)) return false; const c = at(x, y); return c !== undefined && c !== '#' && c !== '~' && c !== 'D' && c !== 'O'; };
     const pieces = [];
     let seedN = 0;
@@ -2407,7 +2555,7 @@ function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox) {
     const facing = (x, y) => {
         for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
             const c = at(x + dx, y + dy);
-            if ("SWAR".includes(c || "#")) return Math.atan2(-dx, -dy);
+            if ("SWARI".includes(c || "#")) return Math.atan2(-dx, -dy);
         }
         return 0;
     };
@@ -2480,7 +2628,8 @@ function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox) {
                 for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
                     const wx = x + dx, wy = y + dy;
                     if (at(wx, wy) !== '#' || wx <= 0 || wy <= 0 || wx >= gw - 1 || wy >= gh - 1) continue;
-                    if ("SWARK".includes(at(x, y))) continue;
+                    // not by a shop's door, where it would blow about the party's heads
+                    if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => "SWARIK".includes(at(x + i, y + j) || "#"))) continue;
                     faces.push({ x, y, dx, dy });
                 }
         let best = null, bd = -1;
@@ -2492,7 +2641,7 @@ function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox) {
         for (const f of best || []) {
             // the wall face between the square's cell and the house, seen from the square
             const fx = (f.x + 0.5 + f.dx * 0.5) * CELL, fz = (f.y + 0.5 + f.dy * 0.5) * CELL;
-            banner(fx, fz, -f.dx, -f.dy, 3.0, 0.76, 1.5, [0.18, 0.34, 0.64]);
+            banner(fx - f.dx * proud, fz - f.dy * proud, -f.dx, -f.dy, 3.1, 0.72, 1.15, [0.18, 0.34, 0.64]);
         }
     }
     return { pieces, hero };

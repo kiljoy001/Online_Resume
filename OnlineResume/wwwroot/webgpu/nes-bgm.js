@@ -3,7 +3,8 @@
 // plucked FM strings, bell harmony, punchy same-ratio FM bass) plus PSG-style
 // noise percussion, sustained note ties (S = -1), vibrato, one-shot intros.
 
-import { SONGS, SongOrder, fieldSongs, fightSongs } from "./burden-songs.js?v=1";
+import { SONGS, SongOrder, fieldSongs, fightSongs } from "./burden-songs.js?v=2";
+import { SHOP_SONGS, shopSong } from "./shop-songs.js?v=1";
 
 const R = 0;  // rest
 const S = -1; // sustain previous note
@@ -996,6 +997,7 @@ export const TRACKS = {
     inn: INN_TRACK,
     pub: PUB_TRACK,
     ...SONGS,
+    ...SHOP_SONGS,
 };
 
 // FM patch table. ratios[0] is the carrier; the rest are modulators
@@ -1068,7 +1070,7 @@ export const CHIP_SONGS = Object.keys(TRACKS);
 // The chips on the audio thread, or null where they cannot run.
 async function openChips(c) {
     if (!c || !c.audioWorklet || typeof AudioWorkletNode === "undefined") return null;
-    await c.audioWorklet.addModule(new URL("./md-worklet.js?v=6", import.meta.url));
+    await c.audioWorklet.addModule(new URL("./md-worklet.js?v=7", import.meta.url));
     const node = new AudioWorkletNode(c, "mega-drive", { numberOfInputs: 0, outputChannelCount: [2] });
     node.connect(c.destination);
     return { post: (m) => node.port.postMessage(m) };
@@ -1383,17 +1385,15 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
             askChips();
             reschedule();
         },
-        // The screen showing, and the burden sealed there if there is one.
+        // The screen showing, a shop's with its mood ("shop-smith:high"), and
+        // the burden sealed there if there is one.
         setTrack(kind, burden = "") {
             const next = !kind ? "title"
                 : kind === "title" ? "title"
                 : kind === "victory" || kind.startsWith("victory:") ? "victory"
                 : kind === "gameover" ? "gameover"
                 : kind.startsWith("battle") ? "battle"
-                : kind === "shop-camp" ? "camp"
-                : kind === "shop-inn" ? "inn"
-                : kind.startsWith("shop-pub") ? "pub"
-                : kind.startsWith("shop-") ? "shop"
+                : kind.startsWith("shop-") ? shopSong(...kind.slice(5).split(":"))
                 : kind === "town" ? "town"
                 : kind === "trail" ? "trail"
                 : kind === "cistern" ? "cistern"

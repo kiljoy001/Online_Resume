@@ -185,6 +185,7 @@ export function writeBoneMatrix(dst, off, yaw, C, s, bone) {
 }
 const NPC_MODELS = [
     "npc_guard", "npc_merchant", "npc_townsfolk", "npc_townsfolk_b", "npc_townsfolk_c", "npc_keeper",
+    "gear_npc_guard", "gear_npc_merchant", "gear_npc_townsfolk", "gear_npc_townsfolk_b", "gear_npc_townsfolk_c", "gear_npc_keeper",
     "party_warden", "party_wayfarer", "party_arcwright", "party_cantor", "party_mender",
     "gear_warden", "gear_wayfarer", "gear_arcwright", "gear_cantor", "gear_mender",
     "prop_portal", "prop_notice_board", "town_kit",
@@ -199,12 +200,13 @@ const SHEETS = new Set(["town_kit"]);
 export const BAKED_PROPS = new Set(["prop_notice_board"]);
 
 // Bump when any model .bin is rebuilt, so browsers drop cached meshes.
-export const MODEL_REV = "mazat17";
+export const MODEL_REV = "mazat18";
 
 // The model cache. onLoaded(name) runs once a model is in, so a scene
 // built while it was loading can be built again with it.
 // cells() is the profile's modelCells: models are handed out thinned to it.
-export function createModelCache(onLoaded = () => {}, cells = () => 0) {
+// One that did not come is asked for again, waiting longer each time.
+export function createModelCache(onLoaded = () => {}, cells = () => 0, { retryMs = 2000, tries = 6 } = {}) {
     const cache = Object.create(null);
 
     // The model with its triangles thinned for this profile, made once.
@@ -220,7 +222,19 @@ export function createModelCache(onLoaded = () => {}, cells = () => 0) {
     const coming = Object.create(null);
     function load(name) {
         if (cache[name]) return Promise.resolve(cache[name]);
-        return coming[name] ??= fetchModel(name).finally(() => { delete coming[name]; });
+        return coming[name] ??= fetchModel(name).then((mesh) => {
+            delete coming[name];
+            if (mesh) delete failed[name];
+            else again(name);
+            return mesh;
+        });
+    }
+
+    const failed = Object.create(null);     // how often each has failed to come
+    function again(name) {
+        const n = failed[name] = (failed[name] || 0) + 1;
+        if (n < tries) setTimeout(() => load(name), retryMs * 2 ** (n - 1)).unref?.();
+        else delete failed[name];           // until it is next wanted
     }
 
     // A monster's texture; without it the model is painted by the vertex.

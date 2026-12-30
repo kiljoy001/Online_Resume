@@ -1,26 +1,26 @@
-import { NedoClothSystem } from "./nedo-cloth.js?v=11";
-import { wear } from "./capes.js?v=2";
-import { planMoodLayers } from "./nes-bgm.js?v=15";
+import { NedoClothSystem } from "./nedo-cloth.js?v=12";
+import { wear } from "./capes.js?v=3";
+import { planMoodLayers } from "./nes-bgm.js?v=16";
 import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=13";
 import { moveClip, staysBack, reachOf, helps, colourOf } from "./moves.js?v=1";
 import { createBattleOverlay, talkMarks } from "./battle-overlay.js?v=3";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
-import { createRetroSfx } from "./retro-sfx.js?v=14";
-import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=16";
+import { createRetroSfx } from "./retro-sfx.js?v=15";
+import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=17";
 import { mat4Multiply, mat4Perspective, mat4Ortho, vec3Normalize, vec3Cross, mat4LookAt } from "./gpu-math.js?v=1";
 import {
     MONSTER_MAP, MODEL_REV, MAX_ANIM_INSTANCES, FOE_LAYERS, FOE_TEXTURE,
     createModelCache, sampleClipBones, blendBones, turnBone, writeBoneMatrix,
     PARTY_Z, STAGE_WIDTH, stageSpot, stageScale, stageShade, stageStep,
-} from "./models.js?v=11";
+} from "./models.js?v=12";
 import { PROFILES, PROFILE_ORDER, detectProfile, saveProfile, createGovernor, nextLower } from "./profiles.js?v=2";
-import { VERTEX_FLOATS } from "./mesh-writer.js?v=4";
-import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, struckAt, fallAt } from "./scene-mesh.js?v=28";
+import { VERTEX_FLOATS } from "./mesh-writer.js?v=5";
+import { meshBuilder, partySpot, rankOf, strikeSpots, foeMarks, clearFallen, carryWalks, lineUp, struckAt, fallAt } from "./scene-mesh.js?v=29";
 import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside } from "./mechanisms.js?v=4";
 import { handOf, carry, away } from "./weapons.js?v=2";
 import { trackOmens, stepOmens, omenBones } from "./omens.js?v=2";
 import { roomOf, createRooms, flicker } from "./rooms.js?v=3";
-import { BURDEN_AIR, BURDEN_SLUGS } from "./burdens.js?v=2";
+import { BURDEN_AIR, BURDEN_SLUGS } from "./burdens.js?v=3";
 
 
 let canvas = null;
@@ -142,7 +142,8 @@ function placeView(battle) {
 }
 
 function enterRoom(room, kind) {
-    const [, fxName, fxId] = String(kind).split(":");
+    // the game: shop-ROOM:sound:which sound:the shop's mood
+    const [, fxName, fxId, air = ""] = String(kind).split(":");
     const sfxKey = fxName + ":" + fxId;
     if (fxId && sfxKey !== state.lastSfxId) {
         state.lastSfxId = sfxKey;
@@ -152,7 +153,7 @@ function enterRoom(room, kind) {
     state.shop = room;
     if (state.battleOverlay) state.battleOverlay.clear();
     placeView(false);
-    sfx.setTrack("shop-" + room);
+    sfx.setTrack("shop-" + room + ":" + air);
     // The keeper's own band: all of it, however few the party are.
     sfx.setMood({ screen: "shop" });
 }
@@ -272,15 +273,18 @@ const dungeonBlocks = new DungeonBlockCache((biome) => {
     }
 });
 
-// The scene in view built again, for models that have come in or changed.
-function rebuildForModels(name = "npc_") {
+// The scene in view built again: for models that have come in, by name, or for
+// any reason when no names are given.
+const OF_TOWN = /^(npc_|gear_npc_|prop_|town_kit)/, OF_PEOPLE = /^(npc_|gear_npc_)/;
+function rebuildForModels(names = null) {
     if (!state.device) return;
+    const some = (kind) => !names || names.some((n) => kind.test(n));
     if (pendingBattleGrid && state.kind.startsWith("battle")) {
         setMesh(buildMesh(pendingBattleGrid));
-    } else if (pendingTownGrid && state.kind === "town" && (name.startsWith("npc_") || name.startsWith("prop_"))) {
+    } else if (pendingTownGrid && state.kind === "town" && some(OF_TOWN)) {
         setMesh(buildMesh(pendingTownGrid));
     } else if (pendingDungeonGrid && state.driven && !state.kind.startsWith("battle") && state.kind !== "town" &&
-        name.startsWith("npc_") && pendingDungeonGrid.rows.some((r) => r.includes("v"))) {
+        some(OF_PEOPLE) && pendingDungeonGrid.rows.some((r) => r.includes("v"))) {
         // somebody lost is on the floor, and has a body now
         setMesh(buildMesh(pendingDungeonGrid));
     }
@@ -289,15 +293,15 @@ function rebuildForModels(name = "npc_") {
 // Models that arrive close together are one rebuild: a town's mesh is long
 // work on a phone, and a rebuild for each of its people held off its input.
 let modelTimer = 0;
-let modelName = "";
+let come = [];
 const models = createModelCache((name) => {
-    if (!modelName.startsWith("npc_")) modelName = name;
+    come.push(name);
     if (modelTimer) return;
     modelTimer = setTimeout(() => {
-        const last = modelName;
+        const names = come;
         modelTimer = 0;
-        modelName = "";
-        rebuildForModels(last);
+        come = [];
+        rebuildForModels(names);
     }, 250);
 }, () => profile.modelCells);
 
@@ -308,6 +312,7 @@ const models = createModelCache((name) => {
 // again when that arrives.
 function buildMesh(grid) {
     const mesh = meshBuilder(grid, { models, blocks: dungeonBlocks, party: state.party, cloth: !!(state.nedo && state.nedo.ready) });
+    carryWalks(animInstances, mesh.anim);
     animInstances = mesh.anim;
     state.stage = mesh.stage || [];
     trackMechanisms(state.mechSeen, mesh.anim, state.time, mesh.shut);
@@ -1061,6 +1066,8 @@ function updateCamera(dt) {
                 state.dropRows = drop;
                 state.dropKind = scene.dropKind || scene.DropKind || "";
             }
+            // Another scene than a battle: that fight's fallen are done with.
+            if (state.fx && !String(kind || "").startsWith("battle")) state.fx.over = true;
             const counter = roomOf(kind);
             if (counter) {
                 enterRoom(counter, kind);
@@ -1098,6 +1105,7 @@ function updateCamera(dt) {
                 const rawKind = String(kind || "dungeon");
                 const parts = rawKind.split(":");
                 const baseKind = parts[0] || "dungeon";
+                if (baseKind.startsWith("battle")) clearFallen(state.fx, rows[0]);
                 const fxName = parts[1] || "";
                 const fxId = parts[2] || "";
                 const fxEnemyMask = parseInt(parts[3] || "0", 10) || 0;
@@ -1146,7 +1154,7 @@ function updateCamera(dt) {
                         const line = [...spots].sort((a, b) => a.x - b.x);
                         reachOf(foe ? "" : joined || fxAbility, line.length).forEach((w, k) => { line[k].when = w + (joined ? JOIN : 0); });
                         const first = line.length ? line[0].when : 0;
-                        state.fx = { type: shaderFxType, startTime: state.time + (swings ? LAND : 0), tx, tz, n, struck, spots, fell,
+                        state.fx = { type: shaderFxType, startTime: state.time + (swings ? LAND : 0), tx, tz, n, struck, spots, fell, line: lineUp(rows[0]),
                             first, last: line.length ? line[line.length - 1].when : 0,
                             tint: colourOf(joined || fxAbility),
                             attackers, lead: foe ? 0 : 0.45, foe, move: fxAbility, name: fxName,
@@ -1297,7 +1305,8 @@ function updateCamera(dt) {
                         state.clothKey = clothKey;
                         if (state.kind === "town") {
                             const townPieces = state.townCloth ? state.townCloth.pieces : [];
-                            state.clothPlayPieces = townPieces;
+                            state.clothPlayPieces = state.stagePieces = townPieces;
+                            state.capeKey = null;
                             if (prevKind === "title" && profile.showcase) {
                                 // The intro: coming off the
                                 // title, the gate gets one
@@ -1307,7 +1316,8 @@ function updateCamera(dt) {
                                 // the cheap tier below.
                                 state.showcaseUntil = state.time + 12;
                                 const hero = state.townCloth && state.townCloth.hero;
-                                state.nedo.setClothPieces(hero ? [...townPieces, hero] : townPieces);
+                                state.stagePieces = hero ? [...townPieces, hero] : townPieces;
+                                state.nedo.setClothPieces(state.stagePieces);
                             } else {
                                 state.nedo.setClothPieces(townPieces);
                             }
@@ -1319,9 +1329,9 @@ function updateCamera(dt) {
                             // to spell shockwaves; out on the open trail there is nothing
                             // to hang them from.
                             const pieces = state.kind.startsWith("battle-trail") ? [] : [
-                                { x: -6.8, y: 4.5, z: -8.6, w: 0.85, h: 1.95, yaw: 0.25, color: colA, cols: 5, rows: 7, seed: 0.7, wall: [0, 1, -9.2] },
-                                { x: 6.8, y: 4.5, z: -8.6, w: 0.85, h: 1.95, yaw: -0.25, color: colA, cols: 5, rows: 7, seed: 0.8, wall: [0, 1, -9.2] },
-                                { x: 0.0, y: 4.6, z: -8.8, w: 1.55, h: 2.15, yaw: 0.0, color: [0.72, 0.20, 0.14], cols: 6, rows: 8, seed: 0.9, wall: [0, 1, -9.2] },
+                                { x: -6.8, y: 4.5, z: -8.6, w: 0.85, h: 1.95, yaw: 0.25, color: colA, cols: 5, rows: 7, matId: 20, seed: 4.7, wall: [0, 1, -9.2] },
+                                { x: 6.8, y: 4.5, z: -8.6, w: 0.85, h: 1.95, yaw: -0.25, color: colA, cols: 5, rows: 7, matId: 20, seed: 4.8, wall: [0, 1, -9.2] },
+                                { x: 0.0, y: 4.6, z: -8.8, w: 1.55, h: 2.15, yaw: 0.0, color: [0.72, 0.20, 0.14], cols: 6, rows: 8, matId: 20, seed: 4.9, wall: [0, 1, -9.2] },
                             ];
                             state.showcaseUntil = 0;
                             // The heroes' capes join these as they are drawn.
@@ -1678,10 +1688,10 @@ function updateBoneMats(time) {
     state.boneData = data;
 }
 
-// The animation slots of the heroes whose capes or skirts are cloth.  When they, or what
+// The animation slots of the heroes, or the town's people, whose capes or skirts are cloth.  When they, or what
 // they wear, are others than before, the stage's cloth is hung anew.
-function capedHeroes() {
-    if (!state.nedo || !state.nedo.ready || !state.kind.startsWith("battle")) return [];
+function capedPeople() {
+    if (!state.nedo || !state.nedo.ready || !(state.kind === "town" || state.kind.startsWith("battle"))) return [];
     const slots = [];
     animInstances.forEach((a, slot) => { if (a.cape && slot < MAX_ANIM_INSTANCES) slots.push(slot); });
     const key = slots.map((s) => [s, animInstances[s].cape.x, animInstances[s].cape.part, ...animInstances[s].cape.colors[0]].join()).join(";");
@@ -2071,7 +2081,7 @@ function frame(now) {
     // Ambient cloth steps at 30Hz everywhere (double dt on step
     // frames): banners and capes do not need 60Hz updates, and
     // it halves the cloth cost in battle too.
-    const caped = capedHeroes();
+    const caped = capedPeople();
     if (state.nedo && state.nedo.scene) {
         state.nedoTick = (state.nedoTick || 0) + 1;
         const isTownBanners = state.kind === "town";
@@ -2092,8 +2102,10 @@ function frame(now) {
             state.time < (state.showcaseUntil || 0);
         if (state.showcaseUntil && !showcase && state.kind === "town") {
             state.showcaseUntil = 0;
-            if (state.clothPlayPieces)
-                state.nedo.setClothPieces(state.clothPlayPieces);
+            if (state.clothPlayPieces) {
+                state.nedo.setClothPieces(state.stagePieces = state.clothPlayPieces);
+                state.capeKey = null;
+            }
         }
         // A cape keeps up with a hero who moves.
         const acting = caped.length > 0 && fxAge >= 0 && fxAge < 1.6;
@@ -2102,7 +2114,7 @@ function frame(now) {
         if (stepDue) {
             const gustSweep = 1.0 + 0.55 * Math.sin(state.time * 0.72);
             const wind = isTownBanners
-                ? [9.2 * gustSweep, 0.85, 7.6 * gustSweep]
+                ? [0.7 * gustSweep, 0.1, 1.0 * gustSweep]     // enough to stir a banner, and leave its emblem to be read
                 : isOutdoor
                     ? [5.4 * gustSweep, 0.55, -7.8 * gustSweep]
                     : [0, 0, 0];

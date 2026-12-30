@@ -58,8 +58,29 @@ const WORN = {
     "tide-walkers": ["boot_high greave", "#3a2a6b", "#8f86d8", "#d8dbe6", "#d06bff"],
 };
 
+// What the town's people wear, each fitted to them alone and holding no more
+// than this (gear_NPC.bin): two hold the gate, one keeps the town's papers.
+export const TOWN_WEAR = {
+    npc_guard: ["chest^ pauldron^ cape fall clasp belt band^ glove boot_high sole", "#96231f", "#4a1614", "#aeb7c6", "#d9b45a"],
+    npc_keeper: ["robe robe_fall collar clasp belt boot_low", "#2f3f63", "#c9b27a", "#d9b45a", "#4aa8ff"],
+    npc_merchant: ["jacket flare belt collar boot_high", "#8a2f35", "#3d2320", "#d9a648", "#4fb8a0"],
+    npc_townsfolk: ["tunic tunic_fall belt boot_low", "#5f7d4a", "#e2d6b8", "#a9793f", "#d2703a"],
+    npc_townsfolk_b: ["vest belt boot_high sole", "#7a5230", "#3f2a1a", "#c9a25a", "#4fb8a0"],
+    npc_townsfolk_c: ["tunic tunic_fall capelet belt boot_low", "#a8503a", "#3f5470", "#d8c49a", "#4a9fd0"],
+};
+
 // What is found rather than bought is edged by how rare it is.
 const RARE = { uncommon: "#5fd06a", rare: "#4f9cf0", epic: "#c070f0", legendary: "#ffa53a" };
+
+// The same clothes in other dyes, for one of the town who is there twice.
+const OTHER_DYES = [null, ["#4d6680", "#c9bfa6"], ["#8a6a2c", "#4a3a2a"], ["#5d4a78", "#cdb98a"]];
+
+/** What to draw for one of the town, in the nth of their dyes. */
+export function townLook(name, n = 0) {
+    const look = gearLook([name]), other = OTHER_DYES[n % OTHER_DYES.length];
+    if (other) for (const [part, dyes] of look) look.set(part, [dye(other[0]), dye(other[1]), dyes[2], dyes[3]]);
+    return look;
+}
 
 /** #RRGGBB as the view's own linear light. */
 export function dye(hex) {
@@ -77,7 +98,7 @@ export function gearLook(worn) {
     const look = new Map();
     for (const w of worn) {
         const [id, rarity = ""] = w.split("*");
-        const item = WORN[id];
+        const item = WORN[id] || TOWN_WEAR[id];
         if (!item) continue;
         const [parts, main, second, trim, gem] = item;
         const dyes = [main, second, RARE[rarity] || trim, gem].map(dye);

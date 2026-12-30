@@ -485,13 +485,13 @@ struct VSOut {
 
 // The paint at a creature's UV: 2 + layer + u for one with its own texture,
 // else a place on the atlas.  px is the UV's change across a pixel.
-fn paintOf(uv: vec2f, px: f32) -> vec3f {
+fn paintOf(uv: vec2f, px: f32) -> vec4f {
     if (uv.x >= 2.0) {
         let layer = i32(floor(uv.x)) - 2;
         let lod = log2(max(px * f32(textureDimensions(foeTex).x), 1.0));
-        return textureSampleLevel(foeTex, creatureSamp, vec2f(fract(uv.x), uv.y), layer, lod).rgb;
+        return textureSampleLevel(foeTex, creatureSamp, vec2f(fract(uv.x), uv.y), layer, lod);
     }
-    return textureSampleLevel(creatureTex, creatureSamp, uv, 0.0).rgb;
+    return textureSampleLevel(creatureTex, creatureSamp, uv, 0.0);
 }
 
 fn sceneVert(v: VSIn) -> VSOut {
@@ -807,6 +807,57 @@ fn ashlar(uv: vec2f, cols: f32, rows: f32) -> vec4f {
     return vec4f(mask, j, gx, gy);
 }
 
+// How far p is from a line between a and b.
+fn sdLine(p: vec2f, a: vec2f, b: vec2f) -> f32 {
+    let q = p - a;
+    let d = b - a;
+    return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0));
+}
+
+fn sdBox(p: vec2f, c: vec2f, half: vec2f) -> f32 {
+    let q = abs(p - c) - half;
+    return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0);
+}
+
+// What is sewn on a banner (scene-mesh.js EMBLEM), as the distance to it, below
+// 0 inside: p is across from -0.5 to 0.5 and down from the emblem's middle,
+// both in the banner's widths.
+fn emblem(which: i32, p: vec2f) -> f32 {
+    if (which == 1) {
+        // the sealed gate: an arch, barred, with a lozenge for its seal
+        let arch = select(abs(sdBox(p, vec2f(0.0, 0.13), vec2f(0.235, 0.17))), abs(length(p - vec2f(0.0, -0.04)) - 0.235), p.y < -0.04) - 0.038;
+        let frame = select(arch, max(arch, p.y - 0.30), p.y > 0.2);
+        let bar = sdBox(p, vec2f(0.0, 0.02), vec2f(0.018, 0.27));
+        let seal = (abs(p.x) + abs(p.y - 0.03) - 0.125) * 0.707;
+        return min(min(frame, bar), seal);
+    }
+    if (which == 2) {
+        // the smiths' hammer over its anvil's line
+        let head = sdBox(p, vec2f(0.0, -0.17), vec2f(0.215, 0.085));
+        let haft = sdBox(p, vec2f(0.0, 0.06), vec2f(0.040, 0.22));
+        let foot = sdBox(p, vec2f(0.0, 0.31), vec2f(0.20, 0.028));
+        return min(min(head, haft), foot);
+    }
+    if (which == 3) {
+        // the healers' sprig: a stem and five leaves
+        var d = sdLine(p, vec2f(0.0, 0.33), vec2f(0.0, -0.14)) - 0.020;
+        let q = vec2f(abs(p.x), p.y);
+        for (var i = 0; i < 2; i++) {
+            let y = 0.16 - f32(i) * 0.19;
+            let l = q - vec2f(0.125, y - 0.075);
+            let r = vec2f(l.x * 0.80 - l.y * 0.60, l.x * 0.60 + l.y * 0.80);
+            d = min(d, (length(r * vec2f(1.0, 2.1)) - 0.125) * 0.6);
+        }
+        return min(d, (length((p - vec2f(0.0, -0.22)) * vec2f(2.1, 1.0)) - 0.125) * 0.6);
+    }
+    // the warding eye
+    let lid = max(length(p - vec2f(0.0, 0.17)), length(p + vec2f(0.0, 0.17))) - 0.32;
+    let ring = abs(lid) - 0.030;
+    let iris = length(p) - 0.075;
+    let rays = sdLine(vec2f(abs(p.x), p.y), vec2f(0.10, -0.24), vec2f(0.15, -0.33)) - 0.022;
+    return min(min(ring, iris), min(rays, sdBox(p, vec2f(0.0, -0.29), vec2f(0.022, 0.06))));
+}
+
 fn evalMaterial(matId: i32, uv: vec2f, world: vec3f, n: vec3f, tint: vec3f,
                 emissiveStr: f32, seed: f32, time: f32) -> MatSample {
     var m: MatSample;
@@ -1063,6 +1114,26 @@ fn evalMaterial(matId: i32, uv: vec2f, world: vec3f, n: vec3f, tint: vec3f,
         m.albedo = mix(tint * 0.34, stoneCol, a.x);
         m.bump = vec2f(a.z * 0.35, a.w * 0.35);
         m.rough = 0.62;
+    } else if (matId == 20) {
+        // MAT_CLOTH: heavy woven cloth, hemmed and cut to a swallow's tail,
+        // with an emblem sewn on in thread of gold.  uv is the cloth's own.
+        let which = i32(floor(seed));
+        let tail = 1.0 - 0.13 * (1.0 - abs(uv.x * 2.0 - 1.0));
+        m.rough = select(0.9, 0.0, uv.y > tail);     // below the cut: discarded in fs
+        let weave = 0.92 + 0.08 * sin(uv.x * 190.0) * sin(uv.y * 330.0) + (fbm3(uv * vec2f(5.0, 8.0) + seed) - 0.5) * 0.16;
+        var col = tint * weave;
+        let gold = vec3f(0.86, 0.62, 0.22);
+        let aspect = 1.85;
+        let p = vec2f(uv.x - 0.5, (uv.y - 0.45) * aspect);
+        let edge = min(min(uv.x, 1.0 - uv.x), min(uv.y * aspect, (tail - uv.y) * aspect * 0.8));
+        let soft = 0.006;
+        let hem = smoothstep(0.035 - soft, 0.035 + soft, edge) * (1.0 - smoothstep(0.075 - soft, 0.075 + soft, edge));
+        let d = select(1.0, emblem(which, p), which > 0);
+        // a dark line of stitches round the gold
+        col = mix(col, col * 0.32, max(1.0 - smoothstep(0.022, 0.030, d), 0.0));
+        let sewn = max(hem, 1.0 - smoothstep(-soft, soft, d));
+        let thread = 0.86 + 0.14 * sin((uv.x + uv.y * 1.6) * 150.0);
+        m.albedo = mix(col, gold * thread, sewn);
     } else if (matId == 15) {
         // MAT_ORGANIC: Smooth sculpted monster fur/chitin/scales/cloth with rim & emissive eyes
         let fine = fbm3(uv * 14.0);
@@ -1191,7 +1262,7 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     let pmNormal = pmPerturbNormal(mw, baseN, pmSurf.height, 0.62);
 
     let ms = evalMaterial(matId, v.uv, mw, baseN, v.color.rgb, v.mat.y, v.mat.z, time);
-    if ((matId == 12 || matId == 13 || matId == 16) && ms.rough < 0.32) {
+    if ((matId == 12 || matId == 13 || matId == 16 || matId == 20) && ms.rough < 0.32) {
         discard;
     }
     if ((v.texuv.x > 0.0001 || v.texuv.y > 0.0001) && dissolved(v.uv.x, v.world)) {
@@ -1209,7 +1280,12 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     // material colour untouched.
     // The texture is seen at half its sharpest: some shimmer for some edge.
     let texPx = 0.5 * max(length(dpdx(v.texuv)), length(dpdy(v.texuv)));
-    let tex = paintOf(v.texuv, texPx);
+    let paint = paintOf(v.texuv, texPx);
+    let tex = paint.rgb;
+    // A lit pane (town-kit.js LIT_PANE) hangs before a window: only its glass
+    // is seen, which the kit's picture marks by its alpha.
+    let pane = matId == 15 && v.mat.y > 3.0;
+    if (pane && paint.a > 0.9) { discard; }
     if (v.texuv.x > 0.0001 || v.texuv.y > 0.0001) {
         albedo = pow(max(tex, vec3f(0.0)), vec3f(2.2));
         // A figure kept in the dark: its paint is as dim as it is.
@@ -1218,6 +1294,11 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     var rough = ms.rough;
     var metal = ms.metal;
     var emissive = ms.emissive;
+    if (pane) {
+        let glow = 0.75 + 0.6 * dot(tex, vec3f(0.3, 0.5, 0.2));
+        emissive = v.color.rgb * glow * 0.62;
+        albedo = vec3f(0.02);
+    }
 
     // Apply unified triplanar stone/flagstone/plank/iron/trim albedo + aligned POM normal map
     if (isPmMat) {

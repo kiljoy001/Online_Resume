@@ -15,6 +15,7 @@ Points are in metres in Blender's axes until written: x is the hero's left,
 -y the front, z up.
 """
 import math
+import os
 import struct
 
 import bmesh
@@ -659,6 +660,12 @@ def write(work, arm, bones, place, outp):
     """place is (cx, lowest z, -y centre, scale), as the hero was put."""
     f = Fitter(work, arm, bones)
     fit(f)
+    only = os.environ.get("GEAR_PARTS", "").split()     # or every part
+    if only:
+        keep = {PARTS.index(p) for p in only}
+        f.out = [t for t in f.out if t[0] in keep]
+        falls = {q[0] for q in f.points if q[0] != LIMBS} & keep
+        f.points = [q for q in f.points if q[0] in falls or (falls and q[0] == LIMBS)]
     cx, mny, cz, s = place
     # One vertex a corner's place, part, dye, shade and side: hard edges stay hard.
     near = {}

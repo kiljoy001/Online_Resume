@@ -2,7 +2,7 @@
 // first pointer, touch or key press unlocks audio; M toggles the music.
 // screenKind() names the screen showing, so the title song can start.
 
-import { createNesBgm } from "./nes-bgm.js?v=15";
+import { createNesBgm } from "./nes-bgm.js?v=16";
 import { BURDEN_SOUNDS, createFarOff } from "./burden-sounds.js?v=1";
 
 export function createRetroSfx({ screenKind }) {

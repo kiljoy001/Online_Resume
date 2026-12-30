@@ -1,3 +1,4 @@
+import { MAX_WEARERS } from "./capes.js?v=3";
 // Real-time WebGPU Compute implementation of NVIDIA/DUT's
 // Neural Deformable Optimizer (NeDO — 113,574 pretrained parameters from zhojyu/nedo).
 // Uses only 6 storage buffers and 2 uniform ones (strictly <= WebGPU's guaranteed maxStorageBuffersPerShaderStage=8)
@@ -158,7 +159,10 @@ fn predict(@builtin(global_invocation_id) gid: vec3u) {
     }
     v.prevPos = vec4f(v.pos.xyz, v.prevPos.w);
     if (v.pos.w < 0.5) {
-        let inert = v.pos.xyz + (p.dt * p.damping) * v.vel.xyz;
+        // Heavy cloth, a banner on a wall, soon hangs still again: the gusts come
+        // near its own swing, and would work it up to stand straight out.
+        let keeps = select(p.damping, 0.90, v.prevPos.w > 0.12);
+        let inert = v.pos.xyz + (p.dt * keeps) * v.vel.xyz;
         v.inert = vec4f(inert, v.inert.w);
         let np = hold(i, v, vec3f(inert.x, inert.y - p.gravity * p.dt * p.dt, inert.z));
         v.pos = vec4f(np, 0.0);
@@ -198,7 +202,7 @@ fn computeGrad(@builtin(global_invocation_id) gid: vec3u) {
     let gust = 0.60
         + 0.50 * sin(p.time * 1.45 + pos.x * 0.35 + phase)
         + 0.35 * sin(p.time * 3.10 - pos.y * 2.1 + pos.z * 0.45 + phase);
-    let ripple = sin(p.time * 6.2 - pos.y * 3.8 + pos.x * 1.6 + phase) * 3.2;
+    let ripple = sin(p.time * 6.2 - pos.y * 3.8 + pos.x * 1.6 + phase) * 3.2 * select(1.0, 0.25, mass > 0.12);
     let lift = (0.35 + 0.35 * sin(p.time * 2.4 + pos.x * 0.8 + phase)) * abs(p.windX + p.windZ) * 0.14;
     let wind = vec3f(
         p.windX * gust + ripple * 0.75,
@@ -659,7 +663,7 @@ fn writeRenderVerts(@builtin(global_invocation_id) gid: vec3u) {
 
 // As Wearer is laid out in the shader.
 const EASINGS = 12;
-export const MAX_WEARERS = 5, WEARER_FLOATS = (2 + 18) * 4;
+export const WEARER_FLOATS = (2 + 18) * 4;
 
 export class NedoClothSystem {
     constructor(device) {

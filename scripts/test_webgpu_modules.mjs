@@ -440,13 +440,22 @@ test("rooms: the shops have music of their own, and all of its band", () => {
         tone() {}, noise() {},
     });
     bgm.setTrack("town");
-    for (const [room, song] of [["smith", "shop"], ["goods", "shop"], ["relief", "shop"], ["camp", "camp"], ["inn", "inn"], ["pub", "pub"], ["pub-singer", "pub"]]) {
+    for (const [room, song] of [["smith", "smithFair"], ["smith:low", "smithLow"], ["smith:high", "smithHigh"], ["smith:lively", "smithLively"],
+        ["goods", "shop"], ["goods:lively", "goodsLively"], ["relief", "reliefFair"], ["relief:low", "reliefLow"], ["camp", "camp"], ["camp:high", "campHigh"],
+        ["smith:nonsense", "smithFair"], ["inn", "inn"], ["inn:low", "inn"], ["pub", "pub"], ["pub-singer", "pub"]]) {
         bgm.setTrack("shop-" + room);
         assert.equal(bgm.track(), song, `${room} plays ${song}`);
     }
     bgm.setTrack("town");
     assert.equal(bgm.track(), "town", "and the street its own again");
-    for (const song of ["shop", "camp", "inn", "pub"]) {
+    const kinds = ["smith", "goods", "relief", "camp"], airs = ["low", "fair", "high", "lively"];
+    const played = kinds.flatMap((k) => airs.map((a) => { bgm.setTrack(`shop-${k}:${a}`); return bgm.track(); }));
+    assert.equal(new Set(played).size, 16, "each trade has a song of its own for each state of its shelves");
+    for (const k of kinds) {
+        const beat = (a) => { bgm.setTrack(`shop-${k}:${a}`); return TRACKS[bgm.track()].tempo; };
+        assert.ok(beat("lively") > Math.max(beat("low"), beat("fair"), beat("high")), `${k}: a good haul to sell is the quickest`);
+    }
+    for (const song of ["inn", "pub", ...played]) {
         const t = TRACKS[song];
         assert.equal(t.lead.length % (song === "inn" || song === "pub" ? 6 : 8), 0, `${song} is whole bars`);
         assert.notEqual(t.lead[0], -1, `${song} does not open on a held note`);
@@ -615,7 +624,7 @@ test("rooms: a shop is shown full width and the street is as it was after", () =
     const src = rendererSource();
     const enter = src.slice(src.indexOf("function enterRoom("), src.indexOf("function renderRoom("));
     assert.ok(!enter.includes("mapKey") && !enter.includes("state.kind ="), "the floor outside is kept");
-    assert.ok(enter.includes('sfx.setTrack("shop-" + room)'));
+    assert.ok(enter.includes('sfx.setTrack("shop-" + room + ":" + air)'));
     assert.ok(src.includes("if (outside) sfx.setTrack(baseKind, state.burden);"), "leaving brings the street's song back");
     assert.ok(src.includes('state.shop ? "100%" : "var(--view-w)"'), "no panel stands beside a room");
 });
@@ -922,7 +931,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=84"),
+    assert.ok(app.includes("webgpu3d.js?v=85"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -1036,7 +1045,7 @@ test("webgpu3d: cloth hangs still underground and steps cheap", () => {
 
 test("webgpu3d: cloth has a smooth play tier and a full-solver intro showcase", () => {
     const src = rendererSource();
-    const townSeg = src.split("state.clothPlayPieces = townPieces")[1] || "";
+    const townSeg = src.split("state.clothPlayPieces = state.stagePieces = townPieces")[1] || "";
     assert.ok(townSeg.includes("showcaseUntil"),
         "entering town from the title opens a timed cloth showcase");
     assert.ok(townSeg.includes("cols: 11, rows: 15"),
@@ -1359,11 +1368,12 @@ test("mpfb: every NPC skin comes from the rig, not distance guesses", () => {
             `../OnlineResume/wwwroot/webgpu/models/${model}.bin`));
         const vc = buf.readUInt32LE(8), ic = buf.readUInt32LE(12);
         const skinOff = 16 + vc * 64 + ic * 4;
-        let blended = 0;
+        let blended = 0, tall = 0;
+        for (let i = 0; i < vc; i++) tall = Math.max(tall, buf.readFloatLE(16 + i * 64 + 4));
         for (let i = 0; i < vc; i++) {
             const x = buf.readFloatLE(16 + i * 64), y = buf.readFloatLE(16 + i * 64 + 4),
                 z = buf.readFloatLE(16 + i * 64 + 8);
-            if (y < 0.38 || y > 0.62 || Math.abs(x) < 0.04 || Math.abs(x) > 0.28 || Math.abs(z) > 0.22)
+            if (y < tall * 0.21 || y > tall * 0.36 || Math.abs(x) < 0.04 || Math.abs(x) > 0.28 || Math.abs(z) > 0.22)
                 continue;
             const o = skinOff + i * 40;
             const idx = [0, 1, 2, 3].map(k => buf.readFloatLE(o + k * 4));
@@ -2391,7 +2401,14 @@ test("town: a generated town stands its people, hangs its cloth and dresses its 
         const cx = Math.floor(a.wx / CELL), cz = Math.floor(a.wz / CELL);
         assert.notEqual(rows[cz][cx], "#", "a walker walks a street");
     }
-    assert.ok(m.cloth && m.cloth.pieces.length >= wantStand.length + 2, "banners and capes");
+    assert.ok(m.cloth && m.cloth.pieces.length >= 4, "banners");
+    const { MAT_CLOTH } = await import("../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=5");
+    const { EMBLEM } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");
+    for (const c of [...m.cloth.pieces, m.cloth.hero]) {
+        assert.equal(c.matId, MAT_CLOTH, "a banner is cloth, not roof tiles");
+        assert.ok(Object.values(EMBLEM).includes(Math.floor(c.seed)), "with an emblem on it");
+    }
+    assert.ok(m.cloth.pieces.some((c) => Math.floor(c.seed) === EMBLEM.smiths) && m.cloth.pieces.some((c) => Math.floor(c.seed) === EMBLEM.healers), "each guild its own");
     const gate = places.find((p) => p[0] === "gate");
     assert.ok(Math.abs(m.cloth.hero.x - (gate[1] + 0.5) * CELL) < 1e-6, "the hero banner hangs over the gate");
     assert.ok(m.cloth.pieces.filter((c) => c.wall).length >= 3, "banners on the gate's wall and the square's houses");
@@ -2864,6 +2881,88 @@ test("capes: a hero's cape is cloth hung from the shoulders and kept off the bod
     }
     const src = rendererSource().split("NeDO (113K-param")[1].split("Directional shadow map")[0];
     assert.ok(src.includes("const stepDue = acting ||"), "a cape keeps up with a hero who moves");
+});
+
+test("town: its people wear what they are given, and a guard's cape is cloth whichever way they face", async () => {
+    const { TOWN_WEAR, PARTS, townLook } = await import("../OnlineResume/wwwroot/webgpu/gear.js?v=4");
+    const { capeOf, wear, MAX_WEARERS } = await import("../OnlineResume/wwwroot/webgpu/capes.js?v=3");
+    const got = {};
+    for (const name of Object.keys(TOWN_WEAR)) {
+        got[name] = await loadModel(name);
+        const gear = got["gear_" + name] = await loadModel("gear_" + name);
+        const have = new Set();
+        for (let k = 0; k < gear.verts.length; k += 16) have.add(gear.verts[k + 6]);
+        have.delete(PARTS.length);
+        assert.deepEqual([...have].sort(), [...townLook(name).keys()].sort(), `${name}: the file holds what they wear and no more`);
+        assert.notDeepEqual([...townLook(name, 1).values()][0], [...townLook(name).values()][0], "the same clothes in another dye");
+    }
+    const { rows, places } = GENERATED_TOWN;
+    const build = (dressed, cloth = true) => meshBuilder({ kind: "town", rows, places }, { cloth, models: { load() {},
+        get: (n) => (n.startsWith("gear_") && !dressed ? undefined : got[n]) } });
+    const bare = build(false), worn = build(true), baked = build(true, false);
+    assert.ok(worn.vertices.length > bare.vertices.length, "they are dressed");
+    const caped = worn.anim.filter((a) => a.cape);
+    assert.ok(caped.some((a) => a.name === "npc_guard") && caped.length <= MAX_WEARERS, "what falls is cloth, for as many as there is room for");
+    assert.ok(!baked.anim.some((a) => a.cape) && baked.vertices.length > worn.vertices.length, "without a solver it is drawn as it was made");
+    const still = new Float32Array(14 * 16);
+    for (let b = 0; b < 14; b++) for (const d of [0, 5, 10, 15]) still[b * 16 + d] = 1;
+    const gear = got.gear_npc_guard, look = townLook("npc_guard");
+    for (const yaw of [0, 0.7, Math.PI]) {
+        const cape = capeOf(gear, look, 3, 5, 1, yaw);
+        const mean = cape.points.reduce((q, { p }) => [q[0] + p[0], q[1] + p[2]], [0, 0]).map((v) => v / cape.points.length);
+        // forward is +z turned by yaw; a cape is behind
+        assert.ok((mean[0] - 3) * Math.sin(yaw) + (mean[1] - 5) * Math.cos(yaw) < -0.05, `behind them at ${yaw}`);
+        assert.ok(wear(cape, still, 0).limbs.length > 0, "and is kept off them");
+    }
+});
+
+test("battle: the fallen of one fight are not missing from the next", async () => {
+    const { lineUp, clearFallen, carryWalks } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");
+    const fell = () => [[0, 0]];
+    assert.ok(lineUp("r").length === 1 && lineUp(". r ") === lineUp("r"), "a line-up is its monsters");
+    let fx = { fell: fell(), line: lineUp("r") };
+    clearFallen(fx, "r");
+    assert.equal(fx.fell.length, 1, "within a fight whoever fell stays down");
+    fx.over = true;
+    clearFallen(fx, "r");
+    assert.equal(fx.fell.length, 0, "the next fight with the same monsters starts with them all");
+    fx = { fell: fell(), line: lineUp("rr") };
+    clearFallen(fx, "r");
+    assert.equal(fx.fell.length, 0, "and so does one with others");
+    clearFallen(null, "r");
+    const walker = { kind: "npc", name: "npc_guard", walkTag: 10, wx: 1, wz: 2, walkAmp: 3 };
+    const now = [{ ...walker }, { ...walker, wx: 9 }];
+    carryWalks([{ ...walker, _dist: 4.5, _acc: 1, _over: 0, _aside: 0 }], now);
+    assert.ok(now[0]._dist === 4.5 && now[1]._dist === undefined, "a walker goes on from where they were when the town is built again");
+});
+
+test("models: one that fails to come is asked for again", async () => {
+    const { createModelCache } = await import("../OnlineResume/wwwroot/webgpu/models.js?v=12");
+    const real = globalThis.fetch, warn = console.warn;
+    let asked = 0;
+    console.warn = () => {};
+    globalThis.fetch = async (url) => {
+        if (++asked < 3) throw new Error("no network");
+        const b = fs.readFileSync(new URL(String(url).split("?")[0]));
+        return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
+    };
+    try {
+        const come = await new Promise((done) => {
+            createModelCache(done, () => 0, { retryMs: 1 }).load("npc_guard");
+            setTimeout(() => done(null), 3000).unref();
+        });
+        assert.equal(come, "npc_guard", "it came in the end, and the scene was told");
+        assert.equal(asked, 3);
+        asked = -1e9;
+        let tries = 0;
+        globalThis.fetch = async () => { tries++; return { ok: false }; };
+        createModelCache(() => {}, () => 0, { retryMs: 1, tries: 3 }).load("npc_guard");
+        await new Promise((r) => setTimeout(r, 60));
+        assert.equal(tries, 3, "but not for ever");
+    } finally {
+        globalThis.fetch = real;
+        console.warn = warn;
+    }
 });
 
 test("attacks: a hero holds what they have equipped", async () => {

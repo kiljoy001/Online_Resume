@@ -16,7 +16,7 @@
 // toward the open cell beside it, d running out into the open cell.
 
 import { MAT_STONE, MAT_IRON, MAT_WOOD, MAT_TRIM, MAT_DIRT, MAT_PLASTER, MAT_WATER, MAT_FLAME }
-    from "./mesh-writer.js?v=4";
+    from "./mesh-writer.js?v=5";
 
 export const BURDEN_SLUGS = ["rust-choir", "pale-brood", "drowned-saint",
     "ash-parliament", "hollow-engine", "unlit-flock"];

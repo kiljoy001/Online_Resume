@@ -8,7 +8,8 @@
 // glint over the harmony.
 
 import { Ym2612, Sn76489, CHIP_RATE, MASTER } from "./md-chip.js?v=1";
-import { SONG_BANDS, SongOrder } from "./burden-songs.js?v=1";
+import { SONG_BANDS, SongOrder } from "./burden-songs.js?v=2";
+import { SHOP_BANDS } from "./shop-songs.js?v=1";
 
 // An instrument: how the operators are wired (alg), how hard the first feeds
 // itself (fb), and each operator's detune, multiple, level, attack, first
@@ -91,6 +92,7 @@ export const BANDS = {
     boss:          { lead: "lead", second: "lead", harm: "stab", bass: "bass", drum: 1, level: 1 },
     bossFinal:     { lead: "lead", second: "lead", harm: "stab", bass: "bass", drum: 1, level: 1 },
     ...SONG_BANDS,
+    ...SHOP_BANDS,
 };
 const CARRIERS = [[3], [3], [3], [3], [1, 3], [1, 2, 3], [1, 2, 3], [0, 1, 2, 3]];
 

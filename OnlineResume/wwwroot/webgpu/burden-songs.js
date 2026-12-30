@@ -37,7 +37,7 @@ const LOW = { r: 0, 5: 7, o: 12, b: 1 };
 const row = (chords, pattern, note) => chords.flatMap((c) => [...pattern].map((p) =>
     p === "." ? R : p === "_" ? S : note(c, p)));
 
-function song({ tempo, div = 2, bar = 8, sections, ...rest }) {
+export function song({ tempo, div = 2, bar = 8, sections, ...rest }) {
     const out = { tempo, div, bar, loopStart: 0, lead: [], harm: [], bass: [], drum: [], ...rest };
     for (const s of sections) {
         const chords = s.chords.split(" ").map(chord), n = chords.length * bar;

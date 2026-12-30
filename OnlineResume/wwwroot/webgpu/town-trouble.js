@@ -12,7 +12,7 @@
 // checked against it, and a place that is not as expected is left alone.
 
 import { MAT_STONE, MAT_IRON, MAT_WOOD, MAT_PLASTER, MAT_WATER, MAT_WINDOW }
-    from "./mesh-writer.js?v=4";
+    from "./mesh-writer.js?v=5";
 
 export const TOWN_TROUBLES = ["ash-well", "wolves", "burned-barn", "flood", "blue-lamps", "sealed-voice"];
 
@@ -193,7 +193,8 @@ const TROUBLES = {
     }),
 
     // "The lower road floods every spring": the low street stands in water,
-    // sandbags along its walls.
+    // sandbags along its walls and across its mouths, and duckboards laid on
+    // trestles for whoever must go by.
     flood: (k) => ({
         build() {
             for (const y of k.where.lowRows)
@@ -206,6 +207,22 @@ const TROUBLES = {
                             for (let i = 0; i < 3; i++)
                                 k.wallBox(x + dx, y + dy, faceTo(d), 0.05 + i * 0.32, 0.33 + i * 0.32, 0, 0.16, 0, 0.16,
                                     [0.56, 0.48, 0.34], MAT_PLASTER, 0, 1.0, h / 255);
+                    // where the water stops: bags in two rows, a gap left to step through
+                    for (const [dx, dy] of [[0, -1], [0, 1]]) {
+                        if (!k.isOpen(x + dx, y + dy) || k.where.lowRows.includes(y + dy)) continue;
+                        for (let i = 0; i < 7; i++) {
+                            if (i === 3) continue;
+                            const at = 0.07 + i * 0.143, low = (i + h) % 2 ? 0.92 : 1.0;
+                            k.addBox(x + at, 0.12, y + 0.5 + dy * 0.5, 0.135, 0.22, 0.13, [0.56 * low, 0.48 * low, 0.34 * low], MAT_PLASTER, 0, 0.95, h / 255);
+                            if (i % 6) k.addBox(x + at + 0.07, 0.31, y + 0.5 + dy * 0.5, 0.13, 0.18, 0.11, [0.52, 0.45, 0.31], MAT_PLASTER, 0, 1.0, h / 255);
+                        }
+                    }
+                    // the boards, along the low street's own way
+                    if (y === k.where.lowRows[k.where.lowRows.length - 1])
+                        for (let i = 0; i < 5; i++) {
+                            const wet = 0.85 + ((h + i * 7) % 5) / 20;
+                            k.addBox(x + 0.1 + i * 0.2, 0.17, y + 0.5, 0.17, 0.05, 0.34, [0.34 * wet, 0.24 * wet, 0.15 * wet], MAT_WOOD, 0, 1.0, (h + i) / 255);
+                        }
                 }
         },
         lampTint: none,

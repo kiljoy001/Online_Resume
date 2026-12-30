@@ -3,8 +3,8 @@
 // the modelled fronts, shop fronts and street furniture, all in one file
 // (models/town_kit.bin) with one picture (models/town_kit.webp).
 // Until that file is in, the houses are drawn by the boxes of scene-mesh.js.
-import { MAT_ORGANIC, MAT_WINDOW, MAT_ROOF, MAT_PLASTER, MAT_STONE, MAT_WOOD, MAT_IRON } from "./mesh-writer.js?v=4";
-import { KIT_PARTS } from "./town-kit-parts.js?v=1";
+import { MAT_ORGANIC, MAT_ROOF, MAT_PLASTER, MAT_STONE, MAT_WOOD, MAT_IRON } from "./mesh-writer.js?v=5";
+import { KIT_PARTS } from "./town-kit-parts.js?v=2";
 
 // A style's front (and the tint on it), the wall behind it, and its roof: the colour and how steep.
 export const STYLES = {
@@ -71,6 +71,10 @@ export function kitPart(mesh, name) {
     return parts[name] || null;
 }
 
+// What a lit pane has for its glow: the shader then draws only the glass of
+// it, by the kit's picture, and leaves the bars and the frame as they are.
+export const LIT_PANE = 4;
+
 // Stand a part of the kit in the mesh being written.  (cx, cz) is its middle
 // in cells and y its foot; w, h and d are its size in metres, d kept in
 // proportion when left out.  back puts its back at (cx, cz), not its middle.
@@ -98,11 +102,14 @@ export function putPart(out, mesh, name, { cx, cz, y = 0, w, h, d, yaw = 0, flip
     (part.panes || []).forEach(([l, r, foot, top, z], i) => {
         if (!lit(i)) return;
         const at = out.vertices.length / 16, pz = (z + (back ? pd / 2 : 0)) * sz / cell;
-        for (const [x, py, u, t] of [[l, foot, 0, 0], [r, foot, 1, 0], [r, top, 1, 1], [l, top, 0, 1]]) {
+        const [layer, ax, ay, side] = part.at;
+        // where a point of the front is in its picture, whose rows run down
+        const across = (x) => 2 + layer + ax + side * (x / pw + 0.5), down = (py) => ay + side * (1 - py / ph);
+        for (const [x, py] of [[l, foot], [r, foot], [r, top], [l, top]]) {
             const px = x * sx * f / cell;
-            out.skin.push(0, 0, 0, 0, 0, 0, 0, 0, u, t);
-            out.vertices.push(cx + px * c + pz * s, y + py * sy, cz - px * s + pz * c, s, 0, c, u, t,
-                1.0, 0.78, 0.36, 1.0, MAT_WINDOW, 1.35, seed, 0);
+            out.skin.push(0, 0, 0, 0, 0, 0, 0, 0, across(x), down(py));
+            out.vertices.push(cx + px * c + pz * s, y + py * sy, cz - px * s + pz * c, s, 0, c, across(x), down(py),
+                1.0, 0.60, 0.20, 1.0, MAT_ORGANIC, LIT_PANE, seed, 0);
         }
         out.indices.push(at, at + 1, at + 2, at, at + 2, at + 3);
     });
@@ -170,7 +177,9 @@ export function roofOf(house, { pitch = 1.3, gable = false, skip = () => false, 
                 tris.push([op, oq, fq, "eave"], [op, fq, fp, "eave"]);
             }
         }
-    return { tris, rise: far * step, heightAt: (x, y) => up(Math.round(x * 2), Math.round(y * 2)) };
+    // how far below the walls' top its lowest eave hangs, to the foot of its board
+    const eave = tris.reduce((low, [a, b, c, kind]) => (kind === "eave" ? Math.min(low, a[1], b[1], c[1]) : low), 0);
+    return { tris, eave: -eave, rise: far * step, heightAt: (x, y) => up(Math.round(x * 2), Math.round(y * 2)) };
 }
 
 // Write a roof on top of walls h metres high.

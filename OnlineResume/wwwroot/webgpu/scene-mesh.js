@@ -8,24 +8,24 @@
 // wanted was in (town: null when the grid is no town), so the renderer can
 // build it again when they arrive.
 
-import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=11";
+import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=12";
 import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
 import {
     ladderEnds, layoutKey, rotatePoint, LEVER_SECONDS, SEAL_SECONDS, DOOR_SECONDS, LEAF_SECONDS, GATE_SECONDS,
 } from "./mechanisms.js?v=4";
 import { weaponShape, handOf, leftHanded } from "./weapons.js?v=2";
-import { gearLook } from "./gear.js?v=3";
-import { capeOf } from "./capes.js?v=2";
-import { burdenDresser } from "./burdens.js?v=2";
-import { troubleDresser } from "./town-trouble.js?v=2";
-import { STYLES, DOOR_FRONTS, styleOf, putPart, roofOf, putRoof } from "./town-kit.js?v=1";
+import { gearLook, townLook } from "./gear.js?v=4";
+import { capeOf, MAX_WEARERS } from "./capes.js?v=3";
+import { burdenDresser } from "./burdens.js?v=3";
+import { troubleDresser } from "./town-trouble.js?v=3";
+import { STYLES, DOOR_FRONTS, styleOf, putPart, roofOf, putRoof } from "./town-kit.js?v=2";
 import {
     createMeshWriter, VERTEX_FLOATS, GRID_CELL,
     MAT_STONE, MAT_FLAGSTONE, MAT_PLASTER, MAT_WOOD, MAT_COBBLE, MAT_ROOF, MAT_IRON, MAT_WINDOW,
     MAT_SIGN, MAT_DIRT, MAT_BARK, MAT_FOLIAGE, MAT_FLAME, MAT_PORTAL, MAT_TRIM, MAT_ORGANIC,
-    MAT_LEAF_CARD, MAT_WATER, MAT_CLOUD, MAT_PANEL,
-} from "./mesh-writer.js?v=4";
+    MAT_LEAF_CARD, MAT_WATER, MAT_CLOUD, MAT_PANEL, MAT_CLOTH,
+} from "./mesh-writer.js?v=5";
 
 const NO_MODELS = { get: () => undefined, load: () => null };
 const NO_BLOCKS = { getManifest: () => null, requestBiome() {}, getMesh: () => null };
@@ -126,6 +126,28 @@ export function foeMarks(fx, stage, age) {
         const gone = same && at(fx.fell) ? Math.min(1, Math.max(0, (age - fallAt(fx, x)) / FALL_SECONDS)) : 0;
         return [x, spot ? spot.z : 0, gone, h];
     });
+}
+
+// The monsters of a battle's first row, whoever is aimed at.
+export function lineUp(row) {
+    return [...String(row || "").toLowerCase()].filter((ch) => MONSTER_MAP[ch]).join("");
+}
+
+// A battle's scene has come: the fallen of the last turn are forgotten once
+// their fight is over or the line-up has changed.  Whoever stands next on a
+// fallen monster's spot would dissolve with it otherwise.
+export function clearFallen(fx, row) {
+    if (fx && fx.fell && fx.fell.length && (fx.over || fx.line !== lineUp(row))) fx.fell = [];
+}
+
+// The scene built again: whoever was walking goes on from where they were.
+export function carryWalks(was, now) {
+    for (const a of now) {
+        if (a.kind !== "npc" || !(a.walkTag > 0)) continue;
+        const b = was.find((o) => o.kind === "npc" && o.name === a.name && o.walkTag === a.walkTag &&
+            o.wx === a.wx && o.wz === a.wz && o.walkAmp === a.walkAmp);
+        if (b && b._dist !== undefined) Object.assign(a, { _dist: b._dist, _acc: b._acc, _over: b._over, _aside: b._aside });
+    }
 }
 
 export function meshBuilder(grid, env = {}) {
@@ -1126,7 +1148,7 @@ function mapMesh(grid, env) {
         if (!town || !name) return false;
         const d = wallDir(x, y), [dx, dz] = OUT[d];
         const house = houseAt(x + dx, y + dz);
-        if (!front(name, x + dx, y + dz, (d + 2) % 4, house ? house.h : H, seed, { d: 0.55, lit: () => true })) return false;
+        if (!front(name, x + dx, y + dz, (d + 2) % 4, house ? house.h - (styleAt(x + dx, y + dz) ? roofFor(house, styleAt(x + dx, y + dz)).eave : 0) : H, seed, { d: 0.55, lit: () => true })) return false;
         lanterns.push([x + 0.5 + dx * 0.2, 2.2, y + 0.5 + dz * 0.2, 1.0, 0.74, 0.36, 2.2]);
         return true;
     }
@@ -1751,10 +1773,11 @@ function mapMesh(grid, env) {
                 // house of many, so turned about and weathered cell by cell.
                 const house = houseAt(x, y), hv = hb(x * 7 + dir * 3, y * 13 + 1);
                 const wall = own.wall.map((c, i) => c * house.tint[i]);
+                const roof = roofFor(house, own);
                 wallQuad(x, y, dir, 0, 1, 0, house.h, wall, 0, own.mat, 0, 0.9, seed);
                 if (!doorOn(x, y, dir)) {
                     const t = 0.90 + (hv % 9) / 45;
-                    front(own.front, x, y, dir, house.h, seed, { flip: hv % 2 === 1, d: 0.34,
+                    front(own.front, x, y, dir, house.h - roof.eave, seed, { flip: hv % 2 === 1, d: 0.34,
                         lit: (i) => hb(hv + i * 31, x + y * 7 + i) % 5 < 3,
                         tint: [t, t * (0.98 + (hv % 3) / 100), t * (0.96 + (hv % 5) / 100)].map((c, i) => c * (own.tint ? own.tint[i] : 1)) });
                     if (hv % 7 === 0) {
@@ -2344,10 +2367,10 @@ function mapMesh(grid, env) {
 
     // The town's people, where its streets put them (grid.places), in
     // metres, with the cloth they and the town's banners wear.
-    let cloth = null;
+    let cloth = null, caped = 0;
     if (town || lost.length) {
         if (town) pending.town = grid;
-        const placeNpc = (name, gx, gz, yaw, scale = 0.96, phase = 0, walkTag = 0, walkCells = 0) => {
+        const placeNpc = (name, gx, gz, yaw, scale = 0.96, phase = 0, walkTag = 0, walkCells = 0, dyes = 0) => {
             const mesh = models.get(name);
             if (!mesh) { if (!town) models.load(name); return; }
             // Clamp the patrol to the open cells around the lane, so an
@@ -2420,11 +2443,37 @@ function mapMesh(grid, env) {
             for (let k = 0; k < mi.length; k++) {
                 indices.push(base + mi[k]);
             }
+            // Their clothes, on the same bones; what falls is cloth for as many
+            // as the solver has room for, those who stand still first.
+            const look = townLook(name, dyes), gear = clipIdx >= 0 && look.size ? models.get("gear_" + name) : null;
+            if (look.size && !gear) models.load("gear_" + name);
+            if (!gear) return;
+            const cape = town && env.cloth && caped < MAX_WEARERS ? capeOf(gear, look, wx, wz, scale, yaw) : null;
+            if (cape) { anim[clipIdx].cape = cape; look.delete(cape.part); caped++; }
+            const gv = gear.verts, gi = gear.indices, put = new Map();
+            const place = (v) => {
+                if (put.has(v)) return put.get(v);
+                const k = v * 16, so = v * 10, [r, g, b] = look.get(gv[k + 6])[gv[k + 8]], lit = gv[k + 9];
+                for (let n = 0; n < 10; n++) skin.push(gear.skin[so + n]);
+                const at = vertices.length / VERTEX_FLOATS;
+                vertices.push(
+                    wx + (gv[k] * cy + gv[k + 2] * sy) * scale, gv[k + 1] * scale, wz + (gv[k + 2] * cy - gv[k] * sy) * scale,
+                    gv[k + 3] * cy + gv[k + 5] * sy, gv[k + 4], gv[k + 5] * cy - gv[k + 3] * sy,
+                    uvCenter, clipIdx,
+                    r * lit, g * lit, b * lit, 1,
+                    MAT_ORGANIC, gv[k + 13], 20, 1
+                );
+                put.set(v, at);
+                return at;
+            };
+            for (let k = 0; k < gi.length; k += 3)
+                if (look.has(gv[gi[k] * 16 + 6])) indices.push(place(gi[k]), place(gi[k + 1]), place(gi[k + 2]));
         };
 
         for (const p of lost) placeNpc(...p);
         const pl = townPlaces(grid.places);
-        if (town) cloth = townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, kit ? 0.3 : 0);
+        if (town) cloth = townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, kit ? 0.3 : 0,
+            (x, y) => { const house = houseAt(x, y); return house ? house.h : H; });
     } else {
         pending.town = null;
     }
@@ -2534,20 +2583,25 @@ export function townPlaces(list) {
     return out;
 }
 
+// What is on a banner (shaders.js emblem): the town's sealed gate, the smiths'
+// hammer, the healers' sprig, and the warding eye that hangs where one fights.
+export const EMBLEM = { gate: 1, smiths: 2, healers: 3, eye: 4 };
+
 const NPC_LOOK = {
-    "town-gate": { model: "npc_guard", scale: 1.02, cape: [1.52, 0.56, 1.02, [0.58, 0.16, 0.14]] },
-    "town": { model: "npc_keeper", scale: 1.0, cape: [1.38, 0.54, 0.96, [0.24, 0.20, 0.44]] },
-    "town-shop": { model: "npc_merchant", scale: 0.96, cape: [1.12, 0.50, 0.76, [0.50, 0.15, 0.20]] },
-    "town-inn": { model: "npc_townsfolk", scale: 0.94, cape: [1.04, 0.50, 0.80, [0.24, 0.36, 0.28]] },
+    "town-gate": { model: "npc_guard", scale: 1.02 },
+    "town": { model: "npc_keeper", scale: 1.0 },
+    "town-shop": { model: "npc_merchant", scale: 0.96 },
+    "town-inn": { model: "npc_townsfolk", scale: 0.94 },
 };
-const WALKERS = ["npc_guard", "npc_townsfolk_b", "npc_merchant", "npc_townsfolk_c", "npc_townsfolk_b"];
+// Who walks, and in which of their dyes (gear.js townLook).
+const WALKERS = [["npc_townsfolk_b", 0], ["npc_townsfolk_c", 0], ["npc_guard", 0], ["npc_townsfolk", 1], ["npc_townsfolk_c", 2]];
 
 // Stand the town's people, set walkers on its longest streets, and hang
 // its banners: the gate's either side of it on the town wall, the guilds'
 // on the houses about the square. Returns the cloth (banners and capes,
 // in metres) and the gate's hero banner. proud is how far the houses' fronts
-// stand out from their walls.
-function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, proud = 0) {
+// stand out from their walls, and heightAt how high the house of a cell is.
+function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, proud = 0, heightAt = () => 3.4) {
     const open = (x, y) => { if (pl.npcs.some((n) => n.x === x && n.y === y)) return false; const c = at(x, y); return c !== undefined && c !== '#' && c !== '~' && c !== 'D' && c !== 'O'; };
     const pieces = [];
     let seedN = 0;
@@ -2565,9 +2619,6 @@ function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, proud = 0) 
         const yaw = facing(n.x, n.y);
         const px = n.x + 0.5, pz = n.y + 0.5;
         placeNpc(look.model, px, pz, yaw, look.scale, (seedN * 1.7) % 5);
-        const [cy, cw, ch, col] = look.cape;
-        pieces.push({ x: px * CELL - Math.sin(yaw) * 0.26, y: cy, z: pz * CELL - Math.cos(yaw) * 0.26,
-            w: cw, h: ch, yaw, color: col, cols: 5, rows: 7, seed: 0.11 + seedN * 0.1 });
         if (n.who === "town") lanterns.push([px * CELL + 0.3, 1.85, pz * CELL + 0.15]);
         seedN++;
     }
@@ -2594,13 +2645,14 @@ function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, proud = 0) 
         used.add(key);
         const mid = (r.a + r.b + 1) / 2;
         const amp = Math.max(0.8, r.len / 2 - 0.9);
-        if (r.along === 10) placeNpc(WALKERS[walkers], mid, r.line + 0.5, Math.PI * 0.5, 0.95, walkers * 1.3, 10, amp);
-        else placeNpc(WALKERS[walkers], r.line + 0.5, mid, 0.0, 0.95, walkers * 1.3, 11, amp);
+        const [who, dyes] = WALKERS[walkers];
+        if (r.along === 10) placeNpc(who, mid, r.line + 0.5, Math.PI * 0.5, 0.95, walkers * 1.3, 10, amp, dyes);
+        else placeNpc(who, r.line + 0.5, mid, 0.0, 0.95, walkers * 1.3, 11, amp, dyes);
         walkers++;
     }
     // banners on wall faces, on iron rods: n is the face's outward normal
     const ironRod = [0.22, 0.23, 0.26];
-    const banner = (fx, fz, nx, nz, y, w, h, color) => {
+    const banner = (fx, fz, nx, nz, y, w, h, color, emblem) => {
         const px = fx + nx * 0.34, pz = fz + nz * 0.34;
         const along = nx === 0 ? [1, 0] : [0, 1];
         addBox(px, y, pz, along[0] ? w * 1.12 : 0.07, 0.06, along[1] ? w * 1.12 : 0.07, ironRod, MAT_IRON, 0, 0.9, 0.2);
@@ -2609,15 +2661,15 @@ function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, proud = 0) 
                 nx ? 0.36 : 0.06, 0.06, nz ? 0.36 : 0.06, ironRod, MAT_IRON, 0, 0.9, 0.2);
         const plane = nx ? nx * (fx + nx * 0.28) : nz * (fz + nz * 0.28);
         pieces.push({ x: px, y, z: pz, w, h, yaw: nx ? Math.PI * 0.5 : 0.0, color, cols: 5, rows: 7,
-            seed: 0.1 + seedN++ * 0.1, wall: [nx, nz, plane] });
+            mass: 0.14, matId: MAT_CLOTH, seed: emblem + (0.1 + seedN++ * 0.1) % 1, wall: [nx, nz, plane] });
     };
     let hero = null;
     if (pl.gate) {
         const [gx] = pl.gate;
         for (const bx of [gx - 1, gx + 1])
-            if (at(bx, 0) === '#' && open(bx, 1)) banner((bx + 0.5) * CELL, 1.0 * CELL, 0, 1, 3.05, 0.78, 1.55, [0.68, 0.16, 0.14]);
+            if (at(bx, 0) === '#' && open(bx, 1)) banner((bx + 0.5) * CELL, 1.0 * CELL, 0, 1, 3.05, 0.78, 1.55, [0.68, 0.16, 0.14], EMBLEM.gate);
         hero = { x: (gx + 0.5) * CELL, y: 3.25, z: 1.0 * CELL + 0.36, w: 1.50, h: 2.30, yaw: 0.0, color: [0.68, 0.16, 0.14],
-            cols: 11, rows: 15, seed: 0.9, wall: [0, 1, 1.0 * CELL + 0.28] };
+            cols: 11, rows: 15, mass: 0.14, matId: MAT_CLOTH, seed: EMBLEM.gate + 0.9, wall: [0, 1, 1.0 * CELL + 0.28] };
     }
     if (pl.square) {
         // the guilds' banners: the two house fronts on the square farthest apart
@@ -2638,10 +2690,10 @@ function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, proud = 0) 
                 const d = Math.abs(faces[i].x - faces[j].x) + Math.abs(faces[i].y - faces[j].y);
                 if (d > bd) { bd = d; best = [faces[i], faces[j]]; }
             }
-        for (const f of best || []) {
+        for (const [i, f] of (best || []).entries()) {
             // the wall face between the square's cell and the house, seen from the square
             const fx = (f.x + 0.5 + f.dx * 0.5) * CELL, fz = (f.y + 0.5 + f.dy * 0.5) * CELL;
-            banner(fx - f.dx * proud, fz - f.dy * proud, -f.dx, -f.dy, 3.1, 0.72, 1.15, [0.18, 0.34, 0.64]);
+            banner(fx - f.dx * proud, fz - f.dy * proud, -f.dx, -f.dy, Math.min(3.1, heightAt(f.x + f.dx, f.y + f.dy) - 0.5), 0.72, 1.15, i ? [0.15, 0.40, 0.30] : [0.18, 0.34, 0.64], i ? EMBLEM.healers : EMBLEM.smiths);
         }
     }
     return { pieces, hero };

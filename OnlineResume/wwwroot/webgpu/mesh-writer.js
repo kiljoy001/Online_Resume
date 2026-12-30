@@ -27,6 +27,8 @@ export const MAT_WATER = 17;
 export const MAT_CLOUD = 18;
 // The buried works' machined alloy: plates in raised frames, vents, tread.
 export const MAT_PANEL = 19;
+// Hung cloth: the whole of its seed is the emblem on it (shaders.js emblem), 0 for none.
+export const MAT_CLOTH = 20;
 
 // A surface that scrolls: its pattern slides along x at `speed` metres a
 // second, carried in the vertex's spare slot (mat.w) as -(SCROLL_BASE +

@@ -3,8 +3,8 @@
 // plucked FM strings, bell harmony, punchy same-ratio FM bass) plus PSG-style
 // noise percussion, sustained note ties (S = -1), vibrato, one-shot intros.
 
-import { SONGS, SongOrder, fieldSongs, fightSongs } from "./burden-songs.js?v=2";
-import { SHOP_SONGS, shopSong } from "./shop-songs.js?v=1";
+import { SONGS, SongOrder, fieldSong, fightSongs, isFloor, song } from "./burden-songs.js?v=3";
+import { SHOP_SONGS, shopSong } from "./shop-songs.js?v=2";
 
 const R = 0;  // rest
 const S = -1; // sustain previous note
@@ -621,81 +621,22 @@ const BATTLE_WINNING_TRACK = buildTrack({
 });
 
 // ============================================================================
-// 8. VICTORY — "Triumph Fanfare & Spoils" (C major, 142 BPM, 192 steps: 16-step fanfare + 176-step 37.2s loop!)
+// 8. VICTORY — "Up the Stair" (three in a bar, 160 BPM; four bars once, then a round of 24)
+// Our own: a call that starts in the minor, down in the vault, and climbs out
+// of it into C, and a round dance after.
 // ============================================================================
-const VICTORY_TRACK = buildTrack({
-    tempo: 142,
-    pluck: false,
-    loopStart: 16,
-    bSectionRange: [144, 192],
-    lead: concat(
-        // Intro (16 steps — classic FF-style brassy Victory Fanfare, plays ONCE!)
-        [72, 72, 72, 72, R,  68, R,  70,  72, R,  70, 72, 72, S,  S,  R],
-        // A1 (64 steps — bright joyful victory march)
-        [76, 74, 72, 76, 79, S,  76, 79,  81, 79, 77, 76, 74, S,  71, R,
-         72, 74, 76, 79, 81, S,  84, 83,  81, 79, 76, 74, 76, S,  79, R,
-         81, 83, 84, 79, 77, 79, 81, 77,  76, 74, 72, 76, 74, S,  71, R,
-         72, 74, 76, 79, 81, 79, 76, 74,  72, S,  76, 79, 72, S,  R,  R],
-        // A2 (64 steps — sparkling harmonized answer)
-        [79, S,  76, 72, 74, 76, 79, S,   81, S,  84, 81, 79, S,  76, R,
-         77, 79, 81, 77, 76, 74, 72, 76,  74, 76, 77, 74, 79, S,  R,  79,
-         84, S,  83, 81, 79, 76, 72, 76,  77, S,  81, 79, 76, S,  74, R,
-         72, 76, 79, 84, 83, 81, 79, 74,  72, S,  S,  76, 72, S,  R,  R],
-        // B (48 steps — warm celebratory F -> Dm -> G7 -> C bridge)
-        [81, S,  S,  79, 77, S,  76, 74,  76, S,  S,  74, 72, S,  76, R,
-         74, S,  76, 77, 79, S,  81, 79,  76, S,  74, 72, 74, S,  79, R,
-         81, S,  83, 84, 86, S,  84, 83,  81, 79, 76, 74, 72, S,  R,  R]
-    ),
-    harm: concat(
-        // Intro
-        [67, 67, 67, 67, R,  63, R,  65,  67, R,  65, 67, 67, S,  64, 67],
-        // A1
-        [72, 71, 67, 72, 76, 72, 72, 76,  77, 76, 74, 72, 71, 67, 67, 71,
-         67, 71, 72, 76, 77, 72, 79, 77,  77, 76, 72, 71, 72, 67, 76, 72,
-         77, 79, 79, 76, 74, 76, 77, 74,  72, 71, 67, 72, 71, 67, 67, 71,
-         67, 71, 72, 76, 77, 76, 72, 71,  67, 72, 72, 76, 67, S,  R,  R],
-        // A2
-        [72, 76, 72, 67, 71, 72, 76, 72,  77, 72, 79, 77, 76, 72, 72, 67,
-         74, 76, 77, 74, 72, 71, 67, 72,  71, 72, 74, 71, 74, 71, 67, 71,
-         79, 76, 77, 76, 72, 67, 64, 67,  72, 74, 77, 76, 72, 67, 71, 67,
-         67, 72, 76, 79, 77, 76, 74, 71,  67, 72, 76, 72, 67, S,  R,  R],
-        // B
-        [77, S,  76, 72, 74, S,  72, 69,  72, S,  71, 67, 67, S,  72, 67,
-         69, S,  72, 74, 74, S,  77, 74,  72, S,  71, 67, 71, S,  74, 71,
-         77, S,  79, 79, 79, S,  77, 76,  77, 74, 72, 71, 67, S,  R,  R]
-    ),
-    bass: concat(
-        // Intro
-        [48, 48, 48, 48, R,  44, R,  46,  48, R,  46, 48, 48, 55, 48, 55],
-        // A1
-        [48, 55, 48, 55, 45, 52, 45, 52,  41, 48, 41, 48, 43, 50, 43, 50,
-         48, 55, 48, 55, 41, 48, 41, 48,  43, 50, 43, 50, 48, 55, 45, 52,
-         41, 48, 43, 50, 41, 48, 43, 50,  48, 55, 45, 52, 43, 50, 43, 50,
-         48, 55, 45, 52, 41, 48, 43, 50,  48, 55, 43, 50, 48, 55, 48, R],
-        // A2
-        [48, 55, 48, 55, 43, 50, 48, 55,  41, 48, 41, 48, 48, 55, 48, 55,
-         38, 45, 38, 45, 48, 55, 45, 52,  43, 50, 43, 50, 43, 50, 55, 50,
-         48, 55, 48, 55, 45, 52, 45, 52,  41, 48, 41, 48, 48, 55, 43, 50,
-         48, 55, 41, 48, 43, 50, 43, 50,  48, 55, 48, 55, 48, S,  48, R],
-        // B
-        [41, S, 48, 41, 38, S, 45, 38,  48, S, 55, 48, 45, S, 52, 45,
-         38, S, 45, 38, 43, S, 50, 43,  48, S, 55, 48, 43, S, 50, 43,
-         41, S, 48, 41, 43, S, 50, 43,  41, 48, 43, 50, 48, S, 48, R]
-    ),
-    drum: concat(
-        // Intro
-        [1,2,2,1, 0,1,0,1, 1,2,2,1, 1,3,2,3],
-        // A1
-        [1,0,3,0, 2,0,3,1, 1,0,3,0, 2,0,3,2, 1,0,3,0, 2,0,3,1, 1,0,3,0, 2,0,3,2,
-         1,0,3,0, 2,0,3,1, 1,0,3,0, 2,0,3,2, 1,0,3,0, 2,0,3,1, 1,2,2,1, 1,0,1,0],
-        // A2
-        [1,0,3,0, 2,0,3,1, 1,0,3,0, 2,0,3,2, 1,0,3,0, 2,0,3,1, 1,0,3,0, 2,1,2,3,
-         1,0,3,0, 2,0,3,1, 1,0,3,0, 2,0,3,2, 1,0,3,0, 2,0,3,1, 1,0,2,0, 1,2,1,0],
-        // B
-        [1,0,3,0, 2,0,3,0, 1,0,3,0, 2,0,3,1, 1,0,3,0, 2,0,3,0, 1,0,3,0, 2,1,2,3,
-         1,0,3,0, 2,0,3,1, 1,0,2,0, 1,2,1,0]
-    ),
-});
+const VICTORY_TRACK = song({ tempo: 160, bar: 6, loopStart: 24, bSectionRange: [72, 120], sections: [
+    { chords: "Am F G C", harm: "0_1_2_", bass: "r___5_", drum: ["1..3..", "1.2222"],
+        tune: "E4/2 A4 B4 C5/2 | F5/3 E5 C5/2 | D5/2 E5 D5 B4/2 | G5/6" },
+    { chords: "C F C G Am F G C", harm: "0.1.2.", bass: "r...5.", drum: ["1.3.3.", "1.3.22"],
+        tune: `E5/3 D5 C5/2 | A4/2 C5/2 F5/2 | E5/3 F5 G5/2 | D5/4 -/2
+               C5/3 B4 A4/2 | F5/2 E5/2 C5/2 | B4/2 D5/2 G5/2 | E5/4 C5/2` },
+    { chords: "F C Dm Am F C G G", harm: "0_1_2_", bass: "r...5.", drum: ["1.3.2.", "1.2222"],
+        tune: `A5/3 G5 F5/2 | G5/2 E5/2 C5/2 | F5/3 E5 D5/2 | E5/4 A4/2
+               C5/2 F5/2 A5/2 | G5/3 F5 E5/2 | D5/2 B4/2 D5/2 | G5/4 -/2` },
+    { chords: "C F C G Am Dm G C", harm: "0.1.2.", bass: "r.5.r.", drum: ["1.3.23", "1.2222"],
+        tune: `E5/3 D5 C5/2 | A4/2 C5/2 F5/2 | E5/2 G5/2 C6/2 | B5/4 G5/2
+               A5/3 G5 E5/2 | F5/2 D5/2 A4/2 | B4/2 D5/2 F5/2 | C5/4 -/2` }] });
 
 // ============================================================================
 // GAME OVER — "The Lamps Go Out" (A minor, 72 BPM, 64 steps: 16 that toll once,
@@ -1032,35 +973,29 @@ export function planMoodLayers(mood) {
     };
 }
 
-// The battle songs, as Phantasy Star III has them: the normal song (whose
-// opening sting is the battle start), a dreadful one when the fight goes
-// badly, and one that cheers the party on as it wins.
-export const BATTLE_SONGS = ["battle", "battleLosing", "battleWinning", "boss", "bossFinal"];
+// How a fight can stand, each with a song: even, the odds against the party,
+// nearly lost and nearly won.  A boss has its own, and another for its end.
+export const BATTLE_SONGS = ["battle", "battleHard", "battleLosing", "battleWinning", "boss", "bossFinal"];
 
 // The length of one step of a track: an eighth unless it says otherwise.
 const stepOf = (tr) => 60 / tr.tempo / (tr.div || 2);
 
-// Which battle song fits how the fight stands: the party's share of its
-// hit points (fallen members counting 0), who has fallen and how many foes
-// are left. A song holds until the fight moves past its edge by a margin,
-// so a single blow does not flip the music back and forth. Pure.
-export function planBattleSong(mood, current = "battle") {
+// Which of them fits, by the odds the game works out from both sides' health,
+// blows and chances to hit: the party's part of the strength in the fight, in a
+// hundred.  In fights played out by the thousand a party under 24 won one in
+// twenty, under 40 three in ten, under 58 two in three, and over that nearly
+// always.  A song holds until the odds are past its edge by HOLD, so a single
+// blow does not flip the music back and forth.  Pure.
+const STANDS = ["battleLosing", "battleHard", "battle", "battleWinning"], EDGES = [24, 40, 58], HOLD = 5;
+export function planBattleSong(mood, current = null) {
     const m = mood || {};
     // A boss has a song of its own, and another once it is under half.
     if (m.boss) return m.boss >= 2 || current === "bossFinal" ? "bossFinal" : "boss";
-    const max = Math.max(0, m.hpMax | 0);
-    const frac = max > 0 ? Math.max(0, m.hp | 0) / max : 1;
-    const party = m.party | 0;
-    const fallen = party < Math.max(party, m.partyAtStart | 0);
-    const foes = Math.max(0, m.foes | 0);
-    const foes0 = Math.max(foes, m.foesAtStart | 0);
-    const losing = current === "battleLosing";
-    if (frac < (losing ? 0.45 : 0.30) || (fallen && frac < (losing ? 0.65 : 0.50)))
-        return "battleLosing";
-    const beaten = foes0 >= 2 && foes <= Math.floor(foes0 / 2);
-    if (beaten && frac >= (current === "battleWinning" ? 0.40 : 0.55))
-        return "battleWinning";
-    return "battle";
+    const odds = Number.isFinite(m.odds) ? m.odds : 50;
+    const stand = (o) => EDGES.filter((e) => o >= e).length;
+    const was = STANDS.indexOf(current);
+    if (was < 0) return STANDS[stand(odds)];
+    return STANDS[Math.min(Math.max(was, stand(odds - HOLD)), stand(odds + HOLD))];
 }
 
 // The songs the Mega Drive's own chips play (md-driver.js): all of them.
@@ -1070,11 +1005,15 @@ export const CHIP_SONGS = Object.keys(TRACKS);
 // The chips on the audio thread, or null where they cannot run.
 async function openChips(c) {
     if (!c || !c.audioWorklet || typeof AudioWorkletNode === "undefined") return null;
-    await c.audioWorklet.addModule(new URL("./md-worklet.js?v=7", import.meta.url));
+    await c.audioWorklet.addModule(new URL("./md-worklet.js?v=8", import.meta.url));
     const node = new AudioWorkletNode(c, "mega-drive", { numberOfInputs: 0, outputChannelCount: [2] });
     node.connect(c.destination);
     return { post: (m) => node.port.postMessage(m) };
 }
+
+// The place a scene is of, by its kind.
+const PLACES = { town: "town", trail: "trail", cistern: "cistern", vault: "vault", ruin: "works", pens: "pens" };
+const placeOf = (kind) => PLACES[kind] || "dungeon";
 
 export function createNesBgm({ ensure, tone, noise, open = openChips }) {
     let mood = { lead: 1, harm: 1, bass: 1, drum: 1 };
@@ -1267,10 +1206,9 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
     let curTrack = "title";
     // A battle song waiting for the next bar line to take over.
     let pendingSong = null;
-    let list = [];                          // a floor's songs, which go round
+    let keep = false;                       // taken up again where it was left
     let role = null;                        // in a fight, how it goes: one of BATTLE_SONGS
-    let fights = 0;
-    let songs = fightSongs(0);
+    let songs = fightSongs("dungeon");
     const order = new SongOrder(TRACKS);    // where the plain voices are
     let timer = null;
     let nextNoteTime = 0;
@@ -1367,12 +1305,12 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
         if (!started || muted) return;
         if (chips && CHIP_SONGS.includes(curTrack)) {
             onChips = true;
-            chips.post({ levels: { ...mood }, play: curTrack, list });
+            chips.post({ levels: { ...mood }, play: curTrack, keep });
             return;
         }
         const c = ensure();
         nextNoteTime = c ? c.currentTime + 0.04 : 0;
-        order.play(curTrack, list);
+        order.play(curTrack, keep);
         if (pendingSong) order.then(pendingSong);
         tickScheduler();
         timer = setInterval(tickScheduler, 80);
@@ -1385,38 +1323,29 @@ export function createNesBgm({ ensure, tone, noise, open = openChips }) {
             askChips();
             reschedule();
         },
-        // The screen showing, a shop's with its mood ("shop-smith:high"), and
-        // the burden sealed there if there is one.
-        setTrack(kind, burden = "") {
-            const next = !kind ? "title"
-                : kind === "title" ? "title"
-                : kind === "victory" || kind.startsWith("victory:") ? "victory"
-                : kind === "gameover" ? "gameover"
-                : kind.startsWith("battle") ? "battle"
-                : kind.startsWith("shop-") ? shopSong(...kind.slice(5).split(":"))
-                : kind === "town" ? "town"
-                : kind === "trail" ? "trail"
-                : kind === "cistern" ? "cistern"
-                : kind === "vault" ? "vault"
-                : kind === "ruin" ? "works"
-                : "dungeon";
-            // Every battle scene names the battle song; once a fight's song has
+        // The screen showing, a shop's with its mood ("shop-smith:high"), the
+        // burden sealed there if there is one, and how a fight stands.
+        setTrack(kind, burden = "", stands = null) {
+            const fight = !!kind && kind.startsWith("battle");
+            // Every battle scene names the battle; once a fight's song has
             // changed with the fight, the fight goes on with it.
-            const fight = next === "battle";
             if (fight && role) return;
-            // A place's music is taken up again where a fight broke into it.
-            const now = ["dungeon", "cistern", "vault", "works"].includes(next) ? fieldSongs(next, burden)
-                : ["town", "trail"].includes(next) ? [next] : [];
-            if (!fight && !role && next === curTrack && now.join() === list.join()) return;
+            const place = placeOf(fight ? kind.slice(7).split(":")[0] : kind);
+            const screen = !kind || kind === "title" ? "title"
+                : kind.startsWith("victory") ? "victory"
+                : kind === "gameover" ? "gameover"
+                : kind.startsWith("shop-") ? shopSong(...kind.slice(5).split(":")) : "";
+            const next = screen || (isFloor(place) ? fieldSong(place, burden) : place);
+            if (!fight && !role && next === curTrack) return;
             // The screen changed: end the old song now, not when
             // its lookahead queue happens to run dry.
             cutBus();
             pendingSong = null;
-            role = fight ? "battle" : null;
-            if (fight) songs = fightSongs(fights++, kind.startsWith("battle-trail"), burden,
-                fights > 1 ? songs.battle : "");
-            list = now;
-            curTrack = fight ? songs.battle : next;
+            role = fight ? planBattleSong(stands) : null;
+            if (fight) songs = fightSongs(place, burden);
+            // A place's music is taken up again where a fight broke into it.
+            keep = !fight && !screen;
+            curTrack = fight ? songs[role] || role : next;
             reschedule();
         },
         setMood(input) {

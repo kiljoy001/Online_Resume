@@ -31,20 +31,21 @@ const settle = (app) => {
 test("a scene write becomes the renderer's record", () => {
     const s = newScene(), sent = { map: "", drop: "" };
     assert.ok(applyScene(s, "kind Town\nmap 3 2\nrow ###\nrow #.#\nplace npc:town-gate 1 1 1 1\n" +
-        "place BAD 1 1 1 1\nplace back 2 2 1 1\nburden rust-choir\nhp 50 40\nleak 1500 -500\n" +
+        "place BAD 1 1 1 1\nplace back 2 2 1 1\nburden rust-choir\nhp 50 40\nodds 140\nleak 1500 -500\n" +
         "party warden Mender\ncamera 1500 1600 99000 0 0\n"));
     const r = sceneRecord(s, sent);
     assert.equal(r.kind, "town");
     assert.deepEqual(r.map, ["###", "#.#"]);
     assert.deepEqual(r.places, [["npc:town-gate", 1, 1, 1, 1]]);
     assert.deepEqual(r.hp, [40, 40]);
+    assert.equal(r.odds, 100);
     assert.deepEqual(r.leaks, [[1.5, -0.5]]);
     assert.deepEqual(r.party, ["warden", "mender"]);
     assert.deepEqual(r.camera, [1.5, 1.6, 64, 0, 0]);
     assert.equal(sceneRecord(s, sent).map, null, "the same map is sent once");
     assert.ok(applyScene(s, "kind town\ncamera 2500 1600 1500 0 0\n"));
     const next = sceneRecord(s, sent);
-    assert.deepEqual([next.places, next.burden, next.hp], [[], "", [0, 0]], "what lasts one write is gone");
+    assert.deepEqual([next.places, next.burden, next.hp, next.odds], [[], "", [0, 0], -1], "what lasts one write is gone");
 });
 
 test("the game plays itself on the C machine", async () => {

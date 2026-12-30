@@ -266,56 +266,66 @@ export const SONG_BANDS = {
 const OF_BURDEN = { "rust-choir": "rust", "pale-brood": "brood", "drowned-saint": "saint",
     "ash-parliament": "ash", "hollow-engine": "engine", "unlit-flock": "flock" };
 
-// What plays on a floor, in turn: its own song, then its burden's.
-export function fieldSongs(floor, burden) {
-    const b = OF_BURDEN[burden];
-    return b ? [floor, b + "Field"] : [floor];
+// Where each burden's songs belong: iron sings in the iron vault, the saint
+// lies under water, the engine turns in the works, the brood is in its pens,
+// and the flock and the parliament keep the old stone.
+const AT_HOME = { dungeon: ["unlit-flock"], cistern: ["drowned-saint"],
+    vault: ["rust-choir", "ash-parliament"], works: ["hollow-engine"], pens: ["pale-brood"] };
+const FLOORS = { dungeon: "dungeon", cistern: "cistern", vault: "vault", works: "works", pens: "broodField" };
+export const isFloor = (place) => Object.hasOwn(FLOORS, place);
+
+// The one song of a floor, for as long as the party is on it: its burden's
+// where that is at home there, or the floor's own.  No two floors share one.
+export function fieldSong(place, burden) {
+    return AT_HOME[place]?.includes(burden) ? OF_BURDEN[burden] + "Field" : FLOORS[place];
 }
 
-// The songs of the nth fight: the place's own every other time and the common
-// ones between.  last is the fight song before, which is never given again.
-const COMMON = ["battle", "battleSteel", "battleCornered"];
-export function fightSongs(n, trail, burden, last) {
-    const b = OF_BURDEN[burden], own = b ? b + "Battle" : trail ? "battleTrail" : "";
-    const half = n >> 1, turn = own ? half : n;
-    const common = COMMON[turn % 3] === last ? COMMON[(turn + 1) % 3] : COMMON[turn % 3];
-    return {
-        battle: own && n % 2 === 0 && own !== last ? own : common,
-        battleLosing: half % 2 ? "battleLosing2" : "battleLosing",
-        battleWinning: half % 2 ? "battleWinning2" : "battleWinning",
-    };
+// The songs of a fight at a place, one for each way it can stand.  The even
+// one goes with the song it breaks into, and the others are in its key or a
+// near one, so none comes in as a stranger.
+const FIGHTS = {
+    //           even            the odds against       nearly lost       nearly won
+    dungeon: ["battle",       "battleSteel",    "battleLosing",  "battleWinning"],      // C minor
+    cistern: ["saintBattle",  "battleSteel",    "battleLosing",  "battleWinning"],      // F minor
+    vault:   ["battleSteel",  "battleCornered", "battleLosing2", "battleWinning"],      // G minor
+    works:   ["engineBattle", "battleCornered", "battleLosing2", "battleWinning2"],     // E minor
+    pens:    ["broodBattle",  "battleCornered", "battleLosing2", "battleWinning2"],     // F sharp minor
+    trail:   ["battleTrail",  "battleCornered", "battleLosing2", "battleWinning2"],     // A minor
+    "unlit-flock":    ["flockBattle", "battleCornered", "battleLosing2", "battleWinning2"],     // A minor
+    "rust-choir":     ["rustBattle",  "battleSteel",    "battleLosing2", "battleWinning2"],     // D minor
+    "ash-parliament": ["ashBattle",   "battleSteel",    "battleLosing",  "battleWinning"],      // C minor
+};
+export function fightSongs(place, burden) {
+    const [battle, battleHard, battleLosing, battleWinning] =
+        FIGHTS[AT_HOME[place]?.includes(burden) && FIGHTS[burden] ? burden : place] || FIGHTS.dungeon;
+    return { battle, battleHard, battleLosing, battleWinning };
 }
 
 // Where the music is: which song, which step of it, and what follows.  The
-// chips and the plain voices each keep one.  A list of songs goes round, one
-// after the other, and when it is left for a fight or a shop it is taken up
-// again at the bar it was left in.
+// chips and the plain voices each keep one.  A song that is kept is taken up
+// again at the bar it was left in, when a fight or a shop has broken into it.
 export class SongOrder {
     constructor(tracks) {
         this.tracks = tracks;
         this.places = new Map();
         this.song = null;
         this.step = 0;
-        this.list = [];
-        this.at = 0;
+        this.keep = false;
         this.next = null;
     }
 
     leave() {
-        if (this.song && this.list.length)
-            this.places.set(this.list.join(), { at: this.at, step: this.step });
+        if (this.song && this.keep) this.places.set(this.song, this.step);
         this.song = this.next = null;
-        this.list = [];
+        this.keep = false;
     }
 
-    // A song by itself from its start, or the list it belongs to.
-    play(name, list = []) {
+    play(name, keep = false) {
         this.leave();
-        this.list = list;
-        const was = list.length ? this.places.get(list.join()) : null;
-        this.at = was ? was.at : 0;
-        this.song = list.length ? list[this.at] : name;
-        this.step = was ? was.step - was.step % this.bar() : 0;
+        this.song = name;
+        this.keep = keep;
+        const was = keep && this.places.get(name) || 0;
+        this.step = was - was % this.bar();
     }
 
     // Another song, from the next bar line.
@@ -335,14 +345,7 @@ export class SongOrder {
             this.next = null;
             tr = this.tracks[this.song];
             this.step = tr.loopStart || 0;
-        } else if (this.step >= tr.lead.length) {
-            this.step = from;
-            if (this.list.length > 1) {
-                this.at = (this.at + 1) % this.list.length;
-                this.song = this.list[this.at];
-                this.step = 0;
-            }
-        }
+        } else if (this.step >= tr.lead.length) this.step = from;
         return this.step++;
     }
 }

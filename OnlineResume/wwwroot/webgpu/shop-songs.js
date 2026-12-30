@@ -4,7 +4,7 @@
 // says which it is (Game->shopair).  The general store's plain day and the
 // camp trader's are older songs, in nes-bgm.js (shop, camp).  All our own.
 
-import { song } from "./burden-songs.js?v=2";
+import { song } from "./burden-songs.js?v=3";
 
 // ---- The smithy: D A B A, and a hammer on the beat ----------------------------
 const smithLow = song({ tempo: 92, sections: [

@@ -32,6 +32,7 @@ import {
 } from "../OnlineResume/wwwroot/webgpu/dungeon-blocks.js";
 
 import { triggerSpellCloth, FxBurstSystem } from "../OnlineResume/wwwroot/webgpu/spell-vfx.js";
+import { fightSongs } from "../OnlineResume/wwwroot/webgpu/burden-songs.js";
 import { createNesBgm, scaleTone, FM_PATCHES, TRACKS, planMoodLayers, planBattleSong, BATTLE_SONGS, CHIP_SONGS } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
 import { Ym2612 } from "../OnlineResume/wwwroot/webgpu/md-chip.js";
 import { MdDriver, BANDS } from "../OnlineResume/wwwroot/webgpu/md-driver.js";
@@ -329,7 +330,7 @@ test("moves: what flies leaves the hand and comes to each in turn", async () => 
     for (const id of ["cleave", "knife-rain", "dirge", "bow", ""]) assert.ok(!m.helps(id), `${id} does not`);
     // What a monster took from the heroes is not shown as given back, nor its attack as a guard.
     const main = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
-    assert.match(main, /if \(!foe && hurts\.some\(\(v\) => v > 0\)\)\s+hurts\.forEach\(\(v, i\) => state\.battleOverlay\.spawnHeal/);
+    assert.match(main, /if \(!foe && hurts\.some\(\(v\) => v > 0\)\)\s+hurts\.forEach\(\(v, i\) => \{\s+state\.battleOverlay\.spawnHeal/);
     assert.match(fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/shaders.js"), "utf8"), /fxt == 0 \|\| fxt == 6/);
     // Healing one hero is seen on that hero.
     assert.ok(m.stageMove("mend", { targets: [targets[2]], from, one: 1.9 }, 0).every((b) => b.x === 1.9));
@@ -630,21 +631,21 @@ test("rooms: a shop is shown full width and the street is as it was after", () =
 });
 
 test("burden songs: every burden has a song to walk to and one to fight to", async () => {
-    const { SONGS, fieldSongs, fightSongs, tune, chord } = await import("../OnlineResume/wwwroot/webgpu/burden-songs.js");
+    const { SONGS, fieldSong, fightSongs, tune, chord } = await import("../OnlineResume/wwwroot/webgpu/burden-songs.js");
     const { BURDEN_SLUGS } = await import("../OnlineResume/wwwroot/webgpu/burdens.js");
     assert.deepEqual(tune("C4/2 -/2 | A#4"), [60, -1, 0, 0, 70]);
     assert.deepEqual(chord("Am"), { root: 45, notes: [57, 60, 64, 69] });
     assert.throws(() => tune("H4/2")); assert.throws(() => chord("Xm"));
-    const heard = new Set();
-    for (const b of BURDEN_SLUGS) {
-        const [floor, own] = fieldSongs("vault", b);
-        assert.equal(floor, "vault", "the floor keeps its own song");
-        for (const name of [own, fightSongs(0, false, b).battle]) {
-            assert.ok(SONGS[name] && !heard.has(name), `${b}: ${name} is a song, and no other burden's`);
-            heard.add(name);
-        }
+    const places = ["dungeon", "cistern", "vault", "works", "pens"], floors = new Map();
+    for (const place of places) for (const b of ["", ...BURDEN_SLUGS]) {
+        const name = fieldSong(place, b);
+        assert.ok(TRACKS[name], name);
+        assert.ok(!floors.has(name) || floors.get(name) === place, `${name} is one floor's and no other's`);
+        floors.set(name, place);
     }
-    assert.deepEqual(fieldSongs("dungeon", ""), ["dungeon"]);
+    assert.equal(fieldSong("cistern", "drowned-saint"), "saintField", "a burden at home has its own song");
+    assert.equal(fieldSong("cistern", "rust-choir"), "cistern", "one that is not leaves the floor its own");
+    for (const n of Object.keys(SONGS).filter((n) => n.endsWith("Field"))) assert.ok(floors.has(n), `${n} is heard`);
     const leads = Object.values(TRACKS).map((t) => t.lead.join());
     assert.equal(new Set(leads).size, leads.length, "no two songs have one tune");
     for (const [name, t] of Object.entries(SONGS)) {
@@ -652,37 +653,30 @@ test("burden songs: every burden has a song to walk to and one to fight to", asy
         assert.notEqual(t.lead[0], -1, `${name} does not open on a held note`);
         assert.ok(t.lead.length * 60 / t.tempo / t.div > 22, `${name} is long enough to live with`);
     }
-    // Whatever floors they are fought on, no two fights running share a song.
-    let last = "", x = 7;
+    // Every way a fight can stand has a song of its own, wherever it is fought.
     const all = new Set();
-    for (let n = 0; n < 400; n++) {
-        x = (x * 1103515245 + 12345) % 2147483648;
-        const where = Math.floor(x / 65536) % 8;
-        const s = fightSongs(n, where === 7, BURDEN_SLUGS[where] || "", last);
-        assert.notEqual(s.battle, last, `fight ${n}`);
-        for (const k of Object.values(s)) assert.ok(TRACKS[k], k);
-        all.add(last = s.battle);
+    for (const place of [...places, "trail"]) for (const b of ["", ...BURDEN_SLUGS]) {
+        const s = Object.values(fightSongs(place, b));
+        assert.equal(new Set(s).size, 4, `${place} ${b}`);
+        for (const n of s) { assert.ok(TRACKS[n], n); all.add(n); }
     }
-    assert.equal(all.size, 10, "and every one of them comes up");
+    for (const n of Object.keys(TRACKS).filter((n) => /[bB]attle/.test(n))) assert.ok(all.has(n), `${n} is heard`);
+    assert.equal(fightSongs("dungeon", "unlit-flock").battle, "flockBattle");
+    assert.equal(fightSongs("trail", "").battle, "battleTrail");
 });
 
-test("burden songs: a floor's songs take turns, and go on from where a fight broke in", async () => {
+test("music: one song to a floor, round and round, taken up again after a fight", async () => {
     const { SongOrder } = await import("../OnlineResume/wwwroot/webgpu/burden-songs.js");
-    const o = new SongOrder(TRACKS), floor = ["dungeon", "rustField"];
-    o.play("dungeon", floor);
-    for (let i = 0; i < TRACKS.dungeon.lead.length; i++) o.advance();
-    assert.equal(o.song, "dungeon", "one whole time through");
-    assert.equal(o.advance(), 0);
-    assert.equal(o.song, "rustField", "then the burden's");
-    for (let i = 0; i < 18; i++) o.advance();
+    const o = new SongOrder(TRACKS);
+    o.play("dungeon", true);
+    for (let i = 0; i < 3 * TRACKS.dungeon.lead.length + 18; i++) {
+        o.advance();
+        assert.equal(o.song, "dungeon", "it never gives way to another");
+    }
     o.play("battle");
-    assert.equal(o.advance(), 0, "a fight's song is always from the top");
-    o.play("dungeon", floor);
-    assert.equal(o.song, "rustField", "and after it the floor's goes on");
-    assert.equal(o.advance(), 16, "from the bar it was in");
-    for (let i = 17; i < TRACKS.rustField.lead.length; i++) o.advance();
-    o.advance();
-    assert.equal(o.song, "dungeon", "and round again");
+    assert.equal(o.advance(), 0, "a fight's song is from the top");
+    o.play("dungeon", true);
+    assert.equal(o.advance(), 16, "and the floor's goes on from the bar it was in");
     o.play("engineBattle");
     o.advance(); o.then("battleLosing");
     let steps = 1;
@@ -695,20 +689,30 @@ test("burden songs: a floor's songs take turns, and go on from where a fight bro
     bgm.ensureStarted();
     await new Promise((r) => setTimeout(r, 5));
     bgm.setTrack("cistern", "drowned-saint");
-    assert.deepEqual(sent.at(-1).list, ["cistern", "saintField"], "the chips are given both");
+    assert.deepEqual([sent.at(-1).play, sent.at(-1).keep], ["saintField", true]);
     const n = sent.length;
     bgm.setTrack("cistern", "drowned-saint");
-    assert.equal(sent.length, n, "and a step does not start them again");
-    bgm.setTrack("battle-cistern", "drowned-saint");
-    assert.equal(sent.at(-1).play, "saintBattle", "the first fight there is the burden's");
-    bgm.setMood({ screen: "battle", party: 3, partyAtStart: 3, foes: 3, foesAtStart: 3, hp: 20, hpMax: 100 });
-    assert.equal(sent.at(-1).then, "battleLosing", "it still turns to dread");
-    bgm.setMood({ screen: "battle", party: 3, partyAtStart: 3, foes: 3, foesAtStart: 3, hp: 90, hpMax: 100 });
-    assert.equal(sent.at(-1).then, "saintBattle", "and comes back to the song it began with");
-    bgm.setTrack("cistern", "drowned-saint");
-    bgm.setTrack("battle-cistern", "drowned-saint");
-    assert.equal(sent.at(-1).play, "battle", "the next is another");
+    assert.equal(sent.length, n, "a step does not start it again");
+    for (const [odds, song] of [[90, "battleWinning"], [50, "saintBattle"], [30, "battleSteel"], [10, "battleLosing"]]) {
+        bgm.setTrack("battle-cistern", "drowned-saint", { odds, boss: 0 });
+        assert.deepEqual([sent.at(-1).play, sent.at(-1).keep], [song, false], `a fight at ${odds} opens with ${song}`);
+        bgm.setTrack("cistern", "drowned-saint");
+        assert.equal(sent.at(-1).play, "saintField");
+    }
+    bgm.setTrack("battle-cistern", "drowned-saint", { odds: 50, boss: 0 });
+    const say = (odds) => bgm.setMood({ screen: "battle", party: 3, odds, boss: 0 });
+    const m = sent.length;
+    say(37); say(61);
+    assert.ok(sent.slice(m).every((x) => !x.then), "one blow over the edge changes nothing");
+    say(12);
+    assert.equal(sent.at(-1).then, "battleLosing", "it turns to dread");
+    say(50);
+    assert.equal(sent.at(-1).then, "saintBattle", "and back");
+    bgm.setTrack("pens");
+    assert.equal(sent.at(-1).play, "broodField", "the pens are the brood's");
     bgm.stop();
+    const src = rendererSource();
+    assert.ok(src.includes("{ odds: state.odds, boss: bossIn(rows) }"), "a fight opens by its odds");
 });
 
 test("burden sounds: steps, a fight's opening and far-off sounds are each burden's own", async () => {
@@ -865,7 +869,7 @@ test("nes-bgm: the songs go to the chips, or to the plain voices without them", 
     bgm.setMood({ screen: "field", party: 1 });
     assert.equal(sent.at(-1).levels.drum, 0, "a band that is not there is not heard");
     bgm.setTrack("battle-vault");
-    assert.equal(sent.at(-1).play, "battle", "and so is every other");
+    assert.equal(sent.at(-1).play, "battleSteel", "and so is every other");
     bgm.setMood({ ...say, boss: 1 });
     assert.equal(sent.at(-1).play, "boss");
     bgm.setMood({ ...say, boss: 2 });
@@ -931,7 +935,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=85"),
+    assert.ok(app.includes("webgpu3d.js?v=86"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -1073,22 +1077,21 @@ test("fm-bgm: field layers grow with the party, Phantasy Star III style", () => 
 });
 
 test("fm-bgm: the battle song changes as the fight turns, Phantasy Star III style", () => {
-    const fight = (hp, party, foes, current) => planBattleSong({ screen: "battle",
-        hp, hpMax: 100, party, partyAtStart: 3, foes, foesAtStart: 4 }, current);
-    assert.equal(fight(100, 3, 4), "battle", "an even fight plays the normal song");
-    assert.equal(fight(25, 3, 4), "battleLosing", "a party near the end gets the dreadful song");
-    assert.equal(fight(45, 2, 4), "battleLosing", "a fallen member and half the health is losing too");
-    assert.equal(fight(80, 3, 2), "battleWinning", "half the foes down with the party well is winning");
-    assert.equal(fight(40, 3, 1), "battle", "foes falling while the party is hurt is still a fight");
-    // A song holds until the fight moves past its edge by a margin.
-    assert.equal(fight(35, 3, 4, "battleLosing"), "battleLosing", "a little healing keeps the dread");
-    assert.equal(fight(60, 3, 4, "battleLosing"), "battle", "real recovery ends it");
-    assert.equal(fight(45, 3, 2, "battleWinning"), "battleWinning", "a blow taken while winning keeps the cheer");
-    assert.equal(fight(25, 3, 2, "battleWinning"), "battleLosing", "but a party near the end loses it");
-    assert.equal(planBattleSong({ screen: "battle", party: 3, partyAtStart: 3, foes: 3, foesAtStart: 3 }),
-        "battle", "with no hp sent the normal song plays");
+    const fight = (odds, current) => planBattleSong({ screen: "battle", odds }, current);
+    assert.equal(fight(50), "battle", "an even fight plays the place's song");
+    assert.equal(fight(80), "battleWinning", "one the party is far too strong for cheers from the start");
+    assert.equal(fight(30), "battleHard", "one against the odds is harder");
+    assert.equal(fight(12), "battleLosing", "and one all but lost is dread");
+    // A song holds until the odds move past its edge by a margin.
+    assert.equal(fight(27, "battleLosing"), "battleLosing", "a little healing keeps the dread");
+    assert.equal(fight(50, "battleLosing"), "battle", "real recovery ends it");
+    assert.equal(fight(54, "battleWinning"), "battleWinning", "a blow taken while winning keeps the cheer");
+    assert.equal(fight(10, "battleWinning"), "battleLosing", "but a party near the end loses it");
+    for (const s of ["battleLosing", "battleHard", "battle", "battleWinning"])
+        for (let o = 0, was = s; o <= 100; o++) { const now = fight(o, was); assert.equal(fight(o, now), now, "it settles"); was = now; }
+    assert.equal(planBattleSong({ screen: "battle" }), "battle", "with no odds sent the even song plays");
     for (const name of BATTLE_SONGS) {
-        const tr = TRACKS[name];
+        const tr = TRACKS[fightSongs("dungeon")[name] || name];
         assert.ok(tr, `${name} exists`);
         assert.ok(tr.lead.length % 8 === 0, `${name} is whole bars, so a switch lands on a bar line`);
     }
@@ -1101,7 +1104,7 @@ test("fm-bgm: the battle song changes as the fight turns, Phantasy Star III styl
     const bgm = createNesBgm({ ensure: () => null, tone() {}, noise() {} });
     bgm.setTrack("battle-dungeon");
     assert.equal(bgm.track(), "battle");
-    bgm.setMood({ screen: "battle", hp: 20, hpMax: 100, party: 3, partyAtStart: 3, foes: 3, foesAtStart: 3 });
+    bgm.setMood({ screen: "battle", party: 3, odds: 15 });
     assert.equal(bgm.battleSong(), "battleLosing", "the engine queues the losing song");
     bgm.setTrack("battle-dungeon:hit:7:1:12::0");
     assert.equal(bgm.battleSong(), "battleLosing", "a later battle scene does not restart the normal song");
@@ -1116,8 +1119,7 @@ test("webgpu3d: scenes feed party size, health and battle status to the music", 
     assert.ok(src.includes("setMood(input) { bgm.setMood(input); }"),
         "the facade forwards mood to the engine (bgm itself is factory-scoped)");
     assert.ok(src.includes("battleStart"), "the renderer remembers how the fight began");
-    assert.ok(src.includes("hp: state.partyHp[0], hpMax: state.partyHp[1]"),
-        "the battle mood carries the party's health");
+    assert.ok(src.includes("odds: state.odds, boss: bossIn(rows)"), "the battle mood carries the odds");
     const bgm = fs.readFileSync(path.resolve(import.meta.dirname,
         "../OnlineResume/wwwroot/webgpu/nes-bgm.js"), "utf8");
     assert.ok(bgm.includes("silenced mood layer"),
@@ -2963,6 +2965,46 @@ test("models: one that fails to come is asked for again", async () => {
         globalThis.fetch = real;
         console.warn = warn;
     }
+});
+
+test("music: the victory song is our own, from the first note", () => {
+    const { lead, loopStart, bar } = TRACKS.victory;
+    const notes = lead.filter((x) => x > 0), opening = lead.slice(0, loopStart).filter((x) => x > 0);
+    assert.ok(loopStart > 0 && loopStart % bar === 0, "a call, played once, and then a round");
+    for (let i = 2; i < notes.length; i++)
+        assert.ok(!(notes[i] === notes[i - 1] && notes[i] === notes[i - 2]), "no hammered note");
+    assert.ok(notes.every((x) => ![8, 10].includes(x % 12)), "and no climb by A flat and B flat");
+    assert.equal(bar, 6, "three in a bar");
+    assert.ok(opening[0] < opening.at(-1), "it climbs");
+});
+
+test("impact: a blow is felt by its size beside the others of the fight", async () => {
+    const { weigh, punch } = await import("../OnlineResume/wwwroot/webgpu/battle-overlay.js?v=4");
+    const seen = {};
+    const first = weigh(seen, 10), small = weigh(seen, 3), big = weigh(seen, 40);
+    assert.ok(small < first && first < big && small > 0 && big <= 1, "small, usual, heavy");
+    assert.ok(weigh(seen, 1, { fell: true }) >= 0.8, "a kill is always felt");
+    assert.equal(weigh(seen, 1, { fell: true, last: true }), 1, "the last of them most");
+    const late = {};
+    for (let i = 0; i < 20; i++) weigh(late, 300);
+    assert.ok(Math.abs(weigh(late, 300) - weigh({}, 10)) < 0.05, "what is usual grows with the party");
+    assert.ok(punch(-0.1) === 0 && punch(0.045) > 0.95 && punch(0.2) < 0.5 && punch(0.38) === 0, "the view goes in at once and is let back");
+});
+
+test("impact: a miss is said, and whoever is missed neither flinches nor lights up", () => {
+    const src = rendererSource();
+    assert.ok(src.includes("state.fx.spots = spots.filter((p) => !missedAt.includes(p.x));"));
+    assert.ok(src.includes("!state.fx.foe && !state.fx.whiff && own >= 0"));
+    const game = fs.existsSync(path.resolve(import.meta.dirname, "../../dungeon_crawler/appl/cmd/vaultfall.b"));
+    if (game) assert.ok(fs.readFileSync(path.resolve(import.meta.dirname, "../../dungeon_crawler/appl/cmd/vaultfall.b"), "utf8")
+        .includes('":" + fxheroes + ":" + string fxmiss + ":" + string fxmissed;'), "the game sends whom, after what each hero lost");
+});
+
+test("impact: a won fight's results have their fanfare once and a sound a line", () => {
+    const src = rendererSource();
+    assert.ok(src.includes("if (!fanfared) sfx.victory();"), "not again on the way out");
+    assert.ok(src.includes("sfx.tell(what, state.told);"));
+    assert.ok(/shake = calm\(\) \? 0/.test(src), "no shaking for who has asked for less movement");
 });
 
 test("attacks: a hero holds what they have equipped", async () => {

@@ -1,8 +1,8 @@
 // The music's own place on the audio thread: the driver and its chips run
 // here, so a busy game cannot make the music stumble.
 
-import { MdDriver } from "./md-driver.js?v=7";
-import { TRACKS } from "./nes-bgm.js?v=16";
+import { MdDriver } from "./md-driver.js?v=8";
+import { TRACKS } from "./nes-bgm.js?v=17";
 
 registerProcessor("mega-drive", class extends AudioWorkletProcessor {
     constructor() {
@@ -11,7 +11,7 @@ registerProcessor("mega-drive", class extends AudioWorkletProcessor {
         this.port.onmessage = (e) => {
             const m = e.data, d = this.driver;
             if (m.levels) d.levels = m.levels;
-            if (m.play) d.play(m.play, m.list);
+            if (m.play) d.play(m.play, m.keep);
             if (m.then) d.then(m.then);
             if (m.stop) d.stop();
         };

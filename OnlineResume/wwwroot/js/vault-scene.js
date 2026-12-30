@@ -11,7 +11,7 @@ const MAX_PLACES = 64;
 export function newScene() {
     return {
         kind: "dungeon", mapW: 0, mapH: 0, map: [], mapRow: 0,
-        dropKind: "", drop: [], dropRow: 0, leaks: [], party: [], hp: [0, 0],
+        dropKind: "", drop: [], dropRow: 0, leaks: [], party: [], hp: [0, 0], odds: -1,
         burden: "", town: "", places: [],
         camera: [0, 1.6, 1.5, 0, -0.02],
         light: [-1.8, 2.3, -4, 1, 0.55, 0.2, 2.9],
@@ -28,7 +28,7 @@ export function applyScene(s, text) {
             const kind = p[1].toLowerCase();
             changed ||= kind !== s.kind;
             // A write starts with its kind, so what lasts one write starts over.
-            Object.assign(s, { kind, leaks: [], party: [], hp: [0, 0], burden: "", town: "", places: [] });
+            Object.assign(s, { kind, leaks: [], party: [], hp: [0, 0], odds: -1, burden: "", town: "", places: [] });
         } else if (p[0] === "party" && n >= 2) {
             s.party = p.slice(1).map((t) => t.toLowerCase());
             changed = true;
@@ -36,6 +36,12 @@ export function applyScene(s, text) {
             const hp = int(p[1]), max = int(p[2]);
             if (hp !== null && max > 0) {
                 s.hp = [clamp(hp, 0, max), max];
+                changed = true;
+            }
+        } else if (p[0] === "odds" && n >= 2) {
+            const odds = int(p[1]);
+            if (odds !== null) {
+                s.odds = clamp(odds, 0, 100);
                 changed = true;
             }
         } else if ((p[0] === "burden" || p[0] === "town") && n >= 2) {
@@ -96,7 +102,7 @@ export function sceneRecord(s, sent) {
     if (drop) sent.drop = dkey;
     return {
         kind: s.kind, map, drop, dropKind: s.dropKind,
-        leaks: s.leaks.map((l) => [...l]), party: [...s.party], hp: [...s.hp],
+        leaks: s.leaks.map((l) => [...l]), party: [...s.party], hp: [...s.hp], odds: s.odds,
         burden: s.burden, town: s.town, places: s.places.map((p) => [...p]),
         mapW: s.mapW, mapH: s.mapH, camera: [...s.camera], light: [...s.light],
     };

@@ -83,6 +83,9 @@ export function rankOf(row, i) {
     return { back: (d & 1) === 1, boss: d >> 1 };
 }
 
+// Whether a boss is among the foes: 1 for one, 2 for one under half its health.
+export const bossIn = (rows) => Math.max(0, ...Array.from(rows?.[1] || "", (_, i) => rankOf(rows[1], i).boss));
+
 // Where a battle turn's effects go: on the monster it was aimed at, by its
 // place in the row, or in the middle when it was aimed at none.  struck and
 // acted hold a bit for each monster reached and each that attacked.

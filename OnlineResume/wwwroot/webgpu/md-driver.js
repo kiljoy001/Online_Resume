@@ -8,8 +8,8 @@
 // glint over the harmony.
 
 import { Ym2612, Sn76489, CHIP_RATE, MASTER } from "./md-chip.js?v=1";
-import { SONG_BANDS, SongOrder } from "./burden-songs.js?v=2";
-import { SHOP_BANDS } from "./shop-songs.js?v=1";
+import { SONG_BANDS, SongOrder } from "./burden-songs.js?v=3";
+import { SHOP_BANDS } from "./shop-songs.js?v=2";
 
 // An instrument: how the operators are wired (alg), how hard the first feeds
 // itself (fb), and each operator's detune, multiple, level, attack, first
@@ -160,11 +160,11 @@ export class MdDriver {
     get song() { return this.order.song; }
     get step() { return this.order.step; }
 
-    // A song from its start, or a floor's list of them from where it was left.
-    play(name, list) {
+    // A song from its start, or from where it was left if it is one to keep.
+    play(name, keep) {
         if (!this.tracks[name]) return;
         this.reset();
-        this.order.play(name, list);
+        this.order.play(name, keep);
     }
 
     stop() { this.order.leave(); this.reset(); }

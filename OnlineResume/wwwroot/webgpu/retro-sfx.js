@@ -2,7 +2,7 @@
 // first pointer, touch or key press unlocks audio; M toggles the music.
 // screenKind() names the screen showing, so the title song can start.
 
-import { createNesBgm } from "./nes-bgm.js?v=16";
+import { createNesBgm } from "./nes-bgm.js?v=17";
 import { BURDEN_SOUNDS, createFarOff } from "./burden-sounds.js?v=1";
 
 export function createRetroSfx({ screenKind }) {
@@ -110,7 +110,7 @@ export function createRetroSfx({ screenKind }) {
     const kit = { tone, noise, swell }, farOff = createFarOff();
 
     return {
-        setTrack(kind, burden) { bgm.setTrack(kind, burden); },
+        setTrack(kind, burden, stands) { bgm.setTrack(kind, burden, stands); },
         setMood(input) { bgm.setMood(input); },
         // Now and then, on a burden's floor, something is heard from far off.
         listen(now, burden) {
@@ -146,8 +146,9 @@ export function createRetroSfx({ screenKind }) {
             tone(220.0, 212.0, 0.36, "sawtooth", 0.22, 0.18);
         },
         victory() {
-            // Brief celebratory brass sparkle layered over the FF victory fanfare
-            const notes = [523.25, 659.25, 783.99, 1046.5];
+            // A drum and a rising glint under the first notes of the victory song (A C E A)
+            tone(110, 55, 0.4, "sine", 0.24);
+            const notes = [440, 523.25, 659.25, 880];
             notes.forEach((n, i) => tone(n, n, i === 3 ? 0.36 : 0.12, "triangle", 0.16, i * 0.07));
         },
         levelUp() {
@@ -163,11 +164,18 @@ export function createRetroSfx({ screenKind }) {
             tone(659.25, 880.0, 0.10, "triangle", 0.20, 0.00);
             tone(1046.5, 1046.5, 0.18, "sine", 0.18, 0.055);
         },
-        fx(type) {
+        // force, 0 to 1, is how hard it lands (battle-overlay.js weigh).
+        fx(type, force = 0.4) {
+            if (type >= 1 && type <= 3 && force > 0.6) {
+                // under a heavy one, a drum and a crack
+                tone(74, 26, 0.38, "sine", 0.34 * force);
+                noise(0.06, 3400, 0.22 * force);
+            }
             if (type === 1) {
-                noise(0.12, 2200, 0.26);
-                tone(180, 48, 0.15, "sawtooth", 0.24, 0.02);
-                tone(95, 38, 0.17, "triangle", 0.26, 0.02);
+                const j = 0.9 + Math.random() * 0.2;
+                noise(0.12, 2200 * j, 0.18 + 0.16 * force);
+                tone(180 * j, 48, 0.15, "sawtooth", 0.24, 0.02);
+                tone(95 * j, 38, 0.17, "triangle", 0.26, 0.02);
             } else if (type === 2) {
                 noise(0.24, 1200, 0.20);
                 tone(260, 680, 0.24, "sawtooth", 0.18);
@@ -184,6 +192,27 @@ export function createRetroSfx({ screenKind }) {
                 tone(520, 480, 0.22, "square", 0.14);
                 tone(790, 740, 0.26, "triangle", 0.16);
             }
+        },
+        // One of the party is struck: duller than striking, and lower.
+        hurt(force = 0.4) {
+            const j = 0.93 + Math.random() * 0.14;
+            noise(0.16, 520 * j, 0.24 + 0.14 * force);
+            tone(150 * j, 40, 0.22, "square", 0.10 + 0.08 * force);
+            tone(82 * j, 30, 0.28, "sine", 0.22 + 0.14 * force, 0.01);
+        },
+        // Air, where somebody was.
+        miss() {
+            noise(0.10, 1500, 0.09);
+            noise(0.09, 3200, 0.06, 0.05);
+        },
+        // The results, told a line at a time.
+        tell(what, n = 0) {
+            const up = Math.pow(2, [0, 0, 2, 4, 7, 9, 12, 14][Math.min(7, n)] / 12);   // up the scale of the song
+            if (what === "won") this.victory();
+            else if (what === "level") this.levelUp();
+            else if (what === "gold") this.play("coin");
+            else if (what === "loot") this.chest();
+            else tone(523.25 * up, 523.25 * up, 0.07, "square", 0.09);
         },
         play(name) {
             // Exploration, item, waystone, shop, inn, and dungeon event SFX

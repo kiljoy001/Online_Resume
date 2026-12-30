@@ -189,6 +189,7 @@
                         .ToArray(),
                     party = scene.Party,
                     hp = new[] { scene.PartyHp, scene.PartyHpMax },
+                    odds = scene.Odds,
                     burden = scene.Burden,
                     town = scene.Town,
                     places = scene.Places.Select(p => new object[] { p.Name, p.X, p.Y, p.X2, p.Y2 }).ToArray(),

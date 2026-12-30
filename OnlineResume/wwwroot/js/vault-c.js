@@ -5,7 +5,7 @@
  * for 32 bits.  Saves are shared with /vault.
  */
 import { createApp } from "../disvm/apphost.js?v=1";
-import { newScene, applyScene, sceneRecord } from "./vault-scene.js?v=1";
+import { newScene, applyScene, sceneRecord } from "./vault-scene.js?v=2";
 
 const VERSION = "2";
 const MIN_WIDTH = 1024, HEIGHT = 600;

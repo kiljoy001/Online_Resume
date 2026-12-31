@@ -22,7 +22,7 @@ struct Globals {
     fogColor: vec4f,    // rgb = fog color, a = fogHeightFalloff
     fx: vec4f,          // x = fxType (1=hit,2=magic,3=psycho,4=item,5=guard), y = prog 0..1, zw = target xz
     lights: array<Light, 6>,
-    omen: vec4f,        // x = the floor's burden (burdens.js BURDEN_SLUGS, 1-based; 0 none); y = 1 for the short path (profiles.js lite); zw = the scene's size in pixels
+    omen: vec4f,        // x = the floor's burden (burdens.js BURDEN_SLUGS, 1-based; 0 none); y = 1 for the short path (profiles.js lite), and 2 more for a floor of many levels (storeyY); zw = the scene's size in pixels
     foes: array<vec4f, 8>, // the monsters on the stage (scene-mesh.js foeMarks): x; the z its effects play at while struck, or 0; how far dissolved, 0..1; height
     fxTint: vec4f,      // rgb = the colour of the move being shown
 };
@@ -433,6 +433,13 @@ export const SCENE_WGSL = GLOBALS_WGSL + NOISE_WGSL + PROCEDURAL_MATERIALS_WGSL 
 @group(0) @binding(3) var foliageTex: texture_2d_array<f32>;
 @group(0) @binding(4) var foliageSamp: sampler;
 
+// A height above the floor of its own level, on a floor with levels 3.2 m apart;
+// elsewhere the height as it is.
+fn storeyY(y: f32) -> f32 {
+    if (g.omen.y < 1.5) { return y; }
+    return y - 3.2 * max(floor((y + 0.05) / 3.2), 0.0);
+}
+
 fn sampleShadow(worldPos: vec3f, normal: vec3f) -> f32 {
     let sp = g.lightViewProj * vec4f(worldPos + normal * 0.045, 1.0);
     let ndc = sp.xyz / max(sp.w, 0.0001);
@@ -441,7 +448,7 @@ fn sampleShadow(worldPos: vec3f, normal: vec3f) -> f32 {
     let clampedUV = clamp(uv, vec2f(0.001), vec2f(0.999));
     let depth = clamp(ndc.z - 0.0012, 0.0, 1.0);
     let texel = 1.0 / f32(textureDimensions(shadowTex).x);
-    if (g.omen.y > 0.5) {
+    if (g.omen.y % 2.0 > 0.5) {
         return select(1.0, textureSampleCompareLevel(shadowTex, shadowSamp, clampedUV, depth), inBounds);
     }
     var sum = 0.0;
@@ -476,7 +483,7 @@ struct VSOut {
 };
 
 // Blender clip bone matrices, one mat4 per bone per animated instance.
-@group(1) @binding(0) var<storage, read> boneMats: array<mat4x4f, 448>;
+@group(1) @binding(0) var<storage, read> boneMats: array<mat4x4f, 896>;
 // Baked creature texture atlas (VMSH v5 Smart-UV bakes, one tile per model).
 @group(2) @binding(0) var creatureTex: texture_2d<f32>;
 @group(2) @binding(1) var creatureSamp: sampler;
@@ -601,73 +608,6 @@ fn sceneVert(v: VSIn) -> VSOut {
             let flyer = v.skinW.y > 0.001;
             pos.y += select(sin(t * 3.4 + phase) * 0.13,
                             sin(t * 9.0 + phase - 1.1) * 0.04, flyer) * amp;
-        } else if (tag == 10) {
-            // Skeletal Walking NPC patrolling East-West along an open avenue
-            let cx = mx;
-            let walkArg = t * 0.42 + phase;
-            let disp = sin(walkArg) * amp;
-            let vel = cos(walkArg);
-            let facing = select(-1.0, 1.0, vel >= 0.0);
-            let stride = t * 6.4 + phase * 3.0;
-            var lx = (pos.x - cx) * facing;
-            var ly = pos.y;
-            if (boneId == 5 || boneId == 6) {
-                // Hip-pivoted Left/Right Leg stride rotation
-                let side = select(-1.0, 1.0, boneId == 5);
-                let hipY = 0.76;
-                let ang = sin(stride) * 0.46 * side;
-                let dy = ly - hipY;
-                let ca = cos(ang); let sa = sin(ang);
-                lx = lx * ca - dy * sa;
-                ly = hipY + lx * sa + dy * ca;
-            } else if (boneId == 3 || boneId == 4) {
-                // Shoulder-pivoted Left/Right Arm counter-swing
-                let side = select(-1.0, 1.0, boneId == 3);
-                let shY = 1.28;
-                let ang = -sin(stride) * 0.38 * side;
-                let dy = ly - shY;
-                let ca = cos(ang); let sa = sin(ang);
-                lx = lx * ca - dy * sa;
-                ly = shY + lx * sa + dy * ca;
-            } else if (boneId == 2) {
-                // Head gentle look-around while strolling
-                pos.z += sin(t * 1.6 + phase) * 0.03;
-            }
-            pos.x = cx + disp + lx;
-            pos.y = ly + abs(sin(stride)) * 0.055;
-            nrm = normalize(vec3f(nrm.x * facing, nrm.y, nrm.z));
-        } else if (tag == 11) {
-            // Skeletal Walking NPC patrolling North-South along an open street
-            let cz = mx;
-            let walkArg = t * 0.42 + phase;
-            let disp = sin(walkArg) * amp;
-            let vel = cos(walkArg);
-            let facing = select(-1.0, 1.0, vel >= 0.0);
-            let stride = t * 6.4 + phase * 3.0;
-            var lz = (pos.z - cz) * facing;
-            var ly = pos.y;
-            if (boneId == 5 || boneId == 6) {
-                let side = select(-1.0, 1.0, boneId == 5);
-                let hipY = 0.76;
-                let ang = sin(stride) * 0.46 * side;
-                let dy = ly - hipY;
-                let ca = cos(ang); let sa = sin(ang);
-                lz = lz * ca - dy * sa;
-                ly = hipY + lz * sa + dy * ca;
-            } else if (boneId == 3 || boneId == 4) {
-                let side = select(-1.0, 1.0, boneId == 3);
-                let shY = 1.28;
-                let ang = -sin(stride) * 0.38 * side;
-                let dy = ly - shY;
-                let ca = cos(ang); let sa = sin(ang);
-                lz = lz * ca - dy * sa;
-                ly = shY + lz * sa + dy * ca;
-            } else if (boneId == 2) {
-                pos.x += sin(t * 1.6 + phase) * 0.03;
-            }
-            pos.z = cz + disp + lz;
-            pos.y = ly + abs(sin(stride)) * 0.055;
-            nrm = normalize(vec3f(nrm.x, nrm.y, nrm.z * facing));
         }
         // Combat animations (battle monsters only: tag 1..5)
         if (tag >= 1 && tag <= 5) {
@@ -1027,7 +967,7 @@ fn evalMaterial(matId: i32, uv: vec2f, world: vec3f, n: vec3f, tint: vec3f,
         // An ez-tree branch: its bark's colour and normal map (the colour layer is
         // emissiveStr - 1, the normal map the next), at a distance's level of detail.
         let layer = i32(emissiveStr - 0.5);
-        let dist = length(g.camPos.xyz - world);
+        let dist = length(vec3f(g.camPos.x, storeyY(g.camPos.y), g.camPos.z) - world);
         let lod = clamp(log2(max(dist, 0.25) * 6.0), 0.0, 9.0);
         let bark = textureSampleLevel(foliageTex, foliageSamp, uv, layer, lod).rgb;
         let nrm = textureSampleLevel(foliageTex, foliageSamp, uv, layer + 1, lod).rgb * 2.0 - 1.0;
@@ -1159,7 +1099,7 @@ fn evalMaterial(matId: i32, uv: vec2f, world: vec3f, n: vec3f, tint: vec3f,
         // cut out by alpha. The level of detail follows distance, as this branch
         // is not in uniform control flow.
         let layer = i32(emissiveStr - 0.5);
-        let dist = length(g.camPos.xyz - world);
+        let dist = length(vec3f(g.camPos.x, storeyY(g.camPos.y), g.camPos.z) - world);
         let lod = clamp(log2(max(dist, 0.25) * 3.0), 0.0, 9.0);
         let sprig = textureSampleLevel(foliageTex, foliageSamp, vec2f(uv.x, 1.0 - uv.y), layer, lod);
         let hue = tint / max(dot(tint, vec3f(0.3333)), 0.01);
@@ -1234,6 +1174,8 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     // its pattern read from a point slid along x by speed * time, wrapped
     // every 4096 m; its light and shadow stay where the surface is.
     var mw = v.world;
+    let wy = storeyY(v.world.y);
+    mw.y = wy;
     if (v.mat.w < -500.0) {
         let sx = (-v.mat.w - 1000.0) * time;
         mw.x += sx - 4096.0 * floor(sx / 4096.0);
@@ -1253,7 +1195,7 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     pmSurf.metal = 0.0;
     if (isPmMat) {
         var pmPos = mw;
-        if (camDist < 14.0 && g.omen.y < 0.5) {
+        if (camDist < 14.0 && g.omen.y % 2.0 < 0.5) {
             pmPos = pmPomOffset(mw, baseN, viewDir, matId, 0.035);
         }
         pmSurf = pmEvalTriplanar(pmPos, baseN, matId, v.color.rgb, v.mat.z);
@@ -1309,7 +1251,7 @@ fn fs(v: VSOut) -> @location(0) vec4f {
         metal = pmSurf.metal;
         // Preserve damp floor moss on dungeon stone (matId == 0) & specular puddles on flagstone (matId == 1)
         if (matId == 0 && mode == 0) {
-            let damp = smoothstep(0.85, 0.0, v.world.y) * smoothstep(0.35, 0.72, fbm3(v.world.xz * 1.8 + vec2f(v.world.y * 2.0)));
+            let damp = smoothstep(0.85, 0.0, wy) * smoothstep(0.35, 0.72, fbm3(v.world.xz * 1.8 + vec2f(wy * 2.0)));
             albedo = mix(albedo, albedo * vec3f(0.58, 0.68, 0.52), damp * 0.55);
             rough = mix(rough, 0.28, damp * 0.7);
         } else if (matId == 1) {
@@ -1332,7 +1274,7 @@ fn fs(v: VSOut) -> @location(0) vec4f {
 
     // Cistern splash-zone waterline wetness (darkened damp stone + low roughness sheen near floor)
     let isCistern = (mode == 0) && (g.fogColor.b > g.fogColor.r * 1.15);
-    let wet = pmWaterlineWetness(v.world.y, isCistern);
+    let wet = pmWaterlineWetness(wy, isCistern);
     if (wet > 0.001 && (matId == 0 || matId == 1 || matId == 14)) {
         albedo *= mix(1.0, 0.70, wet);
         rough = mix(rough, 0.14, wet);
@@ -1346,10 +1288,13 @@ fn fs(v: VSOut) -> @location(0) vec4f {
     // Contact ambient occlusion near floor (y=0) and dungeon ceiling (y=3)
     var ao = clamp(v.color.a, 0.25, 1.0);
     if (toon) { ao = mix(1.0, ao, 0.25); }
-    let floorAO = smoothstep(0.0, 0.48, v.world.y);
+    // Below ground a storey is 3.2 m, and a great hall has two; its walls run
+    // on past the first with no dark band between.
+    let upper = mode == 0 && wy > 3.2;
+    let floorAO = select(smoothstep(0.0, 0.48, wy), 1.0, upper);
     ao *= mix(0.62, 1.0, floorAO);
     if (mode == 0) {
-        let ceilAO = smoothstep(3.0, 2.52, v.world.y);
+        let ceilAO = select(smoothstep(3.0, 2.52, wy), smoothstep(6.3, 5.7, wy), upper);
         ao *= mix(0.68, 1.0, ceilAO);
     }
 
@@ -1416,7 +1361,7 @@ fn fs(v: VSOut) -> @location(0) vec4f {
 
     // Distance + subtle height atmospheric fog
     let dist = length(g.camPos.xyz - v.world);
-    let heightMod = exp(-max(v.world.y, 0.0) * g.fogColor.a);
+    let heightMod = exp(-max(wy, 0.0) * g.fogColor.a);
     let fog = 1.0 - exp(-dist * g.skyHorizon.a * mix(0.65, 1.0, heightMod));
     color = mix(color, g.fogColor.rgb, clamp(fog, 0.0, 0.96));
 

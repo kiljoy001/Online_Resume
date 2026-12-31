@@ -39,7 +39,8 @@ import { MdDriver, BANDS } from "../OnlineResume/wwwroot/webgpu/md-driver.js";
 import { meshBuilder, rankOf, strikeSpots, foeMarks, FALL_START, FALL_SECONDS } from "../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12";
 import { VERTEX_FLOATS } from "../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=4";
 import {
-    mechProgress, boneMatrix, trackMechanisms, ladderEnds, climbCamera, layoutKey,
+    hallLevels,
+    levelMaps, ladderSide, hallFires, STOREY, mechProgress, boneMatrix, trackMechanisms, ladderEnds, climbCamera, layoutKey,
     CLIMB_SECONDS, LEVER_SECONDS, rotatePoint,
     stepAside, ASIDE_ROOM, ASIDE_REACH,
 } from "../OnlineResume/wwwroot/webgpu/mechanisms.js?v=4";
@@ -303,9 +304,20 @@ test("moves: what flies leaves the hand and comes to each in turn", async () => 
         assert.ok(near(m.pose(b, 10), ...from, 0.05), `${kind} starts in the hand`);
         assert.ok(near(m.pose(b, 10 + m.flightOf(kind) - 0.001), ...from, 0.1), `${kind} comes home to it`);
         const when = m.reachOf(kind, 3);
-        assert.ok(when[0] < when[1] && when[1] < when[2] && when[2] <= m.LONGEST + 1e-9, "one after another");
+        assert.ok(when[0] < when[1] && when[1] < when[2] && when[2] <= m.THROWN + 1e-9, "one after another");
         [-3, 0, 3].forEach((x, k) => assert.ok(Math.abs(m.pose(b, 10 + when[k]).x - x) < 0.05, `${kind} is on the ${k + 1}. as it is struck`));
-        assert.equal(m.stageMove(kind, { targets, from }, 10).filter((x) => x.p === "slice").length, 1, "there is one of it");
+        const all = m.stageMove(kind, { targets, from }, 10).filter((x) => x.p === "slice");
+        assert.equal(all.length, 1, "there is one of it");
+        // It spins flat, and goes round in one curve: no corner, and no jump.
+        const [w] = all, P = [];
+        assert.ok(m.pose(w, 10.3).lay > 0.9, `${kind} lies flat`);
+        for (let t = 0; t <= w.life; t += 0.005) P.push(m.pose(w, 10 + t));
+        for (let i = 2; i < P.length; i++) {
+            const a = [P[i - 1].x - P[i - 2].x, P[i - 1].z - P[i - 2].z], c = [P[i].x - P[i - 1].x, P[i].z - P[i - 1].z];
+            const la = Math.hypot(...a), lc = Math.hypot(...c);
+            assert.ok(lc < 0.4, `${kind} jumps`);
+            if (la > 0.03 && lc > 0.03) assert.ok((a[0] * c[0] + a[1] * c[1]) / la / lc > 0.8, `${kind} turns a corner at ${i * 5} ms`);
+        }
     }
     const arrow = m.stageMove("bow", { targets: [targets[0]], from }, 0)[0];
     assert.ok(near(m.pose(arrow, 0), ...from, 0.05) && near(m.pose(arrow, 0.14), 3, 1.3, -1.2, 0.1), "an arrow goes from the hand to the mark");
@@ -326,7 +338,7 @@ test("moves: what flies leaves the hand and comes to each in turn", async () => 
     assert.equal(rain.length, 3);
     assert.ok(rain.every((b) => b.tint[0] > 1.2 && b.tint[2] < 0.5) && !m.MOVE_FX["falling-embers"].some((b) => b.m === "fx_knives"));
     // What only helps the heroes is not a blow at a monster.
-    for (const id of ["ash-ward", "field-dressing", "iron-oath", "arc-screen", "hearth-wall"]) assert.ok(m.helps(id), `${id} helps`);
+    for (const id of ["ash-ward", "field-dressing", "draw-out", "clean-linen", "iron-oath", "arc-screen", "hearth-wall"]) assert.ok(m.helps(id), `${id} helps`);
     for (const id of ["cleave", "knife-rain", "dirge", "bow", ""]) assert.ok(!m.helps(id), `${id} does not`);
     // What a monster took from the heroes is not shown as given back, nor its attack as a guard.
     const main = fs.readFileSync(path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/webgpu3d.js"), "utf8");
@@ -603,6 +615,10 @@ test("town: every front and shop front is in the kit, and a town built of it sta
     assert.equal(end, vcount, "the table and the mesh are of one making");
     for (const name of [...Object.values(STYLES).map((s) => s.front), ...Object.values(DOOR_FRONTS), "front_rampart"])
         assert.ok(KIT_PARTS[name], `${name} is in the kit`);
+    // The boat-plank house was black, with a net on it: it is weathered wood with a porthole to each storey.
+    assert.equal(KIT_PARTS.front_plank.panes.length, 2, "a porthole up and a porthole down");
+    for (const [name, style] of Object.entries(STYLES))
+        assert.ok(style.wall.reduce((a, b) => a + b) / 3 > 0.25, `${name}: no house's walls are black`);
     const { rows } = GENERATED_TOWN;
     const gw = rows[0].length, gh = rows.length;
     // the square and four quarters about it, as the game lays them out, in every style by turns
@@ -935,7 +951,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=86"),
+    assert.ok(app.includes("webgpu3d.js?v=92"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -1206,12 +1222,36 @@ test("models: the browser parser actually reads clips from a bin", async () => {
     assert.ok(mesh.skin && mesh.skin.length > 0, "skin weights parsed");
 });
 
-test("walk-cycle: patrols move at walking speed, not a sprint", () => {
+test("town: those who walk about walk where the game says, at a walking pace", async () => {
+    const { stroll, STROLL, HAIL } = await import("../OnlineResume/wwwroot/webgpu/mechanisms.js?v=4");
+    const CELL = 2.8, BEAT = 2.4, FPS = 1 / 60, away = { x: 90, z: 90 };
+    const inst = {};
+    stroll(inst, { x: 1, z: 1 }, CELL, away, FPS);
+    assert.ok(inst._x === 1 && inst._z === 1 && inst._gait === 0, "first seen where they are, standing");
+    // five cells one way, a turn, and five more: a cell at a beat
+    let goal = { x: 1, z: 1 }, last = { x: 1, z: 1 }, quick = 0, behind = 0, stood = 0;
+    for (let b = 0; b < 10; b++) {
+        goal = b < 5 ? { x: goal.x + CELL, z: goal.z } : { x: goal.x, z: goal.z + CELL };
+        for (let t = 0; t < BEAT; t += FPS) {
+            stroll(inst, goal, CELL, away, FPS);
+            quick = Math.max(quick, Math.hypot(inst._x - last.x, inst._z - last.z) / FPS);
+            last = { x: inst._x, z: inst._z };
+            behind = Math.max(behind, Math.hypot(goal.x - inst._x, goal.z - inst._z));
+            if (b > 0 && inst._gait < 0.8) stood++;
+        }
+        if (b === 4) assert.ok(Math.abs(inst._yaw - Math.PI / 2) < 0.02, "they face the way they go");
+    }
+    assert.ok(quick < STROLL * 1.3, `never at a run: ${quick}`);
+    assert.ok(behind < CELL * 1.3, `and never far behind: ${behind}`);
+    assert.equal(stood, 0, "nor do they stop between one cell and the next");
+    assert.ok(Math.abs(inst._dist - Math.hypot(10 * CELL, 0)) < CELL * 0.3, "their feet go as far as they do");
+    // then they stand, and turn to whoever stops by them
+    const eye = { x: goal.x + HAIL - 1, z: goal.z };
+    for (let t = 0; t < 3; t += FPS) stroll(inst, goal, CELL, eye, FPS);
+    assert.ok(inst._gait < 0.01 && Math.hypot(goal.x - inst._x, goal.z - inst._z) < 0.01, "they come to a stand there");
+    assert.ok(Math.abs(inst._yaw - Math.PI / 2) < 0.02, "and look at the party");
     const src = rendererSource();
-    assert.ok(src.includes("const speed = 0.9 * (inst.scale || 1)"),
-        "patrol speed is a constant natural walk");
-    assert.ok(src.includes("dt * speed / (0.73 * (mesh.height || 1)"),
-        "leg phase follows the distance actually travelled");
+    assert.ok(src.includes("inst._dist / (0.73 * (mesh.height || 1)"), "leg phase follows the distance actually travelled");
 });
 
 test("walk-cycle: gait learned from the Rocketbox walk clip", () => {
@@ -1319,20 +1359,6 @@ test("webgpu3d: party bone matrices use the party bake, not NPC fields", () => {
         "party instances get their own bone placement branch");
     assert.ok(seg.includes("C = [inst.mx, 0, inst.mz]; s = inst.es"),
         "party bones are placed at the stage slot with the stage scale");
-});
-
-test("webgpu3d: patrols walk at a constant speed and never collapse to bind pose", () => {
-    const src = rendererSource();
-    const seg = src.split("inst.kind === \"npc\" && inst.walkTag > 0")[1]
-        .split("const bones = sampleClipBones")[0];
-    assert.ok(!seg.includes("Math.sin(walkArg)"),
-        "patrol position must not ride a sine (fast middle, dead ends)");
-    assert.ok(seg.includes("inst._dist"),
-        "patrol advances by distance at a constant speed");
-    assert.ok(!src.includes("bn.t = [bn.t[0] * f"),
-        "bone translations must not be scaled toward bind pose at lane ends");
-    assert.ok(!src.includes("patrol.blend"),
-        "the walk pose must not fade out as the patrol turns");
 });
 
 test("town: a walker and the party do not go through each other", () => {
@@ -1811,7 +1837,7 @@ const doorFloor = (c) => ({ kind: "dungeon", rows: ["#######", "#E." + c + ".T#"
 test("scene-mesh: a secret door is wall to look at, and sinks away when found", () => {
     const wall = meshBuilder(doorFloor("#")), hidden = meshBuilder(doorFloor("D"));
     const extra = (hidden.vertices.length - wall.vertices.length) / VERTEX_FLOATS;
-    assert.ok(extra > 0 && extra <= 2 * 3 * 24, "only a hairline joint on each face sets it apart");
+    assert.ok(extra > 0 && extra <= 2 * 4 * 24, "only a joint and its dust on each face set it apart");
     let glints = 0;
     const doorX = [3 * 2.8, 4 * 2.8];
     for (let i = 0; i < hidden.vertices.length; i += VERTEX_FLOATS) {
@@ -2383,26 +2409,92 @@ test("town-trouble: blue lamps burn blue, glass and light; wolves and the voice 
 // the places its scene sends.
 const GENERATED_TOWN = {"rows": ["#######################", "####.####.G.#####.#####", "####.####...#####.#####", "#..........######.#####", "####.#####.######.#####", "####.#####............#", "####.......##.###.#####", "#....#####.##.###.#####", "####.##..S...R###.#####", "####.##K......###.#.###", "#.....................#", "####.##.O.....#.##.####", "####.##A.....W#.##..###", "#....#.###.........####", "####.......####.##....#", "####.#####.####.##.####", "####.#####.####.##.####", "#.........E...........#", "#######################"], "places": [["barn", 18, 2, 19, 3], ["npc:town", 11, 9, 11, 9], ["well", 8, 11, 8, 11], ["npc:town-inn", 12, 8, 12, 8], ["npc:town-shop", 10, 8, 10, 8], ["hatch", 12, 9, 12, 9], ["square", 7, 8, 13, 12], ["lowstreet", 1, 17, 21, 17], ["stair", 10, 17, 10, 17], ["gate", 10, 1, 10, 1], ["npc:town-gate", 11, 2, 11, 2], ["npc:town-gate", 9, 2, 9, 2]]};
 
+test("vault: whoever lives on a floor stands there, dressed, by a light, on the ground level alone", async () => {
+    const { VAULT_LOOK, townWalkers } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");
+    const { VAULT_WEAR, PARTS, townLook } = await import("../OnlineResume/wwwroot/webgpu/gear.js?v=5");
+    const got = {};
+    const models = { get: (n) => got[n], load(n) { (this.asked ||= new Set()).add(n); } };
+    const rows = ["##########", "#E.......#", "#........#", "##########"];
+    const floor = (places, more = {}) => meshBuilder({ kind: "stair", rows, places, ...more }, { models });
+    floor([["npc:ash-pilgrim", 4, 2, 4, 2]]);
+    assert.ok(models.asked.has("party_warden"), "a body not yet here is asked for");
+    for (const look of Object.values(VAULT_LOOK))
+        for (const n of [look.model, "gear_" + look.model.replace("party_", "")]) got[n] ||= await loadModel(n);
+    for (const [id, look] of Object.entries(VAULT_LOOK)) {
+        const place = ["npc:" + id, 4, 2, 4, 2];
+        assert.deepEqual(townWalkers([place]), [[place], []]);
+        const m = floor([place]), none = floor([]);
+        const who = m.anim.filter((a) => a.kind === "npc");
+        assert.equal(who.length, 1, id);
+        assert.equal(who[0].walker, id, "they turn to whoever comes near");
+        assert.ok(Math.abs(who[0].wx - 4.5 * 2.8) < 1e-6 && Math.abs(who[0].wz - 2.5 * 2.8) < 1e-6, "where the game has them");
+        assert.equal(m.lanterns.length, none.lanterns.length + 1, "by a light");
+        const body = got[look.model].verts.length;
+        const blue = m.indices.filter((v) => m.vertices[v * 16 + 14] % 100 === 20 && m.skin[v * 10 + 8] > 0 &&
+            m.vertices[v * 16 + 10] > 0.12 && m.vertices[v * 16 + 10] > m.vertices[v * 16 + 8] * 2.5).length;
+        assert.ok(!look.suit || blue < 60, id + " is not seen in a hero's blue: " + blue);
+        assert.ok(m.vertices.length > none.vertices.length + body + 5000, "and dressed");
+        const gear = new Set(), g = got["gear_" + look.model.replace("party_", "")];
+        for (let k = 0; k < g.verts.length; k += 16) gear.add(g.verts[k + 6]);
+        for (const part of townLook(look.wear || look.model, look.dyes || 0).keys())
+            assert.ok(gear.has(part), id + " wears a " + PARTS[part] + " that their body has");
+    }
+    assert.deepEqual(Object.keys(VAULT_WEAR).filter((w) => !Object.values(VAULT_LOOK).some((l) => l.wear === w)), []);
+    assert.equal(floor([["npc:nobody", 4, 2, 4, 2]]).anim.filter((a) => a.kind === "npc").length, 0, "nobody is made up");
+    const two = floor([["npc:stair-warden", 4, 2, 4, 2]], { rows: rows.map((r) => r + r), levels: [[0, 0, 10, 4, 0, 0], [10, 0, 10, 4, 0, 0]] });
+    assert.equal(two.anim.filter((a) => a.kind === "npc").length, 1, "not once on every level");
+    const src = rendererSource();
+    assert.ok(src.includes("(pendingDungeonGrid.places || []).length"), "a body that comes in late is stood in its place");
+    assert.ok(src.includes('!state.kind.startsWith("battle") && state.currentRows && state.camera.y < 3.2'), "their speech mark is seen, and not through the floor above");
+});
+
+test("town: the old clerk's hair is white, and the water carrier's of the same model is not", async () => {
+    // two triangles, one of hair and one of skin, each with its place on the
+    // texture; the skin's shares a corner with the hair
+    const verts = new Float32Array(5 * 16), skin = new Float32Array(5 * 10).fill(0.5);
+    [[1.6, 0.077, 0.032, 0.015], [1.6, 0.060, 0.021, 0.007], [1.5, 0.077, 0.032, 0.015], [1.5, 0.889, 0.636, 0.493], [1.45, 0.889, 0.636, 0.493]]
+        .forEach(([y, ...c], i) => { verts[i * 16 + 1] = y; verts.set([...c, 0.92, 15], i * 16 + 8); });
+    const env = { models: { get: (n) => (n === "npc_townsfolk_c" ? { verts, skin, indices: new Uint32Array([0, 1, 2, 2, 3, 4]), clips: [{}] } : undefined), load() {} } };
+    // each corner drawn: whether the texture paints it, and its own colour
+    const drawn = (look) => {
+        const m = meshBuilder({ kind: "town", rows: GENERATED_TOWN.rows, places: [], walkers: [{ n: 0, look, x: 5, y: 10 }] }, env);
+        assert.equal(m.skin.length / 10, m.vertices.length / 16, "a skin for every corner");
+        const at = m.anim.findIndex((a) => a.walker === 0), out = [];
+        for (const v of m.indices)
+            if (m.vertices[v * 16 + 14] % 100 === 20 && m.vertices[v * 16 + 7] === at && m.vertices[v * 16 + 12] === 15)
+                out.push([m.skin[v * 10 + 8] > 0, m.vertices[v * 16 + 8] > 0.5]);
+        return out;
+    };
+    const clerk = drawn(5), carrier = drawn(1);
+    assert.deepEqual(clerk.slice(0, 3), [[false, true], [false, true], [false, true]], "white, and not painted over by the texture");
+    assert.deepEqual(clerk.slice(3), carrier.slice(3), "nothing else of them is changed");
+    assert.ok(carrier.every(([painted]) => painted), "the carrier is as the texture has them");
+});
+
 test("town: a generated town stands its people, hangs its cloth and dresses its troubles where its places say", async () => {
     const { rows, places } = GENERATED_TOWN;
     const CELL = 2.8;
     // a stand-in for the model cache: every NPC model, one vertex, with clips
     const one = { verts: new Float32Array(16), indices: new Uint32Array(0), clips: [{}] };
     const env = { models: { get: (n) => (n === "town_kit" ? undefined : one), load() {} } };
-    const m = meshBuilder({ kind: "town", rows, places }, env);
+    const { townWalkers } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");
+    const about = [["walk:0:2:n", 5, 10, 5, 10], ["walk:3:5:o", 9, 13, 9, 13], ["walk:1:99:o", 9, 14, 9, 14]];
+    const [rest, walking] = townWalkers([...places, ...about]);
+    assert.deepEqual(rest, places, "those who walk about are told apart from the town");
+    assert.deepEqual(walking.map((w) => [w.n, w.x, w.y]), [[0, 5, 10], [3, 9, 13]], "and one who looks like nobody is left out");
+    assert.deepEqual(townWalkers(undefined), [[], []]);
+    const m = meshBuilder({ kind: "town", rows, places, walkers: walking }, env);
     const npcs = m.anim.filter((a) => a.kind === "npc");
-    const standing = npcs.filter((a) => !a.walkTag);
+    const standing = npcs.filter((a) => a.walker === undefined);
     const wantStand = places.filter((p) => p[0].startsWith("npc:"));
     assert.equal(standing.length, wantStand.length, "one of the town's people for each place");
     for (const p of wantStand)
         assert.ok(standing.some((a) => Math.abs(a.wx - (p[1] + 0.5) * CELL) < 1e-6 && Math.abs(a.wz - (p[2] + 0.5) * CELL) < 1e-6),
             `someone stands at ${p[0]}`);
-    const walkers = npcs.filter((a) => a.walkTag);
-    assert.ok(walkers.length >= 3 && walkers.length <= 5, `walkers on its streets (${walkers.length})`);
-    for (const a of walkers) {
-        const cx = Math.floor(a.wx / CELL), cz = Math.floor(a.wz / CELL);
-        assert.notEqual(rows[cz][cx], "#", "a walker walks a street");
-    }
+    const walkers = npcs.filter((a) => a.walker !== undefined);
+    assert.deepEqual(walkers.map((a) => [a.walker, a.wx, a.wz]), walking.map((w) => [w.n, (w.x + 0.5) * CELL, (w.y + 0.5) * CELL]),
+        "and those who walk about are where the game has them");
+    assert.ok(/state\.walkers \|\| \[\]\)\.map\(\(w\) => w\.n \+ ":" \+ w\.look\)/.test(rendererSource()), "a step of theirs does not build the town again");
     assert.ok(m.cloth && m.cloth.pieces.length >= 4, "banners");
     const { MAT_CLOTH } = await import("../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=5");
     const { EMBLEM } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");
@@ -2886,8 +2978,8 @@ test("capes: a hero's cape is cloth hung from the shoulders and kept off the bod
 });
 
 test("town: its people wear what they are given, and a guard's cape is cloth whichever way they face", async () => {
-    const { TOWN_WEAR, PARTS, townLook } = await import("../OnlineResume/wwwroot/webgpu/gear.js?v=4");
-    const { capeOf, wear, MAX_WEARERS } = await import("../OnlineResume/wwwroot/webgpu/capes.js?v=3");
+    const { TOWN_WEAR, PARTS, townLook } = await import("../OnlineResume/wwwroot/webgpu/gear.js?v=5");
+    const { capeOf, wear, MAX_WEARERS } = await import("../OnlineResume/wwwroot/webgpu/capes.js?v=4");
     const got = {};
     for (const name of Object.keys(TOWN_WEAR)) {
         got[name] = await loadModel(name);
@@ -2932,10 +3024,10 @@ test("battle: the fallen of one fight are not missing from the next", async () =
     clearFallen(fx, "r");
     assert.equal(fx.fell.length, 0, "and so does one with others");
     clearFallen(null, "r");
-    const walker = { kind: "npc", name: "npc_guard", walkTag: 10, wx: 1, wz: 2, walkAmp: 3 };
-    const now = [{ ...walker }, { ...walker, wx: 9 }];
-    carryWalks([{ ...walker, _dist: 4.5, _acc: 1, _over: 0, _aside: 0 }], now);
-    assert.ok(now[0]._dist === 4.5 && now[1]._dist === undefined, "a walker goes on from where they were when the town is built again");
+    const walker = { kind: "npc", name: "npc_guard", walker: 2, wx: 1, wz: 2 };
+    const now = [{ ...walker, wx: 9 }, { ...walker, walker: 3 }];
+    carryWalks([{ ...walker, _x: 4, _z: 5, _yaw: 1, _dist: 4.5, _gait: 1 }], now);
+    assert.ok(now[0]._dist === 4.5 && now[0]._x === 4 && now[1]._dist === undefined, "a walker goes on from where they were when the town is built again");
 });
 
 test("models: one that fails to come is asked for again", async () => {
@@ -3032,7 +3124,11 @@ test("attacks: a hero holds what they have equipped", async () => {
     assert.equal(w.weaponShape(""), null, "bare hands are bare");
     assert.equal(w.carry("maul", 0.5), 0);
     assert.ok(Math.abs(w.carry("spear", -1)) > 1.5 && Math.abs(w.carry("spear", 0.45)) < 1e-9, "a spear stands upright until it is used");
-    assert.ok(!w.away("boomerang", -0.1) && w.away("boomerang", 0.3) && !w.away("boomerang", 0.9) && !w.away("blade", 0.3), "what is thrown leaves the hand");
+    assert.ok(!w.away("boomerang", -0.1) && w.away("boomerang", 0.3) && !w.away("boomerang", 0.95) && !w.away("blade", 0.3), "what is thrown leaves the hand");
+    // The thrower waits for it, and one who throws nothing is no slower.
+    assert.deepEqual(w.throwing(0.5, 0.72, 0.3, 0), { end: 0.72, at: 0.5 });
+    const { end } = w.throwing(0, 0.72, 0.3, 0.95);
+    assert.ok(end > 1.25 && Math.abs(w.throwing(end, 0.72, 0.3, 0.95).at - 0.72) < 1e-9 && w.throwing(0.3, 0.72, 0.3, 0.95).at === 0.3);
 });
 
 test("creatures: each has its model, its texture, its clips, and a letter to be sent by", async () => {
@@ -3113,4 +3209,159 @@ test("webgpu3d: a graphics device the browser drops is opened again, and tried f
     const view = rendererSource();
     assert.ok(view.includes("window.gpuAgain(reopen)") && !view.includes("state.running = false"), "the view does not stop for good");
     assert.ok(view.includes("setMesh(buildMesh(state.grid))"), "from the scene as last built, not from a shop's");
+});
+
+test("burdens: the darkest floor below ground is dim and never black", async () => {
+    const { BURDEN_AIR, DIMMEST, dimAtLeast } = await import("../OnlineResume/wwwroot/webgpu/burdens.js?v=4");
+    const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    for (const kind of ["pale", "cistern", "vault", "abyss", "ruin", "pens"])
+        assert.ok(DIMMEST[kind], `${kind} floors have a least light`);
+    for (const [name, air] of Object.entries(BURDEN_AIR))
+        for (const least of Object.values(DIMMEST)) {
+            const lit = dimAtLeast(air.sky, least.above / air.hemi);
+            assert.ok(luma(lit) * air.hemi >= least.above - 1e-6, `${name} is raised to the least light`);
+        }
+    assert.ok(Math.abs(luma(dimAtLeast([0, 0, 0], 0.2)) - 0.2) < 1e-9, "black itself is raised");
+    assert.deepEqual(dimAtLeast([0.5, 0.5, 0.5], 0.2), [0.5, 0.5, 0.5], "what is bright enough is left alone");
+});
+
+test("scene-mesh: a pillar stands floor to ceiling where the map has one", () => {
+    for (const kind of ["stair", "cistern", "vault", "abyss", "ruin", "pens"]) {
+        const room = (c) => ({ rows: ["#####", "#...#", `#.${c}.#`, "#...#", "#####"], kind });
+        const bare = meshBuilder(room(".")), held = meshBuilder(room("O"));
+        const inCell = (m) => {
+            let top = 0, n = 0;
+            for (let i = 0; i < m.vertices.length; i += VERTEX_FLOATS) {
+                const [x, y, z] = m.vertices.slice(i, i + 3);
+                const r = Math.hypot(x - 2.5 * 2.8, z - 2.5 * 2.8);
+                if (r > 0.4 && r < 0.8 && y > 0.3 && y < 3.0) { n++; top = Math.max(top, y); }
+            }
+            return { top, n };
+        };
+        assert.ok(inCell(held).n > inCell(bare).n && inCell(held).top > 2.7, `${kind}: the pillar reaches the ceiling`);
+    }
+});
+
+// ---- great halls: two storeys, a gallery and its ladder
+
+const HALL = ["#########", "#########", "##UrrrT##", "##U...###", "##....###", "##.E..###", "#########"];
+
+test("scene-mesh: a great hall is two storeys high, and its gallery has a rail over the drop", () => {
+    const { high, tall } = hallLevels(HALL);
+    assert.deepEqual([...high].sort(), ["2,2", "3,2", "4,2", "5,2", "6,2"], "the gallery is its row, ladder and chest too");
+    assert.equal(tall.size, 12, "and the floor under it is all of the hall");
+    assert.equal(hallLevels(["###", "#.#", "###"]).tall.size, 0, "a plain room has one storey");
+    for (const kind of ["stair", "cistern", "vault", "abyss", "ruin", "pens"]) {
+        const hall = meshBuilder({ rows: HALL, kind }), V = hall.vertices;
+        const has = (f) => { for (let i = 0; i < V.length; i += VERTEX_FLOATS) if (f(V[i] / 2.8, V[i + 1], V[i + 2] / 2.8)) return true; return false; };
+        assert.ok(has((x, y, z) => Math.abs(y - 6.4) < 0.01 && z > 4 && x > 3 && x < 5), `${kind}: the hall's ceiling is two storeys up`);
+        assert.ok(has((x, y, z) => y > 4.0 && y < 4.2 && x > 3.2 && x < 4.8 && z > 2.9 && z < 3.0), `${kind}: the rail is at the gallery's edge`);
+        assert.ok(has((x, y, z) => Math.abs(y - 3.2) < 0.01 && x > 2.9 && x < 6.1 && z > 1.99 && z < 2.1), `${kind}: the gallery has a floor`);
+        assert.ok(!has((x, y, z) => y < 0.05 && x > 3.3 && x < 5.7 && z > 2.2 && z < 2.8), `${kind}: and nothing of it is left on the ground`);
+    }
+});
+
+test("mechanisms: a hall's ladder is climbed in sight", () => {
+    const ends = ladderEnds(HALL);
+    assert.deepEqual(ends, { low: [2, 3], high: [2, 2] }, "the ladder's foot is in the hall, its head on the gallery");
+    const from = { x: 7, y: 1.6, z: 12.6, yaw: 0, pitch: 0 }, to = { x: 7, y: 4.8, z: 7, yaw: 0, pitch: 0 };
+    const climb = { from, to, ladder: [7, 9.4], face: 0, up: true, start: 0 };
+    let last = 0;
+    for (let t = 0; t < CLIMB_SECONDS; t += 0.02) {
+        const { camera, fade } = climbCamera(climb, t);
+        assert.equal(fade, 0, "the view never goes dark");
+        assert.ok(camera.y >= last - 0.03 && camera.y <= 4.9, "and only rises");
+        last = Math.max(last, camera.y);
+    }
+    assert.ok(Math.abs(last - 4.8) < 0.05, "to the gallery's height");
+    assert.equal(climbCamera(climb, CLIMB_SECONDS), null, "then the game's camera has it");
+});
+
+// ---- floors of many levels: side by side on the map, one over another in the view
+
+// Two levels: the second, five cells by six, lies over the ground from its cell (1, 0).
+const TOWER = {
+    rows: [
+        "#############",
+        "##(....##)..#",
+        "##.....##ooo#",
+        "##.....##ooo#",
+        "##.....##...#",
+        "##..E..##L###",
+        "#############",
+    ],
+    levels: [[0, 0, 8, 7, 0, 0], [8, 0, 5, 7, 1, 0]],
+};
+
+test("levels: each is laid over the ground, ladder over ladder", () => {
+    const maps = levelMaps(TOWER.rows, TOWER.levels);
+    assert.equal(maps.length, 2);
+    assert.ok(maps.every((m) => m.length === 7 && m.every((r) => r.length === 8)), "each as wide as the ground");
+    assert.equal(maps[0][1][2], "(");
+    assert.equal(maps[1][1][2], ")", "the ladder's head is right over its foot");
+    assert.equal(maps[1][3][3], "o");
+    assert.equal(maps[1][3][7], "#", "all is rock about the upper level");
+    assert.equal(ladderSide(maps[0], 2, 1), 0, "the ladder stands against the rock to its north");
+    assert.deepEqual(hallFires(maps).map(([k, , , up]) => [k, up]), [[1, 1]], "one fire hangs in the hall, from the ceiling over it");
+});
+
+test("levels: a tall hall has a fire on every other level of it", () => {
+    const hole = ["#####", "#ooo#", "#ooo#", "#ooo#", "#####"], floor = hole.map((r) => r.replaceAll("o", "."));
+    assert.deepEqual(hallFires([floor, hole, hole, hole, hole]), [[2, 2, 2, 3], [4, 2, 2, 1]]);
+});
+
+test("levels: the upper stands on the lower, open to it over the hall", () => {
+    for (const kind of ["stair", "cistern", "vault", "abyss", "ruin", "pens"]) {
+        const anim = [], m = meshBuilder({ kind, ...TOWER }, { anim }), V = m.vertices;
+        const has = (f) => { for (let i = 0; i < V.length; i += VERTEX_FLOATS) if (f(V[i] / 2.8, V[i + 1], V[i + 2] / 2.8)) return true; return false; };
+        const near = (a, b) => Math.abs(a - b) < 0.02;
+        assert.ok(m.indices.every((i) => i < V.length / VERTEX_FLOATS), `${kind}: every triangle has its corners`);
+        assert.equal(m.skin.length * VERTEX_FLOATS, V.length * 10, `${kind}: every corner has its bones`);
+        assert.ok(has((x, y, z) => near(y, STOREY) && x > 1.9 && x < 5.1 && z > 3.9 && z < 5.1), `${kind}: the second level has a floor`);
+        assert.ok(!has((x, y, z) => y > STOREY - 0.15 && y < STOREY + 0.02 && x > 2.2 && x < 4.8 && z > 2.2 && z < 3.8), `${kind}: but none over the hall`);
+        assert.ok(has((x, y, z) => near(y, STOREY * 2) && x > 2 && x < 5 && z > 2 && z < 4), `${kind}: the hall's ceiling is the top level's`);
+        assert.ok(has((x, y, z) => y > STOREY + 0.75 && y < STOREY + 0.95 && x > 2 && x < 5 && z > 1.9 && z < 2.05), `${kind}: a rail runs along the drop`);
+        const lever = m.anim.find((i) => i.kind === "mech");
+        assert.ok(lever && lever.bones.some((b) => b.pivot[1] > STOREY), `${kind}: a lever upstairs turns where it stands`);
+        assert.ok(m.lanterns.some((l) => l[7] > 12 && l[1] > STOREY), `${kind}: a great fire lights the hall`);
+        assert.ok(m.torches.every((t) => t[1] < STOREY * 2), `${kind}: torches are on their own levels`);
+    }
+});
+
+test("levels: a floor of one level is built as it was", () => {
+    const grid = { kind: "stair", rows: HALL }, a = meshBuilder(grid), b = meshBuilder({ ...grid, levels: [] });
+    assert.deepEqual(a.vertices, b.vertices);
+});
+
+test("levels: the scene's lines are read, and forgotten with the floor", async () => {
+    const { newScene, applyScene, sceneRecord } = await import("../OnlineResume/wwwroot/js/vault-scene.js");
+    const s = newScene();
+    applyScene(s, "kind stair\nlevel 0 0 8 7 0 0\nlevel 8 0 5 7 1 0\nlevel 0 0 0 7 0 0\nlevel x 0 5 7 1 0\ncamera 1500 30400 2500 0 0\n");
+    const r = sceneRecord(s, {});
+    assert.deepEqual(r.levels, TOWER.levels);
+    assert.ok(r.camera.some((v) => Math.abs(v - 30.4) < 1e-6), "the eye may be at the top of a tower");
+    applyScene(s, "kind stair\n");
+    assert.deepEqual(sceneRecord(s, {}).levels, []);
+    const src = rendererSource();
+    assert.ok(src.includes("JSON.stringify(state.levels || [])"), "a floor's levels are part of the mesh key");
+    const razor = fs.readFileSync(new URL("../OnlineResume.Client/Components/VaultGame.razor", import.meta.url), "utf8");
+    assert.ok(razor.includes("levels = scene.Levels"), "the game page passes them on");
+});
+
+test("leaks: a wandering leak drifts without the floor being built again", async () => {
+    const { leakBones, DRIFT_SECONDS } = await import("../OnlineResume/wwwroot/webgpu/mechanisms.js");
+    const m = meshBuilder({ kind: "stair", rows: HALL, leaks: [[4.5, 4.5]] });
+    const slot = m.anim.findIndex((a) => a.kind === "leak"), inst = m.anim[slot];
+    assert.ok(inst, "it is a moving part of the scene");
+    assert.ok(m.skin.some((v, i) => i % 10 === 0 && v === slot + 1), "its corners go with it");
+    const from = inst.at[0], to = [from[0] + 2.8, from[1]];
+    const x = (t, p) => leakBones(inst, [p], t)[0][12];
+    assert.equal(x(10, from), 0, "it starts where it was built");
+    assert.equal(x(11, to), 0, "it glides");
+    const half = x(11 + DRIFT_SECONDS / 2, to);
+    assert.ok(half > 1.2 && half < 1.6, "on its way: " + half);
+    assert.ok(Math.abs(x(12, to) - 2.8) < 1e-6, "and is there");
+    assert.ok(rendererSource().includes("const leakKey = Array.isArray(state.leaks) ? state.leaks.length : 0;"), "where it is does not rebuild the floor");
+    // a place with no leaks has 0 of them, which is what it had: nothing to build again
+    assert.ok(rendererSource().includes("leakKey !== (state.leakKey || 0)"), "and a place without any is not built at every step");
 });

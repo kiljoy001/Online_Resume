@@ -399,7 +399,7 @@ id=swallowtail
 	tier=3
 	text="Two edges and no weight.  The row falls, then the sound."
 
-# weapon, great-boomerang: the same base at three qualities.  Front row first.
+# weapon, great-boomerang: the same base at three qualities.  It hits a whole row.
 id=iron-elbow
 	name=Iron elbow
 	slot=weapon

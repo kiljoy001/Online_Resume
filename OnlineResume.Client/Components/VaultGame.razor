@@ -193,6 +193,7 @@
                     burden = scene.Burden,
                     town = scene.Town,
                     places = scene.Places.Select(p => new object[] { p.Name, p.X, p.Y, p.X2, p.Y2 }).ToArray(),
+                    levels = scene.Levels.Select(l => new[] { l.X, l.Y, l.W, l.H, l.GroundX, l.GroundY }).ToArray(),
                     mapW = scene.MapW,
                     mapH = scene.MapH,
                     camera = new[] { scene.X, scene.Y, scene.Z,

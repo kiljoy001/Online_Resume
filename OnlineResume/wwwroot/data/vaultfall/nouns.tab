@@ -1,0 +1,3474 @@
+schema=noun
+	col=id
+	col=kind
+	col=name
+	col=start
+	col=tell
+	col=show
+	col=turn
+	col=turndo
+	col=turnto
+	col=leads
+	col=open
+	col=ask
+	col=take
+	col=does
+	col=goes
+	col=no
+	col=nodo
+	col=nogoes
+
+id=pell
+	kind=person
+	name=Pell
+
+id=pell.stole
+	start=1
+	tell="Pell's been round every back door in {town} this week with something under her coat. Count your spoons."
+	show="Pell is three steps off, holding her coat shut."
+	turn="Pell thinks it's about the spoons. She empties her coat on the floor and runs, and some of it was never hers or anybody else's. One thing rolls to {hero}'s foot: {prize}."
+	turndo=prize
+	turnto=hiding
+	leads=thing
+	open="Pell comes round the corner fast, with {it} under her coat, and nearly goes through {other}. &quot;I was never here,&quot; she says."
+	ask="Hold it while she hides?"
+	take="Pell goes up a wall you'd have said couldn't be climbed. Boots go by below."
+	goes=owes
+	no="&quot;Fair enough,&quot; says Pell, and is gone."
+
+id=pell.hiding
+	start=1
+	tell="Nobody's seen Pell since the watch knocked at her door. I expect she's gone down where they won't follow."
+	show="There's a pair of boots sticking out from behind a pillar. They're Pell's."
+	turn="Pell begs you, with both hands, to say you haven't seen her. You say it, loudly. Somebody must have been listening, because the footsteps go away."
+	turndo=xp:6d
+	turnto=owes
+	leads=place
+	open="A voice from behind a pillar says, &quot;Is that the watch?&quot; It's Pell. She wants to get to {it} without crossing the open floor alone."
+	ask="Walk in with her?"
+	take="You go four abreast, with Pell bent double behind."
+	goes=owes
+	no="&quot;Then keep walking,&quot; says the pillar, &quot;and don't look round.&quot;"
+
+id=pell.owes
+	tell="Pell says she owes you one. She says that about money all the time. I've never heard her say it about people."
+	show="Pell sees you and puts two fingers to her cap."
+	turn="&quot;That's us square,&quot; Pell says, and puts a purse in {hero}'s hand. It might even be her own."
+	turndo=gold:8d
+	turnto=square
+	leads=thing
+	open="Pell falls in beside {hero}. &quot;I owe you, so here's a tip,&quot; she says. &quot;{it}. I know where they keep it, and they've gone to supper.&quot;"
+	ask="Go and look at it with her?"
+	take="It's where she said, on a shelf behind a curtain. {hero} takes it down."
+	goes=square
+	no="&quot;Then I still owe you,&quot; says Pell, and sighs."
+
+id=pell.square
+	tell="Pell paid for a drink last night. With money. People went outside to look at the sky."
+	show="Pell is leaning on the wall, eating an apple she paid for."
+	turn="Pell tells {by} what you did for her. She makes it better than it was, and {hero} goes red. Nobody puts her right."
+	turndo=allpsycho:25
+	leads=person
+	open="Pell's been keeping an eye on {it}. &quot;Not to rob,&quot; she says. &quot;I'm just worried.&quot;"
+	ask="Go over with her?"
+	take="Pell lets you go first, out of habit."
+	no="&quot;I'll go myself, then,&quot; says Pell, and for once she does."
+
+id=ivo
+	kind=person
+	name="Ivo the mapmaker"
+
+id=ivo.lost
+	start=1
+	tell="Ivo the mapmaker went down to draw the place. He sends up a map every week. They're all of the same corridor."
+	show="Ivo the mapmaker is turning a map round and round under a lamp."
+	turn="Ivo points at where he thinks he is. {hero} points at where he is. He goes white, rubs half the page out, and gives you the half that's right."
+	turndo=map
+	turnto=finishing
+	leads=place
+	open="Ivo the mapmaker is sitting against the wall with ink on his nose. He's been past {it} four times today, and has it down as four places."
+	ask="Go in with him and settle it?"
+	take="Ivo ties a thread to the doorpost before he'll set foot inside."
+	goes=finishing
+	no="&quot;Five, then,&quot; says Ivo sadly, and dips his pen."
+
+id=ivo.paid
+	start=1
+	tell="Don't buy a map off Ivo. He's been paid to leave something out, and he's sorry about it, but not sorry enough to give the money back."
+	show="Ivo the mapmaker sees you, and sits down quickly on his map."
+	turn="Ivo holds out until {hero} asks him nicely. Then he draws in what he was paid to leave off, and gives you the money too. &quot;I can't sleep with it,&quot; he says."
+	turndo="map gold:5d"
+	turnto=finishing
+	leads=place
+	open="Ivo the mapmaker hurries up to you, very pink. &quot;If you were going to look at {it}, don't. It's nothing. It isn't even on the map.&quot;"
+	ask="Go and see for yourselves?"
+	take="Ivo comes too, saying it's nothing, a little quieter each time."
+	goes=finishing
+	no="&quot;Good,&quot; says Ivo miserably. &quot;Good.&quot;"
+
+id=ivo.finishing
+	tell="Ivo says his map's nearly done. There's one room left on it, and he won't say which or why."
+	show="Ivo the mapmaker has a map as big as a bedsheet, with one white patch in the middle."
+	turn="Ivo asks what you've seen and draws while you talk. When he lifts the pen, there's the way down, as neat as a street."
+	turndo=map
+	turnto=done
+	leads=thing
+	open="Ivo the mapmaker has his map spread on the floor, with {it} holding down a corner. &quot;It came with the room I can't draw,&quot; he says."
+	ask="Pick it up and look underneath?"
+	take="The paper underneath is blank, and a bit warm."
+	goes=done
+	no="&quot;Quite right,&quot; says Ivo. &quot;Nor did I.&quot;"
+
+id=ivo.done
+	tell="Ivo's map is up in the window, finished. He's drawn four little people on it, going down. That's you, that is."
+	show="Ivo the mapmaker has no pen in his hand, and doesn't know what to do with the hand."
+	turn="Ivo shakes hands with all of you, twice, and gives you his pen. Then he wants it back. Then he gives you {prize} instead."
+	turndo=prize
+	leads=person
+	open="Ivo the mapmaker has finished his map, and now he's putting the people in. He'd like to draw {it}, but he's too shy to ask."
+	ask="Ask for him?"
+	take="Ivo hides behind the map while you do the talking."
+	no="Ivo draws a small grey smudge, and writes a question mark beside it."
+
+id=quill
+	kind=person
+	name="Mother Quill"
+
+id=quill.feeds
+	start=1
+	tell="Mother Quill's got a pot going down there, for anyone who comes by. Anyone. She doesn't look up first."
+	show="Mother Quill is stirring a pot and humming."
+	turn="Mother Quill puts a bowl in every hand before anyone can say a word. It's barley, and it's hot."
+	turndo=allhp:20
+	leads=person
+	open="Mother Quill bangs a ladle on her pot. &quot;{it} hasn't eaten in two days,&quot; she says. &quot;Won't take it from me. Might from you.&quot;"
+	ask="Take a bowl over?"
+	take="You carry it across without spilling much."
+	no="&quot;I'll leave the lid on, then,&quot; says Mother Quill."
+
+id=quill.drugs
+	start=1
+	tell="I wouldn't touch Mother Quill's soup this week. The last lot who did woke up without their boots."
+	show="Mother Quill is stirring a pot, and looking at your boots."
+	turn="The soup's very good. The next thing {hero} knows, it's later, and the purse is lighter, and somebody's tucked a blanket round everyone."
+	turndo="gold:-4d allhp:25"
+	turnto=seeks
+	leads=thing
+	open="&quot;Sit, sit,&quot; says Mother Quill. There are four bowls out already. On the shelf behind her, where she can't see you looking, is {it}."
+	ask="Reach for it while she pours?"
+	take="{hero} leans over. The ladle stops in the air, but nobody says anything."
+	goes=seeks
+	no="You aren't hungry. Mother Quill puts the bowls away, one by one."
+
+id=quill.seeks
+	tell="Mother Quill's girl went down for water and never came up. That's who the pot's for. She thinks the smell will bring her."
+	show="Mother Quill has set out one more bowl than there are people."
+	turn="&quot;She'd be about your height by now,&quot; Mother Quill tells {hero}. She gives you what she'd been keeping for the girl. It's {prize}."
+	turndo=prize
+	turnto=rests
+	leads=place
+	open="Mother Quill has put out the fire under her pot. &quot;My girl used to play in {it},&quot; she says. &quot;I've never had the nerve to look.&quot;"
+	ask="Look with her?"
+	take="She holds on to {other}'s sleeve all the way."
+	goes=rests
+	no="She nods, and lights the fire again."
+
+id=quill.rests
+	tell="Mother Quill's packed up her pot. She says there's nobody down there she needs to wait for now. She looked all right, saying it."
+	show="Mother Quill is packing her spoons into a box."
+	turn="&quot;I shan't need these,&quot; says Mother Quill, and you're each given a spoon. There's a bottle in with them, and the bottle's the better part."
+	turndo=item:dawn-cordial
+	leads=thing
+	open="Mother Quill is clearing out her kitchen. &quot;Somebody left {it} to pay for soup,&quot; she says. &quot;I don't like it in the house.&quot;"
+	ask="Take it off her shelf?"
+	take="She opens the door and stands well back."
+	no="&quot;I'll bury it, then,&quot; she says. &quot;Deep.&quot;"
+
+id=inspector
+	kind=person
+	name="the inspector"
+
+id=inspector.counts
+	start=1
+	tell="The {faction} has sent an inspector down to count things. He's counted the stairs. He got a different number coming back."
+	show="The inspector is writing down how many of you there are."
+	turn="The inspector counts you, twice, and asks who the fifth one is. There isn't a fifth one. He writes that down as well."
+	turndo=xp:8d
+	turnto=doubts
+	leads=thing
+	open="A man in a clean collar holds up a hand. He's the {faction}'s inspector, and {it} is on his list. He'd rather somebody else picked it up."
+	ask="Pick it up for him?"
+	take="&quot;Mind it,&quot; says the inspector, licking his pencil."
+	goes=doubts
+	no="He writes NOT SEEN, and blots it."
+
+id=inspector.bribed
+	start=1
+	tell="That inspector says everything below is in order. He said it before he went down. He's got a new watch."
+	show="The inspector is looking hard at his new watch."
+	turn="The inspector asks what it would cost for you not to have seen him. He names a figure before you can. It's quite a good one."
+	turndo=gold:9d
+	turnto=doubts
+	leads=place
+	open="The {faction}'s inspector is nailing a board across the way to {it}. The board says SAFE. &quot;There's nothing in there,&quot; he says, &quot;so there's no need to check.&quot;"
+	ask="Check?"
+	take="It only takes {hero} one pull to have the board off."
+	goes=doubts
+	no="He gives the last nail a tap, and doesn't meet your eye."
+
+id=inspector.doubts
+	tell="The inspector's written a true report, and now he doesn't know where to put it. He's been carrying it round all week."
+	show="The inspector has a page in his hand that he keeps folding smaller."
+	turn="The inspector gives you the page. &quot;It says what they did down here,&quot; he says. &quot;Somebody ought to have a copy who can run.&quot; He looks ten years younger."
+	turndo=xp:12d
+	turnto=quit
+	leads=person
+	open="The inspector catches {lead}'s arm. &quot;There's a name missing from my report,&quot; he says. &quot;{it} knows it, and won't talk to a man in a collar.&quot;"
+	ask="Do the asking for him?"
+	take="The inspector takes his collar off and stands where he can hear."
+	goes=quit
+	no="&quot;No,&quot; says the inspector. &quot;I wouldn't either.&quot;"
+
+id=inspector.quit
+	tell="There's a collar nailed to the {faction}'s front door. Nobody's taken it down. They're all pretending it's a notice."
+	show="The inspector has no collar on, and is whistling badly."
+	turn="The inspector tells you where the {faction} keeps its emergency money. &quot;I counted it,&quot; he says. &quot;Every month.&quot; It's behind the third brick along."
+	turndo=gold:10d
+	leads=thing
+	open="The man who used to be the {faction}'s inspector is sitting beside {it}. &quot;They had this down as a chair,&quot; he says. &quot;For eleven years.&quot;"
+	ask="Have a proper look at it?"
+	take="He turns to a clean page."
+	no="&quot;I'll put down chair,&quot; he says, and laughs until he coughs."
+
+id=lost
+	kind=person
+	name="{lost}"
+
+id=lost.strayed
+	start=1
+	tell="{folk} still puts a light in the window for {lost}. I've never had the heart to say anything."
+	show="Somebody thin is standing at the edge of the light. It's {lost}, the one {folk} lost."
+	turn="{lost} says the name of {town}, as if trying it out. You give directions, and bread. {lost} says the way over and over, going up."
+	turndo=allpsycho:20
+	turnto=sent
+	leads=place
+	open="A thin figure stops dead in your light. It's {lost}, that {folk} has been asking after. &quot;I got as far as {it},&quot; says {lost}, &quot;and I can't seem to get past.&quot;"
+	ask="Walk through it together?"
+	take="{lost} takes hold of {hero}'s belt and shuts both eyes."
+	goes=sent
+	no="{lost} nods, and sits down to wait for somebody else."
+
+id=lost.stays
+	start=1
+	tell="There's talk that {home}'s {lost} isn't lost at all. There's talk that {lost} got down there, looked round, and liked it."
+	show="{lost} has both feet up on a box. {folk} would have a fit."
+	turn="&quot;Don't tell {home},&quot; says {lost}. &quot;Or do, but say I'm fat and happy.&quot; You get a bottle to go away with, and the use of a door you hadn't noticed."
+	turndo="item:black-stout map"
+	turnto=sent
+	leads=thing
+	open="There's a curtain across the passage, and behind it a chair, a kettle, and {lost}, who {folk} thinks is dead. {it} has the best place on the shelf."
+	ask="Ask to see it?"
+	take="&quot;Everybody does,&quot; says {lost}, and gets it down."
+	no="You're given tea. Nobody brings up {home}."
+
+id=lost.hunted
+	start=1
+	tell="If {folk} asks, I never said this. {lost} took something from down there, and whatever it belonged to wants it back."
+	show="{lost}, the one {folk} lost, is running, and looks round, and keeps running."
+	turn="{lost} goes straight through the middle of you without stopping. What was chasing {lost} does stop."
+	turndo=fight
+	turnto=sent
+	leads=thing
+	open="{lost}, that {folk} has been missing, skids round the corner with {it}. &quot;It's this they want,&quot; says {lost}. &quot;I can't run any further with it.&quot;"
+	ask="Take it for now?"
+	take="{lost} drops down against the wall and breathes."
+	goes=sent
+	no="{lost} looks at you, and then runs again."
+
+id=lost.sent
+	tell="{folk} got a letter. From {lost}! It's four lines long and two of them are about the food. The whole street's had it read to them."
+	show="{lost} is leaning on the wall, writing a letter to {home} on one knee."
+	turn="{lost} gives you a letter for {home}, and something for the carriage."
+	turndo=gold:6d
+	leads=person
+	open="{lost} waves a pencil at you. &quot;I'm writing to {home} about everyone down here,&quot; says {lost}. &quot;What would you say {it} is like?&quot;"
+	ask="Go over and find out?"
+	take="{lost} follows with the pencil."
+	no="{lost} writes ALL RIGHT, I SUPPOSE, and underlines it."
+
+id=sister
+	kind=person
+	name="the silent sister"
+
+id=sister.vow
+	start=1
+	tell="There's a sister walking down through the vault who won't speak till she's reached the bottom. I said good morning to her and felt a fool."
+	show="The silent sister is standing with her hands in her sleeves."
+	turn="The silent sister looks at each of you in turn, and then puts a thumb to {hero}'s forehead. It's like a drink of cold water."
+	turndo="allmagic:20 allpsycho:15"
+	turnto=sings
+	leads=place
+	open="A sister in grey steps out in front of you, a finger to her lips. She points at {it}, then at herself, then holds up both empty hands."
+	ask="Go in ahead of her?"
+	take="She walks exactly where you walk."
+	goes=sings
+	no="She bows, and waits for somebody braver. She doesn't seem to hold it against you."
+
+id=sister.carries
+	start=1
+	tell="That silent sister's carrying a piece of a seal back to where it came from. It's why she won't talk. It listens."
+	show="The silent sister has one hand shut tight round something."
+	turn="She opens the hand. It's a chip of {keeper}'s seal, and it hums at {hero} like a wasp in a jar. She shuts the hand, and something a long way down lets go of a breath."
+	turndo=xp:9d
+	turnto=sings
+	leads=person
+	open="The silent sister holds up a slate. It says ASK, and has an arrow on it. The arrow points at {it}."
+	ask="Go and ask?"
+	take="She comes along behind, holding the slate in front of her like a tray."
+	goes=sings
+	no="She wipes the slate with her sleeve, slowly."
+
+id=sister.false
+	start=1
+	tell="That silent sister isn't keeping a vow. My cousin heard her swearing at a door. She's hiding her voice, because somebody would know it."
+	show="The silent sister pulls her hood down further."
+	turn="&quot;Oh, have it your way,&quot; says the silent sister, in a voice like a drayman's. She used to be somebody at the {faction}, and she pays you to forget it."
+	turndo=gold:7d
+	turnto=sings
+	leads=thing
+	open="The silent sister is hissing at {it}, which won't go in her bag. She sees you, and goes holy all over."
+	ask="Give her a hand with it?"
+	take="&quot;Ta,&quot; says the silent sister, and then shuts her eyes in despair."
+	goes=sings
+	no="She blesses you. It looks quite a lot like a rude sign."
+
+id=sister.sings
+	tell="You can hear that sister all the way up the shaft now. She's making up for lost time. I've shut my window."
+	show="The silent sister is singing, loudly, a song about a miller."
+	turn="She makes you learn the chorus. It's not a holy song, but by the end of it nobody's afraid of anything."
+	turndo=allpsycho:30
+	leads=place
+	open="The silent sister isn't silent any more. &quot;Listen to the echo in {it}!&quot; she shouts. &quot;You have to hear it with four!&quot;"
+	ask="Go in and sing?"
+	take="She counts you in."
+	no="She sings you off down the passage instead."
+
+id=barrow
+	kind=person
+	name="Old Barrow"
+
+id=barrow.digs
+	start=1
+	tell="Old Barrow digs a grave a day down there. There isn't one dead a day. He says he likes to be ahead."
+	show="Old Barrow is up to his chest in a hole."
+	turn="Old Barrow looks {hero} up and down and writes a number on a bit of wood. Then he crosses it out. &quot;Not this week,&quot; he says, and seems pleased for you."
+	turndo=allhp:15
+	turnto=glad
+	leads=thing
+	open="Old Barrow leans out of a hole he's digging. &quot;Found this at five foot,&quot; he says. &quot;It wasn't buried. It was put.&quot; It's {it}."
+	ask="Lift it out for him?"
+	take="It comes up without any dirt on it at all."
+	goes=glad
+	no="&quot;Back it goes, then,&quot; says Old Barrow, and starts shovelling."
+
+id=barrow.wrong
+	start=1
+	tell="Old Barrow buried someone who wasn't dead. He heard the knocking the day after. He's been down there ever since, trying to find which one."
+	show="Old Barrow has his ear to the ground and a hand up for quiet."
+	turn="&quot;There!&quot; says Old Barrow, and you all dig. The box is empty. It's been opened from the inside, politely, with a hinge pin. Old Barrow sits down and cries with relief."
+	turndo=xp:12d
+	turnto=glad
+	leads=place
+	open="Old Barrow is going along the wall, knocking and listening. &quot;I put someone down who was still breathing,&quot; he says. &quot;It was somewhere near {it}.&quot;"
+	ask="Go in and help him listen?"
+	take="He gives {other} the spade and goes first."
+	goes=glad
+	no="He moves a yard along, and knocks, and listens."
+
+id=barrow.robs
+	start=1
+	tell="Barrow digs them in by day and digs them up by night. He's got three good coats and he's never bought one."
+	show="Old Barrow is wearing two coats, one of them with a hole over the heart."
+	turn="Old Barrow tries to sell you a ring, then looks at your faces, and gives you the whole bag. &quot;They weren't using it,&quot; he says."
+	turndo=gold:9d
+	turnto=glad
+	leads=person
+	open="Old Barrow has a sack that clinks. &quot;I've a ring here that was meant for {it},&quot; he says. &quot;I can't sell it. It keeps coming off my finger.&quot;"
+	ask="Take it over for him?"
+	take="The ring sits quite still in {hero}'s hand."
+	goes=glad
+	no="&quot;Then it'll have to go back in the ground,&quot; says Old Barrow, &quot;and so will I.&quot;"
+
+id=barrow.glad
+	tell="Old Barrow's filled in all his holes and planted beans on them. He says nobody's due."
+	show="Old Barrow is asleep on his spade with his hat over his face."
+	turn="Old Barrow gives you a bag of beans, and a thing he dug up once and never liked to sell. It's {prize}."
+	turndo=prize
+	leads=place
+	open="Old Barrow has a tray of seedlings. &quot;I thought I'd plant up {it},&quot; he says. &quot;It could do with something alive in it.&quot;"
+	ask="Carry the tray in for him?"
+	take="He shows you how deep, with his thumb."
+	no="&quot;They'll keep,&quot; says Old Barrow, and waters them from his hat."
+
+id=corin
+	kind=person
+	name="Sir Corin"
+
+id=corin.boasts
+	start=1
+	tell="Sir Corin says he's been to the bottom and killed what's there. He tells it beautifully. It had four heads last time."
+	show="Sir Corin is telling a wall how he did it."
+	turn="Sir Corin tells you about the monster. Something hears itself being talked about, and comes to see. Sir Corin finds he's needed elsewhere."
+	turndo=fight
+	turnto=ashamed
+	leads=thing
+	open="&quot;Friends!&quot; cries Sir Corin. &quot;You'll have heard how I won {it}?&quot; He has it under a cloth, and hasn't looked at it himself."
+	ask="Take the cloth off?"
+	take="The cloth sticks a bit, then comes."
+	goes=ashamed
+	no="&quot;Some can't bear to look,&quot; says Sir Corin, relieved."
+
+id=corin.afraid
+	start=1
+	tell="Sir Corin's been sat on the same step for nine days. He tells people he's guarding it."
+	show="Sir Corin is sitting on a step with his sword across his knees, guarding it."
+	turn="&quot;I'm not guarding it,&quot; says Sir Corin. &quot;I can't get up.&quot; {hero} sits with him. After a while he can, and he gives you the bottle he'd been saving for courage."
+	turndo=item:black-stout
+	turnto=brave
+	leads=place
+	open="Sir Corin is standing very straight outside {it}. &quot;After you,&quot; he says. He's said it to everyone who's come by, all day."
+	ask="Go in first?"
+	take="He comes in behind you with his eyes shut and his sword out, which is worse."
+	goes=brave
+	no="&quot;No, no,&quot; says Sir Corin. &quot;After you.&quot; You leave him to it."
+
+id=corin.ashamed
+	tell="Sir Corin stood up in the Low Lantern and said none of it was true. You could have heard a mouse. Then somebody clapped."
+	show="Sir Corin is picking the gold thread off his own cloak."
+	turn="&quot;I never killed anything,&quot; Sir Corin says. &quot;I found it dead.&quot; He gives you the money he made from telling it."
+	turndo=gold:10d
+	turnto=brave
+	leads=person
+	open="Sir Corin has taken his spurs off. &quot;I told a story once about saving {it},&quot; he says. &quot;It was the other way round. I'd like to say so.&quot;"
+	ask="Go with him?"
+	take="He says it quickly, looking at his boots."
+	goes=brave
+	no="&quot;Tomorrow, then,&quot; says Sir Corin."
+
+id=corin.brave
+	tell="Sir Corin held a stair alone last night, so they say. He didn't say it. Somebody else did. That's how I know it's true."
+	show="Sir Corin has a black eye and a quiet way of standing."
+	turn="Sir Corin walks with you as far as the corner and shows you where to put your feet. He doesn't tell a single story."
+	turndo=xp:10d
+	leads=thing
+	open="Sir Corin is holding a door shut with his back. He nods at {it}, on the floor. &quot;They want that,&quot; he says. &quot;I'd sooner they didn't get it.&quot;"
+	ask="Pick it up?"
+	take="Behind the door, everything goes quiet."
+	no="&quot;No matter,&quot; says Sir Corin, and sets his feet."
+
+id=wick
+	kind=person
+	name="young Wick"
+
+id=wick.lives
+	start=1
+	tell="There's a lad lives down there, called Wick. He isn't lost. He gets quite cross if you say so."
+	show="Young Wick is up on a ledge, swinging his feet."
+	turn="Wick knows every way there is down here, and thinks yours is stupid. He draws you a better one in the dust."
+	turndo=map
+	turnto=trusts
+	leads=place
+	open="&quot;You don't want to go that way,&quot; says a voice. It's a boy called Wick, up on a ledge. &quot;I'll show you {it}. Nobody ever lets me show them.&quot;"
+	ask="Let him show you?"
+	take="Wick goes ahead, walking backwards so as not to miss your faces."
+	goes=trusts
+	no="&quot;You're all the same,&quot; says Wick, and throws a very small stone."
+
+id=wick.keeps
+	start=1
+	tell="Young Wick's feeding something down there. He was up here asking for bones, big ones, and he wouldn't say what for."
+	show="Young Wick is standing in front of a hole with his arms out, so you can't see it."
+	turn="&quot;Don't shout,&quot; says Wick. &quot;She doesn't like it.&quot; {hero} sneezes. She doesn't like that either."
+	turndo=fight
+	turnto=trusts
+	leads=thing
+	open="A boy called Wick is trying to get {it} away from something down a hole. &quot;Drop it,&quot; he's saying. &quot;Good girl. Drop it.&quot;"
+	ask="Reach in and get it?"
+	take="Whatever has the other end lets go, after a think."
+	goes=trusts
+	no="&quot;She's only playing,&quot; says Wick."
+
+id=wick.hides
+	start=1
+	tell="The {faction} is asking after a boy called Wick. They say he's theirs. I told them I'd seen him going the other way."
+	show="Young Wick is behind {other} before anyone sees him move."
+	turn="Wick makes you promise not to tell, and then makes you say it again slower. He pays you, in a very grown-up way, out of a sock."
+	turndo=gold:5d
+	turnto=trusts
+	leads=person
+	open="A boy called Wick pulls at {hero}'s sleeve. &quot;Is {it} from the {faction}?&quot; he whispers. &quot;They said they'd send someone.&quot;"
+	ask="Go and find out?"
+	take="Wick watches from behind a barrel."
+	goes=trusts
+	no="&quot;I'll stay in the wall, then,&quot; says Wick."
+
+id=wick.trusts
+	tell="Young Wick's told all the children up here that you're his. Not his friends. Just his."
+	show="Young Wick is waving with his whole arm."
+	turn="Wick has a present for you. He's wrapped it in a page from somebody's prayer book. It's {prize}."
+	turndo=prize
+	leads=thing
+	open="Wick comes up with something behind his back. &quot;Guess,&quot; he says. Nobody guesses. It's {it}."
+	ask="Let him put it in your hands?"
+	take="&quot;Careful,&quot; says Wick, who hasn't been."
+	no="&quot;You didn't even guess,&quot; says Wick."
+
+id=tall
+	kind=person
+	name="the tall man"
+
+id=tall.waits
+	start=1
+	tell="There's a tall man down there who's waiting for somebody. He's very polite. He asks your name, and looks, and says no, not you."
+	show="The tall man is standing where two passages meet, with his hat in his hands."
+	turn="&quot;Is it you?&quot; the tall man asks {hero}. He looks for a long time. &quot;Not yet,&quot; he says, and steps aside, and the ache goes out of everyone's legs."
+	turndo=allhp:20
+	turnto=follows
+	leads=person
+	open="The tall man lifts his hat. &quot;Forgive me,&quot; he says. &quot;I'm looking for someone, and I wonder whether it's {it}. I'd only frighten people, if I asked.&quot;"
+	ask="Ask for him?"
+	take="&quot;I'll wait here,&quot; says the tall man. &quot;I'm good at it.&quot;"
+	goes=follows
+	no="&quot;Then I'll wait,&quot; says the tall man."
+
+id=tall.bargains
+	start=1
+	tell="If the tall man offers you a bargain, read it. My uncle got his hair back, and I won't say what he gave."
+	show="The tall man has a paper and a pen ready."
+	turn="The tall man buys a memory from {hero}. It's a small one, of a wet afternoon. He pays well. {hero} can't think what's missing."
+	turndo="gold:12d psycho:-20"
+	turnto=owed
+	leads=thing
+	open="&quot;I'd like to lend you this,&quot; says the tall man, and puts {it} on the ground between you. &quot;Only until you've touched it.&quot;"
+	ask="Touch it?"
+	take="&quot;Thank you,&quot; says the tall man, and writes down the time."
+	goes=owed
+	no="&quot;Most people do,&quot; says the tall man. He isn't put out."
+
+id=tall.follows
+	tell="The tall man's started walking. He goes along behind people. He doesn't do anything. He just knows where they're going."
+	show="The tall man is at the far end of the passage. He was at the far end of the last one, too."
+	turn="{hero} turns round and asks him what he wants. Nobody ever has. He thinks about it, and then he tells you what's round the next corner, and he's right."
+	turndo="map xp:6d"
+	turnto=owed
+	leads=place
+	open="The tall man has been behind you for an hour. Now he's in front, beside the way to {it}, holding out an arm like a doorman."
+	ask="Go in?"
+	take="He counts you as you pass. He seems to get the number he wanted."
+	goes=owed
+	no="He lowers the arm, and writes something very small in a very small book."
+
+id=tall.owed
+	tell="I said your name in front of the tall man, just in passing, and he took his hat off."
+	show="The tall man takes his hat off when he sees {lead}."
+	turn="&quot;I find I'm in your debt,&quot; says the tall man, as if it were a cold coming on. He breathes on {hero}'s sword hand. It's ached for a year, and it stops."
+	turndo="allhp:20 allmagic:20"
+	leads=thing
+	open="The tall man is sitting down, which makes him about your height. He has {it} in front of him. &quot;What do people do with these?&quot; he asks."
+	ask="Show him?"
+	take="He watches your hands very closely."
+	no="&quot;No,&quot; he says. &quot;I didn't think it was something you could explain.&quot;"
+
+id=bell
+	kind=thing
+	name="the black bell"
+
+id=bell.tied
+	start=1
+	tell="There's a black bell going about with a rag tied round the clapper. Leave the rag on, that's all I know."
+	show="There's a rag tied tight round the clapper."
+	turn="The rag comes off in {hero}'s hand. The bell rings once. Somewhere near, something that had been asleep for a long time sits up."
+	turndo=fight
+	turnto=rung
+
+id=bell.warns
+	start=1
+	tell="That black bell rings by itself when somebody's going to be hurt. It's never wrong. It's never early, either."
+	show="It's ringing, very quietly, with nobody touching it."
+	turn="It stops dead when {hero} takes it. A slab comes down where {hero} had been standing. {by} looks at the slab, and then at the bell."
+	turndo=xp:10d
+	turnto=rung
+	leads=place
+	open="The black bell is standing in the middle of the passage, ringing by itself. When {hero} takes a step towards {it}, the ringing stops."
+	ask="Go in?"
+	take="The bell doesn't make another sound."
+	goes=rung
+	no="You can hear it for three more corridors."
+
+id=bell.calls
+	start=1
+	tell="They used that black bell to call the men up out of the works. They say some of them are still coming."
+	show="The word SUPPER is scratched inside it."
+	turn="{hero} gives it a swing. Boots answer, a great many, tired, a long way down. Nobody comes, but there's a row of lunch tins when you turn round. One's still warm."
+	turndo=allhp:20
+	turnto=rung
+
+id=bell.rung
+	tell="Somebody's rung that black bell. My teeth knew about it before I did."
+	show="There's a crack down one side of it, and the edges are bright."
+	turn="It won't ring any more. It purrs, though, if you hold it against your chest. {hero} holds it a good while, and gives it back slowly."
+	turndo=allmagic:20
+
+id=lamp
+	kind=thing
+	name="the green lamp"
+
+id=lamp.burns
+	start=1
+	tell="There's a lamp with a green flame that's never been filled. Ask yourself what it's burning."
+	show="The flame is green, and there's no oil in it."
+	turn="It burns higher the moment {hero} has it. {hero}'s hands go cold, and then everybody else's. It takes {by} two tries to blow it out."
+	turndo="allmagic:-15 xp:12d"
+	turnto=out
+
+id=lamp.shows
+	start=1
+	tell="Look at a person by that green lamp and you see them as they are. My sister broke off an engagement."
+	show="In its light, {by} has no shadow."
+	turn="You hold it up and look at each other. Nobody says what they saw. {other} gives {hero} a very hard hug."
+	turndo=allpsycho:30
+	turnto=out
+	leads=place
+	open="A green lamp is burning on the floor, all by itself. In its light there's a way through to {it}. When {hero} covers the lamp, there's only wall."
+	ask="Go through while it's lit?"
+	take="You go through sideways, one at a time, not breathing much."
+	goes=out
+	no="You leave the lamp burning for whoever it's meant for."
+
+id=lamp.leads
+	start=1
+	tell="Follow the green lamp and it'll take you to money. It doesn't care whose, or what's sitting on it."
+	show="The flame leans over to one side, though there's no draught."
+	turn="You go the way the flame leans, to a loose stone with a purse behind it. The flame stands up straight again, like a dog that's done its trick."
+	turndo=gold:9d
+	turnto=out
+	leads=place
+	open="There's a green lamp hanging from a nail. Its flame is lying over flat, like a finger, pointing at {it}."
+	ask="Go where it points?"
+	take="The flame shakes with excitement, if a flame can."
+	goes=out
+	no="The flame droops."
+
+id=lamp.out
+	tell="The green lamp's gone out. They found it on a step, stone cold, with four sets of fingerprints on it."
+	show="It isn't lit, and the glass is black."
+	turn="{hero} rubs the glass with a sleeve. There's a bit of green left, no bigger than a grain of rice, and it jumps across into {hero}'s chest. It doesn't hurt."
+	turndo=magic:50
+
+id=ledger
+	kind=thing
+	name="the red ledger"
+
+id=ledger.names
+	start=1
+	tell="There's a red ledger with the names of everybody who ever went down. I looked for mine. I wish I hadn't. It was in pencil."
+	show="It's open at today, and your names are in it."
+	turn="There's a column for coming up again. By your names it's empty. {hero} borrows a pencil from {by} and fills it in. You all feel a good deal better."
+	turndo=allpsycho:25
+	turnto=yours
+
+id=ledger.wages
+	start=1
+	tell="The {faction} would give a lot to have that red ledger back. It's the one with the real sums in."
+	show="There's a {faction} stamp on the cover, scratched out."
+	turn="It's all wages, paid to people who were already dead. Tucked in the last two pages is a week's pay nobody came for."
+	turndo=gold:8d
+	turnto=yours
+
+id=ledger.writes
+	start=1
+	tell="That red ledger writes itself. It's got a nice hand. It's usually about a day ahead."
+	show="The pages are turning over by themselves."
+	turn="The ink's still wet. THEY ARE READING THIS, it says, AND HAVE NOT LOOKED BEHIND THEM."
+	turndo=fight
+	turnto=yours
+	leads=place
+	open="A red ledger is lying open on the floor. The last line says that you went into {it}. You haven't yet. The ink's still wet."
+	ask="Go in?"
+	take="Behind you, a page turns."
+	goes=yours
+	no="When you look again the line's been crossed out, rather hard."
+
+id=ledger.yours
+	tell="The red ledger's turned up again, and there's a chapter about you. The spelling's not good, but they've got {lead} exactly."
+	show="{lead}'s name is on the cover now."
+	turn="There's a whole page on how each of you will fight your next fight. It's good advice. {other} reads it twice."
+	turndo=xp:12d
+
+id=key
+	kind=thing
+	name="the bone key"
+
+id=key.opens
+	start=1
+	tell="There's a bone key that opens anything. It opened my brother's mouth once, and he told us the lot."
+	show="It's warm, and the teeth on it keep changing."
+	turn="{hero} tries it in the nearest bit of blank wall, for a joke. The wall opens. There's a cupboard with {prize} in it, and then there's a wall again."
+	turndo=prize
+	turnto=snapped
+
+id=key.finger
+	start=1
+	tell="That bone key was somebody's finger. I'd think that somebody would want it back."
+	show="It's got a knuckle in it."
+	turn="It crooks round {hero}'s thumb and holds on. It takes two of you to get it off, and by then the owner has come for it."
+	turndo=fight
+	turnto=snapped
+
+id=key.shuts
+	start=1
+	tell="The bone key doesn't open things. It shuts them. They used it on the whole east side, with the men still in."
+	show="LOCK is cut on one side of it. There's nothing on the other."
+	turn="{hero} turns it in the air, to see. Every door for a long way round goes clack. Something was coming up behind one of them, and says so."
+	turndo=xp:10d
+	turnto=snapped
+	leads=place
+	open="A bone key is turning in a lock with nobody holding it. The door's the way to {it}, and in a moment it'll be shut for good."
+	ask="Get through first?"
+	take="The door clacks behind you and then, after a think, opens again."
+	goes=snapped
+	no="It clicks. The door turns into a bit of wall, as if it had only been waiting to be asked."
+
+id=key.snapped
+	tell="The bone key's snapped. Both halves have started growing."
+	show="It's only half a key, with a small new tooth coming."
+	turn="The half key wriggles in {hero}'s palm, and points. You follow it to a chest that somebody else has already unlocked, and not emptied."
+	turndo=gold:7d
+
+id=mirror
+	kind=thing
+	name="the tin mirror"
+
+id=mirror.late
+	start=1
+	tell="There's a tin mirror that's a bit behind. You wave, and you have to wait."
+	show="It shows the passage, with nobody in it."
+	turn="You all look in. Nobody. Then, after a moment, there you are. The ones in the mirror sit down and put their feet up, and you feel rested."
+	turndo=allhp:20
+	turnto=cracked
+
+id=mirror.turned
+	start=1
+	tell="If you look in that tin mirror and the other one looks away first, run."
+	show="{hero}'s reflection has its back to you."
+	turn="{hero}'s reflection turns round slowly. It says something. Then it points, hard, over {hero}'s shoulder."
+	turndo=fight
+	turnto=cracked
+
+id=mirror.window
+	start=1
+	tell="It's not a mirror, that tin thing. It's a window. The people on the other side think the same about us."
+	show="There's a candle burning in it that isn't burning here."
+	turn="A hand comes out, up to the wrist, and feels about. {hero} shakes it. It goes back in, and comes out again with {prize}."
+	turndo=prize
+	turnto=cracked
+	leads=place
+	open="A tin mirror is propped against the wall. It shows {it}, with somebody in there waving at you."
+	ask="Go and see who it is?"
+	take="There's nobody there. There's a second mirror, with all of you in it, waving."
+	goes=cracked
+	no="They stop waving, and start to look worried."
+
+id=mirror.cracked
+	tell="The tin mirror's cracked across. There's half of somebody in it, if you get the angle."
+	show="It's cracked right across, and one half is a little ahead of the other."
+	turn="{hero} watches the quick half, and sees the next thing to come round the corner before it comes. You're gone by the time it does."
+	turndo=xp:11d
+
+id=egg
+	kind=thing
+	name="the grey egg"
+
+id=egg.warm
+	start=1
+	tell="Somebody's found an egg down there, grey, big as a loaf. It's warm. They've been passing it about like a baby."
+	show="It's warm, and it's ticking."
+	turn="{hero} holds it and it settles. So does {hero}. It's like sitting by a stove in a house where nobody's cross."
+	turndo="allhp:15 allpsycho:15"
+	turnto=empty
+
+id=egg.wanted
+	start=1
+	tell="I'd put that grey egg back. Not because it's wrong. Because she'll count them."
+	show="There are long scratches on it, from something trying to pick it up gently."
+	turn="You hear its mother before you see her. She isn't angry yet. Then she sees who's holding it."
+	turndo=fight
+	turnto=empty
+
+id=egg.weight
+	start=1
+	tell="That grey egg is no egg. It's a weight, off the {faction}'s scales, and it's light by a third. That's why they want it back."
+	show="There's a {faction} mark on the bottom, filed down."
+	turn="It comes apart in {hero}'s hands like a sweet tin. It's packed with coin, a little off everything anybody ever sold in {town}."
+	turndo=gold:10d
+	turnto=empty
+
+id=egg.empty
+	tell="There's only shell left of that grey egg. Whatever was in it has gone off to see the world."
+	show="It's only a shell now, in two halves."
+	turn="There's something small asleep in the bigger half. It wakes, yawns, climbs {hero} as far as the shoulder, and is sick. It seems to be a compliment."
+	turndo="allpsycho:20 xp:5d"
+
+id=hand
+	kind=thing
+	name="the wax hand"
+
+id=hand.points
+	start=1
+	tell="There's a wax hand that points at liars. We had it on the bar for one night. One night."
+	show="It's pointing at {by}."
+	turn="{hero} turns it round. It points at {by} again. {by} goes red, and hands over some money, and won't say what for. The hand lies down."
+	turndo=gold:7d
+	turnto=melted
+	leads=place
+	open="A wax hand is standing on its wrist in the middle of the floor. It points at {lead}. Then it points at {it}."
+	ask="Do as it says?"
+	take="It comes scuttling after you on its fingers."
+	goes=melted
+	no="It points at the floor, very firmly, as if to say it'll wait."
+
+id=hand.holds
+	start=1
+	tell="If you shake that wax hand, it shakes back. It's the last bit left of somebody who was glad of company."
+	show="The fingers are curled, as if something's been taken out of them."
+	turn="{hero} takes hold of it. It squeezes, twice, the way you would for a child crossing a road. Nobody's felt so looked after in weeks."
+	turndo=allhp:20
+	turnto=melted
+
+id=hand.takes
+	start=1
+	tell="Keep your pockets buttoned round the wax hand. It isn't wicked. It just can't help it."
+	show="It's wearing three rings, and one of them is {other}'s."
+	turn="You get {other}'s ring back, and it takes {hero}'s purse instead. By the time that's been sorted out you're up on the day, and nobody likes to say how."
+	turndo=gold:6d
+	turnto=melted
+
+id=hand.melted
+	tell="The wax hand's been left too near a fire. It's only got the one finger now. You can guess which."
+	show="It's melted down to one finger."
+	turn="The finger beckons. {hero} bends down. It taps {hero} on the nose, and a bad dream from years back goes out like a candle."
+	turndo=psycho:60
+
+id=jar
+	kind=thing
+	name="{keeper}'s jar"
+
+id=jar.sealed
+	start=1
+	tell="{keeper} put a little of {burden} in a jar, to see what it did. The jar's still about. Nobody's opened it, as far as I know."
+	show="The wax on the lid has {keeper}'s thumb in it."
+	turn="The wax gives under {hero}'s thumb before anyone can stop it. What comes out has had a long time to think about what it would do."
+	turndo=fight
+	turnto=open
+
+id=jar.talks
+	start=1
+	tell="{keeper}'s jar talks. It's got lovely manners. Don't let it ask you a third question."
+	show="&quot;Good evening,&quot; says the jar."
+	turn="The jar asks {hero}'s name, and where you're going. Before it can ask a third thing, {by} puts a coat over it. It had told you the way by then, mind."
+	turndo=map
+	turnto=open
+	leads=place
+	open="&quot;Excuse me,&quot; says a jar, from a hole in the wall. It's {keeper}'s, by the mark. &quot;Would you carry me into {it}? I was happy there.&quot;"
+	ask="Carry it in?"
+	take="It hums the whole way. It isn't a tune for people, but it means well."
+	goes=open
+	no="&quot;Of course,&quot; says the jar. &quot;Everyone's so busy.&quot;"
+
+id=jar.wishes
+	start=1
+	tell="It's full of wishes, {keeper}'s jar. People wrote them down and {keeper} kept them, and never had the heart to read any."
+	show="It's stuffed with bits of folded paper."
+	turn="{hero} takes one out. I WISH SOMEONE WOULD FIND THIS, it says. There's a coin in the fold. There's a coin in every fold."
+	turndo=gold:9d
+	turnto=open
+
+id=jar.open
+	tell="{keeper}'s jar is standing open. It's empty, and it isn't as empty as all that."
+	show="The lid's off, and it's empty."
+	turn="{hero} looks in, and somebody looks out: an old face, worn out. It's {keeper}, by the pictures. &quot;Is it over?&quot; {keeper} asks. You say nearly."
+	turndo="allmagic:25 allpsycho:20"
+
+id=counting
+	kind=place
+	name="the counting room"
+
+id=counting.paid
+	start=1
+	tell="There's a counting room down there where the last wages were never given out. They're still on the table, in little piles."
+	show="Through the door you can see a table, and little piles of coin."
+	turn="There are names on the piles. One is marked ANYONE WHO GETS THIS FAR. You don't touch the others."
+	turndo=gold:9d
+	turnto=swept
+
+id=counting.counts
+	start=1
+	tell="Don't count out loud in the counting room. Something joins in."
+	show="Somebody in there is counting, under their breath."
+	turn="&quot;Thirty-nine,&quot; says the dark. &quot;Forty.&quot; Then it gets to {hero}, and stands up."
+	turndo=fight
+	turnto=swept
+
+id=counting.clerk
+	start=1
+	tell="There's a clerk in the counting room who hasn't been told. That he's dead, I mean. Be kind."
+	show="There's a light on in there, and a pen scratching."
+	turn="&quot;You're late,&quot; says the clerk, whose elbows go through the desk. He has you sign for {prize}. He's so pleased it's been collected."
+	turndo=prize
+	turnto=swept
+
+id=counting.swept
+	tell="That counting room's been swept and the chairs put up. Nobody's been down there to do it."
+	show="It's been swept, and the chairs are up on the table."
+	turn="There's a note on the table. GONE HOME, it says. THANK YOU. The air's as clean as after rain."
+	turndo=allhp:20
+
+id=chapel
+	kind=place
+	name="the drowned chapel"
+
+id=chapel.deep
+	start=1
+	tell="The drowned chapel's only knee deep. That's what everyone says who's come back."
+	show="Black water is lying in it, quite flat."
+	turn="It's knee deep. Then it isn't. Something takes hold of {hero}'s boot, and is cross to find somebody in it."
+	turndo=fight
+	turnto=drained
+
+id=chapel.sings
+	start=1
+	tell="They still sing in the drowned chapel. You can see the bubbles."
+	show="Bubbles are coming up through the water in rows, like people in pews."
+	turn="You stand in the water and hum along where you can. At the end of the verse every bubble turns round to look, and then they start another, slower, so that you can join in."
+	turndo="allmagic:20 allpsycho:20"
+	turnto=drained
+
+id=chapel.font
+	start=1
+	tell="If you're hurt, get to the drowned chapel. The font's still good. It's the only bit that never went under."
+	show="There's a font in the middle, standing up out of the water."
+	turn="The water in the font is warm. {hero} puts a hand in, and there's no scar where there's been one for years."
+	turndo=allhp:35
+	turnto=drained
+
+id=chapel.drained
+	tell="The drowned chapel's dry. You can walk right up to the front, and see what they were all looking at."
+	show="The water's gone, and left a line round the walls."
+	turn="There's a picture on the end wall, under the mud. It's four people on a stair, with a light. They've got your faces, near enough."
+	turndo=xp:14d
+
+id=kitchen
+	kind=place
+	name="the long kitchen"
+
+id=kitchen.laid
+	start=1
+	tell="There's a long kitchen down there with the table laid, and it's never been touched by rats. That's what would worry me."
+	show="The table's laid, and everything on it is steaming."
+	turn="You eat standing up, ready to run. Nothing happens. When you look back from the door the plates are clean, and there's one more chair than there was."
+	turndo=allhp:30
+	turnto=cold
+
+id=kitchen.cook
+	start=1
+	tell="The cook's still in that long kitchen. She was told to send nobody away hungry. Nobody's told her who's a guest and who's dinner."
+	show="There's a very large shadow in there, with a very large knife."
+	turn="&quot;Guests!&quot; says the cook, delighted. Then she feels {hero}'s arm. &quot;Oh,&quot; she says. &quot;Dinner.&quot;"
+	turndo=fight
+	turnto=cold
+
+id=kitchen.cellar
+	start=1
+	tell="Under the long kitchen there's a cellar they never wrote down. Look for the flagstone that doesn't ring."
+	show="One of the flagstones is cleaner than the others."
+	turn="The flagstone comes up. There's a ladder, and a rack for four hundred bottles, and one bottle nobody got round to."
+	turndo=item:dawn-cordial
+	turnto=cold
+
+id=kitchen.cold
+	tell="The long kitchen's gone cold. There's frost on the spoons."
+	show="The stove's out, and there's frost on the spoons."
+	turn="{hero} gets the stove lit, because somebody should. There's a plan of the floor scratched on the wall behind it, for the tray boys."
+	turndo=map
+
+id=orchard
+	kind=place
+	name="the blind orchard"
+
+id=orchard.grows
+	start=1
+	tell="There are trees down there. No sun, no rain. They've got leaves like ears."
+	show="All the leaves turn to face you."
+	turn="{hero} treads on a root, and says sorry. The leaves rustle. Something is let down from high up, very carefully, into {hero}'s hands: {prize}."
+	turndo=prize
+	turnto=bare
+
+id=orchard.hangs
+	start=1
+	tell="It's not fruit, in the blind orchard. Don't look up, and don't stand under it."
+	show="Something's hanging in the branches, in rows, folded up."
+	turn="One of them unfolds. It's been hanging there all winter with nobody to talk to and nothing to eat."
+	turndo=fight
+	turnto=bare
+
+id=orchard.apples
+	start=1
+	tell="One bite of an apple from the blind orchard and you remember something that happened to someone else. It's moreish."
+	show="There's one apple, white, on the lowest branch."
+	turn="You pass it round. For a moment each of you is an old woman in a garden, who knew how to hold a sword. Then you're not, but your hands are still sure of it."
+	turndo=xp:12d
+	turnto=bare
+
+id=orchard.bare
+	tell="The blind orchard's dropped its leaves. All in one night, with a noise like a crowd sitting down."
+	show="The trees are bare, and the leaves are heaped up deep."
+	turn="You kick through the leaves, because who wouldn't. It's the best thing that's happened all week. There's money in them, too."
+	turndo="gold:5d allpsycho:15"
+
+id=stairwell
+	kind=place
+	name="the crooked stairwell"
+
+id=stairwell.up
+	start=1
+	tell="There's a crooked stairwell down there where you climb and climb and come out lower. I'd not use it when I was tired."
+	show="The steps go up. The air coming down them smells of deeper."
+	turn="You climb for ten minutes and come out beside the door you went in by. But you've seen the whole floor from above, somehow, and {hero} draws it quick."
+	turndo=map
+	turnto=short
+
+id=stairwell.step
+	start=1
+	tell="Count the steps in the crooked stairwell. If there's one more than there was, it's not a step."
+	show="One of the steps is a better colour than the others."
+	turn="The ninth step is soft. It had been lying very still, and it was doing so well."
+	turndo=fight
+	turnto=short
+
+id=stairwell.meets
+	start=1
+	tell="You meet people in that crooked stairwell. You meet yourself, if you're slow."
+	show="Feet are coming down it, in step with yours."
+	turn="It's you, coming down, all four, older. Nobody says anything. The other {hero} presses something into your hand in passing, and winks."
+	turndo=gold:8d
+	turnto=short
+
+id=stairwell.short
+	tell="The crooked stairwell's only got three steps left. I don't know who's using the others."
+	show="There are three steps, and then the ceiling."
+	turn="You sit on the three steps and have a rest. They're just the right height. It may be what they were for."
+	turndo="allhp:15 allpsycho:15"
+
+id=hall
+	kind=place
+	name="the sleeping hall"
+
+id=hall.beds
+	start=1
+	tell="There's a hall full of beds below, made up fresh. Somebody's expecting people."
+	show="There are forty beds, and four of them are turned down."
+	turn="You only mean to sit. When you wake, your boots have been cleaned. Nothing's been taken. There's a mint on {hero}'s pillow."
+	turndo="allhp:25 allmagic:15"
+	turnto=stripped
+
+id=hall.sleeper
+	start=1
+	tell="There's one person asleep in the sleeping hall. Been asleep since before there was a {town}. They've put up signs. Nobody can read the signs."
+	show="Somebody's asleep in the end bed, and the breathing shakes the floor."
+	turn="You get all the way to the end bed on your toes. Then {hero}'s stomach rumbles."
+	turndo=fight
+	turnto=stripped
+
+id=hall.dreams
+	start=1
+	tell="If you lie down in the sleeping hall you get the last one's dream. I got a fish."
+	show="There's a dent in every pillow."
+	turn="{hero} lies down for a moment, and gets up knowing that a man called Peake hid his savings under the third bed and never told his wife. He did, too."
+	turndo=gold:8d
+	turnto=stripped
+
+id=hall.stripped
+	tell="They've stripped the beds in that sleeping hall. Whoever it was for has been, or isn't coming."
+	show="The beds are stripped, and the blankets folded."
+	turn="There's one blanket left out, with a note: FOR THE ROAD. It's only a blanket. Everyone feels better for it."
+	turndo=allpsycho:25
+
+id=tollhouse
+	kind=place
+	name="the toll house"
+
+id=tollhouse.asks
+	start=1
+	tell="There's a toll house down there, and something takes the toll. It doesn't want money. It wants to be asked how it is."
+	show="There's something large folded up behind the counter."
+	turn="&quot;How are you?&quot; {hero} asks, over the counter. There's a long silence. &quot;Do you know,&quot; it says, &quot;not too bad.&quot; It won't take a toll. It gives you one."
+	turndo=gold:7d
+	turnto=open
+
+id=tollhouse.rots
+	start=1
+	tell="The floor's rotten in that toll house. It'll take three. It lets the fourth one get to the middle before it says so."
+	show="The floorboards are green, and dip in the middle."
+	turn="You're in the middle when it goes. {hero} loses some skin, but from down there you can see where the whole floor is, and how to get about it."
+	turndo="hp:-15 map"
+	turnto=open
+
+id=tollhouse.gang
+	start=1
+	tell="There's a gang in the toll house calling themselves the {faction}. They've got one hat between them."
+	show="Somebody in there is wearing an official sort of hat."
+	turn="&quot;Toll,&quot; says the one in the hat. {hero} asks to see the paper. There's no paper. There's something else, on a chain."
+	turndo=fight
+	turnto=open
+
+id=tollhouse.open
+	tell="You can walk straight through the toll house now. Somebody's hung up a sign. MIND HOW YOU GO, it says, and there's a little face drawn on it."
+	show="There's nobody in there, and a sign that says MIND HOW YOU GO."
+	turn="Something's been left on the counter with a ribbon round it. It's {prize}. There's no name on the ribbon, but there are four knots."
+	turndo=prize
+
+id=ferryman
+	kind=person
+	name="the ferryman"
+
+id=ferryman.dry
+	start=1
+	tell="The ferryman's lost his river. It went down a crack one night and left him the boat. He's looking for it with a bucket."
+	show="The ferryman is sitting in a boat on dry stone, with the oars out."
+	turn="The ferryman asks {hero} to get in and sit at the front. He rows. Nothing moves, but when you climb out you're all as rested as if you'd been carried."
+	turndo=allhp:20
+	turnto=afloat
+	leads=place
+	open="A man goes by carrying one end of a boat. There's nobody on the other. &quot;You haven't seen a river?&quot; asks the ferryman. &quot;I heard dripping, in {it}.&quot;"
+	ask="Take the other end?"
+	take="It's heavier than it looks, and he will keep calling the time."
+	goes=afloat
+	no="&quot;It'll have gone this way,&quot; he says, and drags the boat along behind him."
+
+id=ferryman.fares
+	start=1
+	tell="The ferryman takes one coin a head, and he's never said what he does about people who come back. Nobody's come back."
+	show="The ferryman is counting a jar of very old coins."
+	turn="The ferryman looks at {hero}, and goes through his jar. &quot;You've paid already,&quot; he says. &quot;Years ago. Twice.&quot; He gives you one of them back, with what it's earned."
+	turndo=gold:8d
+	turnto=afloat
+	leads=person
+	open="The ferryman shows you a coin with a bite out of it. &quot;I was given this by {it},&quot; he says. &quot;I want a better one, but I don't like to make a scene.&quot;"
+	ask="Make it for him?"
+	take="The ferryman gets behind you and folds his arms."
+	goes=afloat
+	no="He puts the coin back in the jar, where the others move away from it."
+
+id=ferryman.afloat
+	tell="The ferryman's got his boat in the water again. I don't know what water. He sent up a fish."
+	show="The ferryman is wet to the knees, and very happy."
+	turn="&quot;No charge,&quot; says the ferryman, and takes you round by water, under a roof so low you all lie flat. You see a good deal of the floor go by on either side."
+	turndo=map
+
+id=nettle
+	kind=person
+	name=Nettle
+
+id=nettle.bride
+	start=1
+	tell="Nettle walked out of her own wedding and straight down the hatch, in the dress. I was there for the cake. It was a good cake."
+	show="Nettle is sitting on a barrel in a torn wedding dress, eating cake."
+	turn="Nettle cuts you all a slice. It's a week old, with brandy in it. &quot;I'm not sorry,&quot; she says. &quot;I'm sorry about the cake.&quot;"
+	turndo="allhp:15 allpsycho:10"
+	turnto=free
+	leads=place
+	open="A bride runs round the corner with her skirts over one arm. &quot;Is he behind me?&quot; says Nettle. &quot;Is there anything in {it}? Is it him?&quot;"
+	ask="Go in first and see?"
+	take="Nettle comes in after you with a candlestick held like a club."
+	goes=free
+	no="&quot;Fine,&quot; says Nettle, and goes the other way, shedding pearls."
+
+id=nettle.widow
+	start=1
+	tell="Nettle's looking for a man called Rafe. She says he's her husband. She's sharpened something for when she finds him."
+	show="Nettle is sharpening a cake knife on the wall."
+	turn="&quot;You're not Rafe,&quot; says Nettle, and is quite nice about it. She shows {hero} what she means to do when she finds him. It would work on other things."
+	turndo=xp:11d
+	turnto=free
+	leads=person
+	open="Nettle stops you with the flat of a cake knife. &quot;Ask {it} about Rafe,&quot; she says. &quot;If I do the asking, I'll shout.&quot;"
+	ask="Ask?"
+	take="Nettle stands where she can see everybody's hands."
+	goes=free
+	no="&quot;Then I'll shout,&quot; says Nettle."
+
+id=nettle.free
+	tell="Nettle's cut up the wedding dress for bandages. She's giving them to anyone who asks. They've got little roses on."
+	show="Nettle has on somebody's old trousers, and one satin shoe."
+	turn="Nettle ties up everyone's cuts with strips of satin. You all look ridiculous, and it's the best bandaging you've ever had."
+	turndo=allhp:30
+
+id=piper
+	kind=person
+	name="the piper"
+
+id=piper.rats
+	start=1
+	tell="There's a piper went down to get rid of the rats. They all came up here instead. He says that's what he was paid for, and who paid him?"
+	show="The piper is wiping the end of his pipe on his sleeve, looking innocent."
+	turn="The piper plays you something short. Every rat for a mile gets up and leaves, and what the rats had been sitting on is {prize}."
+	turndo=prize
+	turnto=quiet
+	leads=place
+	open="The piper shakes his pipe. &quot;There's something in {it} that plays back,&quot; he says. &quot;Same tune. Better than me. I won't sleep until I've seen its fingers.&quot;"
+	ask="Go in with him?"
+	take="He plays three notes at the door, and waits, and swallows."
+	goes=quiet
+	no="He plays the three notes again. From somewhere, better, come the same three."
+
+id=piper.children
+	start=1
+	tell="Don't let the piper play near children. It's not that he means it. It's just that he only knows the one tune."
+	show="The piper has cotton wool in his ears, and is offering you some."
+	turn="The piper forgets, and hums. By the second bar you're all walking after him. He stops, horrified. So does what was walking after you."
+	turndo=fight
+	turnto=quiet
+	leads=thing
+	open="&quot;I can't touch it,&quot; says the piper. He's backed right up against the wall. &quot;{it}. Every time I go near, my pipe starts by itself.&quot;"
+	ask="Pick it up for him?"
+	take="The pipe gives one long squeak and then behaves."
+	goes=quiet
+	no="The pipe goes on playing, and he goes on sitting on it."
+
+id=piper.quiet
+	tell="The piper's broken his pipe across his knee and taken up the spoons. He's dreadful. We're all so relieved."
+	show="The piper is playing the spoons, and is dreadful at it."
+	turn="You clap. Nobody's ever clapped the piper before, they've only ever followed him. He has to go and stand by himself for a minute."
+	turndo=allpsycho:30
+
+id=vane
+	kind=person
+	name="Doctor Vane"
+
+id=vane.cures
+	start=1
+	tell="Doctor Vane has a bottle for everything. He says he tests them all himself. That would explain the ears."
+	show="Doctor Vane is shaking a bottle, and it's shaking back."
+	turn="Doctor Vane has a drop of something for {hero}. It's like swallowing a firework. When {hero} can see again, everything's a bit clearer than it was before."
+	turndo="magic:60 hp:-10"
+	turnto=careful
+	leads=person
+	open="Doctor Vane has a spoon in his hand and a cork in his teeth. &quot;I've a dose here for {it},&quot; he says round it. &quot;I seem to be difficult to stand still for.&quot;"
+	ask="Take it over for him?"
+	take="You carry the spoon at arm's length. It hisses."
+	goes=careful
+	no="He looks at the spoon, shrugs, and drinks it. His hair stands up."
+
+id=vane.cuts
+	start=1
+	tell="Doctor Vane's not a doctor. He's a butcher who can read. Mind you, my uncle walked out of there on both legs."
+	show="Doctor Vane has his sleeves rolled up, and a clean saw."
+	turn="&quot;Bad tooth?&quot; says Doctor Vane, and has it out of {hero} before there's an answer. It did need to come out. It had been needing to for a year."
+	turndo=hp:35
+	turnto=careful
+	leads=thing
+	open="Doctor Vane has {it} laid out on his table, under a good light. &quot;I want to open it,&quot; he whispers, &quot;and I can't find where to begin.&quot;"
+	ask="Hold it steady?"
+	take="He puts on a clean apron, which is worse than if he hadn't."
+	goes=careful
+	no="He puts the light out, so as not to be tempted."
+
+id=vane.careful
+	tell="Doctor Vane's started asking people what's wrong with them before he does it. It's caught on."
+	show="Doctor Vane is reading the label on a bottle, all the way to the end."
+	turn="Doctor Vane sits each of you down and listens to your chest. He doesn't sell you a thing. &quot;Sleep more,&quot; he says, and gives you the bottle he keeps for himself."
+	turndo="allhp:10 item:dawn-cordial"
+
+id=sal
+	kind=person
+	name="Old Sal"
+
+id=sal.fishes
+	start=1
+	tell="Old Sal fishes down a hole in the floor. I asked her what she catches. She said it depends what's down there wanting to come up."
+	show="Old Sal has a line down a hole in the floor, and her eyes shut."
+	turn="&quot;You've scared it off,&quot; says Old Sal. Then the line goes tight, and she hauls, and everybody hauls. It's {prize}. &quot;Too small,&quot; she says, and gives it to you."
+	turndo=prize
+	turnto=caught
+	leads=place
+	open="Old Sal nods along her fishing line. It runs away over the floor and into {it}. &quot;That's been going out all morning,&quot; she says. &quot;I never cast it in there.&quot;"
+	ask="Follow the line in?"
+	take="She pays it out behind you, a yard at a time."
+	goes=caught
+	no="She ties the end to her boot and goes back to sleep."
+
+id=sal.hooked
+	start=1
+	tell="Old Sal's got something on the line she can't land. Been at it eleven days. She says neither of them's sleeping."
+	show="Old Sal has both feet against the wall and her line stretched tight as a wire."
+	turn="You all take hold behind Old Sal and heave. It comes. She takes one look. &quot;Oh,&quot; says Old Sal, &quot;I thought you'd be a pike.&quot;"
+	turndo=fight
+	turnto=caught
+	leads=thing
+	open="Old Sal's rod is bent double. &quot;Need a weight!&quot; she shouts. &quot;Something heavier than it looks! That!&quot; She means {it}."
+	ask="Get it for her?"
+	take="She doesn't take her eyes off the line."
+	goes=caught
+	no="The line goes slack. She says a word, and baits another hook."
+
+id=sal.caught
+	tell="Old Sal's caught whatever it was, and let it go. She said it had a nice face."
+	show="Old Sal is mending a net, with her feet in a bucket."
+	turn="Old Sal cooks you something with too many fins and won't be told no. It's lovely. She won't be asked about it, either."
+	turndo=allhp:25
+
+id=hangman
+	kind=person
+	name="the hangman"
+
+id=hangman.idle
+	start=1
+	tell="The hangman's gone below. There's been nobody to hang for years, and he says he misses the conversation."
+	show="The hangman is practising knots on a stool leg."
+	turn="The hangman shows {hero} a knot that can't come undone, and then how to undo it. &quot;That's the one they never ask about,&quot; he says."
+	turndo=xp:10d
+	turnto=gardener
+	leads=person
+	open="The hangman looks at the floor. &quot;I've measured {it} by eye,&quot; he says. &quot;I always do it. I can't stop. I'd like to say sorry, but it wants somebody else there.&quot;"
+	ask="Go with him?"
+	take="He keeps his hands in his pockets the whole time."
+	goes=gardener
+	no="&quot;Five foot nine,&quot; he says sadly, watching you leave."
+
+id=hangman.innocent
+	start=1
+	tell="The hangman hanged the wrong man once. He's gone down to look for him. I said, but he's dead. He said, that's why I'm looking there."
+	show="The hangman has a clean rope over one shoulder and a letter in his hand."
+	turn="The hangman reads you his letter. It's to a dead man and it's very short. When he's read it out, something in the wall that's been scratching for years stops."
+	turndo="allpsycho:20 xp:6d"
+	turnto=gardener
+	leads=place
+	open="&quot;He'd be in {it}, if he's anywhere,&quot; says the hangman. He's got a letter in his hand, gone soft with folding. &quot;I can't knock. You see that I can't.&quot;"
+	ask="Knock for him?"
+	take="Nobody asks who it is, so {hero} opens it, and the hangman takes his hat off and follows."
+	goes=gardener
+	no="He sits down across from it and waits, as if it were his turn."
+
+id=hangman.gardener
+	tell="The hangman's got sweet peas all up the old gallows. He says he's never tied anything so gently."
+	show="The hangman has a ball of green string and dirt on his knees."
+	turn="The hangman gives {lead} a sweet pea for a buttonhole. It's the only flower any of you has seen all week. It doesn't wilt, either."
+	turndo=allpsycho:30
+
+id=grizel
+	kind=person
+	name=Grizel
+
+id=grizel.hunts
+	start=1
+	tell="Grizel hunts people for money. She's got a paper on somebody down there. She wouldn't show me who. She looked at me quite a while first."
+	show="Grizel is leaning on a crossbow, checking faces against a sheet of paper."
+	turn="Grizel holds her paper up beside {hero}'s face, squints, and sighs. &quot;It's the nose,&quot; she says. &quot;Sorry.&quot; She gives you something for the fright."
+	turndo=gold:7d
+	turnto=home
+	leads=person
+	open="&quot;Keep walking and don't look,&quot; says Grizel, out of the dark. &quot;I've a paper here says there's money for {it}. Dead or alive. I'd as soon it was alive.&quot;"
+	ask="Go and say so?"
+	take="Grizel lets you get ten steps ahead. You can feel the crossbow."
+	goes=home
+	no="&quot;Then you never saw me,&quot; says Grizel, and you don't."
+
+id=grizel.hunted
+	start=1
+	tell="Somebody's put a paper out on Grizel. She says it's a mistake. She says that's what they all say, and now she feels bad about it."
+	show="Grizel has her back in a corner and a crossbow on each knee."
+	turn="&quot;Down!&quot; says Grizel, and fires over your heads, and there really was something there. Now it's annoyed."
+	turndo=fight
+	turnto=home
+	leads=place
+	open="Grizel grabs {other} by the collar. &quot;There's three of them after me,&quot; she says. &quot;They'll never look in {it}. I wouldn't.&quot;"
+	ask="Hide in there with her?"
+	take="She walks in backwards, wiping out the footprints."
+	goes=home
+	no="&quot;Suit yourselves,&quot; says Grizel. &quot;I'd get off this corridor, though.&quot;"
+
+id=grizel.home
+	tell="Grizel's burned all her papers. The whole stove full. She says some of those people had nice faces."
+	show="Grizel has no crossbow, and a small child's drawing pinned to her coat."
+	turn="Grizel tells you every trick she ever used to follow people, so you'll know if someone's doing it to you. Someone is. He gives up."
+	turndo=xp:13d
+
+id=deserter
+	kind=person
+	name="the deserter"
+
+id=deserter.ran
+	start=1
+	tell="There's a soldier down there who ran away from a war. Nobody's told him it's over. Nobody's told him we lost, either."
+	show="A man in half a uniform is hiding behind his own hat."
+	turn="&quot;It's over?&quot; says the deserter. &quot;How long?&quot; {hero} tells him. He does the sum on his fingers, and laughs, and gives you a bottle he's been saving for the end."
+	turndo=item:black-stout
+	turnto=civil
+	leads=thing
+	open="A man in half a uniform puts a finger to his lips. &quot;They're using {it} to listen to us,&quot; breathes the deserter. &quot;Somebody ought to put a sock in it.&quot;"
+	ask="See to it for him?"
+	take="He covers you, with a stick."
+	goes=civil
+	no="He writes something on the wall in code, and salutes, and hides."
+
+id=deserter.guards
+	start=1
+	tell="That deserter's still guarding something. He ran from everything else, so I'd like to know what it is."
+	show="A man in half a uniform is standing guard over a very small box."
+	turn="The deserter opens the box for you. It's everyone's pay from his whole company, and their names. &quot;I'd have given it back,&quot; he says. &quot;You take it round to them.&quot;"
+	turndo=gold:9d
+	turnto=civil
+	leads=place
+	open="A man in half a uniform brings his stick up. &quot;Password,&quot; says the deserter. Behind him is {it}. {hero} says the first thing that comes to mind, and he goes white."
+	ask="Go in past him?"
+	take="&quot;That was it,&quot; he says, following you. &quot;That was really it.&quot;"
+	goes=civil
+	no="&quot;Wrong,&quot; he says kindly. &quot;Try again tomorrow.&quot;"
+
+id=deserter.civil
+	tell="The deserter's mended his coat with ordinary buttons. He asked me if it showed. I said if what showed?"
+	show="The deserter is sitting in the open, in the light, with his back to a door."
+	turn="The deserter knows where everything is that you'd want to run away from, and he's marked it all on a sheet for you. &quot;Not that you would,&quot; he says."
+	turndo=map
+
+id=tarn
+	kind=person
+	name="the widow Tarn"
+
+id=tarn.waits
+	start=1
+	tell="The widow Tarn lays two places every night, down there. And every night one of them's been eaten."
+	show="The widow Tarn is setting a table for two with four candles."
+	turn="&quot;He won't mind,&quot; says the widow Tarn, and gives {hero} the other chair. Somebody does mind. The candles all go out at once."
+	turndo=fight
+	turnto=dances
+	leads=person
+	open="The widow Tarn takes {hero}'s hand in both of hers. &quot;I want to ask {it} to supper,&quot; she says, &quot;but what if the answer's yes?&quot;"
+	ask="Ask for her?"
+	take="She smooths her hair down, and then her apron, and then her hair."
+	goes=dances
+	no="&quot;No, you're right,&quot; she says, though you hadn't said anything."
+
+id=tarn.poisons
+	start=1
+	tell="The widow Tarn's had four husbands. I went to all the funerals. She does a very good ham."
+	show="The widow Tarn is stirring something in a small cup and smiling at it."
+	turn="The widow Tarn sniffs {hero}'s waterskin and tips it out on the floor. The floor smokes. &quot;I know that one,&quot; she says. &quot;That's one of mine.&quot; She fills it with something better."
+	turndo=allhp:20
+	turnto=dances
+	leads=thing
+	open="&quot;My third husband left me {it},&quot; says the widow Tarn. &quot;I've never liked to look at it closely. He was so angry with me at the end.&quot;"
+	ask="Look at it for her?"
+	take="She holds a handkerchief ready, for one of you."
+	goes=dances
+	no="She puts a cloth over it, and pats the cloth."
+
+id=tarn.dances
+	tell="The widow Tarn's put off her black. She's got a yellow dress. My wife says she's got her eye on me, and I'm not to eat anything."
+	show="The widow Tarn is dancing by herself in a yellow dress, quite well."
+	turn="The widow Tarn dances with each of you in turn, and counts under her breath, and doesn't let anybody stop until they've got it right."
+	turndo="allpsycho:20 xp:6d"
+
+id=catcher
+	kind=person
+	name="the rat catcher"
+
+id=catcher.king
+	start=1
+	tell="The rat catcher won't kill any more. He says they've got a king down there and it asked him not to."
+	show="The rat catcher is sitting very still with a rat on each shoulder."
+	turn="The rat on the left says something to the rat catcher. He nods. &quot;They've been in there,&quot; he tells you, &quot;and they say it's this way, and mind the ones who aren't rats.&quot;"
+	turndo=map
+	turnto=envoy
+	leads=place
+	open="The rat catcher has his hat off. &quot;He'll see you now,&quot; he whispers. &quot;The king. He's in {it}. Don't laugh. It's quite a small crown.&quot;"
+	ask="Go in and be seen?"
+	take="The rat catcher bows first, to show you how low."
+	goes=envoy
+	no="&quot;He's busy anyway,&quot; says the rat catcher, hurt."
+
+id=catcher.bitten
+	start=1
+	tell="The rat catcher got bitten, and now he can't stand cheese and he won't come out by day. No. Wait. The other way about."
+	show="The rat catcher's nose twitches. So do his ears."
+	turn="The rat catcher gives {hero} a lump of something out of his cheek. He's been keeping it. It'd be rude not to. It turns out to be a gold tooth, with a lot of cheese on it."
+	turndo=gold:7d
+	turnto=envoy
+	leads=thing
+	open="The rat catcher is walking round and round {it}, sniffing. &quot;It smells of cat,&quot; he says. &quot;You wouldn't move it? I've gone all over cold.&quot;"
+	ask="Move it?"
+	take="He gets up on a ledge to watch, quicker than a man should."
+	goes=envoy
+	no="He goes round it once more, the long way, along the wall."
+
+id=catcher.envoy
+	tell="The rat catcher came to see the {faction}, all dressed up, to talk terms for the rats. They've been given the cellar and Tuesdays."
+	show="The rat catcher has a chain of office on. It's made of bottle tops."
+	turn="The rat catcher has a present for you, from the king. It took forty rats to carry. It's {prize}, and it's hardly been chewed."
+	turndo=prize
+
+id=master
+	kind=person
+	name="the schoolmaster"
+
+id=master.teaches
+	start=1
+	tell="The schoolmaster holds lessons down there. Eight o'clock sharp. There's nobody in the desks. He's had to keep some of them in."
+	show="The schoolmaster is chalking up a sum, and has his back to you."
+	turn="&quot;Late,&quot; says the schoolmaster, and makes you sit. It's fractions. It's also, somehow, how to split a guard into three and take the biggest piece."
+	turndo=xp:12d
+	turnto=pupil
+	leads=place
+	open="&quot;Somebody,&quot; says the schoolmaster, &quot;has been playing in {it}.&quot; He's got a cane, but he's holding it to lean on. &quot;I shan't be cross. I'd just like to see who.&quot;"
+	ask="Look in there with him?"
+	take="He makes you go in pairs, holding hands."
+	goes=pupil
+	no="He rings a small bell, to nobody, and waits for them to line up."
+
+id=master.lied
+	start=1
+	tell="The schoolmaster taught us the {faction} dug the vault. He's found out it isn't so. He's gone to tell the ones he taught it to who died down there."
+	show="The schoolmaster is writing I MUST NOT TELL LIES on a wall. He's reached the ceiling."
+	turn="The schoolmaster tells you who really dug the vault. It takes a while. Around you, a great many people you can't see breathe out, and the walls feel further off."
+	turndo="allpsycho:20 xp:6d"
+	turnto=pupil
+	leads=person
+	open="&quot;I taught {it} to read,&quot; says the schoolmaster, &quot;and I taught it wrong. There's a word I had wrong. I've come all this way to put it right.&quot;"
+	ask="Go over with him?"
+	take="He gets out a piece of chalk, and blows on it."
+	goes=pupil
+	no="&quot;It's only one word,&quot; he says, and sits down with it."
+
+id=master.pupil
+	tell="The schoolmaster's taken a desk in his own class. He says somebody down there is teaching him, and it's going very well."
+	show="The schoolmaster is sitting in a very small desk with his hand up."
+	turn="The schoolmaster shares his slate with {hero}. Tomorrow's lesson is already on it, in no hand you know. It's about you, and it says WELL DONE."
+	turndo="allmagic:20 allpsycho:15"
+
+id=gambler
+	kind=person
+	name="Lucky Jack"
+
+id=gambler.wins
+	start=1
+	tell="Lucky Jack hasn't lost a hand in a year, and he looks dreadful. He told me he'd give anything to lose one."
+	show="Lucky Jack is shuffling cards, and yawning."
+	turn="Lucky Jack deals {hero} four aces and himself nothing, and then plays, and still wins. He puts his head on the table. &quot;Take it,&quot; he says. &quot;Please. Take all of it.&quot;"
+	turndo=gold:10d
+	turnto=broke
+	leads=person
+	open="&quot;I'll bet you a purse,&quot; says Lucky Jack, &quot;that you can't get {it} to smile.&quot; He doesn't look as if he'll enjoy winning."
+	ask="Try it?"
+	take="Jack shuts his eyes and crosses his fingers for you."
+	goes=broke
+	no="&quot;I win, then,&quot; says Lucky Jack, wretchedly."
+
+id=gambler.owes
+	start=1
+	tell="Lucky Jack bet something he shouldn't have, and lost. He won't say what. He doesn't leave footprints any more."
+	show="Lucky Jack is dicing by himself, left hand against right."
+	turn="Lucky Jack rolls once more for what he lost, and this time {hero} blows on the dice. He looks at them. He looks at his feet. He jumps up and down in the dust to see the marks."
+	turndo=xp:12d
+	turnto=broke
+	leads=thing
+	open="Lucky Jack has staked everything he owns, against somebody you can't see, on what's inside {it}. &quot;I can't look,&quot; he says."
+	ask="Look for him?"
+	take="The one you can't see leans in as well. You can smell pipe smoke."
+	goes=broke
+	no="&quot;Double or nothing,&quot; says Lucky Jack to the empty chair."
+
+id=gambler.broke
+	tell="Lucky Jack hasn't got a penny, and he's sleeping like a baby. He lost to my nephew. My nephew's four."
+	show="Lucky Jack has his pockets turned out, and is whistling."
+	turn="Lucky Jack teaches you to lose at cards without minding. It takes an hour. Nobody can remember when they last sat down for an hour."
+	turndo="allhp:15 allpsycho:15"
+
+id=mask
+	kind=person
+	name="the masked woman"
+
+id=mask.hides
+	start=1
+	tell="There's a woman in a mask down there. I heard she's a duchess. I heard she's a leper. I heard she's just tired of being smiled at."
+	show="The masked woman turns her painted face to you."
+	turn="The masked woman lifts the mask, just enough for {hero}. {hero} won't say what was under it, except that it was kind, and that it knew about the thing with the horse."
+	turndo=psycho:60
+	turnto=bare
+	leads=place
+	open="The masked woman bars the way with one arm. &quot;My face is in {it},&quot; she says. &quot;I left it there. I should like somebody to tell me how it's getting on.&quot;"
+	ask="Go in and see?"
+	take="She stays right behind you, one hand flat on {hero}'s back."
+	goes=bare
+	no="&quot;I expect it's well,&quot; she says, and settles the mask."
+
+id=mask.masks
+	start=1
+	tell="It's not one woman in a mask. It's one mask. It's had a good many women. I'd not try it on."
+	show="The masked woman's eyes don't move when the mask does."
+	turn="The mask comes off by itself and drops, and the woman behind it runs like a hare. She doesn't look back. The mask turns over on the floor, and looks at {hero}, and gets up."
+	turndo=fight
+	turnto=bare
+	leads=thing
+	open="The masked woman holds {it} up in front of her painted face and turns it about. &quot;Would this do?&quot; she says. &quot;Instead?&quot;"
+	ask="Take it from her gently?"
+	take="Her fingers have to be undone one at a time."
+	goes=bare
+	no="&quot;Perhaps not,&quot; she says, and goes on turning it."
+
+id=mask.bare
+	tell="Somebody's hung a painted mask up on the hatch. There's a woman I've never seen before buying onions, and smiling at everyone."
+	show="A woman with freckles is standing in the light with her eyes shut."
+	turn="The woman with the freckles knows you, though you don't know her. She kisses {lead} on both cheeks, and leaves behind {prize}, wrapped in a silk ribbon."
+	turndo=prize
+
+id=tattooist
+	kind=person
+	name="the tattooist"
+
+id=tattooist.maps
+	start=1
+	tell="The tattooist puts the vault on people. A bit each. If you got everybody together in one room with their shirts off, you'd have the lot."
+	show="The tattooist is wiping her needles and looking at {hero}'s arm."
+	turn="The tattooist does {hero}'s arm. It's a line, a bend and a door. It itches when you go wrong, and by the end of the passage you've got the whole way from it."
+	turndo="hp:-8 map"
+	turnto=inkless
+	leads=person
+	open="The tattooist has half a map on her own wrist. &quot;The rest of it's on {it},&quot; she says. &quot;I did it one night when we'd both been drinking. I need to see it.&quot;"
+	ask="Ask on her behalf?"
+	take="She rolls her sleeve up, so there'll be no mistake about it."
+	goes=inkless
+	no="She rolls her sleeve down again, and does up the button."
+
+id=tattooist.names
+	start=1
+	tell="Don't tell the tattooist your name. She'll put it on herself, and then you'll do as you're told."
+	show="The tattooist's arms are covered in names, and one of them is wet."
+	turn="The tattooist has {hero}'s name on her thumb already. {hero} licks a finger, and rubs it out. A dozen other names go with it, and a dozen people somewhere stand up straight."
+	turndo=xp:12d
+	turnto=inkless
+	leads=thing
+	open="The tattooist wants to put her mark on {it}, and it won't hold ink. &quot;It keeps coming up on me instead,&quot; she says, and shows you her neck."
+	ask="Hold it still?"
+	take="She picks out her thinnest needle."
+	goes=inkless
+	no="She puts her collar up, and goes on trying."
+
+id=tattooist.inkless
+	tell="The tattooist's as bare as an egg. Not a mark on her. She says she gave them all back."
+	show="The tattooist is looking at her own clean arms."
+	turn="The tattooist draws a small bird on each of you, for nothing, in a place that hurts. It stops hurting. The birds are gone by morning."
+	turndo=allhp:30
+
+id=wolfman
+	kind=person
+	name="the wolf man"
+
+id=wolfman.locked
+	start=1
+	tell="There's a man down there locks himself in every night and gives the key to a stranger. It's considerate, when you think what he is."
+	show="The wolf man has a chain on, and is holding out the key to it."
+	turn="{hero} takes the key. &quot;Well done,&quot; says the wolf man, in rather a low voice, and then you see that the chain's not tied to anything."
+	turndo=fight
+	turnto=tame
+	leads=place
+	open="The wolf man is out of breath. &quot;Shut me up in {it},&quot; he says. &quot;It's nearly time. I've had my supper, but I don't think that'll count.&quot;"
+	ask="Take him in there?"
+	take="He asks {other} to stop smelling so nice."
+	goes=tame
+	no="He nods, and starts to run, away from you, on two legs, then not."
+
+id=wolfman.tracks
+	start=1
+	tell="The wolf man can find anything by the smell. He found my wedding ring. He found my wife, too, but I hadn't lost her, I'd just not looked."
+	show="The wolf man has his nose up, and his eyes half shut."
+	turn="The wolf man smells everyone's boots and goes off at a trot. He's back in a minute with a purse in his teeth. &quot;Somebody like you dropped it,&quot; he says. &quot;Not very like.&quot;"
+	turndo=gold:8d
+	turnto=tame
+	leads=thing
+	open="The wolf man has all his hair on end. &quot;Somebody's died holding that,&quot; he says. He means {it}. &quot;I can smell who, if one of you will pick it up.&quot;"
+	ask="Pick it up?"
+	take="He leans in as close as he can bear."
+	goes=tame
+	no="He backs off, and sneezes, and keeps sneezing for some time."
+
+id=wolfman.tame
+	tell="The wolf man's got a job. He walks people home, nights. I felt safer than I have in years, until he scratched his ear."
+	show="The wolf man has a collar on, with his own name on it, and looks proud."
+	turn="The wolf man sees you along to the next corner. Whatever had been waiting there gets a look at him, and remembers something it had to do."
+	turndo=xp:12d
+
+id=hob
+	kind=person
+	name="Hob the giant"
+
+id=hob.stuck
+	start=1
+	tell="Hob the giant went in when he was small. He's never been able to get out again. He's very good about it."
+	show="Hob the giant is sitting folded up, with his knees by his ears."
+	turn="You all push. Hob breathes in. Something gives, and it's a wall, and there he is with his legs straight for the first time in twenty years. He lifts you all up to see over."
+	turndo=map
+	turnto=out
+	leads=thing
+	open="A very big hand comes out of a very small doorway. &quot;Dropped it,&quot; says a voice like a cart. It's Hob the giant, and he means {it}. &quot;Can't reach.&quot;"
+	ask="Get it for him?"
+	take="The hand waits, palm up, as patient as a table."
+	goes=out
+	no="The hand feels about a little longer, and goes back in."
+
+id=hob.gentle
+	start=1
+	tell="Hob the giant's never hurt anyone. He sat on the {faction}'s sergeant, but he said sorry, and it was a while before he noticed."
+	show="Hob the giant has a sparrow asleep in his hand, and is not breathing."
+	turn="You all whisper. Hob whispers, which moves your hats. The sparrow wakes up, and sings, and there's no sun down here, and it sings anyway."
+	turndo=allpsycho:30
+	turnto=out
+	leads=person
+	open="Hob the giant goes down on one knee, and the lamps jump. &quot;I think I trod on something belonging to {it},&quot; he says. &quot;Could you say sorry? When I say it, people run.&quot;"
+	ask="Say it for him?"
+	take="Hob makes himself as small as he can, which is no smaller."
+	goes=out
+	no="Hob says sorry to you instead, and you run."
+
+id=hob.out
+	tell="Hob the giant's out. He's sitting in the barley with his arms spread. They're bringing him bread on a cart."
+	show="Hob the giant has grass in his hair, and has come back down to visit."
+	turn="Hob has been keeping something safe for you between two fingers. To him it's a pin. It's {prize}."
+	turndo=prize
+
+id=emmot
+	kind=person
+	name=Emmot
+
+id=emmot.twin
+	start=1
+	tell="Emmot's a twin. The other one went below, and Emmot says she can still feel her feet getting wet."
+	show="Emmot is walking along with one hand held out, as if someone had hold of it."
+	turn="Emmot stops, turns her head, and says, &quot;Not that way. She says there's a drop.&quot; There was a drop. You'd all have gone down it."
+	turndo=xp:10d
+	turnto=both
+	leads=place
+	open="&quot;She's cold,&quot; says Emmot, rubbing her own arms. &quot;My sister. She's cold and she's near water or thinking about it. I think she's in {it}.&quot;"
+	ask="Go in and look?"
+	take="Emmot starts to walk faster, and then says &quot;Oh,&quot; and slows down."
+	goes=both
+	no="Emmot puts on a second coat, over the first. &quot;That's a bit better,&quot; she says. It's not to you."
+
+id=emmot.swapped
+	start=1
+	tell="Which one's Emmot, though? That's what I want to know. One went down and one came up, and the one who came up takes sugar."
+	show="Emmot is looking at you as if she ought to know you."
+	turn="&quot;I'm not Emmot,&quot; says Emmot, all at once. &quot;She let me go up instead. I've been spending her money.&quot; She'd like you to have what's left of it, and she'd like to stop."
+	turndo=gold:8d
+	turnto=both
+	leads=person
+	open="Emmot pulls you behind a pillar. &quot;Don't let {it} see me,&quot; she says. &quot;I'm supposed to be my sister, and that's the one person who'd know.&quot;"
+	ask="Go and be sure?"
+	take="Emmot shuts one eye, as if that would make half of her invisible."
+	goes=both
+	no="She stays behind the pillar, practising somebody else's smile."
+
+id=emmot.both
+	tell="There's two Emmots at the bakery, finishing each other's buns."
+	show="Emmot is there, and so is Emmot."
+	turn="&quot;We've been,&quot; says one Emmot, &quot;all over,&quot; says the other, and between them they tell you half the floor each. It joins up in the middle."
+	turndo=map
+
+id=bees
+	kind=person
+	name="the beekeeper"
+
+id=bees.swarm
+	start=1
+	tell="The beekeeper followed a swarm down the hatch. The honey's black now. It's still honey. I had it on toast, and dreamed I was a corridor."
+	show="The beekeeper has her hood down, and bees walking about in her hair."
+	turn="The beekeeper breaks you off some comb. The honey's black, and tastes of stone and thunder. {hero} can hear the whole floor humming."
+	turndo=allmagic:20
+	turnto=hive
+	leads=place
+	open="The beekeeper has a hand up for quiet. &quot;They've gone to {it},&quot; she says. &quot;All of them. They're not cross. They only do that when they've found something to look after.&quot;"
+	ask="Go in and see what?"
+	take="She blows smoke over all of you, and tells you not to hum."
+	goes=hive
+	no="She sits down to wait for them, and a few come and wait with her."
+
+id=bees.queenless
+	start=1
+	tell="The beekeeper's lost her queen, and the bees are looking for another. I'd not stand still down there, if I were at all queenly."
+	show="The beekeeper is following a cloud of bees, apologising to people."
+	turn="The bees settle on {hero}, all of them, from hat to belt. Nobody breathes. They have a good look, decide against it, and leave something sticky and very good behind."
+	turndo=hp:50
+	turnto=hive
+	leads=thing
+	open="There are bees all over {it}, three deep. &quot;They think it's the queen,&quot; says the beekeeper. &quot;I've told them. Would you just lift it out?&quot;"
+	ask="Lift it out?"
+	take="The bees walk up {hero}'s sleeve, look about, and walk down again."
+	goes=hive
+	no="&quot;I'll tell them again,&quot; says the beekeeper."
+
+id=bees.hive
+	tell="The beekeeper's bees have built in the old gatepost. It hums when it's going to rain. We've stopped asking the {faction} for the weather."
+	show="The beekeeper is asleep against a wall that hums."
+	turn="The beekeeper asks the bees about you. It takes a time, and there's dancing. Then she tells you exactly how you've been holding your swords wrong."
+	turndo=xp:12d
+
+id=runner
+	kind=person
+	name="the messenger"
+
+id=runner.late
+	start=1
+	tell="There was a messenger sent to stop the last sealing. He's still running. Somebody should tell him it was a hundred years ago."
+	show="The messenger is running on the spot, because you're in his way."
+	turn="{hero} takes the message. It says STOP, DO NOT CLOSE IT, WE ARE STILL IN HERE. The messenger sits down. It's the first time he's sat down in a hundred years."
+	turndo=xp:12d
+	turnto=rests
+	leads=person
+	open="A man runs past, comes back, and runs on the spot. &quot;Message for {it},&quot; pants the messenger. &quot;Urgent. I daren't stop, I'll never get going again.&quot;"
+	ask="Deliver it for him?"
+	take="He jogs along beside you, looking anxiously at the sand in his glass."
+	goes=rests
+	no="You can hear his feet for a long time."
+
+id=runner.opened
+	start=1
+	tell="That messenger opened the letter. They're not supposed to. He's been running away from what it said ever since."
+	show="The messenger has a torn envelope in his hand, and doesn't want it."
+	turn="You read it, one after another. It says DESTROY THE BEARER OF THIS. &quot;You see my difficulty,&quot; says the messenger. You see it better when the bearer turns out to be you."
+	turndo=fight
+	turnto=rests
+	leads=place
+	open="The messenger won't come any nearer to {it}. &quot;I'm to leave a letter in there,&quot; he says. &quot;I've seen who it's to. It's to me.&quot;"
+	ask="Go in with him?"
+	take="He gives {hero} the letter to hold, which doesn't seem fair."
+	goes=rests
+	no="He puts the letter under a stone, and puts another stone on that."
+
+id=runner.rests
+	tell="The messenger's got a chair outside the Low Lantern. He puts his feet up on another one. He'll tell you anything you like, but he won't fetch it."
+	show="The messenger has his boots off."
+	turn="&quot;Never got to give you this,&quot; says the messenger. It's from somebody who was fond of {hero}, a good while back. There's money in it, but that isn't why {hero} reads it twice."
+	turndo="gold:5d psycho:40"
+
+id=painter
+	kind=person
+	name="the painter"
+
+id=painter.eyes
+	start=1
+	tell="The painter does faces, down there. She paints them first, and then somebody turns up with it on."
+	show="The painter is putting the last touches to a face, and it's {hero}'s."
+	turn="The painter has painted {hero} with no scars and a good night's sleep. She turns it round to show you, and {hero} feels it take."
+	turndo=hp:60
+	turnto=finished
+	leads=person
+	open="The painter has a canvas turned to the wall. &quot;I've painted {it},&quot; she says, &quot;and I've painted what's standing behind. I'd like someone to go and look.&quot;"
+	ask="Go and look?"
+	take="She turns the canvas round a very little, to compare."
+	goes=finished
+	no="She picks up a big brush, and paints out something on the left."
+
+id=painter.doors
+	start=1
+	tell="If the painter paints you a door, don't lean on it. My brother leaned on one. He writes, now and then."
+	show="The painter has painted a door on the wall, and it's a bit open."
+	turn="{hero} puts a hand through the painted door, and feels about on the other side, and comes out with {prize}. The painter shuts it quickly, with a black line."
+	turndo=prize
+	turnto=finished
+	leads=place
+	open="&quot;It's not right,&quot; says the painter. She has painted {it} right across the wall, and something in the picture has moved. &quot;I didn't put that in.&quot;"
+	ask="Go and see the real one?"
+	take="She brings the picture. It changes as you walk."
+	goes=finished
+	no="She sits down in front of the picture with a stick across her knees."
+
+id=painter.finished
+	tell="The painter's done the ceiling of the hatch. It's just sky. People stand there with their mouths open and forget to go down."
+	show="The painter has blue all up her arms, and is lying on her back."
+	turn="The painter has done a small blue sky on the lid of a tin. Whenever one of you opens it, it's a fine day. You've all opened it twice before you reach the corner."
+	turndo=allpsycho:30
+
+id=judge
+	kind=person
+	name="the judge"
+
+id=judge.sentences
+	start=1
+	tell="The judge sat for fifty years and let nobody off. He's gone down to serve all the sentences himself. He's on somebody's third week."
+	show="The judge is breaking stones, in his wig."
+	turn="The judge asks how long {hero} would give himself for the worst thing he's done. He listens. &quot;I'd have given less,&quot; he says, and he takes a week of it off you himself."
+	turndo=allpsycho:25
+	turnto=pardons
+	leads=place
+	open="&quot;I sent a man to {it},&quot; says the judge. &quot;I'd never seen it. I'd like to see what I sent him to.&quot; He holds out his wrists, as if you might want them."
+	ask="Take him in?"
+	take="He counts his paces, the way they'd have made the man count his."
+	goes=pardons
+	no="He goes back to his stones. He's got four thousand to do."
+
+id=judge.bought
+	start=1
+	tell="The judge was bought. The {faction} had him for thirty years at so much a head. He's still got the money. He can't seem to spend it."
+	show="The judge has a bag of money chained to his ankle."
+	turn="{hero} breaks the chain with a rock. The judge stands on one leg, and then the other. &quot;Take it away,&quot; he says. &quot;Don't tell me what you spend it on. Yes, do. Make it something silly.&quot;"
+	turndo=gold:11d
+	turnto=pardons
+	leads=person
+	open="The judge has a black cloth in his hand. &quot;I'm asked to try {it},&quot; he says, &quot;and I don't know who's asking. It comes under the door.&quot;"
+	ask="Go and hear the other side?"
+	take="He puts the black cloth away in his sleeve, and listens."
+	goes=pardons
+	no="&quot;Then the court will wait,&quot; he says, and hopes it will."
+
+id=judge.pardons
+	tell="The judge is letting everyone off. Went down the whole list with a red pen. My grandad's been let off, and he only stole the one goose."
+	show="The judge has a red pen, and has written NOT GUILTY on his own cuffs."
+	turn="The judge writes you each a pardon, dated ahead, with the crime left blank. &quot;In case,&quot; he says. He's signed it so firmly that it's gone through."
+	turndo="xp:8d allpsycho:15"
+
+id=actor
+	kind=person
+	name="the actor"
+
+id=actor.king
+	start=1
+	tell="There's an actor went down playing a king, and never came off. He's got subjects now. I don't like to think what they are."
+	show="The actor is on a box, in a paper crown, being a king."
+	turn="{hero} bows, since it costs nothing. &quot;Rise,&quot; says the actor, and it goes right through you. For a moment every one of you is somebody a king would send for."
+	turndo=allpsycho:25
+	turnto=himself
+	leads=thing
+	open="&quot;Our crown jewels,&quot; says the actor, pointing a stick at {it}. &quot;Stolen, and now restored! Bring it before us.&quot; He looks round for the audience. There's just you."
+	ask="Bring it to him?"
+	take="He takes it on a cushion that isn't there."
+	goes=himself
+	no="&quot;Treason,&quot; says the actor, &quot;but well delivered.&quot;"
+
+id=actor.dead
+	start=1
+	tell="The actor plays dead better than anyone. He's been buried twice. He says the notices were very good."
+	show="The actor is lying on his back with a lily on his chest."
+	turn="Somebody has to say a few words over the actor. {hero} does. He sits up, in tears. &quot;Nobody ever does the speech,&quot; he says. He's got something for you, in the coffin: {prize}."
+	turndo=prize
+	turnto=himself
+	leads=person
+	open="The actor catches your sleeve. &quot;I'm dead in this scene,&quot; he hisses, &quot;and {it} is meant to find me, and won't come on. I've been lying here since noon.&quot;"
+	ask="Give them the cue?"
+	take="He gets back down, and arranges his hand."
+	goes=himself
+	no="He dies again, more quietly, for the people at the back."
+
+id=actor.himself
+	tell="The actor's come home. He says he's playing himself for a bit. It's a small part, he says, but there's something in it."
+	show="The actor has washed his face, and looks like anybody."
+	turn="The actor shows you how to walk on as if you owned the place. You practise, up and down. You find you do it round the next corner as well, without meaning to."
+	turndo=xp:10d
+
+id=smith
+	kind=person
+	name="the smith"
+
+id=smith.sword
+	start=1
+	tell="The smith's making a sword down there that won't be finished. Every night it's a bit shorter in the morning. Something's nibbling it."
+	show="The smith is holding a sword up to the light and swearing at it."
+	turn="The smith has the edges off your blades and puts new ones on, just to be working on something that stays done. You could shave with them. {hero} does."
+	turndo=xp:12d
+	turnto=cold
+	leads=thing
+	open="&quot;That's the right iron,&quot; says the smith. She means {it}. &quot;Or it's got the right iron in it. I only need to hear it. Would you knock on it for me?&quot;"
+	ask="Knock on it?"
+	take="She puts her head on one side."
+	goes=cold
+	no="She goes back to her hammer. She's got the sound wrong again, you can hear it."
+
+id=smith.shackles
+	start=1
+	tell="The smith made the chains for the {faction}. All of them. She's gone down to take them off, whoever's still in them."
+	show="The smith has a file in her hand, and blisters."
+	turn="There's a ring on {hero}'s ankle. There's been one on all of you, since the gate, no heavier than a thought. The smith files them through, one by one, and drops them down a hole."
+	turndo="allhp:15 allpsycho:20"
+	turnto=cold
+	leads=place
+	open="&quot;There's more of mine in {it},&quot; says the smith. She's got a sack of broken chains over her shoulder. &quot;I can tell by the sound. I don't like to do that one by myself.&quot;"
+	ask="Go in with her?"
+	take="She walks in heavily, on purpose, so whoever it is can hear her coming."
+	goes=cold
+	no="She sits down on her sack, and picks up the file, and puts it down."
+
+id=smith.cold
+	tell="The smith's let the fire go out. She's making spoons, cold, out of what's lying about. She's never been so cheerful."
+	show="The smith is making a spoon, and humming."
+	turn="The smith gives you each a spoon. They're beautiful. On the back of {hero}'s there's a drawing, as fine as hair, of the way down."
+	turndo=map
+
+id=monk
+	kind=person
+	name="the thirsty man"
+
+id=monk.drinks
+	start=1
+	tell="There's a man down there who's drunk three wells dry. He came up and looked at ours, and the watch walked him back."
+	show="The thirsty man is licking the wall."
+	turn="{hero} hands over a waterskin. The thirsty man drinks it, and yours, and yours, and then he looks at the four of you, with all that water inside you."
+	turndo=fight
+	turnto=slaked
+	leads=place
+	open="&quot;Is there water in {it}?&quot; asks a man with cracked lips. &quot;I can't go in and look. If there's any, I'll drink it, and it's holding something under.&quot;"
+	ask="Look for him?"
+	take="The thirsty man holds on to the doorpost with both hands."
+	goes=slaked
+	no="He swallows, and it makes a noise like a boot in gravel."
+
+id=monk.salt
+	start=1
+	tell="That thirsty man was cursed by his own brother, over a cup of water. The brother's sorry. He's been up here asking what you do about it."
+	show="The thirsty man has a full cup in his hand, and can't tip it."
+	turn="{hero} holds the cup for the thirsty man, and it pours. That's all it wanted. It had to be somebody else's hand. He drinks, and stops, and looks at the bottom of the cup."
+	turndo=xp:12d
+	turnto=slaked
+	leads=thing
+	open="The thirsty man wants you to look inside {it}. &quot;I could hear it slopping,&quot; he says. &quot;I'd not touch it. Just tell me if it's wet.&quot;"
+	ask="Look inside?"
+	take="He turns his face to the wall, so as not to see."
+	goes=slaked
+	no="&quot;It was wet,&quot; he says to himself, going off. &quot;I'm sure it was wet.&quot;"
+
+id=monk.slaked
+	tell="That thirsty man sits by our well now and draws for everybody. He's up before the water carrier. He has one cup, at noon, and makes it last."
+	show="The thirsty man is pouring water, very slowly, for the noise of it."
+	turn="The thirsty man gives you each a cup, and makes you drink it properly. You never noticed before what it tastes of."
+	turndo="allhp:20 allmagic:10"
+
+id=whisper
+	kind=person
+	name="the woman in the wall"
+
+id=whisper.walled
+	start=1
+	tell="There's a woman in the wall down there. She's not a ghost. She's just very thin, and nobody's ever asked her to come out."
+	show="There's an eye at a crack in the wall. It belongs to the woman in the wall."
+	turn="&quot;You may come out,&quot; {hero} tells the woman in the wall. There's a silence. &quot;May I?&quot; she says. She comes out edgeways, like a letter, and it turns out she's been standing on {prize}."
+	turndo=prize
+	turnto=outside
+	leads=person
+	open="&quot;Psst,&quot; says the wall. There's an eye in the crack. &quot;I've been listening to {it} through here for a month. You'd better go and ask what the matter is. I can't. I'm the wall.&quot;"
+	ask="Go and ask?"
+	take="The eye goes along to the next crack, to see better."
+	goes=outside
+	no="&quot;Suit yourselves,&quot; says the wall."
+
+id=whisper.spies
+	start=1
+	tell="Mind what you say near the walls. There's a woman lives in them, and she sells what she hears."
+	show="There's an ear at a crack in the wall. It belongs to the woman in the wall."
+	turn="The woman in the wall offers to sell you what your friends say about you. {hero} buys it. It's all nice. She sounds a bit disgusted."
+	turndo="gold:-2d allpsycho:35"
+	turnto=outside
+	leads=place
+	open="&quot;Tuppence,&quot; says a crack in the wall, &quot;and I'll tell you what I heard in {it} last night. No, go on, have it free. I don't like being the only one who knows.&quot;"
+	ask="Go and see?"
+	take="Something thin keeps pace with you, on the other side of the plaster."
+	goes=outside
+	no="&quot;I'll tell the next lot, then,&quot; says the crack."
+
+id=whisper.outside
+	tell="There's a woman at the market who only walks sideways. She says it's habit. She's a lovely listener."
+	show="A very thin woman is standing in the middle of the floor, as far from the walls as she can get."
+	turn="She used to live in these walls, and she knows where they're hollow. She raps with a knuckle, and sends you off down a way that isn't on anything."
+	turndo="map xp:5d"
+
+id=oracle
+	kind=person
+	name="the tired prophet"
+
+id=oracle.true
+	start=1
+	tell="There's a prophet down there who's never been wrong, and he hates it. He keeps saying nice things to see if they'll take."
+	show="The tired prophet has his hands over his own mouth."
+	turn="&quot;You'll be fine,&quot; the tired prophet tells {hero}, very fast, before anything else can get out. He waits. Nothing else comes. He starts to laugh."
+	turndo=allpsycho:30
+	turnto=wrong
+	leads=person
+	open="&quot;In a minute you'll go over to {it},&quot; says the tired prophet. He's got a blanket round him. &quot;I'm not telling you to. I'm just so tired of knowing.&quot;"
+	ask="Go over?"
+	take="&quot;There,&quot; he says, and pulls the blanket up."
+	goes=wrong
+	no="He sits bolt upright. &quot;You didn't,&quot; he says. &quot;You didn't!&quot; He's delighted."
+
+id=oracle.fake
+	start=1
+	tell="That prophet makes it up. My aunt asked him for her money back, and he said he'd known she would."
+	show="The tired prophet has some bones to throw, and is checking the answer in a book."
+	turn="The tired prophet tells {hero} to beware of the dark, a stranger, and a Thursday. Behind him, in the dark, a stranger stands up. &quot;What day is it?&quot; says the prophet."
+	turndo=fight
+	turnto=wrong
+	leads=thing
+	open="The tired prophet shuts his book on his thumb. &quot;It says here that you're to pick up {it},&quot; he says, &quot;and it doesn't say why, and I've lost the next page.&quot;"
+	ask="Pick it up?"
+	take="He watches with his pencil ready, to see what he foretold."
+	goes=wrong
+	no="He turns the book upside down and tries it that way."
+
+id=oracle.wrong
+	tell="The prophet said it would rain, and it didn't. He bought everyone a drink. He was wrong! He danced on the table."
+	show="The tired prophet looks as if he's slept."
+	turn="&quot;No idea,&quot; says the tired prophet, when you ask what's round the corner. &quot;Isn't it wonderful? Not one idea.&quot; He goes with you to find out. It was a purse."
+	turndo=gold:8d
+
+id=tinker
+	kind=person
+	name="the tinker"
+
+id=tinker.mends
+	start=1
+	tell="The tinker will mend anything. I gave him a clock. It doesn't tell the time now, but it's stopped crying."
+	show="The tinker is hung all over with pans, and trying to stand still."
+	turn="The tinker does all your buckles and straps while you're still wearing them, and tightens something in {hero}'s shoulder. It's never clicked since."
+	turndo=allhp:20
+	turnto=settled
+	leads=thing
+	open="The tinker comes clanking up. &quot;That's one of mine,&quot; he says of {it}. &quot;I left a screw out. I've been awake over it. Turn it over, would you?&quot;"
+	ask="Turn it over?"
+	take="He gets a very small screwdriver out from behind his ear."
+	goes=settled
+	no="He clanks off, counting his screws. He's still got one too many."
+
+id=tinker.sells
+	start=1
+	tell="Never buy a pan off the tinker. It's not the pan. It's that you find you've bought a pan."
+	show="The tinker has his whole pack spread out on a cloth, and nobody to sell it to."
+	turn="You don't want a pan. You say so. In a little while, a good way down the passage, {hero} looks down. It's a very good pan. There's {prize} inside it."
+	turndo="gold:-3d prize"
+	turnto=settled
+	leads=place
+	open="The tinker isn't clanking. He's stuffed rags in all his pans. &quot;I left my best kettle in {it},&quot; he whispers, &quot;on the boil. And I'd company.&quot;"
+	ask="Go in for it?"
+	take="He walks behind you with one hand on his pans, like a man with chickens."
+	goes=settled
+	no="&quot;It'll have boiled dry,&quot; he says. &quot;I hope that's all that has.&quot;"
+
+id=tinker.settled
+	tell="The tinker's taken a shop. He took his pack off, and stood up, and he's six foot two. None of us knew."
+	show="The tinker has no pack on, and keeps nearly falling over backwards."
+	turn="The tinker gives you what's left in his pockets, since he won't be walking. It's screws, mostly. It's not all screws."
+	turndo=gold:9d
+
+id=bird
+	kind=thing
+	name="the brass bird"
+
+id=bird.sings
+	start=1
+	tell="There's a brass bird that sings if you wind it. It's got a song for each of us. I had mine played at my wedding. I shan't have the other verse."
+	show="Its key is turning, all by itself."
+	turn="It sings {hero}'s song. {hero} had never heard it before, and knows all of it. The others don't say anything until it's run down."
+	turndo=allpsycho:30
+	turnto=silent
+	leads=person
+	open="A brass bird is hopping up and down on the floor. It takes hold of {hero}'s bootlace, and pulls, towards {it}."
+	ask="Let it lead you?"
+	take="It rides the last few yards on {hero}'s boot."
+	goes=silent
+	no="It lets go of the bootlace, and says something in brass."
+
+id=bird.tells
+	start=1
+	tell="That brass bird repeats things. It lived in the {faction}'s office for thirty years. You can see why they want it back."
+	show="It opens its beak, and it's got the voice of somebody at the {faction}."
+	turn="&quot;...and nobody's to be told about the money under the third stair,&quot; says the brass bird, in a fat voice. It coughs. It says it all again, a bit louder."
+	turndo=gold:10d
+	turnto=silent
+
+id=bird.silent
+	tell="The brass bird's wound down. Somebody's made a nest for it. It's laid something."
+	show="It's wound down, and sitting on something."
+	turn="{hero} feels underneath it, very politely. It's laid a cog. The cog's warm. It fits something in {hero}'s head, and a good many things turn that hadn't been turning."
+	turndo=xp:12d
+
+id=boots
+	kind=thing
+	name="the wet boots"
+
+id=boots.walk
+	start=1
+	tell="There's a pair of wet boots going about without anybody in them. They're not lost. They walk as if they know."
+	show="They're wet, and there's a new wet footprint in front of them."
+	turn="The boots go off by themselves, squelching. You follow. They take you a back way, over a wall and under a grating, and stop, and wait for you to come out ahead of them."
+	turndo=map
+	turnto=dry
+	leads=place
+	open="A pair of wet boots goes past with nobody in them. They stop. They turn round. They walk into {it}, and stand there, and one of them taps."
+	ask="Go in after them?"
+	take="The boots come up beside {hero}, and keep in step."
+	goes=dry
+	no="You can hear them coming along behind you for a while, sulking."
+
+id=boots.drowned
+	start=1
+	tell="Whoever drowned in those wet boots still wants them off. I'd not be the one holding them."
+	show="They're filling up with water from the inside."
+	turn="The water comes over the tops, and goes on coming. Whoever it belongs to comes with it, feeling about for a pair of boots."
+	turndo=fight
+	turnto=dry
+
+id=boots.dry
+	tell="Somebody's stuffed those wet boots with straw and put them by a fire. That's all they wanted. You feel a fool, don't you?"
+	show="They're dry, and somebody's polished them."
+	turn="They fit {hero}. They'd fit any of you. {hero} goes twice round the room in them and all the day's walking comes out through the soles."
+	turndo=allhp:25
+
+id=musicbox
+	kind=thing
+	name="the music box"
+
+id=musicbox.sleep
+	start=1
+	tell="There's a music box that puts everyone to sleep but one. The one who's left has to hear the end."
+	show="It's shut, and still playing, just."
+	turn="Everyone but {hero} is asleep before the second bar. {hero} hears the end. It's only somebody saying goodnight, in a room a long time ago, and meaning it. Then everyone wakes up."
+	turndo="allhp:20 psycho:20"
+	turnto=stopped
+
+id=musicbox.dancer
+	start=1
+	tell="There's a dancer in that music box, and she's had enough. She was a real one. Don't clap, it only makes her worse."
+	show="There's a very small dancer in it, with a very small knife."
+	turn="{other} claps. The dancer stops. She points at each of you. Then she points at something behind the scenery, and it comes out, and it isn't small."
+	turndo=fight
+	turnto=stopped
+
+id=musicbox.stopped
+	tell="The music box has stopped. There's a note where the dancer was. I can't read it without my glass. It's got a kiss on it."
+	show="It's stopped, and there's nobody in it."
+	turn="There's a drawer in the bottom, now that nobody's standing on it. It's got her wages in it. They've been left for whoever let her go."
+	turndo=gold:9d
+
+id=tooth
+	kind=thing
+	name="the great tooth"
+
+id=tooth.aches
+	start=1
+	tell="Somebody's got a great tooth down there, as long as your arm. It aches. You can feel it ache if you're in the same room."
+	show="Everybody's jaw starts to hurt."
+	turn="{hero} finds the bad place, and the grit in it, and picks it out with a knife. A long way below, something the size of a street stops grinding its teeth, and turns over."
+	turndo=xp:12d
+	turnto=crowned
+
+id=tooth.baby
+	start=1
+	tell="That great tooth's a milk tooth. Think about it. No, don't, I did, and I had to sit down."
+	show="It's got little ridges along the top, like a child's."
+	turn="{hero} puts it under a folded coat, for a joke. When you lift the coat the tooth's still there. So is a coin as big as a plate. Nobody jokes about it."
+	turndo=gold:10d
+	turnto=crowned
+
+id=tooth.crowned
+	tell="The great tooth's got a gold cap on. Somebody did that kindly. There's a dentist going about down there who isn't afraid of anything."
+	show="It's got a neat gold cap on it."
+	turn="{hero} pats it. It's like patting a horse. A good warm feeling goes up {hero}'s arm, from something enormous that's stopped being in pain."
+	turndo="allhp:20 allpsycho:10"
+
+id=thread
+	kind=thing
+	name="the red thread"
+
+id=thread.ties
+	start=1
+	tell="There's a red thread down there that ties people together. My parents met that way. They never could stand each other. They couldn't get further off than the next room."
+	show="One end's tied to {by}. The other's tied to {hero}."
+	turn="Nobody can find the knots. You all try. By the end of it you're laughing too much to see, and {by} is laughing too, and then the thread's just on the floor."
+	turndo=allpsycho:30
+	turnto=wound
+	leads=person
+	open="There's a red thread along the floor. {hero} picks it up and winds it in, and it goes on for some time, and on the other end is {it}."
+	ask="Keep winding?"
+	take="The last yard comes in with a bit of a jerk."
+	goes=wound
+	no="{hero} lets it go, and it runs back the way it came like a mouse."
+
+id=thread.unpicks
+	start=1
+	tell="Don't pull the red thread. That's somebody's jersey, my mother used to say. She was wrong about the jersey."
+	show="It comes up out of a crack in the floor, and there's more of it."
+	turn="{hero} pulls. The crack gets longer. {hero} should have stopped there. The floor comes undone along the seam, and what it was sewn over looks up."
+	turndo=fight
+	turnto=wound
+
+id=thread.wound
+	tell="The red thread's all wound up in a ball, neat as you like. There's a cat won't leave it alone. We haven't got a cat."
+	show="It's in a neat red ball, with one end sticking out."
+	turn="{hero} drops it. It rolls away, and round a corner, and goes on. You pick it up at the far end of the longest short cut you've ever taken."
+	turndo=map
+
+id=pawn
+	kind=thing
+	name="the ivory pawn"
+
+id=pawn.plays
+	start=1
+	tell="There's an ivory pawn that turns up a square further on every time you see it. Somebody's playing somebody. I don't think it's going well."
+	show="It's standing exactly in the middle of a flagstone."
+	turn="{hero} moves it one square. Everyone waits. Three flagstones off, a slab slides across by itself. &quot;Oh, that's good,&quot; says {other}, and they're at it for an hour. You win a rook. It's gold."
+	turndo=gold:9d
+	turnto=queen
+
+id=pawn.counts
+	start=1
+	tell="Those ivory pawns are people. Were. If there's one with your hair, I'd come home."
+	show="It's got a very small face, and it's {other}'s."
+	turn="{hero} blows on it, as you'd blow on a cold child's hands. It breathes in. There's a good deal of noise, for a small thing, and then there's an old soldier standing there, asking who won."
+	turndo=xp:12d
+	turnto=queen
+
+id=pawn.queen
+	tell="That ivory pawn got to the other end. It's got a crown on now. She's looking at the rest of the board in quite a new way."
+	show="It's got a crown on. It didn't use to have."
+	turn="She's no higher than {hero}'s thumb. She has a look at each of you, and taps {hero} on the knuckle with something like a sword. It feels as if it counted."
+	turndo="allmagic:15 allpsycho:20"
+
+id=bottle
+	kind=thing
+	name="the blue bottle"
+
+id=bottle.storm
+	start=1
+	tell="There's a blue bottle with weather in it. Sailors sell them. Untie one knot for a breeze, two for a wind, and leave the third alone."
+	show="There's a small storm going on in it."
+	turn="One knot. The dust goes out of the passage. Two knots. The lamps go out, and so do some things along the wall that had been waiting for the lamps to go out. {hero} ties them all up again."
+	turndo=xp:11d
+	turnto=empty
+
+id=bottle.letter
+	start=1
+	tell="There's a blue bottle with a letter in it, down there. Miles from any sea. That's what gets me. Somebody must have thrown it very hard."
+	show="There's a rolled-up letter in it."
+	turn="It says STAY WHERE YOU ARE, WE HAVE SEEN YOUR LIGHT AND ARE COMING. It's dated next week. Nobody knows what to say. You all feel better, though."
+	turndo=allpsycho:30
+	turnto=empty
+
+id=bottle.rum
+	start=1
+	tell="If you find a blue bottle with no cork in, that's my late husband's, and I'll have it back, and I don't want to know what you did with the rest of it."
+	show="It's three parts full, and it isn't water."
+	turn="It goes round once. It goes round again. You find that you've told {by} everything about yourselves, and that {by} has cried, and that it's a better world than you thought."
+	turndo="allhp:15 allpsycho:15"
+	turnto=empty
+
+id=bottle.empty
+	tell="The blue bottle's empty, and somebody's put a flower in it. A real one."
+	show="It's empty, except for a flower."
+	turn="{hero} has a smell of the flower. It smells of rain, on a road, with somewhere to get to by dark. Nobody wants to go first, after that. Then everyone does."
+	turndo="allhp:20 psycho:20"
+
+id=doll
+	kind=thing
+	name="the rag doll"
+
+id=doll.speaks
+	start=1
+	tell="There's a rag doll that says what the child wouldn't. I had it here for an evening. I've written to my daughter."
+	show="It's looking at {by}, and its mouth's been sewn up with new thread."
+	turn="{hero} cuts the thread. The rag doll says one sentence, to {by}, too low for you to hear. {by} sits down. After a bit {by} gets up again, taller, and thanks you for it."
+	turndo=xp:12d
+	turnto=loved
+
+id=doll.pins
+	start=1
+	tell="That rag doll's got pins in. If you find one with your sort of hair, take them out slowly."
+	show="It's got pins in it, and {other}'s sort of hair."
+	turn="{hero} draws the pins out, one at a time. &quot;Oh,&quot; says {other}, and straightens up. &quot;Oh, that's my back. I've had that since I was nine.&quot;"
+	turndo=allhp:30
+	turnto=loved
+
+id=doll.loved
+	tell="Somebody's washed that rag doll and given it a new eye. It doesn't match. It looks delighted."
+	show="It's got one new eye, and it's pleased to see you."
+	turn="There's no trick to it now. It's a doll. {hero} finds it a good place to sit, and tucks something round it, and everyone pretends to be looking for something in their bags."
+	turndo=allpsycho:30
+
+id=cage
+	kind=thing
+	name="the wicker cage"
+
+id=cage.full
+	start=1
+	tell="There's a wicker cage, and it's empty, and it weighs as much as a pig. Something's in it. Leave the door be."
+	show="It's empty, and it creaks as if something had turned round in it."
+	turn="The door's only held with a bit of straw. {hero} was going to be careful about that. The cage gets lighter, all at once."
+	turndo=fight
+	turnto=open
+
+id=cage.voices
+	start=1
+	tell="Somebody's caught an echo, down there, and they keep it in a wicker cage. It knows all the old names."
+	show="Something in it says what {hero} just said."
+	turn="{hero} tells it, &quot;You can go,&quot; and opens the door. &quot;You can go,&quot; it says. &quot;You can go. You can go.&quot; You hear it telling everyone, floor after floor, all the way down."
+	turndo="allpsycho:20 xp:6d"
+	turnto=open
+
+id=cage.open
+	tell="I saw that wicker cage with the door open, and a bird had gone in. By itself, I mean. For the company, I suppose."
+	show="The door's open, and there's a bird asleep in it."
+	turn="There's a perch, a cup, and a clean floor, and tied to the bars there's {prize}. The bird opens one eye. You're to have it, it seems, and to go quietly."
+	turndo=prize
+
+id=hourglass
+	kind=thing
+	name="the hourglass"
+
+id=hourglass.back
+	start=1
+	tell="There's an hourglass that runs up. I had an egg boiled by it. It came out as an egg, but it was angry."
+	show="The sand's running up."
+	turn="You all stand round it while the sand goes up. It's a quarter of an hour. At the end of it you've never been hit by anything today, and {hero}'s hair needs cutting less."
+	turndo=allhp:35
+	turnto=still
+
+id=hourglass.yours
+	start=1
+	tell="There's an hourglass with your name on it, down there. There's one with everyone's. Don't shake it. Don't lay it down, either."
+	show="It's got {hero}'s name on it, and rather a lot of sand still to go."
+	turn="{hero} looks at how much is left, and goes quiet, and then grins. {hero} won't say. But {hero} walks in front after that, and doesn't bother so much about the corners."
+	turndo=psycho:60
+	turnto=still
+
+id=hourglass.still
+	tell="That hourglass has stopped with one grain halfway. Whatever was going to happen hasn't. I've never slept so well."
+	show="One grain of sand has stopped, halfway down."
+	turn="While {hero} holds it nothing moves but you. You walk past all sorts of things, with their mouths open. You could count their teeth. {other} does."
+	turndo=xp:13d
+
+id=glove
+	kind=thing
+	name="the iron glove"
+
+id=glove.grips
+	start=1
+	tell="There's an iron glove that won't let go. It's still holding the last man's hand. That's how you'll know which one it is."
+	show="The fingers are shut on something."
+	turn="{hero} shakes hands with it, and says &quot;At ease.&quot; It thinks. The fingers open, one by one. It's been holding on to {prize}, all this time, in case anybody came."
+	turndo=prize
+	turnto=polite
+	leads=person
+	open="There's an iron glove on the floor. It gets up on two fingers and makes a rude sign. It's not meant for you. It's meant for {it}."
+	ask="Go over and see about it?"
+	take="The iron glove marches in front, like a very small sergeant."
+	goes=polite
+	no="It does it again, bigger, and for all of you."
+
+id=glove.slaps
+	start=1
+	tell="That iron glove's looking for the man who insulted it. If it slaps you, you've got to fight. It's got its own rules."
+	show="It's drumming its fingers."
+	turn="It slaps {hero}. Then it waits. {hero} says sorry, which is what it wanted to hear, but it's brought a second along, and the second's come a long way."
+	turndo=fight
+	turnto=polite
+
+id=glove.polite
+	tell="The iron glove opened a door for me. I said thank you. It went pink. It's iron. I don't know how."
+	show="It gets up, and bows, on two fingers."
+	turn="The iron glove goes round and does up a buckle here and a strap there. It straightens {hero}'s collar. It's a good second. It'll do for any of you."
+	turndo=xp:11d
+
+id=drum
+	kind=thing
+	name="the skin drum"
+
+id=drum.heart
+	start=1
+	tell="There's a skin drum that beats by itself. Put your hand on your chest. Same beat? Then don't stop it."
+	show="It's beating by itself, and so are you, in time."
+	turn="{hero} lays a palm on it, and slows it, as you'd slow a horse. All your hearts slow down. For the first time today, nobody's frightened, and nobody'd noticed that they were."
+	turndo="allhp:15 allpsycho:20"
+	turnto=split
+
+id=drum.marches
+	start=1
+	tell="That skin drum belonged to a regiment. If you hit it they'll fall in. They don't know which side they're on, that's all."
+	show="There's a pair of sticks with it, worn thin."
+	turn="{hero} only taps it. Boots come down together, right behind you. &quot;Which way, sir?&quot; says somebody without a face. {hero} points, and says &quot;That way,&quot; and it's a pity about the voice cracking."
+	turndo=fight
+	turnto=split
+
+id=drum.split
+	tell="The skin drum's split. There's a mouse family in it. They've got a little drum of their own. I'm only telling you what I heard."
+	show="It's split across the top, and something's moved in."
+	turn="{hero} looks in. There are nine mice, in bed, in a row. There's a coin for a table and a coin for each chair. They'd let you have the ones in the attic."
+	turndo=gold:7d
+
+id=quilt
+	kind=thing
+	name="the patched quilt"
+
+id=quilt.warm
+	start=1
+	tell="There's a patched quilt with a bit of everybody's coat in it. You'll find yours. You'll not remember losing it."
+	show="One of the patches is cut from {hero}'s own coat."
+	turn="You all get under it, just to see. It's big enough. It's always big enough. It smells of whichever house you each came from. It's a good while before anyone will get out."
+	turndo="allhp:25 allpsycho:10"
+	turnto=finished
+
+id=quilt.shroud
+	start=1
+	tell="That patched quilt was made to put over somebody. They never held still for it. If it moves, it's not the wind."
+	show="There's a shape under it, though it's lying flat."
+	turn="{hero} lifts one corner. There's nothing. {hero} lifts the other corner. The shape sits up with the quilt still on it, and holds out its arms."
+	turndo=fight
+	turnto=finished
+
+id=quilt.finished
+	tell="Somebody's put the last patch on that quilt. It's got a border, now. It's four people holding hands, all the way round."
+	show="It's got a new border, of four little people holding hands."
+	turn="It isn't just patches. {hero} spreads it out and stands back. Every patch is a room, and the stitches are how you get from one to the next."
+	turndo=map
+
+id=whistle
+	kind=thing
+	name="the tin whistle"
+
+id=whistle.calls
+	start=1
+	tell="There's a tin whistle that calls whatever last owned it. It's had some nice owners. I'd not call that a promise."
+	show="It's got teeth marks on it. Not a person's."
+	turn="{hero} blows it. There's no sound. Then there's a lot of sound, all feet, and coming this way, and terribly pleased."
+	turndo=fight
+	turnto=clogged
+
+id=whistle.wind
+	start=1
+	tell="Blow the tin whistle and the draught turns round. The miners used it, for bad air. It saved my grandfather. It didn't save his hat."
+	show="There's a draught coming out of it."
+	turn="{hero} blows, and the draught turns round. It had been bringing you something with no smell and no colour. {other} stops yawning. You all do. Nobody'd wondered why you were yawning."
+	turndo=xp:12d
+	turnto=clogged
+
+id=whistle.clogged
+	tell="The tin whistle's got something stuck in it. My nephew says it's a tune. It'd need somebody with a pin."
+	show="There's something stuck in it."
+	turn="{hero} works at it with a pin. Out comes a tune, a bit bent. It goes round everyone's head twice and off up the passage, and wherever it's been, the lamps are lit."
+	turndo=allmagic:25
+
+id=loaf
+	kind=thing
+	name="the stone loaf"
+
+id=loaf.bread
+	start=1
+	tell="There's a stone loaf, down there. It's bread to anyone who's hungry enough. I've never had the luck to be that hungry, thank God."
+	show="It's stone. Then somebody's stomach rumbles, and it isn't."
+	turn="It's got a crust on it like a good road. {hero} breaks it in four. It's still whole. You do that until nobody can eat any more, and then it's a stone again."
+	turndo=allhp:30
+	turnto=crumbs
+
+id=loaf.weighs
+	start=1
+	tell="That stone loaf was baked by a mother for a son who'd done wrong. It weighs what he did. It'll weigh what you did, if you lift it."
+	show="{by} had to stop three times, bringing it here."
+	turn="{hero} braces, and lifts, and nearly throws it at the ceiling. It weighs nothing at all. &quot;Well, I never,&quot; says {other}. {hero} goes as red as a brick."
+	turndo="psycho:50 xp:5d"
+	turnto=crumbs
+
+id=loaf.crumbs
+	tell="There's nothing left of that stone loaf but crumbs. The birds had it. They fly a bit low, now, but they look very well."
+	show="It's just crumbs, on a cloth."
+	turn="{hero} shakes the cloth out. The crumbs don't fall anyhow. They go down in a line, one after another, along the passage and round the corner. You know that story. You follow them."
+	turndo=map
+
+id=scales
+	kind=thing
+	name="the brass scales"
+
+id=scales.fair
+	start=1
+	tell="There's a pair of brass scales down there that can't be cheated. The {faction} has offered a reward for it. They didn't say what they'd do with it. They didn't need to."
+	show="They tip a little, towards whoever's speaking."
+	turn="{hero} puts today on one side: the fright, the stairs, the cold. The scales wait. On the other side, slowly, a heap of coin comes up, until it's level."
+	turndo=gold:10d
+	turnto=level
+
+id=scales.hearts
+	start=1
+	tell="They weigh your heart on those brass scales, with a feather on the other side. My gran had a go. She'd a heart like a flat iron. They let her off."
+	show="There's a feather in one pan, and nothing in the other yet."
+	turn="{hero}'s side goes down with a bang. There's an awkward silence. &quot;It's all the people in it,&quot; says {other}. The feather gets up, and goes and sits on the other side as well."
+	turndo=allpsycho:30
+	turnto=level
+
+id=scales.level
+	tell="The brass scales have stopped dead level. Nobody can shift them. We put a cow on. We put the cow's owner on."
+	show="They're dead level, and won't be shifted."
+	turn="{hero} leans on one side. Nothing. {hero} leans on the other. While you stand there, whatever's been a bit off in each of you settles, like a picture put straight."
+	turndo="allhp:15 allmagic:15"
+
+id=compass
+	kind=thing
+	name="the black compass"
+
+id=compass.home
+	start=1
+	tell="There's a black compass that doesn't point north. It points home. It nearly pulled a man's arm off once. He hadn't written."
+	show="The needle's pointing at {by}'s heart, and shaking."
+	turn="{hero} holds it. The needle swings round, past {town}, past the road, and stops on the other three. Nobody says anything. {other} coughs."
+	turndo=allpsycho:30
+	turnto=spins
+	leads=place
+	open="There's a black compass on the ground, still rocking. The needle isn't shaking at all. It's pointing at {it}, the way a dog looks at a door."
+	ask="Go where it says?"
+	take="The needle keeps going round to look at you, to see that you're coming."
+	goes=spins
+	no="The needle droops. It points at your boots, all the way down the passage."
+
+id=compass.danger
+	start=1
+	tell="That black compass points at whatever wants to kill you. It's a very good compass. It's an awful thing to own."
+	show="The needle's going slowly round and round you all."
+	turn="The needle stops. It's pointing at a bit of dark you'd have walked straight past. &quot;There's nothing there,&quot; says {other}. The needle disagrees. So does the bit of dark."
+	turndo=fight
+	turnto=spins
+
+id=compass.spins
+	tell="The black compass has started spinning, and it hums. A child can hold it. She said it was happy. I'd say it was dizzy."
+	show="It's spinning so fast that it hums."
+	turn="{hero} puts a finger on the needle. It stops, gives a sort of hiccup, and points the way down, as plain as a signpost, as if it had only been playing."
+	turndo=map
+
+id=deathmask
+	kind=thing
+	name="the plaster face"
+
+id=deathmask.smiles
+	start=1
+	tell="There's a plaster face, taken off a dead man. He's smiling. It's a joke he had with somebody, and they're all still trying to work out who."
+	show="It's smiling, and it's trying not to."
+	turn="{hero} looks at it for a while, and starts to snort. It's no good asking. It takes all three of the rest of you to hold {hero} up. The face looks thoroughly satisfied."
+	turndo=allpsycho:30
+	turnto=asleep
+
+id=deathmask.yours
+	start=1
+	tell="There's a plaster face down there that's been cast already, and the man's still alive. I've seen him about. I've not liked to say."
+	show="It's {hero}'s face, some years older."
+	turn="{hero} has a good look. There's a scar over the eye. {hero} hasn't got that one. &quot;So I'll live to get it, then,&quot; says {hero}, and is unbearable for the rest of the afternoon."
+	turndo="psycho:40 xp:7d"
+	turnto=asleep
+
+id=deathmask.asleep
+	tell="The plaster face has shut its eyes. Whoever did that did it with a thumb, very gently. You can see the mark."
+	show="Its eyes are shut, and it's breathing."
+	turn="{hero} lays it down somewhere soft, looking up. It sighs. There's a coin in its mouth, for the ferry. It pushes that out with its tongue, and you gather it isn't going."
+	turndo=gold:7d
+
+id=rope
+	kind=thing
+	name="the long rope"
+
+id=rope.climbs
+	start=1
+	tell="You throw the long rope up, and it stays up. My cousin climbed it. We've still got his shoes."
+	show="One end's lying on the floor. The other goes straight up, and isn't tied to anything."
+	turn="{hero} goes up it, a long way, and shouts down what's to be seen. &quot;All of it!&quot; shouts {hero}. &quot;It's like a pie with the lid off!&quot; You draw it as it comes."
+	turndo=map
+	turnto=coiled
+
+id=rope.hanged
+	start=1
+	tell="That long rope's had a man on it. It was the wrong man. It tries to be a washing line, now, but it can't stop thinking."
+	show="It's tied itself in a noose, and it looks ashamed."
+	turn="{hero} undoes the noose. It ties itself again. {hero} undoes it. It takes eleven goes. At last it lies there shaking, and then, very slowly, does itself up in a bow."
+	turndo=xp:11d
+	turnto=coiled
+
+id=rope.coiled
+	tell="The long rope's coiled itself up by the hatch. It lets the children skip with it. It's ever so careful of their feet."
+	show="It's coiled up neat, with its end tucked in, like a cat."
+	turn="The rope goes round each of you, once, and not tight. You'd not call it a hug. It hasn't got the arms. But you know what it means by it."
+	turndo="allhp:15 allpsycho:15"
+
+id=bowl
+	kind=thing
+	name="the begging bowl"
+
+id=bowl.gives
+	start=1
+	tell="There's a begging bowl, down there. Put in what you can't spare and you'll get back what you need. It's not always what you'd have asked for."
+	show="It's empty, and it looks at you. You'd swear to it."
+	turn="{hero} puts in the last of the sausage. That hurts. Everyone looks somewhere else. When you look again there's {prize} in the bowl, and the sausage, with one bite out."
+	turndo=prize
+	turnto=full
+
+id=bowl.hungry
+	start=1
+	tell="There's a begging bowl that's never been filled. It's had farms in it. You can hear them, if you put your ear down."
+	show="It's empty, and there's a wind blowing into it."
+	turn="{hero} looks in to see how deep it goes. It goes a long way. Something else is down there, that was put in and never wanted to be. It's found something to climb."
+	turndo=fight
+	turnto=full
+
+id=bowl.full
+	tell="Somebody filled that begging bowl. I don't know what with. It's sitting there fat as a toad, and it won't take a penny."
+	show="It's full to the top with clean water."
+	turn="There's a drink for everyone, and it doesn't go down. Then it burps. &quot;Beg pardon,&quot; says {hero} to it. It seems the right thing."
+	turndo="allhp:20 allmagic:10"
+
+id=puppet
+	kind=thing
+	name="the string puppet"
+
+id=puppet.strings
+	start=1
+	tell="There's a string puppet, down there, and the strings go up. I've not met anyone who's looked to see what's on the other end. Well. I've met one. She doesn't talk now."
+	show="Its strings go straight up into the dark."
+	turn="It waves. {hero} waves back. {hero} hadn't meant to. {other} has out a knife, and cuts all the strings, the puppet's first. Something up above drops something, and swears."
+	turndo=xp:12d
+	turnto=free
+
+id=puppet.shows
+	start=1
+	tell="That string puppet does your whole life in five minutes. It gets the walk right. It got my wife's walk right, and that was before I'd met her."
+	show="It's doing {by}'s walk."
+	turn="It does {hero}. It does the walk, and the scratching, and what {hero} does with that eyebrow. Then it does the last part, and holds up a small sword, and wins. It bows. You clap until it hurts."
+	turndo=allpsycho:30
+	turnto=free
+
+id=puppet.free
+	tell="The string puppet's walking by itself. It's got a stick. It called at my door selling pegs. They're very good pegs."
+	show="It has no strings, and is counting some money."
+	turn="It did well out of the pegs. It counts out four little heaps, and pushes them at you, one each, and shakes its wooden head very hard at being thanked."
+	turndo=gold:8d
+
+id=library
+	kind=place
+	name="the chained library"
+
+id=library.chained
+	start=1
+	tell="They chain the books, in that library. I thought it was so they wouldn't be stolen. It isn't. It's the other way about."
+	show="The books are pulling at their chains."
+	turn="{hero} goes to look at just one. It's a very friendly book. It lets {hero} get right down to the end of the shelf before the others stop holding their breath."
+	turndo=fight
+	turnto=loose
+
+id=library.overdue
+	start=1
+	tell="There's a book out from the chained library in your family's name. It's been out eighty years. I'd have a word, if I were you, before you go past."
+	show="There's a very old lady at the desk, looking at {hero} over her glasses."
+	turn="&quot;Eighty years,&quot; says the librarian. {hero} says it was grandfather. &quot;It always is.&quot; She looks at the four of you, and stamps something. &quot;He enjoyed it, I hope?&quot; She lends you another."
+	turndo=xp:12d
+	turnto=loose
+
+id=library.loose
+	tell="The chained library's let its books out. They go about in flocks. One got in at the school, and the children won't come home."
+	show="The shelves are empty, and there's a rustling up in the roof."
+	turn="One flaps down and settles on {hero}'s arm, and opens. It's a good bit. You read it out loud, in turn, doing the voices, and there's a map in the back."
+	turndo=map
+
+id=wellroom
+	kind=place
+	name="the well room"
+
+id=wellroom.wishes
+	start=1
+	tell="There's a room with a well in it, and it gives you the wish before the last one. So mind what the person in front was like."
+	show="There's a well in there, and somebody's left a towel."
+	turn="{hero} wishes for a great sword, and gets a hot dinner for four. Whoever was here before you must have been hungry. You leave the sword for the next lot."
+	turndo=allhp:30
+	turnto=dry
+
+id=wellroom.climbs
+	start=1
+	tell="Something comes up the well in that well room at night, for a look round. It's always put the lid back. I think that's nice."
+	show="The lid's off the well."
+	turn="{hero} puts the lid back on, to be helpful. There's a knock from underneath. Then the lid goes up, with some force, and there's a face there that had expected better of you."
+	turndo=fight
+	turnto=dry
+
+id=wellroom.dry
+	tell="The well room's gone dry, and you can see to the bottom. It's all wishes. You never saw so much copper."
+	show="The well's dry, and there's something shining at the bottom."
+	turn="{other} holds {hero} by the ankles. You take the ones that had already come true. You can tell. They're lighter."
+	turndo=gold:10d
+
+id=belfry
+	kind=place
+	name="the buried belfry"
+
+id=belfry.rope
+	start=1
+	tell="There's a belfry down there. Underground. They built it the right way up, and then everything else came up round it."
+	show="There are eight ropes hanging down through the ceiling."
+	turn="You take a rope each. You're dreadful. Then all at once you aren't. It goes up through the rock and out over {town}, and people stop in the street and take their hats off, and don't know why."
+	turndo=allpsycho:35
+	turnto=bats
+
+id=belfry.ringers
+	start=1
+	tell="The ringers never came down from that buried belfry. They still keep time. They don't like anyone coming in on the wrong beat."
+	show="The ropes are going up and down by themselves."
+	turn="{hero} walks in between two of the ropes, on the wrong beat. Everything stops. You didn't know silence could turn round and look at you."
+	turndo=fight
+	turnto=bats
+
+id=belfry.bats
+	tell="It's all bats now, that buried belfry. They hang there in order of size. They ring the small bell if you've left your lamp behind."
+	show="There are bats all over the ceiling, small ones to the left."
+	turn="The bats let go all together and pour past you, out and down. {hero} watches how they turn. &quot;There's a way through there,&quot; says {hero}, &quot;and one there, and that's a dead end.&quot;"
+	turndo=map
+
+id=theatre
+	kind=place
+	name="the empty theatre"
+
+id=theatre.plays
+	start=1
+	tell="There's a theatre down there with a play on. I don't know who's in it. I don't know who's watching. I'd go in quiet."
+	show="The curtain's going up."
+	turn="It's about four people going down into the dark. The one who's {hero} is very good. You see what happens in the second act, and there's a bit with a door that {other} writes down."
+	turndo=xp:13d
+	turnto=dark
+
+id=theatre.trap
+	start=1
+	tell="Watch the stage, in that empty theatre. There's a trapdoor. And there's something underneath that used to work it, and wasn't told the show had closed."
+	show="There's a light on the stage, and a chair in it."
+	turn="{hero} sits in the chair, only for a moment, and somebody applauds. Then the floor drops six inches, and stops, and a voice under it says, &quot;Now?&quot;"
+	turndo=fight
+	turnto=dark
+
+id=theatre.dark
+	tell="The empty theatre's really empty now. They've left one lamp on. They always do that, for the ghosts, so they can see to rehearse."
+	show="It's dark but for one lamp, left burning on the stage."
+	turn="You find the dressing room. There's a hamper marked PROPERTIES, and most of it's painted wood. One thing isn't. It's {prize}."
+	turndo=prize
+
+id=laundry
+	kind=place
+	name="the steam laundry"
+
+id=laundry.washes
+	start=1
+	tell="There's a laundry down there still going, full steam. My shirt went missing off the line. It came back on Friday, ironed."
+	show="It's full of steam, and something's thumping."
+	turn="The steam takes your coats, and your shirts, and there's nothing you can do about it. It gives them back in half an hour, hot and folded, with all the blood out. The rips are mended."
+	turndo=allhp:25
+	turnto=hung
+
+id=laundry.stains
+	start=1
+	tell="That steam laundry gets anything out. That's what's worrying. You ask what it does with it, after."
+	show="There's a red drain in the middle of the floor."
+	turn="{hero} looks down the drain. Everything that was ever washed out of anything has gone down there, every fight and every bad night, and stayed together, and got ideas."
+	turndo=fight
+	turnto=hung
+
+id=laundry.hung
+	tell="The laundry's all hung out, sheets and sheets of it, in a room with no wind. They're blowing."
+	show="There's washing hung right across it, blowing about."
+	turn="You go through the sheets with your hands out in front of you. In one of the pockets, and don't ask how a sheet has a pocket, somebody's left their wages."
+	turndo=gold:8d
+
+id=armoury
+	kind=place
+	name="the tidy armoury"
+
+id=armoury.racks
+	start=1
+	tell="There's an armoury down there with every single thing in its place. If you take one down you've got to put one up. They're very strict."
+	show="Everything's in rows, and there's one empty hook."
+	turn="{hero} hangs up a dented pan on the empty hook. It's considered. There's a click, and something's let down off the opposite wall instead: {prize}."
+	turndo=prize
+	turnto=bare
+
+id=armoury.drills
+	start=1
+	tell="I've heard them drilling in that armoury. Left, right. There's nobody in there. There's just the armour."
+	show="There's a row of suits of armour, all standing up very straight."
+	turn="{hero} says &quot;Stand easy,&quot; in a sergeant's voice. They stand easy. It's a great clatter. Then they show you the whole of the sword drill, slowly, until you've all got it."
+	turndo=xp:14d
+	turnto=bare
+
+id=armoury.bare
+	tell="Somebody's emptied the armoury. They left a note to say they'd finished with it, and they've gone home to see to the hay."
+	show="The racks are empty, and there's hay on the floor."
+	turn="It's the best sleep any of you's had in a month, on that hay. It smells of somebody's August."
+	turndo=allhp:30
+
+id=crypt
+	kind=place
+	name="the crowded crypt"
+
+id=crypt.full
+	start=1
+	tell="The crypt's full. They're three to a shelf. You can hear them being polite about it."
+	show="Somebody in there says, &quot;Mind my elbow.&quot;"
+	turn="You help them sort it out. It takes all of you. The tall ones go along the back. When it's done there's a long, long sigh, and somebody's hand comes out and tips you."
+	turndo=gold:8d
+	turnto=roomy
+
+id=crypt.newcomer
+	start=1
+	tell="They're always glad of someone new, in that crowded crypt. They'll budge up. That's what I don't like about it."
+	show="There's a space on the bottom shelf, just {hero}'s length."
+	turn="&quot;Try it,&quot; says somebody. &quot;You'll never know till you try it.&quot; {hero} says no, thank you, very nicely. The lid had already started to move."
+	turndo=fight
+	turnto=roomy
+
+id=crypt.roomy
+	tell="There's room to swing a cat in that crypt now. A lot of them have moved on. One left a forwarding address. It's just a drawing of a cloud."
+	show="It's mostly empty shelves, and somebody's swept."
+	turn="One's stayed behind, because she likes it quiet. She asks what it's doing up there. You tell her it was raining. She has you tell her about the rain until you've run out."
+	turndo=allpsycho:30
+
+id=iceroom
+	kind=place
+	name="the ice room"
+
+id=iceroom.fish
+	start=1
+	tell="There's an ice room, down there. Whatever they were keeping, they wanted it kept fresh. It's looked at me. I said good day."
+	show="There's something big in the ice, and its eyes are open."
+	turn="{hero} holds up the lamp, to see better. That's all it takes, sometimes, one lamp. There's a creak, and a drip, and a finger."
+	turndo=fight
+	turnto=thawed
+
+id=iceroom.summer
+	start=1
+	tell="Somebody's put a whole summer away in that ice room, for when it's needed. You mustn't open it unless it's needed."
+	show="There's a green light in the ice, and a noise like bees."
+	turn="{hero} puts a hand flat on the ice, and it gives. It's warm. There's grass. It's only for as long as you can hold your breath, but you all come out of it brown."
+	turndo="allhp:25 allpsycho:10"
+	turnto=thawed
+
+id=iceroom.thawed
+	tell="The ice room's thawed. There's just the puddle, and it's got wellington boots round it. Little ones."
+	show="The ice has gone, and the floor's an inch deep in water."
+	turn="What was frozen into the floor is lying about on it now. Most of it's fish. There's a strongbox, that somebody'd hidden in the one place nobody would sit down."
+	turndo=gold:9d
+
+id=cellar
+	kind=place
+	name="the mushroom cellar"
+
+id=cellar.talk
+	start=1
+	tell="There's a mushroom cellar goes right under us. They're all one mushroom. It knows when I've been at the biscuits."
+	show="It's full of mushrooms, and they lean towards you."
+	turn="{hero} sits down among them, and shuts both eyes. After a minute {hero} says, &quot;There's two of them by the stairs, and one's asleep. Oh. Oh, it goes for miles.&quot;"
+	turndo=map
+	turnto=picked
+
+id=cellar.spores
+	start=1
+	tell="Don't laugh in that mushroom cellar. It gets in. My uncle laughed. He's got a lovely ring of them coming up round his bed."
+	show="There's a gold dust hanging in the air."
+	turn="{other} sneezes. The gold dust goes up. For a while everything's very funny, and all of you are very tall. When it wears off your magic's brim full, and nobody'll say what they told the wall."
+	turndo=allmagic:35
+	turnto=picked
+
+id=cellar.picked
+	tell="Somebody's picked that mushroom cellar clean and hung them up on strings. There's a good smell down the hatch. We've all been to have a sniff."
+	show="There's nothing left but strings of dried mushroom, hung up like beads."
+	turn="{hero} makes soup. You wouldn't think it of {hero}. You have it out of helmets, and there isn't any left."
+	turndo=allhp:30
+
+id=gaol
+	kind=place
+	name="the old gaol"
+
+id=gaol.innocent
+	start=1
+	tell="There's one door in that old gaol that was never locked. He could have walked out any day. He was waiting to be told."
+	show="One of the cells has its door open, and somebody sitting in it."
+	turn="&quot;You can go,&quot; {hero} says. &quot;Can I?&quot; he says. &quot;Only I didn't like to.&quot; He's kept the cell lovely. He gives you what he's made in there, in all that time, out of spoons: {prize}."
+	turndo=prize
+	turnto=unlocked
+
+id=gaol.lifer
+	start=1
+	tell="They let everyone out of that old gaol but one. They all agreed about it. The guards, the thieves, everybody. They threw the key down a well."
+	show="One of the cells has a second door, on the outside of the first."
+	turn="{hero} only puts an ear to it. &quot;Oh, good,&quot; says somebody, right on the other side, and you hear how little there is left of the hinges."
+	turndo=fight
+	turnto=unlocked
+
+id=gaol.unlocked
+	tell="The old gaol's got all its doors off. They're using them for tables. There's a dance there on Saturdays, I'm told, but I wouldn't care to say who goes."
+	show="All the cell doors have been taken off, and laid across barrels."
+	turn="There's writing on the walls, all round, from the floor to as high as a man can reach. It's how to get out. They'd all worked it out. They'd each worked out a different bit."
+	turndo="xp:8d map"
+
+id=forge
+	kind=place
+	name="the cold forge"
+
+id=forge.relights
+	start=1
+	tell="There's a cold forge down there that'll light for one person in a hundred. It's not the best smith. Nobody can work out what it is."
+	show="There's a forge in there, stone cold, with a hammer laid ready."
+	turn="{hero} picks the hammer up, and says &quot;Evening,&quot; as you would. The fire comes up with a roar. It's just been waiting for somebody to say it. It does all your edges, and won't let you pay."
+	turndo=xp:13d
+	turnto=banked
+
+id=forge.iron
+	start=1
+	tell="Something was half made in that cold forge when they all ran. It's had to finish itself."
+	show="There's something on the anvil, under a sheet."
+	turn="It's got one good arm. It's made the other one out of tongs. It would like, very much, to have your knees."
+	turndo=fight
+	turnto=banked
+
+id=forge.banked
+	tell="The forge is banked down for the night, so somebody means to be back. There's a glow under the door, and it smells like toast."
+	show="The fire's banked, and there's a toasting fork beside it."
+	turn="You have toast. There's butter in a dish. There's a card that says HELP YOURSELF AND SHUT THE DOOR AFTER YOU. You do both."
+	turndo=allhp:30
+
+id=nursery
+	kind=place
+	name="the old nursery"
+
+id=nursery.toys
+	start=1
+	tell="There's a nursery down there. Nobody'll tell me what for. There weren't ever children down there. There's a very big cot."
+	show="There's a very big cot in there, with the side down."
+	turn="The side's down because it's climbed out. It's behind you. It only wants to play. It's only ever had bears to play with, and you should see the bears."
+	turndo=fight
+	turnto=asleep
+
+id=nursery.lullaby
+	start=1
+	tell="There's an old nursery where they sing the vault to sleep. Somebody's got to. If you hear it stop, run up, not down."
+	show="Somebody's singing in there, and she's nearly lost her voice."
+	turn="{hero} takes over, so that she can have a drink of water. It's got nineteen verses. The rest of you do the low part. When you leave, she's asleep in the chair, and the floor's stopped trembling."
+	turndo="allpsycho:20 xp:7d"
+	turnto=asleep
+
+id=nursery.asleep
+	tell="Not so loud. They've got it off to sleep at last, in that nursery. You can tell. The cups have stopped rattling."
+	show="There's a rocking chair, rocking, and a sign that says SHH."
+	turn="You go through on your toes. By the door there's a jar of sweets, for anyone who was quiet. Under the sweets there's a jar of something else, for anyone who was very quiet."
+	turndo=gold:9d
+
+id=court
+	kind=place
+	name="the drowsy court"
+
+id=court.trial
+	start=1
+	tell="There's a court sits, down there. They've had the same case on for three hundred years. They're all so tired. They only want somebody to say something new."
+	show="Twelve people in there are asleep, in two rows, and a thirteenth is talking."
+	turn="{hero} stands up and says, &quot;I did it.&quot; Everyone wakes up. &quot;Did you?&quot; says the judge, with such hope. You're let off on the spot, and so is everybody else, and they carry you round the room."
+	turndo=xp:12d
+	turnto=risen
+
+id=court.jury
+	start=1
+	tell="Never sit down in that drowsy court. There's an empty chair in the jury. There's always one. That's how they get you."
+	show="There are eleven people sitting in two rows, and one empty chair."
+	turn="{hero} sits. {other} pulls {hero} straight out again by the hair. All eleven turn their heads. They've gone a long time without a twelfth, and they're not going to be nice about it."
+	turndo=fight
+	turnto=risen
+
+id=court.risen
+	tell="That drowsy court's packed up. All those wigs! They've given them to the poor. There's a man at the gate looks like a very wise sheep."
+	show="It's empty, and there are wigs on all the pegs."
+	turn="There's a box at the front, for fines. It's three hundred years of people being told to be quiet. The lock's no better than you'd think."
+	turndo=gold:10d
+
+id=baths
+	kind=place
+	name="the warm baths"
+
+id=baths.soak
+	start=1
+	tell="There's warm baths, down there, with towels. I know. That's what I said. I went twice."
+	show="There's steam, and a smell of oranges, and a pile of towels."
+	turn="Nobody trusts it. You put {hero} in first. {hero} says it's horrible, and to give it an hour. Then you catch on, and there's a good deal of splashing."
+	turndo=allhp:35
+	turnto=drained
+
+id=baths.others
+	start=1
+	tell="If there's somebody already in the warm baths, don't get in. I don't care how nice they are. Look how far apart the eyes are."
+	show="There's somebody in there already, up to the eyes."
+	turn="&quot;Plenty of room,&quot; says the one in the water, and moves over, and goes on moving over, a long way past where you'd expect there to be any more."
+	turndo=fight
+	turnto=drained
+
+id=baths.drained
+	tell="They've pulled the plug on the warm baths, and you'd never guess what the floor is. It's a picture. Go and see. It's worth the wet feet."
+	show="The water's gone, and the floor's all little coloured tiles."
+	turn="You all stand on the edge and look. It's this floor. Every wall's in blue and every door's in gold, and there's a duck, for no reason, in one corner."
+	turndo=map
+
+id=glass
+	kind=place
+	name="the glass corridor"
+
+id=glass.outside
+	start=1
+	tell="There's a glass corridor, under all that rock, and you can see out. It's not our sky. It's got the wrong number of moons."
+	show="The walls are glass, and there are stars in them."
+	turn="You sit down with your backs against the inside wall, and look at somebody else's stars until your lamp burns low. {other} finds one that moves. It blinks, and {hero} blinks the lamp back."
+	turndo="allmagic:20 allpsycho:20"
+	turnto=frosted
+
+id=glass.watched
+	start=1
+	tell="That glass corridor isn't for looking out of. There's a bench on the other side. There are nuts on the floor."
+	show="The walls are glass, and there's something on the far side, sitting down to watch."
+	turn="{hero} taps on the glass. You all get the idea too late. The far side taps back, and then it goes and opens the little door they use for putting things in."
+	turndo=fight
+	turnto=frosted
+
+id=glass.frosted
+	tell="Somebody's breathed on that glass corridor, all along it, from the outside. They've drawn a smile in it. I've thought about that a good deal."
+	show="The glass is frosted over, and there's writing in the frost."
+	turn="The writing's backwards. {other} reads it out of a spoon. It says SORRY, and then it says LEFT, LEFT, RIGHT, MIND THE HOLE."
+	turndo=map
+
+id=chalkpit
+	kind=place
+	name="the chalk pit"
+
+id=chalkpit.bones
+	start=1
+	tell="It's all bones, that chalk pit. That's what chalk is. My teacher told us that, and then he wrote it up on the board, with a bit."
+	show="It's white from top to bottom, and there are ribs in it."
+	turn="{hero} brushes the dust off a great white rib, and then another. It breathes in. It doesn't mind you. But it's been lying on something, all this time, and you've let that up."
+	turndo=fight
+	turnto=drawn
+
+id=chalkpit.diggers
+	start=1
+	tell="There's a bit of cut chalk, with a lamp still going by it, in that chalk pit. They were called up for supper. Nobody's ever worked out whose supper."
+	show="There's a lamp burning in there, and four picks leaning on the wall."
+	turn="There's one pick each. It'd be rude not to. It comes away like cheese, and behind it there's {prize}, packed in straw, with a label that says WELL DONE."
+	turndo=prize
+	turnto=drawn
+
+id=chalkpit.drawn
+	tell="Some child's drawn all over that chalk pit. There's a horse. It's a very good horse. It's not where it was yesterday."
+	show="Somebody's drawn a horse on the wall, as big as a real one."
+	turn="{hero} holds out a bit of bread to it, flat on the hand, the way you should. It isn't there afterwards. For as long as that floor lasts, you've something galloping in front of you."
+	turndo=xp:12d
+
+id=stable
+	kind=place
+	name="the deep stable"
+
+id=stable.pony
+	start=1
+	tell="There's a pony still in that deep stable. They bring them down young. It's the last one. It's got ever such good manners."
+	show="There's a pony looking out over a half door."
+	turn="The pony knows every inch of this floor, and it knows that you've got an apple. It takes you the whole way round, by the good paths, and stops at the head of the stair and won't go down it."
+	turndo=map
+	turnto=empty
+
+id=stable.mare
+	start=1
+	tell="It's not a horse in that deep stable. It's a mare, as in night. She's got no harm in her, if you're awake. Are you sure you're awake?"
+	show="There's something breathing in the end stall, and there's no floor in the end stall."
+	turn="{hero} pinches {other}, to be sure. &quot;Ow,&quot; says {other}. &quot;Ow,&quot; says something in the end stall, a moment later, in the same voice, and puts its head out."
+	turndo=fight
+	turnto=empty
+
+id=stable.empty
+	tell="The deep stable's empty and the half door's open. There are hoof marks, all the way up the ramp. There's a new pony in the long field. We don't know anything about it."
+	show="It's empty, and the half door's open."
+	turn="There's a horseshoe over the door, and it's been hung the right way up. {hero} touches it, and then you all do, twice, so as to be sure."
+	turndo=allpsycho:30
+
+id=observatory
+	kind=place
+	name="the blind observatory"
+
+id=observatory.star
+	start=1
+	tell="There's a big spyglass down there, pointing at solid rock. They weren't fools. You look through it, that's all I say."
+	show="There's a brass spyglass in there as long as a barn, pointing at the ceiling."
+	turn="{hero} looks. It goes up through the rock, and {town}, and somebody's kitchen, and the sky, and stops at a small blue light. There's somebody at the other end, looking down. They wave first."
+	turndo="allpsycho:20 allmagic:15"
+	turnto=turned
+
+id=observatory.eye
+	start=1
+	tell="That big spyglass, down there. You put your eye to one end. I'd want to know what's put its eye to the other."
+	show="The spyglass in there is blinking."
+	turn="{hero} breathes on the big glass, and gives it a wipe with a sleeve. It blinks. The whole length of it turns round, on its brass wheels, to see who did that."
+	turndo=fight
+	turnto=turned
+
+id=observatory.turned
+	tell="Somebody's turned the big spyglass round, in that observatory. It makes everything small. I had a look at the {faction} through it, and it did me good."
+	show="The spyglass has been turned the wrong way round."
+	turn="{hero} looks through the wrong end. There's the whole floor, as small as a tray, with everything on it moving about like ants. &quot;Give me a pencil,&quot; says {hero}."
+	turndo=map
+
+id=weaving
+	kind=place
+	name="the weaving room"
+
+id=weaving.weaves
+	start=1
+	tell="There's looms in that weaving room, working away, with nobody at them. They're making the day after tomorrow. It's got a lot of brown in it."
+	show="The looms are all going, and there's nobody at them."
+	turn="You find the place where you come in. You're four threads, close together. {hero} follows them along with a finger, and there's a knot ahead, and somebody's already snipped it."
+	turndo=xp:13d
+	turnto=cut
+
+id=weaving.spider
+	start=1
+	tell="It's not wool, in that weaving room."
+	show="There's a great deal of grey thread, and it's sticky."
+	turn="It isn't wool. {hero} had just worked that out. {hero} had got as far as &quot;I don't think this is,&quot; and had one foot up in the air."
+	turndo=fight
+	turnto=cut
+
+id=weaving.cut
+	tell="They've cut the cloth, in that weaving room, and the looms have stopped. It's folded up on the table. There's enough for a coat for everyone in {town}, and nobody dares."
+	show="The looms have stopped, and there's a bolt of cloth on the table."
+	turn="{hero} dares. It's as light as breath. You cut off a yard each, for scarves, and it's a very funny thing, but nothing seems to be able to get you quite by the neck."
+	turndo=allhp:25
+
+id=saltroom
+	kind=place
+	name="the salt room"
+
+id=saltroom.people
+	start=1
+	tell="There's people in that salt room. Standing about, as if they were at a party. They looked back, I suppose. You would, wouldn't you? You'd just want to see."
+	show="It's all white, and there are people in there, standing quite still."
+	turn="{hero} wipes a cheek that's wet. It was salt a minute ago. &quot;Is it still burning?&quot; she asks. You tell her no. Behind her they all begin to turn round, slowly, and see for themselves."
+	turndo=xp:12d
+	turnto=licked
+
+id=saltroom.keeps
+	start=1
+	tell="Nothing goes off in that salt room. I know a man who left a sandwich there, and a grudge. They were both good as new."
+	show="There are hams hanging up in there, as white as ghosts."
+	turn="You have some ham. It's older than {town}. {hero} finds a barrel, too, with a purse in it, that somebody had put down in salt along with the herrings."
+	turndo="gold:6d allhp:15"
+	turnto=licked
+
+id=saltroom.licked
+	tell="There's been cows in that salt room. Don't ask me. All the corners are round, now, and they've left it as smooth as a spoon."
+	show="All the corners have been licked round, and there's a cow."
+	turn="The cow has a look at {hero}, and gives {hero} a good hard lick from the chin up. It takes off a day's dirt, two scabs and a worry."
+	turndo="hp:40 psycho:20"
+
+id=shrine
+	kind=place
+	name="the lost property room"
+
+id=shrine.lost
+	start=1
+	tell="Everything you ever lost is in a room down there, on a shelf, with a ticket. I got my umbrella back. I got my temper back, too, I'd not missed it."
+	show="There are shelves up to the roof, and a ticket on everything."
+	turn="The man at the desk goes off for a long time, and comes back with a box for each of you. In {hero}'s there's a milk tooth, a red ball, and {prize}. &quot;Sign here,&quot; he says."
+	turndo=prize
+	turnto=closed
+
+id=shrine.claims
+	start=1
+	tell="Don't you claim anything in that lost property room that isn't yours. The real owner's sometimes only just behind you."
+	show="There are shelves up to the roof, and somebody's hand is moving along them."
+	turn="{hero} picks up a nice gold ring, just to see. &quot;That's it!&quot; says somebody, very relieved, from inside the wardrobe. &quot;That's the one! It's still on somebody!&quot;"
+	turndo=fight
+	turnto=closed
+
+id=shrine.closed
+	tell="They've closed the lost property room. Nobody's lost anything for a week. My wife put it down to the weather."
+	show="The shelves are bare, and there's a card that says ALL CLAIMED."
+	turn="It's a good thing to see, a whole room of empty hooks. You stand there with your hats off. On the way out {other} finds a glove that's been gone since spring, in a pocket, where it had been all along."
+	turndo=allpsycho:30
+
+id=post
+	kind=place
+	name="the dead letter office"
+
+id=post.letters
+	start=1
+	tell="There's an office down there, for letters that never got there. They read them out loud, one a night, so that they've been heard."
+	show="There are heaps of letters in there, right up to the lamps."
+	turn="You read one each, out loud. {hero} gets a proposal. {other} gets a recipe. When you've done, two of the heaps have gone, and it isn't dark in there at all."
+	turndo="allpsycho:20 xp:6d"
+	turnto=sorted
+
+id=post.parcel
+	start=1
+	tell="There's a parcel in that dead letter office that's been sent back forty times. It says THIS WAY UP. It's got a hole in it now, from the inside."
+	show="There's a parcel in there, tied up with chain, and it's rocking."
+	turn="{hero} turns it the right way up. There's a pause. The string goes. It's been to forty wrong houses, and it's had a long time to think about what it would say to the next one."
+	turndo=fight
+	turnto=sorted
+
+id=post.sorted
+	tell="I had a letter this morning from my dead mother. It was only to say where she'd put the big scissors. Somebody's been sorting that dead letter office."
+	show="It's all been sorted, and there's one pigeonhole with something in it."
+	turn="It's {hero}'s pigeonhole. There's a letter from somebody, long ago, with a stamp on it that nobody's ever seen. They'd put a bit of money in. It says to get something nice."
+	turndo=gold:9d
+
+id=ballroom
+	kind=place
+	name="the dusty ballroom"
+
+id=ballroom.waltz
+	start=1
+	tell="They dance all night in that dusty ballroom. If one of them asks you, you say yes. You just don't tell them your name."
+	show="There's music, and couples going round, and no feet."
+	turn="{hero} gets asked, and says yes. It's cold, and it's lovely. &quot;And you are?&quot; she says, at the end, holding on. {other} cuts in, just in time, and treads on her where her toes would be."
+	turndo=xp:12d
+	turnto=swept
+
+id=ballroom.wallflower
+	start=1
+	tell="There's one in that dusty ballroom that's never been asked. She's sat there two hundred years, with a card and a little pencil. Somebody ought to."
+	show="There's a lady sitting by the wall, with an empty card."
+	turn="{hero} asks her. She has to look behind her, to see who's meant. They go twice round the floor. She writes {hero}'s name down, very neatly, and there's just the pencil, and a warm draught."
+	turndo=allpsycho:35
+	turnto=swept
+
+id=ballroom.swept
+	tell="Somebody's had all the dust up, in that ballroom. You can see your face in the floor. You can see somebody else's, too, but they're only looking."
+	show="The floor's been polished until it shines."
+	turn="You take your boots off and slide. There's nobody to see. {other} goes the whole length sitting down, and fetches up against a hatbox somebody's hidden under the stage."
+	turndo=gold:8d
+
+id=tannery
+	kind=place
+	name="the red tannery"
+
+id=tannery.hides
+	start=1
+	tell="They'd never say what they were tanning, in that red tannery. They'd say, it takes all sorts. I've gone off gloves."
+	show="There are hides hung up in rows, and some of them have pockets."
+	turn="{hero} goes along the row, and one of them's got buttons, and one's got a nose. You'd all like to leave now. So would they. They come down off their hooks."
+	turndo=fight
+	turnto=scrubbed
+
+id=tannery.armour
+	start=1
+	tell="Nothing goes through leather out of that red tannery. It's what they did it with. It isn't bark."
+	show="There are vats, and a paddle, and it smells like a wet dog's opinion."
+	turn="{hero} drops a glove in a vat, and has to fish for it. It comes out like iron. So then it's everyone's gloves, and then it's everyone's everything, and you stand about creaking until it's dry."
+	turndo=xp:12d
+	turnto=scrubbed
+
+id=tannery.scrubbed
+	tell="Somebody's scrubbed out the red tannery with lye and planted mint in the vats. You can still smell it, under the mint. But it's a kind thought."
+	show="The vats are full of earth, and there's mint coming up."
+	turn="You pick some, and brew it up in a helmet. It clears the head. It clears all your heads, and then the passage, and then, by the sound of it, the next passage."
+	turndo="allmagic:20 allhp:10"
+
+id=ward
+	kind=place
+	name="the long ward"
+
+id=ward.nurse
+	start=1
+	tell="There's one nurse left, on that long ward. She'll have you in bed before you can say you're only visiting. You'll feel a good deal better. Mind you get up again."
+	show="There's a lamp coming along between the beds, at a brisk walk."
+	turn="&quot;Look at the state of you,&quot; says the nurse. You're bandaged, dosed, and told off. She gives {hero} a spoonful extra for arguing. Then she looks the other way, for as long as it takes to get out."
+	turndo=allhp:40
+	turnto=discharged
+
+id=ward.patients
+	start=1
+	tell="They never got better, on that long ward. They never got worse, either. They've been a bit under the weather for four hundred years, and they're not pleased."
+	show="All the beds are full, and all the heads turn."
+	turn="&quot;Visitors!&quot; says somebody. They haven't had one in four hundred years. They'd like to know what you've brought. You haven't brought anything. There's a general throwing back of blankets."
+	turndo=fight
+	turnto=discharged
+
+id=ward.discharged
+	tell="That long ward's shut. They've all been discharged. They came up through the hatch in their nightshirts, blinking, and asked for eggs."
+	show="The beds are made, and the windows somebody painted on the wall are open."
+	turn="There's a cupboard that isn't locked any more. It's got one bottle in it, with a label in a good firm hand. IF YOU'RE READING THIS, YOU NEED IT."
+	turndo=item:dawn-cordial
+
+id=goats
+	kind=person
+	name="the goatherd"
+
+id=goats.counts
+	start=1
+	tell="The goatherd took thirty goats down and she's got thirty-one. She's counted. None of them will meet her eye."
+	show="The goatherd is counting goats, and getting slower towards the end."
+	turn="{hero} counts them too. One of the goats has its feet on backwards. &quot;Ah,&quot; says the goatherd. The goat stands up on its hind legs, and seems glad that's over with."
+	turndo=fight
+	turnto=cheese
+	leads=person
+	open="The goatherd points with her stick. &quot;One of mine's taken a fancy to {it},&quot; she says. &quot;It won't come when I call. It's eaten something of theirs, I think it was a hat.&quot;"
+	ask="Go and fetch the goat?"
+	take="It takes three of you, two pushing."
+	goes=cheese
+	no="&quot;She'll come back when she's hungry,&quot; says the goatherd. &quot;She's never not hungry.&quot;"
+
+id=goats.lost
+	start=1
+	tell="Goats can smell the way out of anywhere. So why's that goatherd still down there? That's what I'd ask. I don't think she wants the way out."
+	show="The goatherd is sitting on a milking stool, in a ring of goats."
+	turn="&quot;They'll show you, if you like,&quot; says the goatherd. The goats get up and go off in a line, and you go after them, and it's quicker, though there's a good deal of climbing."
+	turndo=map
+	turnto=cheese
+	leads=place
+	open="The goatherd's goats have all stopped dead outside {it}. &quot;They'll follow anyone in,&quot; she says, &quot;but they won't go first. I think that's sensible. Don't you?&quot;"
+	ask="Go first?"
+	take="You've thirty goats behind you, breathing."
+	goes=cheese
+	no="&quot;Very sensible,&quot; says the goatherd, and they all sit down."
+
+id=goats.cheese
+	tell="That goatherd's sent a cheese up. It's got a rind like a cobbler's knee. We've been cutting it with a saw, and we can't leave it alone."
+	show="The goatherd has a kid under each arm, both asleep."
+	turn="The goatherd cuts you a piece of cheese each. It's strong enough to answer back. You could walk all night on it."
+	turndo=allhp:30
+
+id=brewer
+	kind=person
+	name="the brewer"
+
+id=brewer.strong
+	start=1
+	tell="The brewer's gone down there for the water. She says it's the dead that give it body. I've had a pint. She's right."
+	show="The brewer is rolling a barrel, and singing to it."
+	turn="The brewer draws you one each. The first mouthful's beer. The second's somebody's whole life, and he was a happy man. The third's just beer again."
+	turndo="allpsycho:25 allhp:10"
+	turnto=dry
+	leads=place
+	open="&quot;Give it a good sniff,&quot; says the brewer, and holds {hero}'s head round the door of {it}. &quot;Something's fermenting in there, and I never put it there.&quot;"
+	ask="Go in and find it?"
+	take="She brings a jug, in case it's good news."
+	goes=dry
+	no="&quot;It'll go off,&quot; she says. &quot;And I don't mean it'll go sour.&quot;"
+
+id=brewer.barrel
+	start=1
+	tell="There's something in one of that brewer's barrels, and it's not beer. She has to sit on the lid, nights."
+	show="The brewer is sitting on a barrel, and every so often it jumps."
+	turn="&quot;I only want to stretch my legs,&quot; says the brewer. {hero} sits on the barrel for her. She'd been a good deal heavier than she looked."
+	turndo=fight
+	turnto=dry
+	leads=thing
+	open="The brewer has a barrel with its lid off and her arm in it up to the shoulder. &quot;It's been in there since spring,&quot; she says, and hauls out {it}. &quot;That'll be the funny taste.&quot;"
+	ask="Rinse it off for her?"
+	take="She has a cup of the beer while you do it, and thinks, and has another."
+	goes=dry
+	no="She looks at it, and looks at the barrel, and puts it back."
+
+id=brewer.dry
+	tell="The brewer's only making ginger beer now. She says she's heard enough out of the other sort. It's got a kick like a pony."
+	show="The brewer is corking bottles of ginger beer, at arm's length."
+	turn="One goes off. It takes the lamp out, and puts a dent in the ceiling, and a bit of the ceiling comes down. In the hole, where nobody's been to look in all these years, there's {prize}."
+	turndo=prize

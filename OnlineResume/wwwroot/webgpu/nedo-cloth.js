@@ -1,4 +1,4 @@
-import { MAX_WEARERS } from "./capes.js?v=3";
+import { MAX_WEARERS } from "./capes.js?v=4";
 // Real-time WebGPU Compute implementation of NVIDIA/DUT's
 // Neural Deformable Optimizer (NeDO — 113,574 pretrained parameters from zhojyu/nedo).
 // Uses only 6 storage buffers and 2 uniform ones (strictly <= WebGPU's guaranteed maxStorageBuffersPerShaderStage=8)

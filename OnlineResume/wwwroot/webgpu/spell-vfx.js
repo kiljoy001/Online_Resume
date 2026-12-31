@@ -2,8 +2,8 @@
 // 1) Translucent additive NeDO magical silk cloth ribbons
 // 2) Instanced 3D Blender-sculpted musical notes (eighth, beamed, treble clef) for Bellringer spells
 
-import { stageMove, pose } from "./moves.js?v=1";
-export { MOVE_FX, WEAPON_MOVES } from "./moves.js?v=1";
+import { stageMove, pose } from "./moves.js?v=2";
+export { MOVE_FX, WEAPON_MOVES } from "./moves.js?v=2";
 
 const VERTEX_BUFFER_LAYOUT = [{
     arrayStride: 64,
@@ -252,15 +252,23 @@ fn rotZ(p: vec3f, a: f32) -> vec3f {
     return vec3f(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
 }
 
+fn layBack(p: vec3f, a: f32) -> vec3f {
+    let c = cos(a);
+    let s = sin(a);
+    return vec3f(p.x, p.y * c + p.z * s, p.z * c - p.y * s);
+}
+
 @vertex
 fn vsNote(i: VSIn, @builtin(instance_index) idx: u32) -> VSOut {
     let inst = instances[idx];
     let sc = inst.posScale.w;
     // rotAlpha.y holds whether it covers (1) and, from 2 up, its half length in 64ths.
-    let long = floor(inst.rotAlpha.y * 0.5);
+    // Below 0 it is how far a flat thing is laid back, in radians, and it covers.
+    let lay = max(0.0, -inst.rotAlpha.y);
+    let long = floor(max(0.0, inst.rotAlpha.y) * 0.5);
     let size = vec3f(select(sc, long / 64.0, long > 0.0), sc, sc);
-    let p0 = rotY(rotZ(i.pos * size, inst.rotAlpha.z), inst.rotAlpha.x);
-    let n0 = normalize(rotY(rotZ(i.normal, inst.rotAlpha.z), inst.rotAlpha.x));
+    let p0 = rotY(layBack(rotZ(i.pos * size, inst.rotAlpha.z), lay), inst.rotAlpha.x);
+    let n0 = normalize(rotY(layBack(rotZ(i.normal, inst.rotAlpha.z), lay), inst.rotAlpha.x));
     let world = p0 + inst.posScale.xyz;
 
     var o: VSOut;
@@ -269,7 +277,7 @@ fn vsNote(i: VSIn, @builtin(instance_index) idx: u32) -> VSOut {
     o.color = i.color.rgb * inst.tint.rgb;
     o.alpha = inst.rotAlpha.w;
     o.emissive = i.mat.y * inst.tint.w;
-    o.solid = inst.rotAlpha.y - long * 2.0;
+    o.solid = select(inst.rotAlpha.y - long * 2.0, 1.0, lay > 0.0);
     o.clip = g.viewProj * vec4f(world, 1.0);
     return o;
 }
@@ -660,7 +668,8 @@ export class FxBurstSystem {
                 this.instData[o + 3] = at.size;
                 this.instData[o + 4] = at.yaw;
                 // Whether it covers, and how long it is drawn out, in one number.
-                this.instData[o + 5] = (solid ? 1 : 0) + 2 * Math.round((at.long || 0) * 64);
+                // One that lies flat covers, and has how far it is laid down, below 0.
+                this.instData[o + 5] = at.lay ? -at.lay : (solid ? 1 : 0) + 2 * Math.round((at.long || 0) * 64);
                 this.instData[o + 6] = at.roll;
                 this.instData[o + 7] = (solid ? 1 : Math.pow(1.0 - at.u, 0.8)) * at.f * 0.95;
                 this.instData[o + 8] = b.tint[0];

@@ -100,6 +100,37 @@ const WALLS = new Set(["#", "~", "D"]);
 // The two ends of a floor's ladder: `low` on the floor you enter by, `high`
 // in the gallery the ladder alone reaches. Null without exactly two ends, or
 // when the gallery cannot be told (no entry, or both ends reachable on foot).
+// A great hall's two levels, read off the map. Its gallery is a row with 'r' in
+// it, all of it between its end walls (high); the floor below it, out to the
+// first rock, is under a ceiling twice as high (tall). Sets of "x,y".
+export function hallLevels(rows) {
+    const high = new Set(), tall = new Set();
+    for (let y = 0; y < rows.length; y++)
+        for (let x = 0; x < rows[y].length; x++) {
+            if (rows[y][x] === "#") continue;
+            let end = x;
+            while (end < rows[y].length && rows[y][end] !== "#") end++;
+            const run = rows[y].slice(x, end);
+            if (run.includes("r")) {
+                // over the hall: the rail, and the ladder's head beside it
+                const over = [];
+                for (let i = x; i < end; i++) {
+                    high.add(i + "," + y);
+                    const c = rows[y][i];
+                    if (c === "r" || (c === "U" && rows[y + 1]?.[i] === "U")) over.push(i);
+                }
+                for (let j = y + 1; j < rows.length && over.every((i) => (rows[j][i] || "#") !== "#"); j++)
+                    for (const i of over) tall.add(i + "," + j);
+            }
+            x = end;
+        }
+    return { high, tall };
+}
+
+// No walking from cell a to b, dy apart: a gallery's rail, or the two ends of
+// its ladder (Explore->ledge).
+const ledge = (a, b, dy) => dy !== 0 && ((a === "r") !== (b === "r") || (a === "U" && b === "U"));
+
 export function ladderEnds(rows) {
     const ends = [];
     let entry = null;
@@ -120,7 +151,7 @@ export function ladderEnds(rows) {
         if (rows[y][x] === "U") continue;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
             const nx = x + dx, ny = y + dy, k = nx + "," + ny;
-            if (!reached.has(k) && open(nx, ny)) { reached.add(k); queue.push([nx, ny]); }
+            if (!reached.has(k) && open(nx, ny) && !ledge(rows[y][x], rows[ny][nx], dy)) { reached.add(k); queue.push([nx, ny]); }
         }
     }
     const a = reached.has(ends[0].join(",")), b = reached.has(ends[1].join(","));
@@ -139,6 +170,7 @@ export function ladderEnds(rows) {
 export function climbCamera(climb, now) {
     const t = (now - climb.start) / CLIMB_SECONDS;
     if (t >= 1 || t < 0) return null;
+    if (Math.abs(climb.to.y - climb.from.y) > 1) return hallClimb(climb, t);
     const eye = climb.to.y;
     const rise = climb.up ? 2.0 : -1.9;
     const lean = climb.up ? 0.55 : -0.6;
@@ -177,8 +209,111 @@ export function climbCamera(climb, now) {
     };
 }
 
+// A great hall's ladder goes up its back wall in the open, so the climb is seen
+// all the way: to the ladder, up it (or down), and off it at the other end.
+// climb.ladder is the foot of the ladder and climb.face the yaw that looks at it.
+function hallClimb(climb, t) {
+    const { from, to, ladder, face } = climb;
+    const turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+    const mix = (a, b, k) => a + (b - a) * k;
+    const lean = climb.up ? 0.35 : -0.35;
+    if (t < 0.25) {
+        const k = smooth(t / 0.25);
+        return { fade: 0, camera: { x: mix(from.x, ladder[0], k), y: from.y, z: mix(from.z, ladder[1], k),
+            yaw: turn(from.yaw, face, k), pitch: mix(from.pitch, lean, k) } };
+    }
+    if (t < 0.75) {
+        const k = (t - 0.25) / 0.5;
+        // hand over hand: a rung at a time
+        const rung = k + Math.sin(k * Math.PI * 10) * 0.012;
+        return { fade: 0, camera: { x: ladder[0], y: mix(from.y, to.y, rung), z: ladder[1],
+            yaw: face, pitch: mix(lean, 0, Math.max(0, k * 2 - 1)) } };
+    }
+    const k = smooth((t - 0.75) / 0.25);
+    return { fade: 0, camera: { x: mix(ladder[0], to.x, k), y: to.y, z: mix(ladder[1], to.z, k),
+        yaw: turn(face, to.yaw, k), pitch: mix(0, to.pitch, k) } };
+}
+
 // A short stable hash of a floor's rock, so a mechanism's key names its floor
 // and not only its cell: a new floor's lever at the same cell is a new lever.
+// ---- wandering leaks --------------------------------------------------------
+//
+// inst.at is where each was built, `to` where the game has it now, in metres.
+// It glides there; one that comes from nowhere near is simply there.
+export const DRIFT_SECONDS = 0.45;
+
+export function leakBones(inst, to, now) {
+    inst.way ||= inst.at.map((p) => ({ from: p, to: p, t: now - DRIFT_SECONDS }));
+    return inst.at.map((built, i) => {
+        const w = inst.way[i], want = to[i], done = () => {
+            const k = Math.max(0, Math.min(1, (now - w.t) / DRIFT_SECONDS)), e = k * k * (3 - 2 * k);
+            return [w.from[0] + (w.to[0] - w.from[0]) * e, w.from[1] + (w.to[1] - w.from[1]) * e];
+        };
+        if (want && (want[0] !== w.to[0] || want[1] !== w.to[1])) {
+            const here = done();
+            w.from = Math.hypot(want[0] - here[0], want[1] - here[1]) > 9 ? want : here;
+            w.to = want;
+            w.t = now;
+        }
+        const [x, z] = done();
+        return boneMatrix({ move: [x - built[0], 0, z - built[1]] }, 1);
+    });
+}
+
+// ---- a floor's levels ------------------------------------------------------
+//
+// A floor may be several levels high. They lie side by side on its map, each
+// [x, y, w, h, gx, gy]: w by h cells of the map from (x, y), over the ground,
+// which is the first of them, from its cell (gx, gy). '(' is the foot of a
+// ladder up, ')' the head of one down, 'o' the open air of a hall below.
+export const STOREY = 3.2;
+
+// Each level as a map of its own, as wide as the ground, so that a cell of one
+// is right over the same cell of the one below.
+export function levelMaps(rows, levels) {
+    const [, , gw, gh] = levels[0];
+    return levels.map(([x, y, w, h, gx, gy]) => Array.from({ length: gh }, (_, r) =>
+        Array.from({ length: gw }, (_, c) => {
+            const lx = c - gx, ly = r - gy;
+            return lx >= 0 && ly >= 0 && lx < w && ly < h ? rows[y + ly]?.[x + lx] ?? "#" : "#";
+        }).join("")));
+}
+
+// The fire baskets that hang in the halls: for every other level of a hall from
+// its top, [level, x, y, storeys of chain up to the ceiling], over the middle
+// of each opening in that level's floor.
+export function hallFires(maps) {
+    const out = [];
+    maps.forEach((map, k) => {
+        const seen = new Set();
+        map.forEach((row, y) => [...row].forEach((c, x) => {
+            if (c !== "o" || seen.has(x + "," + y)) return;
+            const cells = [[x, y]];
+            seen.add(x + "," + y);
+            for (let i = 0; i < cells.length; i++)
+                for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+                    const n = [cells[i][0] + dx, cells[i][1] + dy], key = n.join(",");
+                    if (map[n[1]]?.[n[0]] !== "o" || seen.has(key)) continue;
+                    seen.add(key);
+                    cells.push(n);
+                }
+            const mean = (j) => cells.reduce((s, p) => s + p[j], 0) / cells.length, mx = mean(0), my = mean(1);
+            const [cx, cy] = cells.reduce((a, b) => Math.hypot(b[0] - mx, b[1] - my) < Math.hypot(a[0] - mx, a[1] - my) ? b : a);
+            let up = 0;
+            while (maps[k + up + 1]?.[cy]?.[cx] === "o") up++;
+            if (up % 2 === 0) out.push([k, cx, cy, up + 1]);
+        }));
+    });
+    return out;
+}
+
+// The side of its cell a ladder's foot stands against, which is rock:
+// 0 north, 1 east, 2 south, 3 west.
+export function ladderSide(rows, x, y) {
+    const side = [[0, -1], [1, 0], [0, 1], [-1, 0]].findIndex(([dx, dy]) => (rows[y + dy]?.[x + dx] ?? "#") === "#");
+    return side < 0 ? 0 : side;
+}
+
 export function layoutKey(rows) {
     let h = 2166136261;
     for (const r of rows)
@@ -219,4 +354,37 @@ export function stepAside(inst, px, pz, cx, cz, dt) {
     const now = inst._over || [0, 0];
     inst._over = [now[0] + (want[0] - now[0]) * k, now[1] + (want[1] - now[1]) * k];
     return inst._over;
+}
+
+// ---- people walking about --------------------------------------------------
+//
+// The game says which cell each of the town's walkers is in, a cell at a beat
+// (dungeon_crawler folk.m); between two of its words they are seen to walk
+// there. goal is where they are to be, in metres, and cell how far a step of
+// theirs is. inst keeps where they have got to (_x, _z), which way they face
+// (_yaw), how far they have walked (_dist) and how much of a walk they are in
+// (_gait, 0 standing to 1). Whoever stands by the eye turns to it.
+export const STROLL = 1.12;       // metres a second: a cell in a beat, and a little over
+export const HAIL = 4.0;          // metres off at which one who stands looks at the party
+
+export function stroll(inst, goal, cell, eye, dt) {
+    if (inst._x === undefined || Math.hypot(goal.x - inst._x, goal.z - inst._z) > cell * 3) {
+        // first seen, or gone a way off out of sight
+        Object.assign(inst, { _x: goal.x, _z: goal.z, _dist: 0, _gait: 0 });
+        if (inst._yaw === undefined) inst._yaw = 0;
+    }
+    const dx = goal.x - inst._x, dz = goal.z - inst._z, left = Math.hypot(dx, dz);
+    const speed = STROLL * Math.max(1, left / cell), go = Math.min(left, speed * dt);
+    let to = inst._yaw;
+    if (left > 0.001) {
+        inst._x += dx / left * go;
+        inst._z += dz / left * go;
+        inst._dist += go;
+        to = Math.atan2(dx, dz);
+    } else if (Math.hypot(eye.x - inst._x, eye.z - inst._z) < HAIL)
+        to = Math.atan2(eye.x - inst._x, eye.z - inst._z);
+    const turn = Math.atan2(Math.sin(to - inst._yaw), Math.cos(to - inst._yaw));
+    inst._yaw += turn * (1 - Math.exp(-Math.max(0, dt) * 7));
+    inst._gait += ((left > 0.02 ? 1 : 0) - inst._gait) * (1 - Math.exp(-Math.max(0, dt) * 9));
+    return inst;
 }

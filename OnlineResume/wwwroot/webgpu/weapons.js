@@ -7,7 +7,7 @@
 // (scripts/build_clips.py), in the right hand.  A bow is in the left,
 // made as it hangs there: its limbs along z and the string above.
 
-import { flightOf } from "./moves.js?v=1";
+import { flightOf } from "./moves.js?v=2";
 
 const RAD = Math.PI / 180;
 
@@ -155,6 +155,13 @@ export function carry(kind, at) {
     if (!idle) return 0;
     const k = at < 0 || at > 1 ? 0 : Math.min(1, at / 0.22, (1 - at) / 0.25);
     return idle * (1 - k * k * (3 - 2 * k)) * RAD;
+}
+
+// How far into its clip a hero is, "age" seconds into a turn of "swing", when
+// what they threw is out for "flight" from "land" on: they wait for it.
+export function throwing(age, swing, land, flight) {
+    const go = land + 0.1, end = Math.max(swing, land + flight + 0.1);
+    return { end, at: !flight || age < go ? age : go + (age - go) * (swing - go) / (end - go) };
 }
 
 // Whether the thing has left the hand, "since" seconds after it was let go: a

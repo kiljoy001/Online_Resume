@@ -7,12 +7,13 @@ const milli = (s) => (int(s) ?? 0) / 1000;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const slug = (s) => s.length <= 32 && /^[a-z-]+$/.test(s);
 const MAX_PLACES = 64;
+const MAX_LEVELS = 10;
 
 export function newScene() {
     return {
         kind: "dungeon", mapW: 0, mapH: 0, map: [], mapRow: 0,
         dropKind: "", drop: [], dropRow: 0, leaks: [], party: [], hp: [0, 0], odds: -1,
-        burden: "", town: "", places: [],
+        burden: "", town: "", places: [], levels: [],
         camera: [0, 1.6, 1.5, 0, -0.02],
         light: [-1.8, 2.3, -4, 1, 0.55, 0.2, 2.9],
     };
@@ -28,7 +29,7 @@ export function applyScene(s, text) {
             const kind = p[1].toLowerCase();
             changed ||= kind !== s.kind;
             // A write starts with its kind, so what lasts one write starts over.
-            Object.assign(s, { kind, leaks: [], party: [], hp: [0, 0], odds: -1, burden: "", town: "", places: [] });
+            Object.assign(s, { kind, leaks: [], party: [], hp: [0, 0], odds: -1, burden: "", town: "", places: [], levels: [] });
         } else if (p[0] === "party" && n >= 2) {
             s.party = p.slice(1).map((t) => t.toLowerCase());
             changed = true;
@@ -56,6 +57,12 @@ export function applyScene(s, text) {
                 s.places.push([p[1], ...c]);
                 changed = true;
             }
+        } else if (p[0] === "level" && n >= 7) {
+            const c = p.slice(1, 7).map((v) => (/^\d+$/.test(v) && Number(v) <= 96 ? Number(v) : null));
+            if (!c.includes(null) && c[2] > 0 && c[3] > 0 && s.levels.length < MAX_LEVELS) {
+                s.levels.push(c);
+                changed = true;
+            }
         } else if (p[0] === "leak" && n >= 3) {
             const x = int(p[1]), z = int(p[2]);
             if (x !== null && z !== null) {
@@ -77,7 +84,7 @@ export function applyScene(s, text) {
             changed = true;
         } else if (p[0] === "camera" && n >= 6) {
             const [x, y, z, yaw, pitch] = p.slice(1, 6).map(milli);
-            const c = [clamp(x, -64, 64), clamp(y, 0, 10), clamp(z, -64, 64),
+            const c = [clamp(x, -64, 64), clamp(y, 0, 40), clamp(z, -64, 64),
                 clamp(yaw, -6.3, 6.3), clamp(pitch, -1.2, 1.2)];
             changed ||= c.some((v, i) => v !== s.camera[i]);
             s.camera = c;
@@ -103,7 +110,7 @@ export function sceneRecord(s, sent) {
     return {
         kind: s.kind, map, drop, dropKind: s.dropKind,
         leaks: s.leaks.map((l) => [...l]), party: [...s.party], hp: [...s.hp], odds: s.odds,
-        burden: s.burden, town: s.town, places: s.places.map((p) => [...p]),
+        burden: s.burden, town: s.town, places: s.places.map((p) => [...p]), levels: s.levels.map((l) => [...l]),
         mapW: s.mapW, mapH: s.mapH, camera: [...s.camera], light: [...s.light],
     };
 }

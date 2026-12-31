@@ -69,6 +69,13 @@ export const TOWN_WEAR = {
     npc_townsfolk_c: ["tunic tunic_fall capelet belt boot_low", "#a8503a", "#3f5470", "#d8c49a", "#4a9fd0"],
 };
 
+// What those who live in the vault wear: the first two, the town's own clothes;
+// the others, a hero's body in robes and coats of their own dye.
+export const VAULT_WEAR = {
+    "ash-pilgrim": ["robe robe_fall capelet collar clasp belt boot_low sole", "#77736c", "#a29c90", "#5a4636", "#7a2f38"],
+    "road-stranger": ["jacket flare cape collar clasp belt glove boot_high sole", "#5b4330", "#3a2b20", "#7d6a4c", "#3f5a3a"],
+};
+
 // What is found rather than bought is edged by how rare it is.
 const RARE = { uncommon: "#5fd06a", rare: "#4f9cf0", epic: "#c070f0", legendary: "#ffa53a" };
 
@@ -98,7 +105,7 @@ export function gearLook(worn) {
     const look = new Map();
     for (const w of worn) {
         const [id, rarity = ""] = w.split("*");
-        const item = WORN[id] || TOWN_WEAR[id];
+        const item = WORN[id] || TOWN_WEAR[id] || VAULT_WEAR[id];
         if (!item) continue;
         const [parts, main, second, trim, gem] = item;
         const dyes = [main, second, RARE[rarity] || trim, gem].map(dye);

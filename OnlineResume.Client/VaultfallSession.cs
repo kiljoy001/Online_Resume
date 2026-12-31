@@ -22,14 +22,14 @@ public sealed class VaultfallSession : IAsyncDisposable
         "rng", "vtab", "rules", "data", "battle", "explore", "material",
         "room", "view", "creature", "trail", "loot", "save", "input",
         "draw9", "icons", "keepers", "ui", "screen", "game", "flow", "dialog", "battleui",
-        "rumor", "spice", "history", "pub",
+        "rumor", "spice", "history", "pub", "lore", "folk", "event",
     ];
 
     private static readonly string[] Tables =
     [
         "abilities.tab", "affixes.tab", "callings.tab", "combos.tab", "dialog.tab",
         "effects.tab", "encounters.tab", "enemies.tab", "floors.tab",
-        "items.tab", "materials.tab", "names.tab", "npcs.tab", "spice.tab",
+        "items.tab", "materials.tab", "names.tab", "npcs.tab", "spice.tab", "events.tab", "nouns.tab",
         "rarities.tab", "rumors.tab", "town.tab", "portraits.bin",
     ];
 

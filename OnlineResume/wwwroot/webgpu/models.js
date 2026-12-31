@@ -88,7 +88,7 @@ export function stageStep(age, life) {
 
 // Instances animated by Blender clips (tag 20) at most, per scene mesh;
 // the vertex shader reads bone matrices for instance index in uv.y.
-export const MAX_ANIM_INSTANCES = 32;
+export const MAX_ANIM_INSTANCES = 64;
 
 export function sampleClipBones(mesh, clipName, time, loop = true) {
     const clip = mesh && mesh.clips ? mesh.clips[clipName] : null;
@@ -200,7 +200,7 @@ const SHEETS = new Set(["town_kit"]);
 export const BAKED_PROPS = new Set(["prop_notice_board"]);
 
 // Bump when any model .bin is rebuilt, so browsers drop cached meshes.
-export const MODEL_REV = "mazat18";
+export const MODEL_REV = "mazat19";
 
 // The model cache. onLoaded(name) runs once a model is in, so a scene
 // built while it was loading can be built again with it.

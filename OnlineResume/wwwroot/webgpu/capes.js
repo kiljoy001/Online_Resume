@@ -3,7 +3,7 @@
 // the bones; what falls from it is a grid of points in gear_CALLING.bin (the
 // parts named fall, row by row from the top), hung by its first row and kept off the body, which is
 // told as limbs: pairs of points, each with how thick the body is there.
-import { PARTS } from "./gear.js?v=4";
+import { PARTS } from "./gear.js?v=5";
 
 // What falls, and how much nearer the body than a cape it may come.
 const FALLS = [["fall", 0], ["tunic_fall", 0.030], ["robe_fall", 0.005]].map(([p, near]) => [PARTS.indexOf(p), near]);

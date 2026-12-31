@@ -42,6 +42,29 @@ export const BURDEN_AIR = {
     "unlit-flock":    { sky: [0.06, 0.06, 0.09], hemi: 0.56, horizon: [0.04, 0.04, 0.06], fog: [0.008, 0.008, 0.014], density: 0.090 },
 };
 
+// The least light there is below ground. Under it the palette's eight levels
+// round a wall down to black; so a floor's air that is darker than this is
+// raised to it, in its own hue, and the darkest floor is dim and not lost.
+// By the stone it falls on: pale blocks need none, dark metal the most. carry
+// is how strong the party's own lantern is there.
+export const DIMMEST = {
+    pale:    { above: 0.07, around: 0.05, far: 0.018, carry: 1.05 },
+    cistern: { above: 1.10, around: 0.95, far: 0.050, carry: 7.0 },
+    vault:   { above: 0.55, around: 0.46, far: 0.040, carry: 3.4 },
+    abyss:   { above: 0.48, around: 0.42, far: 0.040, carry: 2.6 },
+    ruin:    { above: 0.34, around: 0.28, far: 0.034, carry: 2.8 },
+    pens:    { above: 0.30, around: 0.25, far: 0.034, carry: 2.4 },
+};
+const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+export function dimAtLeast(c, least) {
+    const l = luma(c);
+    if (l >= least) return c;
+    // Raised by as much again in each colour would make a deep blue garish:
+    // half of what is wanting is grey.
+    const k = l > 0 ? (l + (least - l) * 0.5) / l : 1, grey = least - l * k;
+    return c.map((v) => v * k + grey);
+}
+
 const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
 // The ground direction a wall face looks out along (into its open cell).

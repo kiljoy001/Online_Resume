@@ -8,18 +8,19 @@
 // wanted was in (town: null when the grid is no town), so the renderer can
 // build it again when they arrive.
 
-import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=12";
+import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=14";
 import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
 import {
-    ladderEnds, layoutKey, rotatePoint, LEVER_SECONDS, SEAL_SECONDS, DOOR_SECONDS, LEAF_SECONDS, GATE_SECONDS,
-} from "./mechanisms.js?v=4";
-import { weaponShape, handOf, leftHanded } from "./weapons.js?v=2";
-import { gearLook, townLook } from "./gear.js?v=4";
-import { capeOf, MAX_WEARERS } from "./capes.js?v=3";
-import { burdenDresser } from "./burdens.js?v=3";
+    ladderEnds, hallLevels, layoutKey, rotatePoint, LEVER_SECONDS, SEAL_SECONDS, DOOR_SECONDS, LEAF_SECONDS, GATE_SECONDS,
+    STOREY, levelMaps, ladderSide, hallFires,
+} from "./mechanisms.js?v=7";
+import { weaponShape, handOf, leftHanded } from "./weapons.js?v=3";
+import { gearLook, townLook } from "./gear.js?v=5";
+import { capeOf, MAX_WEARERS } from "./capes.js?v=4";
+import { burdenDresser } from "./burdens.js?v=4";
 import { troubleDresser } from "./town-trouble.js?v=3";
-import { STYLES, DOOR_FRONTS, styleOf, putPart, roofOf, putRoof } from "./town-kit.js?v=2";
+import { STYLES, DOOR_FRONTS, styleOf, putPart, roofOf, putRoof } from "./town-kit.js?v=3";
 import {
     createMeshWriter, VERTEX_FLOATS, GRID_CELL,
     MAT_STONE, MAT_FLAGSTONE, MAT_PLASTER, MAT_WOOD, MAT_COBBLE, MAT_ROOF, MAT_IRON, MAT_WINDOW,
@@ -34,7 +35,7 @@ function begin(env) {
     return {
         models: env.models || NO_MODELS,
         blocks: env.blocks || NO_BLOCKS,
-        anim: [],
+        anim: env.anim || [],
         pending: {},
         w: createMeshWriter(env.treeSalt === undefined ? {} : { treeSalt: env.treeSalt }),
     };
@@ -146,10 +147,10 @@ export function clearFallen(fx, row) {
 // The scene built again: whoever was walking goes on from where they were.
 export function carryWalks(was, now) {
     for (const a of now) {
-        if (a.kind !== "npc" || !(a.walkTag > 0)) continue;
-        const b = was.find((o) => o.kind === "npc" && o.name === a.name && o.walkTag === a.walkTag &&
-            o.wx === a.wx && o.wz === a.wz && o.walkAmp === a.walkAmp);
-        if (b && b._dist !== undefined) Object.assign(a, { _dist: b._dist, _acc: b._acc, _over: b._over, _aside: b._aside });
+        if (a.kind !== "npc" || a.walker === undefined) continue;
+        const b = was.find((o) => o.kind === "npc" && o.name === a.name && o.walker === a.walker);
+        if (b && b._x !== undefined)
+            Object.assign(a, { _x: b._x, _z: b._z, _yaw: b._yaw, _dist: b._dist, _gait: b._gait, _over: b._over, _aside: b._aside });
     }
 }
 
@@ -157,7 +158,7 @@ export function meshBuilder(grid, env = {}) {
     if (grid && typeof grid.kind === "string" && grid.kind.startsWith("battle"))
         return battleMesh(grid, env);
     if (grid)
-        return mapMesh(grid, env);
+        return grid.levels && grid.levels.length > 1 ? towerMesh(grid, env) : mapMesh(grid, env);
     return corridorMesh(env);
 }
 
@@ -479,6 +480,54 @@ function battleMesh(grid, env) {
     return finish(torches, lanterns, { anim, pending, stage, foePaint });
 }
 
+// A floor of many levels: each built as a floor is, and stood on the one below.
+function towerMesh(grid, env) {
+    const rows = typeof grid.rows === "string" ? grid.rows.split(/\r?\n/) : grid.rows;
+    const maps = levelMaps(rows, grid.levels);
+    const anim = [], pending = {}, shut = [], parts = [], torches = [], lanterns = [];
+    let torchColour = null;
+    const fires = hallFires(maps);
+    maps.forEach((map, k) => {
+        const from = anim.length;
+        const m = mapMesh({ ...grid, rows: map, over: maps[k + 1], under: maps[k - 1], levels: null, fires: fires.filter((f) => f[0] === k),
+            leaks: k === 0 ? grid.leaks : [], places: k === 0 ? grid.places : [], dropRows: grid.dropRows }, { ...env, anim });
+        const lift = STOREY * k;
+        for (let i = 1; i < m.vertices.length; i += VERTEX_FLOATS) m.vertices[i] += lift;
+        for (const l of m.torches) l[1] += lift;
+        for (const l of m.lanterns) l[1] += lift;
+        for (const inst of anim.slice(from)) {
+            if (inst.kind === "npc") inst.wy = lift;
+            for (const b of inst.bones || []) if (b.pivot) b.pivot[1] += lift;
+            for (const p of inst.kind === "omen" ? inst.parts : []) {
+                p.y = (p.y || 0) + lift;
+                if (p.torch !== undefined) p.torch += torches.length;
+                if (p.lantern !== undefined) p.lantern += lanterns.length;
+            }
+        }
+        torches.push(...m.torches);
+        lanterns.push(...m.lanterns);
+        shut.push(...m.shut || []);
+        torchColour = torchColour || m.torchColour;
+        parts.push(m);
+    });
+    // what is built again when a model or a block comes in is the whole floor
+    pending.dungeon = grid;
+    pending.town = null;
+    const all = (name, Type) => {
+        const out = new Type(parts.reduce((n, m) => n + m[name].length, 0));
+        let at = 0, base = 0;
+        for (const m of parts) {
+            if (name === "indices") for (let i = 0; i < m.indices.length; i++) out[at + i] = m.indices[i] + base;
+            else out.set(m[name], at);
+            at += m[name].length;
+            base += m.vertices.length / VERTEX_FLOATS;
+        }
+        return out;
+    };
+    return { vertices: all("vertices", Float32Array), skin: all("skin", Float32Array), indices: all("indices", Uint32Array),
+        torches, lanterns, anim, pending, shut, torchColour, motes: null, cloth: null };
+}
+
 function mapMesh(grid, env) {
     const { models, blocks, anim, pending, w } = begin(env);
     const { vertices, skin, indices, addQuad, addBox,
@@ -530,6 +579,27 @@ function mapMesh(grid, env) {
             else if (ch === 'l') leversAll++;
         }
     const ladder = outdoor ? null : ladderEnds(rows);
+    // A great hall's gallery is a storey (H) up, and the hall below it is two
+    // storeys high. What stands in a gallery cell is built as on any floor
+    // and then lifted.
+    const levels = outdoor ? { high: new Set(), tall: new Set() } : hallLevels(rows);
+    // On a floor of many levels: a hall's air, seen from above; the cells of a
+    // hall that is open to the level over it; and those a ladder goes up from.
+    const isAir = (x, y) => at(x, y) === 'o' && !outdoor;
+    const overAir = (x, y, dir) => isAir(dir === 1 ? x + 1 : dir === 3 ? x - 1 : x, dir === 0 ? y - 1 : dir === 2 ? y + 1 : y);
+    const overAt = (x, y) => (grid.over && grid.over[y] ? grid.over[y][x] : '#');
+    const openOver = (x, y) => overAt(x, y) === 'o' || overAt(x, y) === ')';
+    const isHigh = (x, y) => levels.high.has(x + "," + y);
+    const isTall = (x, y) => levels.tall.has(x + "," + y);
+    const ceilingOf = (x, y) => isTall(x, y) ? H * 2 : H;
+    const lifted = (up, build) => {
+        const v = vertices.length, t = torches.length, l = lanterns.length;
+        build();
+        if (!up) return;
+        for (let i = v; i < vertices.length; i += VERTEX_FLOATS) vertices[i + 1] += H;
+        for (let i = t; i < torches.length; i++) torches[i][1] += H;
+        for (let i = l; i < lanterns.length; i++) lanterns[i][1] += H;
+    };
     // The dungeon wall's look for this biome: wall faces, and the stone of
     // a secret door, are one stone.
     const dungeonWallMat = pens ? MAT_ORGANIC : ruin ? MAT_PANEL : vault ? MAT_IRON : MAT_STONE;
@@ -609,10 +679,12 @@ function mapMesh(grid, env) {
         } else {
             const biomeSeed = cistern ? 202 : vault ? 303 : 101;
             blockPlan = planDungeonBlocks(rows, isOpen, manifest, biomeSeed);
-            // A kit block brings its own walls, which would close a stair up.
+            // A kit block brings its own walls, which would close a stair up
+            // and hide the joint round a secret door.
             for (let y = 0; y < gh; y++)
                 for (let x = 0; x < gw; x++)
-                    if (isStair(x, y))
+                    if (at(x, y) === 'O' || isHigh(x, y) || isTall(x, y) || isAir(x, y) || at(x, y) === ')' || openOver(x, y)) blockPlan.delete(`${x},${y}`);
+                    else if (isStair(x, y) || at(x, y) === 'D')
                         for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]])
                             blockPlan.delete(`${x + dx},${y + dy}`);
             const needed = new Set();
@@ -713,7 +785,7 @@ function mapMesh(grid, env) {
         const wallMat = dungeonWallMat, wallCol = dungeonWallCol;
         const trim = ruin || pens ? RUIN_RAIL : cistern ? [0.26, 0.38, 0.44] : vault ? [0.42, 0.22, 0.18] : [0.50, 0.46, 0.41];
         const light = day ? [0.80, 0.90, 1.0] : ruin ? RUIN_GLOW : [1.0, 0.70, 0.34];
-        const U0 = 0.17, U1 = 0.83, ARCH = 2.55, TOP = 5.2, BACK = -0.97;
+        const U0 = 0.17, U1 = 0.83, ARCH = 2.55, TOP = grid.over ? H - 0.02 : 5.2, BACK = -0.97;
         const box = (u0, u1, v0, v1, d0, d1, col, mat, glow = 0, ao = 0.95) =>
             wallBox(x, y, dir, u0, u1, v0, v1, d0, d1, col, mat, glow, ao, seed);
         const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
@@ -1185,6 +1257,20 @@ function mapMesh(grid, env) {
     }
 
     const lost = [];	// people a quest is after, stood with the town's below
+    const candle = (x, y, seed, light = [x + 0.72, 0.9, y + 0.60, 1.0, 0.72, 0.34, 2.2]) => {
+        addBox(x + 0.72, 0.08, y + 0.60, 0.035, 0.16, 0.035, [0.86, 0.80, 0.64], MAT_PLASTER, 0.2, 1.0, seed);
+        addBox(x + 0.72, 0.19, y + 0.60, 0.016, 0.06, 0.016, [1.0, 0.72, 0.30], MAT_WINDOW, 2.4, 1.0, seed);
+        lanterns.push(light);
+    };
+    // Those who live here, each by a light of their own: they look round at
+    // whoever comes near, as the town's walkers do.
+    if (!town)
+        for (const { who, x, y } of townPlaces(grid.places).npcs) {
+            const look = VAULT_LOOK[who];
+            if (!look) continue;
+            candle(x, y, hb(x, y) / 255.0, [x + 0.5, 2.3, y + 0.5, 1.0, 0.80, 0.50, 4.0]);
+            lost.push([look.model, x + 0.5, y + 0.5, 0, look.scale, 1.3, who, look.dyes || 0, look.hair || null, look.wear, look.suit || null]);
+        }
 
     function feature(x, y, c) {
         const seed = hb(x, y) / 255.0;
@@ -1233,6 +1319,17 @@ function mapMesh(grid, env) {
         }
         else if (c === 'A')
             facade(x, y, wallDir(x, y), false, false, [0.16, 0.45, 0.38], seed);
+        else if (c === 'O' && !outdoor) {
+            // A pillar the party goes round: a plinth, a drum of the floor's
+            // own stone and a capital under the ceiling.
+            const trim = ruin || pens ? RUIN_RAIL : cistern ? [0.26, 0.38, 0.44] : vault ? [0.42, 0.22, 0.18] : [0.50, 0.46, 0.41];
+            const cx = x + 0.5, cz = y + 0.5, top = ceilingOf(x, y);
+            addBox(cx, 0.12, cz, 0.62, 0.24, 0.62, trim, dungeonWallMat, 0, 0.8, seed);
+            addCylinder(cx, 0.24, top - 0.24, cz, 0.24, 0.22, 12, dungeonWallCol, dungeonWallMat, seed);
+            addCylinder(cx, 0.24, 0.38, cz, 0.28, 0.26, 12, trim, dungeonWallMat, seed);
+            addCylinder(cx, top - 0.40, top - 0.24, cz, 0.24, 0.30, 12, trim, dungeonWallMat, seed);
+            addBox(cx, top - 0.12, cz, 0.62, 0.24, 0.62, trim, dungeonWallMat, 0, 0.8, seed);
+        }
         else if (c === 'O') {
             // The town's well: a stone ring, its water, the frame and
             // bucket over it. town-trouble.js may spoil the water.
@@ -1312,9 +1409,7 @@ function mapMesh(grid, env) {
         }
         else if (c === 'v') {
             // Somebody lost, standing by the last of a candle.
-            addBox(x + 0.72, 0.08, y + 0.60, 0.035, 0.16, 0.035, [0.86, 0.80, 0.64], MAT_PLASTER, 0.2, 1.0, seed);
-            addBox(x + 0.72, 0.19, y + 0.60, 0.016, 0.06, 0.016, [1.0, 0.72, 0.30], MAT_WINDOW, 2.4, 1.0, seed);
-            lanterns.push([x + 0.72, 0.9, y + 0.60, 1.0, 0.72, 0.34, 2.2]);
+            candle(x, y, seed);
             let yaw = 0;	// towards the way in
             for (const [dx, dy, a] of [[0, 1, 0], [1, 0, Math.PI / 2], [0, -1, Math.PI], [-1, 0, -Math.PI / 2]])
                 if (isOpen(x + dx, y + dy)) { yaw = a; break; }
@@ -1356,6 +1451,17 @@ function mapMesh(grid, env) {
             addQuad([x + 0.06, 0.03, y + 0.94], [x + 0.94, 0.03, y + 0.94],
                 [x + 0.94, 0.03, y + 0.06], [x + 0.06, 0.03, y + 0.06],
                 [0, 1, 0], 1.0, [1.0, 0.80, 0.24], MAT_PORTAL, 1.6, 1.0, seed);
+        } else if (c === '(') {
+            // The foot of a ladder to the level above, against the rock, up
+            // through the hatch and a metre past it to hold on to.
+            const dir = ladderSide(rows, x, y), top = H + 1.05;
+            for (const u of [0.34, 0.66])
+                faceBox(x, y, dir, u - 0.012, u + 0.012, 0, top, 0.13, 0.15, [0.36, 0.22, 0.11], MAT_WOOD, 0, 0.95, seed);
+            for (let rY = 0.28; rY < top - 0.05; rY += 0.3)
+                faceBox(x, y, dir, 0.34, 0.66, rY - 0.02, rY + 0.02, 0.133, 0.147, [0.55, 0.52, 0.48], MAT_IRON, 0.2, 0.95, seed);
+            lanterns.push([x + 0.5, H - 0.7, y + 0.5, 1.0, 0.74, 0.40, 1.5]);
+        } else if (c === ')') {
+            // The rest of its floor is laid by holeFloor.
         } else if (c === 'U') {
             // A ladder: two rails and rungs. Climbing is slow and exposed,
             // so it reads as iron and old wood, not as part of the floor.
@@ -1365,6 +1471,21 @@ function mapMesh(grid, env) {
             const hole = [0.012, 0.012, 0.018], rim = [0.30, 0.21, 0.13];
             const high = ladder && ladder.high[0] === x && ladder.high[1] === y;
             const low = ladder && ladder.low[0] === x && ladder.low[1] === y;
+            if (high && isHigh(x, y) && isTall(x, y + 1)) {
+                // The head of a great hall's ladder: two posts at the gap in the rail.
+                for (const u of [0.24, 0.76])
+                    addBox(x + u, 0.55, y + 0.96, 0.05, 1.1, 0.05, rail, MAT_WOOD, 0, 0.95, seed);
+                return;
+            }
+            if (low && isTall(x, y) && isHigh(x, y - 1)) {
+                // Its foot: up the wall under the gallery, in the open.
+                const z = y + 0.06, top = H + 0.12;
+                for (const u of [0.32, 0.68])
+                    addBox(x + u, top / 2, z, 0.05, top, 0.05, rail, MAT_WOOD, 0, 0.95, seed);
+                for (let rY = 0.28; rY < top; rY += 0.3)
+                    addBox(x + 0.5, rY, z, 0.36, 0.05, 0.03, rung, MAT_IRON, 0.2, 0.95, seed);
+                return;
+            }
             const top = high ? 1.1 : low ? H : 2.3;
             const hatchY = high ? 0.0 : H;
             if (high || low) {
@@ -1688,6 +1809,109 @@ function mapMesh(grid, env) {
         wallBox(x, y, dir, 0.645, 0.73, v0 + 0.03, v0 + 0.58, 0, 0.05, shut, MAT_WOOD, 0, 0.9, seed + 0.1);
     }
 
+    // A secret door ('D') is wall to look at: no frame, no glint, no torch. What
+    // gives it away is a dark joint all round one door-sized stone, a finger
+    // wide so that it is still there at the game's 240 lines, and the dust
+    // it has pushed out along the floor.
+    function secretJoint(x, y, dir) {
+        const seed = hb(x, y) / 255.0;
+        const dark = dungeonWallCol.map((v) => v * 0.30);
+        const line = (u0, u1, v0, v1) => wallBox(x, y, dir, u0, u1, v0, v1, 0, 0.004, dark, dungeonWallMat, 0, 0.6, seed);
+        line(0.200, 0.216, 0.0, 2.26);
+        line(0.784, 0.800, 0.0, 2.26);
+        line(0.200, 0.800, 2.225, 2.265);
+        wallBox(x, y, dir, 0.22, 0.78, 0, 0.014, 0, 0.05, dungeonWallCol.map((v) => Math.min(1, v * 1.25)), MAT_STONE, 0, 0.8, seed);
+    }
+
+    // The upper storey of a great hall's walls: rock over the rock below, and
+    // over any way out of it, which is only one storey high.
+    function hallCell(x, y) {
+        for (let d = 0; d < 4; d++) {
+            const nx = d === 1 ? x + 1 : d === 3 ? x - 1 : x;
+            const ny = d === 0 ? y - 1 : d === 2 ? y + 1 : y;
+            if (!isTall(nx, ny) && !isHigh(nx, ny))
+                lifted(true, () => wallFace(nx, ny, (d + 2) % 4));
+        }
+    }
+
+    // The front of a gallery cell: the wall under it, the lip of its floor and
+    // the rail along it, open where the ladder comes up.
+    function galleryEdge(x, y) {
+        const seed = hb(x * 5, y * 11) / 255.0;
+        const trim = ruin || pens ? RUIN_RAIL : cistern ? [0.26, 0.38, 0.44] : vault ? [0.42, 0.22, 0.18] : [0.50, 0.46, 0.41];
+        wallFace(x, y, 2);
+        addBox(x + 0.5, H - 0.09, y + 1.02, 1.0, 0.20, 0.14, trim, MAT_TRIM, 0, 0.95, seed);
+        if (at(x, y) === 'U') return;
+        const z = y + 0.96;
+        addBox(x + 0.5, H + 0.84, z, 1.0, 0.09, 0.07, trim, MAT_TRIM, 0, 1.0, seed);
+        addBox(x + 0.5, H + 0.10, z, 1.0, 0.07, 0.05, trim, MAT_TRIM, 0, 0.9, seed);
+        for (let i = 0; i < 5; i++)
+            addBox(x + 0.1 + i * 0.2, H + 0.47, z, 0.028, 0.70, 0.028, trim, MAT_TRIM, 0, 0.9, seed);
+        // A lamp stands on the rail at the middle of the gallery, so that the
+        // hall is seen to have an upstairs from its door.
+        let from = x, to = x;
+        while (at(from - 1, y) === 'r') from--;
+        while (at(to + 1, y) === 'r') to++;
+        if (x === (from + to) >> 1) {
+            const glow = ruin ? RUIN_GLOW : pens ? PENS_GLOW : cistern ? [0.45, 0.85, 1.0] : vault ? [1.0, 0.50, 0.20] : [1.0, 0.72, 0.36];
+            addBox(x + 0.5, H + 0.94, z, 0.09, 0.10, 0.09, trim, MAT_IRON, 0, 1.0, seed);
+            addBox(x + 0.5, H + 1.11, z, 0.07, 0.24, 0.07, glow, MAT_WINDOW, 1.6, 1.0, seed);
+            addBox(x + 0.5, H + 1.26, z, 0.10, 0.06, 0.10, trim, MAT_IRON, 0, 1.0, seed);
+            lanterns.push([x + 0.5, H + 1.2, z + 0.12, glow[0], glow[1], glow[2], 3.0]);
+        }
+        // a stouter post where two lengths of rail meet
+        addBox(x, H + 0.48, z, 0.07, 0.96, 0.07, trim, MAT_TRIM, 0, 1.0, seed);
+    }
+
+    // The floor of a cell a ladder comes up in: boards about a hatch, with a rim.
+    function hatchFloor(x, y, col, mat, seed) {
+        const dir = grid.under ? ladderSide(grid.under, x, y) : 0;
+        const rim = [0.30, 0.21, 0.13];
+        for (const [u0, u1, d0, d1] of [[0, 0.26, 0, 1], [0.74, 1, 0, 1], [0.26, 0.74, 0.40, 1], [0.26, 0.74, 0, 0.04]])
+            faceBox(x, y, dir, u0, u1, -0.10, 0, d0, d1, col, mat, 0, 1.0, seed, 0.5);
+        for (const [u0, u1, d0, d1] of [[0.24, 0.27, 0.02, 0.42], [0.73, 0.76, 0.02, 0.42], [0.24, 0.76, 0.39, 0.42]])
+            faceBox(x, y, dir, u0, u1, -0.10, 0.05, d0, d1, rim, MAT_WOOD, 0, 0.9, seed);
+    }
+
+    // A great basket of fire on a chain from the hall's ceiling, that lights the
+    // hall from one side to the other.
+    function fireBasket(x, y, storeys) {
+        const cx = x + 0.5, cz = y + 0.5, y0 = 1.5, iron = [0.20, 0.19, 0.20], seed = hb(x, y) / 255.0;
+        const glow = cistern ? [0.45, 0.85, 1.0] : ruin ? RUIN_GLOW : pens ? PENS_GLOW : vault ? [1.0, 0.46, 0.18] : [1.0, 0.70, 0.36];
+        addCylinder(cx, y0, y0 + 0.06, cz, 0.20, 0.24, 10, iron, MAT_IRON, seed);
+        addCylinder(cx, y0 + 0.30, y0 + 0.35, cz, 0.34, 0.34, 10, iron, MAT_IRON, seed);
+        for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4;
+            addBox(cx + Math.cos(a) * 0.30, y0 + 0.20, cz + Math.sin(a) * 0.30, 0.025, 0.34, 0.025, iron, MAT_IRON, 0, 0.9, seed);
+        }
+        for (const [dx, dz, h] of [[0, 0, 0.62], [0.13, 0.06, 0.44], [-0.12, 0.08, 0.48], [0.02, -0.14, 0.40]])
+            addBox(cx + dx, y0 + 0.06 + h / 2, cz + dz, 0.13, h, 0.13, glow, MAT_FLAME, 2.4, 1.0, seed);
+        addBox(cx, (y0 + 0.35 + H * storeys) / 2, cz, 0.03, H * storeys - y0 - 0.35, 0.03, iron, MAT_IRON, 0, 0.9, seed);
+        lanterns.push([cx, y0 + 0.5, cz, glow[0], glow[1], glow[2], 17, 20]);
+    }
+
+    // Where the floor stops at a hall below, on side dir of the cell: the lip of
+    // the floor, a rail along it, and a lamp on the rail here and there.
+    function overHall(x, y, dir) {
+        const seed = hb(x * 5 + dir, y * 11) / 255.0;
+        const trim = ruin || pens ? RUIN_RAIL : cistern ? [0.26, 0.38, 0.44] : vault ? [0.42, 0.22, 0.18] : [0.50, 0.46, 0.41];
+        const box = (u0, u1, v0, v1, d0, d1, mat, glow = 0, col = trim) =>
+            faceBox(x, y, dir, u0, u1, v0, v1, d0, d1, col, mat, glow, 1.0, seed);
+        box(0, 1, -0.20, 0.03, -0.03, 0.05, MAT_TRIM);
+        box(0, 1, 0.80, 0.89, 0.02, 0.06, MAT_TRIM);
+        box(0, 1, 0.07, 0.13, 0.03, 0.05, MAT_TRIM);
+        for (let i = 0; i < 5; i++) box(0.09 + i * 0.2, 0.11 + i * 0.2, 0.12, 0.82, 0.035, 0.05, MAT_TRIM);
+        box(0, 0.05, 0, 0.98, 0.01, 0.06, MAT_TRIM);
+        if ((x * 3 + y * 5 + dir) % 7 === 0) {
+            const glow = ruin ? RUIN_GLOW : pens ? PENS_GLOW : cistern ? [0.45, 0.85, 1.0] : vault ? [1.0, 0.50, 0.20] : [1.0, 0.72, 0.36];
+            box(0.93, 0.98, 0.89, 0.97, 0.01, 0.07, MAT_IRON);
+            box(0.94, 0.97, 0.97, 1.20, 0.02, 0.06, MAT_FLAME, 2.2, glow);
+            box(0.93, 0.98, 1.20, 1.25, 0.01, 0.07, MAT_IRON);
+            const [lx, ly, lz] = faceWorld(x, y, dir, 0.955, 1.15, -0.05);
+            lanterns.push([lx / CELL, ly, lz / CELL, glow[0], glow[1], glow[2], 2.4]);
+        }
+    }
+
     function wallFace(x, y, dir) {
         const seed = hb(x * 7 + dir, y * 13) / 255.0;
         if (!outdoor) {
@@ -1703,6 +1927,11 @@ function mapMesh(grid, env) {
                 : vault ? [0.38, 0.22, 0.18]
                 : [0.36, 0.33, 0.31];
             wallQuad(x, y, dir, 0, 1, 0, H, wallCol, 0, wallMat, 0, 1.0, seed);
+            // Up in a hall's air nothing stands at a wall's foot: it is bare.
+            if ((ruin || pens) && overAir(x, y, dir)) {
+                wallBox(x, y, dir, 0, 1, H - 0.22, H, 0, 0.12, RUIN_RAIL, MAT_PANEL, 0, 0.8, seed);
+                return;
+            }
             if (ruin) {
                 ruinWall(x, y, dir, seed);
                 return;
@@ -1738,19 +1967,10 @@ function mapMesh(grid, env) {
                         }
                 }
             }
-            // A secret door ('D') is wall to look at: no frame, no glint.
-            // Only close up does it show, as a hairline joint round one
-            // door-sized stone, a shade darker than the wall.
-            if (at(x, y) === 'D') {
-                const joint = [wallCol[0] * 0.62, wallCol[1] * 0.62, wallCol[2] * 0.62];
-                wallBox(x, y, dir, 0.205, 0.212, 0.24, 2.26, 0, 0.003, joint, wallMat, 0, 0.9, seed);
-                wallBox(x, y, dir, 0.788, 0.795, 0.24, 2.26, 0, 0.003, joint, wallMat, 0, 0.9, seed);
-                wallBox(x, y, dir, 0.205, 0.795, 2.253, 2.26, 0, 0.003, joint, wallMat, 0, 0.9, seed);
-            }
             // Place torches at spaced intervals (alternating sides, not every wall)
             // and none where a maze is dark.
             const lit = at(dir === 1 ? x + 1 : dir === 3 ? x - 1 : x, dir === 0 ? y - 1 : dir === 2 ? y + 1 : y);
-            if (((x * 3 + y * 5 + dir) & 3) === 0 && lit !== ',') {
+            if (((x * 3 + y * 5 + dir) & 3) === 0 && lit !== ',' && at(x, y) !== 'D') {
                 if (!dress || dress.keepTorch(x, y, dir))
                     addTorch(x, y, dir, seed);
                 else // a cold bracket where the torch was
@@ -2007,11 +2227,12 @@ function mapMesh(grid, env) {
                             continue;
                         }
                         if (!blockCovered(nx, ny)) {
-                            wallFace(x, y, d);
+                            lifted(isHigh(nx, ny), () => wallFace(x, y, d));
                         }
+                        if (c === 'D') secretJoint(x, y, d);
                         // A burden marks the wall whether or not a block
                         // dresses it; a secret door is left plain.
-                        if (dress && c !== 'D') dress.wall(x, y, d);
+                        if (dress && c !== 'D' && !overAir(x, y, d)) lifted(isHigh(nx, ny), () => dress.wall(x, y, d));
                     }
                 }
                 const townPerimeter = x === 0 || x === gw - 1 || y === 0 || y === gh - 1;
@@ -2176,7 +2397,15 @@ function mapMesh(grid, env) {
                     if (isOpen(x + 1, y) && (hb(x * 29 + 4, y * 37 + 8) % 100) < 45) placeForestEdge(x + 1, y + 0.5, 1, 0, 4);
                 }
             } else {
-                if (!blockCovered(x, y)) {
+                if (isTall(x, y)) hallCell(x, y);
+                if (isHigh(x, y) && isTall(x, y + 1)) galleryEdge(x, y);
+                const roofY = ceilingOf(x, y);
+                // a hall's air has nothing in it but the ceiling over it
+                if (!outdoor)
+                    [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([dx, dy], d) => {
+                        if (!isAir(x, y) && isAir(x + dx, y + dy)) overHall(x, y, d);
+                    });
+                if (!blockCovered(x, y)) lifted(isHigh(x, y), () => {
                     // Floor
                     const floorMat = town ? MAT_COBBLE
                         : trail ? MAT_DIRT
@@ -2194,13 +2423,14 @@ function mapMesh(grid, env) {
                         : [0.36, 0.33, 0.30];
                     // Stair cells have no floor slab: the flight drops into
                     // an open pit (see the '>' feature builder).
-                    if (c !== '>') {
+                    if (c === ')') hatchFloor(x, y, floorCol, floorMat, seed);
+                    else if (c !== '>' && !isAir(x, y)) {
                         addQuad([x, 0, y], [x, 0, y + 1],
                             [x + 1, 0, y + 1], [x + 1, 0, y], [0, 1, 0],
                             0.5, floorCol, floorMat, 0, 1.0, seed);
                     }
 
-                    if (!outdoor) {
+                    if (!outdoor && !openOver(x, y)) {
                         // Biome-styled ceiling + vaulted overhead ribs
                         const ceilCol = ruin ? [0.11, 0.13, 0.14]
                             : pens ? [0.16, 0.12, 0.10]
@@ -2213,26 +2443,27 @@ function mapMesh(grid, env) {
                             : cistern ? [0.20, 0.30, 0.36]
                             : vault ? [0.32, 0.18, 0.16]
                             : [0.34, 0.32, 0.30];
-                        addQuad([x, H, y], [x + 1, H, y],
-                            [x + 1, H, y + 1], [x, H, y + 1],
+                        addQuad([x, roofY, y], [x + 1, roofY, y],
+                            [x + 1, roofY, y + 1], [x, roofY, y + 1],
                             [0, -1, 0], 0.5, ceilCol, ruin ? MAT_PANEL : vault ? MAT_IRON : pens ? MAT_ORGANIC : MAT_STONE, 0, 0.80, seed);
-                        if (ruin) ruinCeiling(x, y, seed);
-                        if (ruin) ruinFloor(x, y, seed);
-                        if (pens) pensCeiling(x, y, seed);
+                        if (ruin) lifted(roofY > H, () => ruinCeiling(x, y, seed));
+                        if (pens) lifted(roofY > H, () => pensCeiling(x, y, seed));
                         if ((x + y) % 2 === 0) {
                             const alongX = isWall(x, y - 1) || isWall(x, y + 1);
                             if (alongX) {
-                                addBox(x + 0.5, H - 0.14, y + 0.5, 0.18, 0.24, 1.0,
+                                addBox(x + 0.5, roofY - 0.14, y + 0.5, 0.18, 0.24, 1.0,
                                     ribCol, MAT_TRIM, 0, 0.84, seed);
                             } else {
-                                addBox(x + 0.5, H - 0.14, y + 0.5, 1.0, 0.24, 0.18,
+                                addBox(x + 0.5, roofY - 0.14, y + 0.5, 1.0, 0.24, 0.18,
                                     ribCol, MAT_TRIM, 0, 0.84, seed);
                             }
                         }
                     }
 
+                    if (ruin && !isAir(x, y) && c !== ')') ruinFloor(x, y, seed);
+
                     // Dead-end recessed alcove door in dungeon
-                    if (!outdoor && c !== '>' && openCount(x, y) === 1
+                    if (!outdoor && c !== '>' && c !== '(' && c !== ')' && openCount(x, y) === 1
                         && !isStair(x, y - 1) && !isStair(x + 1, y) && !isStair(x, y + 1) && !isStair(x - 1, y)) {
                         const dd = wallDir(x, y);
                         faceQuad(x, y, dd, 0.32, 0.68, 0, 2.22, [0.05, 0.04, 0.035], 0.02, MAT_WOOD, 0, 0.45, seed);
@@ -2240,24 +2471,29 @@ function mapMesh(grid, env) {
                         faceBox(x, y, dd, 0.67, 0.74, 0, 2.30, 0, 0.08, [0.48, 0.43, 0.38], MAT_TRIM, 0, 0.9, seed);
                         faceBox(x, y, dd, 0.25, 0.75, 2.22, 2.36, 0, 0.09, [0.52, 0.47, 0.41], MAT_TRIM, 0, 0.95, seed);
                     }
-                }
+                });
 
-                feature(x, y, c);
-                if (dress) dress.cell(x, y, c);
+                lifted(isHigh(x, y), () => feature(x, y, c));
+                if (dress) dress.cell(x, y, openOver(x, y) ? '_' : c);
             }
         }
     }
 
     // Wandering leaks: a shimmering column where the seal is
     // thin, drawn at the drift position the scene reports.
-    // It is not in the map because it pays no mind to walls.
-    if (Array.isArray(grid.leaks)) {
-        for (const [lx, lz] of grid.leaks) {
+    // It is not in the map because it pays no mind to walls. Each is a bone of
+    // its own, so that one drifting moves it and builds nothing again.
+    if (Array.isArray(grid.leaks) && grid.leaks.length > 0) {
+        const drift = { kind: "leak", at: grid.leaks.slice(0, 14).map(([lx, lz]) => [lx * CELL, lz * CELL]) };
+        const slot = anim.push(drift) - 1;
+        for (const [i, [lx, lz]] of grid.leaks.slice(0, 14).entries()) {
+            if (slot < MAX_ANIM_INSTANCES) rig(slot, i);
             const seed = hb(Math.floor(lx * 7 + 3), Math.floor(lz * 7 + 5)) / 255.0;
             addBox(lx, 1.15, lz, 0.46, 2.3, 0.46, [0.48, 0.34, 0.92], MAT_PORTAL, 1.6, 1.0, seed);
             addQuad([lx - 0.4, 0.05, lz], [lx + 0.4, 0.05, lz],
                 [lx + 0.4, 2.3, lz], [lx - 0.4, 2.3, lz],
                 [0, 0, 1], 1.0, [0.55, 0.4, 1.0], MAT_PORTAL, 1.4, 1.0, seed);
+            rig();
         }
     }
 
@@ -2269,12 +2505,16 @@ function mapMesh(grid, env) {
         for (let y = 0; y < gh; y++) {
             for (let x = 0; x < gw; x++) {
                 const c = at(x, y);
-                if (!isOpen(x, y) || c === '>') continue;
+                if (!isOpen(x, y) || c === '>' || c === 'O' || isAir(x, y) || c === '(' || c === ')') continue;
                 const roll = hb(x * 7 + 1, y * 13 + 3) % 100;
+                if (openOver(x, y) && (roll < 16 || roll >= 42)) continue;	// there is no ceiling to hang from
+                if (isHigh(x, y) && roll >= 16) continue;	// a gallery is kept clear underfoot
                 const s = hb(x * 3 + 9, y * 5 + 4) / 255.0;
-                const cx = x + 0.22 + (hb(x + 31, y + 7) % 3) * 0.28;
-                const cz = y + 0.22 + (hb(x + 3, y + 41) % 3) * 0.28;
-                const col = rockCol(s);
+                // In a corner, clear of the way through and of what lies in the middle.
+                const cx = x + (hb(x + 31, y + 7) & 4 ? 0.85 : 0.15);
+                const cz = y + (hb(x + 3, y + 41) & 4 ? 0.85 : 0.15);
+                const col = rockCol(s), roofY = ceilingOf(x, y);
+                lifted(isHigh(x, y), () => {
                 if (roll < 16) {
                     // Stalactites hanging from the ceiling
                     const n = 1 + (hb(x + 5, y + 11) % 3);
@@ -2282,7 +2522,7 @@ function mapMesh(grid, env) {
                         const ox = (hb(x + t * 3, y + 17) % 10 - 5) * 0.03;
                         const oz = (hb(x + 23, y + t * 5) % 10 - 5) * 0.03;
                         const len = 0.5 + (hb(x + t, y + 29) % 10) * 0.09;
-                        addCylinder(cx + ox, H - len, H, cz + oz,
+                        addCylinder(cx + ox, roofY - len, roofY, cz + oz,
                             0.015, 0.07 + (t % 3) * 0.02, 6, col, MAT_STONE, s + t * 0.1);
                     }
                 } else if (roll < 30) {
@@ -2292,13 +2532,14 @@ function mapMesh(grid, env) {
                 } else if (roll < 42) {
                     // Fallen rubble
                     addBoulder(cx, cz, 0.16 + s * 0.10, 0.10 + s * 0.06, 0.14, s);
-                    addBoulder(cx + 0.18, cz - 0.12, 0.10, 0.07, 0.09, s + 0.3);
+                    addBoulder(cx + (cx < x + 0.5 ? 0.14 : -0.14), cz + (cz < y + 0.5 ? 0.06 : -0.06), 0.10, 0.07, 0.09, s + 0.3);
                 } else if (roll < 48) {
                     // Floor-to-ceiling rock pillar (two leaning spans)
                     const r = 0.13 + s * 0.05;
-                    addCylinder(cx, 0, H * 0.55, cz, r, r * 0.82, 7, col, MAT_STONE, s);
-                    addCylinder(cx + 0.04, H * 0.55, H, cz - 0.03, r * 0.82, r * 0.9, 7, col, MAT_STONE, s + 0.2);
+                    addCylinder(cx, 0, roofY * 0.55, cz, r, r * 0.82, 7, col, MAT_STONE, s);
+                    addCylinder(cx + 0.04, roofY * 0.55, roofY, cz - 0.03, r * 0.82, r * 0.9, 7, col, MAT_STONE, s + 0.2);
                 }
+                });
             }
         }
     }
@@ -2332,6 +2573,7 @@ function mapMesh(grid, env) {
     }
 
     // Scale grid X/Z by CELL (2.0 m per tile)
+    for (const [, x, y, storeys] of grid.fires || []) fireBasket(x, y, storeys);
     for (let i = 0; i < vertices.length; i += VERTEX_FLOATS) {
         vertices[i] *= CELL;
         vertices[i + 2] *= CELL;
@@ -2373,45 +2615,20 @@ function mapMesh(grid, env) {
     let cloth = null, caped = 0;
     if (town || lost.length) {
         if (town) pending.town = grid;
-        const placeNpc = (name, gx, gz, yaw, scale = 0.96, phase = 0, walkTag = 0, walkCells = 0, dyes = 0) => {
+        const placeNpc = (name, gx, gz, yaw, scale = 0.96, phase = 0, walker = undefined, dyes = 0, hair = null, wear = name, suit = null) => {
             const mesh = models.get(name);
             if (!mesh) { if (!town) models.load(name); return; }
-            // Clamp the patrol to the open cells around the lane, so an
-            // NPC can never stroll through a wall at either end.
-            if (walkTag === 10 || walkTag === 11) {
-                const alongX = walkTag === 10;
-                const lane = Math.floor(alongX ? gz : gx);
-                const pos = alongX ? gx : gz;
-                const isWallAt = (c) => {
-                    const ch = alongX ? at(c, lane) : at(lane, c);
-                    // nor through someone standing in the lane
-                    if (pl.npcs.some((n) => (alongX ? n.x === c && n.y === lane : n.x === lane && n.y === c))) return true;
-                    return ch === '#' || ch === '~' || ch === 'D' || ch === 'K' || ch === undefined;
-                };
-                let lo = Math.floor(pos), hi = Math.floor(pos);
-                while (!isWallAt(lo - 1) && lo > -64) lo--;
-                while (!isWallAt(hi + 1) && hi < 256) hi++;
-                const safe = Math.max(0.2, Math.min(pos - lo - 0.62, hi + 1 - pos - 0.62));
-                walkCells = Math.min(walkCells, safe);
-            }
             const wx = gx * CELL;
             const wz = gz * CELL;
             const cy = Math.cos(yaw), sy = Math.sin(yaw);
             const base = vertices.length / VERTEX_FLOATS;
             const mv = mesh.verts;
-            const uvCenter = walkTag === 11 ? wz : wx;
+            const uvCenter = wx;
             // Blender clip playback (tag 20) when this NPC has clips.
             let clipIdx = -1;
             if (mesh.clips && anim.length < MAX_ANIM_INSTANCES) {
                 clipIdx = anim.length;
-                anim.push({
-                    kind: "npc", name, mesh, wx, wz, yaw, scale, phase,
-                    walkTag, walkAmp: walkCells * CELL,
-                    // Cap the patrol peak speed near a natural
-                    // walk: long lanes were patrolled at a sprint
-                    // and the legs cycled far too fast.
-                    walkRate: Math.min(0.42, 1.15 / Math.max(1, walkCells * CELL)),
-                });
+                anim.push({ kind: "npc", name, mesh, wx, wz, yaw, scale, phase, walker });
             }
             for (let k = 0; k < mv.length; k += 16) {
                 if (mesh.skin) {
@@ -2429,7 +2646,7 @@ function mapMesh(grid, env) {
                 const rawTag = Math.round(mv[k + 14]);
                 const boneId = Math.floor(rawTag / 100);
                 const finalTag = clipIdx >= 0 ? boneId * 100 + 20
-                    : boneId * 100 + (walkTag > 0 ? walkTag : (rawTag % 100));
+                    : rawTag;
                 vertices.push(
                     wx + lx * cy + lz * sy,
                     ly,
@@ -2439,17 +2656,35 @@ function mapMesh(grid, env) {
                     mv[k + 8], mv[k + 9], mv[k + 10], mv[k + 11],
                     mv[k + 12], mv[k + 13],
                     finalTag,
-                    walkTag > 0 ? walkCells * CELL : mv[k + 15]
+                    mv[k + 15]
                 );
             }
             const mi = mesh.indices;
-            for (let k = 0; k < mi.length; k++) {
-                indices.push(base + mi[k]);
+            // Hair in another colour than its texture has it (hair), or what a
+            // hero wears under their armour (suit): its triangles take corners of their own, which name no place on the
+            // texture and so are painted by the colour they carry.
+            const dyed = new Map();
+            const isDyed = (v) => !!(hair && isHair(mv, v * 16) || suit && isSuit(mv, v * 16));
+            const dyedCorner = (v, to) => {
+                if (dyed.has(v)) return dyed.get(v);
+                const from = (base + v) * VERTEX_FLOATS, so = (base + v) * 10, at = vertices.length / VERTEX_FLOATS;
+                const lit = isHair(mv, v * 16) ? mv[v * 16 + 8] / 0.077 : isSuit(mv, v * 16) ? mv[v * 16 + 10] / 0.6 : 1;
+                for (let n = 0; n < VERTEX_FLOATS; n++) vertices.push(n >= 8 && n < 11 ? to[n - 8] * lit : vertices[from + n]);
+                for (let n = 0; n < 10; n++) skin.push(n < 8 ? skin[so + n] : 0);
+                dyed.set(v, at);
+                return at;
+            };
+            for (let k = 0; k < mi.length; k += 3) {
+                const t = [mi[k], mi[k + 1], mi[k + 2]];
+                const own = (hair || suit) && t.filter(isDyed).length > 1;
+                const to = own && (hair && t.some((v) => isHair(mv, v * 16)) ? hair : suit);
+                for (const v of t) indices.push(own ? dyedCorner(v, to) : base + v);
             }
             // Their clothes, on the same bones; what falls is cloth for as many
             // as the solver has room for, those who stand still first.
-            const look = townLook(name, dyes), gear = clipIdx >= 0 && look.size ? models.get("gear_" + name) : null;
-            if (look.size && !gear) models.load("gear_" + name);
+            const look = townLook(wear, dyes), gearName = "gear_" + name.replace("party_", "");
+            const gear = clipIdx >= 0 && look.size ? models.get(gearName) : null;
+            if (look.size && !gear) models.load(gearName);
             if (!gear) return;
             const cape = town && env.cloth && caped < MAX_WEARERS ? capeOf(gear, look, wx, wz, scale, yaw) : null;
             if (cape) { anim[clipIdx].cape = cape; look.delete(cape.part); caped++; }
@@ -2475,7 +2710,7 @@ function mapMesh(grid, env) {
 
         for (const p of lost) placeNpc(...p);
         const pl = townPlaces(grid.places);
-        if (town) cloth = townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, kit ? 0.3 : 0,
+        if (town) cloth = townCloth(pl, grid.walkers || [], at, gw, gh, CELL, placeNpc, lanterns, addBox, kit ? 0.3 : 0,
             (x, y) => { const house = houseAt(x, y); return house ? house.h : H; });
     } else {
         pending.town = null;
@@ -2586,6 +2821,21 @@ export function townPlaces(list) {
     return out;
 }
 
+// Those who walk about the town, from the scene's places: "walk:2:4:n" is the
+// one numbered 2, who looks like WALKERS[4], in the cell x, y. They are told
+// apart from the rest, for they move and the town does not. Returns [places
+// without them, them].
+export function townWalkers(list) {
+    const rest = [], walkers = [];
+    for (const p of Array.isArray(list) ? list : []) {
+        const m = Array.isArray(p) && /^walk:(\d+):(\d+):/.exec(p[0]);
+        if (!m) rest.push(p);
+        else if (WALKERS[+m[2]] && Number.isFinite(p[1]) && Number.isFinite(p[2]))
+            walkers.push({ n: +m[1], look: +m[2], x: p[1], y: p[2] });
+    }
+    return [rest, walkers];
+}
+
 // What is on a banner (shaders.js emblem): the town's sealed gate, the smiths'
 // hammer, the healers' sprig, and the warding eye that hangs where one fights.
 export const EMBLEM = { gate: 1, smiths: 2, healers: 3, eye: 4 };
@@ -2596,15 +2846,37 @@ const NPC_LOOK = {
     "town-shop": { model: "npc_merchant", scale: 0.96 },
     "town-inn": { model: "npc_townsfolk", scale: 0.94 },
 };
-// Who walks, and in which of their dyes (gear.js townLook).
-const WALKERS = [["npc_townsfolk_b", 0], ["npc_townsfolk_c", 0], ["npc_guard", 0], ["npc_townsfolk", 1], ["npc_townsfolk_c", 2]];
+// Those who live in the vault (dungeon_crawler npcs.tab), as their portraits
+// have them: the old warden of the stair, the child of the cistern, the pilgrim
+// with ash on a shorn head, and the stranger in the brown coat.
+export const VAULT_LOOK = {
+    "stair-warden": { model: "npc_keeper", scale: 0.98 },
+    "cistern-girl": { model: "npc_townsfolk_c", scale: 0.72, dyes: 1, hair: [0.018, 0.045, 0.055] },
+    "ash-pilgrim": { model: "party_warden", scale: 0.96, hair: [0.40, 0.38, 0.36], suit: [0.16, 0.15, 0.14], wear: "ash-pilgrim" },
+    "road-stranger": { model: "party_warden", scale: 0.97, suit: [0.10, 0.14, 0.09], wear: "road-stranger" },
+};
+// How those who walk about look, by trade (dungeon_crawler lore.b), and in
+// which of their dyes (gear.js townLook): the lamplighter, the water carrier,
+// the watch, the mason, the shroud maker, the clerk, whose hair is white.
+const WALKERS = [["npc_townsfolk_b", 0], ["npc_townsfolk_c", 0], ["npc_guard", 0], ["npc_townsfolk_b", 2], ["npc_townsfolk", 1], ["npc_townsfolk_c", 2, [0.74, 0.74, 0.78]]];
 
-// Stand the town's people, set walkers on its longest streets, and hang
+// Whether a corner of a townsperson's model, at k in v, is of their dark brown
+// hair: by its colour, on the head.
+function isHair(v, k) {
+    return v[k + 1] > 1.27 && v[k + 8] > 0.03 && v[k + 8] < 0.12 && v[k + 8] > v[k + 9] * 2;
+}
+
+// And of the blue a hero wears under everything.
+function isSuit(v, k) {
+    return v[k + 10] > 0.12 && v[k + 10] > v[k + 8] * 2 && v[k + 10] > v[k + 9] * 1.4;
+}
+
+// Stand the town's people, those who walk about where they are now, and hang
 // its banners: the gate's either side of it on the town wall, the guilds'
 // on the houses about the square. Returns the cloth (banners and capes,
 // in metres) and the gate's hero banner. proud is how far the houses' fronts
 // stand out from their walls, and heightAt how high the house of a cell is.
-function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, proud = 0, heightAt = () => 3.4) {
+function townCloth(pl, walkers, at, gw, gh, CELL, placeNpc, lanterns, addBox, proud = 0, heightAt = () => 3.4) {
     const open = (x, y) => { if (pl.npcs.some((n) => n.x === x && n.y === y)) return false; const c = at(x, y); return c !== undefined && c !== '#' && c !== '~' && c !== 'D' && c !== 'O'; };
     const pieces = [];
     let seedN = 0;
@@ -2625,33 +2897,9 @@ function townCloth(pl, at, gw, gh, CELL, placeNpc, lanterns, addBox, proud = 0, 
         if (n.who === "town") lanterns.push([px * CELL + 0.3, 1.85, pz * CELL + 0.15]);
         seedN++;
     }
-    // walkers, on the longest straight runs of street, one each
-    const runs = [];
-    for (let y = 1; y < gh - 1; y++)
-        for (let x = 1; x < gw - 1; x++) {
-            if (open(x, y) && !open(x - 1, y)) {
-                let e = x; while (open(e + 1, y)) e++;
-                if (e - x + 1 >= 5) runs.push({ along: 10, a: x, b: e, line: y, len: e - x + 1 });
-            }
-            if (open(x, y) && !open(x, y - 1)) {
-                let e = y; while (open(x, e + 1)) e++;
-                if (e - y + 1 >= 5) runs.push({ along: 11, a: y, b: e, line: x, len: e - y + 1 });
-            }
-        }
-    runs.sort((p, q) => q.len - p.len || p.line - q.line || p.a - q.a);
-    const used = new Set();
-    let walkers = 0;
-    for (const r of runs) {
-        if (walkers >= WALKERS.length) break;
-        const key = r.along + ":" + r.line;
-        if (used.has(key)) continue;
-        used.add(key);
-        const mid = (r.a + r.b + 1) / 2;
-        const amp = Math.max(0.8, r.len / 2 - 0.9);
-        const [who, dyes] = WALKERS[walkers];
-        if (r.along === 10) placeNpc(who, mid, r.line + 0.5, Math.PI * 0.5, 0.95, walkers * 1.3, 10, amp, dyes);
-        else placeNpc(who, r.line + 0.5, mid, 0.0, 0.95, walkers * 1.3, 11, amp, dyes);
-        walkers++;
+    for (const w of walkers) {
+        const [who, dyes, hair] = WALKERS[w.look];
+        placeNpc(who, w.x + 0.5, w.y + 0.5, 0, 0.95, w.n * 1.3, w.n, dyes, hair);
     }
     // banners on wall faces, on iron rods: n is the face's outward normal
     const ironRod = [0.22, 0.23, 0.26];

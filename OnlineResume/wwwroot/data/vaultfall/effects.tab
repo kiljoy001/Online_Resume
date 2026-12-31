@@ -101,13 +101,11 @@ id=backlash
 
 id=enervate
 	name=Enervated
-	kind=stat
-	stat=charisma
-	delta=-6
-	magnitude=0
+	kind=miss
+	magnitude=30
 	turns=3
 	chance=85
-	text="Presence is reduced; psycho arts weaken."
+	text="Misses more often, with every kind of attack."
 
 id=maimed
 	name=Maimed
@@ -158,5 +156,15 @@ id=ringing
 	turns=4
 	chance=100
 	text="It is hard to think over the sound."
+
+id=cure
+	name=Clean again
+	kind=cure
+	stat=
+	delta=0
+	magnitude=0
+	turns=0
+	chance=100
+	text="Burning, bleeding and poison are gone."
 
 # end

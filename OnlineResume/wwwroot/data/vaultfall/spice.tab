@@ -1431,3 +1431,1299 @@ id=sign-elves-1-3
 id=sign-elves-1-4
 	category=signs.elves.1
 	text="Ward-script, the newest here, the dust of its cutting still on the ledge: 'You read this in your own tongue. Think about that.'"
+
+id=folk-lamplighter-hello-1
+	category=folk.lamplighter.hello
+	text="Evening.  You're the ones going down the vault, aren't you?  I'm {name}.  I do the street lamps."
+
+id=folk-lamplighter-trouble-1
+	category=folk.lamplighter.trouble
+	text="Has anyone told you {what}?  It's been like that a while now.  Nobody seems to know what to do about it."
+
+id=folk-lamplighter-side-1
+	category=folk.lamplighter.side
+	text="I work for the {faction}, same as most people here.  They pay on time.  I don't always like what they ask me to do, but they pay on time."
+
+id=folk-lamplighter-kin-1
+	category=folk.lamplighter.kin
+	text="If you're going as far as {kinplace}, could you keep an eye out?  My cousin {kin} went down there two winters ago and we never heard anything."
+
+id=folk-lamplighter-friend-1
+	category=folk.lamplighter.friend
+	text="Do you know {friend}?  We usually have a drink after work.  Say I sent you."
+
+id=folk-lamplighter-raised-1
+	category=folk.lamplighter.raised
+	text="You know the town was started by {who}?  That was for the {what}.  They've run the place ever since."
+
+id=folk-lamplighter-war-1
+	category=folk.lamplighter.war
+	text="There was a war here once, the {who} against the {what}.  My grandmother used to talk about it.  It was over trade, she said."
+
+id=folk-lamplighter-sealed-1
+	category=folk.lamplighter.sealed
+	text="Be careful in {place}.  That's where {who} shut {what} away.  I grew up on that story, and I think it's true."
+
+id=folk-lamplighter-broke-1
+	category=folk.lamplighter.broke
+	text="People are saying the seal on {what} has gone.  The one {who} made.  I don't know for certain, but I wouldn't go down there alone."
+
+id=folk-lamplighter-tool-1
+	category=folk.lamplighter.tool
+	text="I heard somebody left {what} down in {place}.  I'd love to see that, if you find it."
+
+id=folk-lamplighter-fell-1
+	category=folk.lamplighter.fell
+	text="Did you know {who}?  Died on {place}, not long ago.  We talked a few times.  I was sorry to hear it."
+
+id=folk-lamplighter-took-1
+	category=folk.lamplighter.took
+	text="Is it true you found {what}?  In {place}?  Everyone on my round is talking about it."
+
+id=folk-lamplighter-took-2
+	category=folk.lamplighter.took
+	text="You found {what} as well?  You're getting good at this."
+
+id=folk-lamplighter-took-3
+	category=folk.lamplighter.took
+	text="Now it's {what}, I hear.  How many more are down there?"
+
+id=folk-lamplighter-gave-1
+	category=folk.lamplighter.gave
+	text="I heard you gave {what} back.  That was good of you.  You could have got a lot of money for it."
+
+id=folk-lamplighter-gave-2
+	category=folk.lamplighter.gave
+	text="You gave {what} back too?  People are starting to like you, you know."
+
+id=folk-lamplighter-sold-1
+	category=folk.lamplighter.sold
+	text="Somebody told me you sold {what}.  Is that right?  I thought you'd hang on to it."
+
+id=folk-lamplighter-sold-2
+	category=folk.lamplighter.sold
+	text="So you sold {what} too.  Well, I suppose you need the money."
+
+id=folk-lamplighter-slew-1
+	category=folk.lamplighter.slew
+	text="Did you really kill {what}?  I've been hearing about that thing since I was little."
+
+id=folk-lamplighter-slew-2
+	category=folk.lamplighter.slew
+	text="And now {what} is dead too?  I might start sleeping properly."
+
+id=folk-lamplighter-lost-1
+	category=folk.lamplighter.lost
+	text="I saw them carrying {who} in.  What happened in {place}?  Is it bad?"
+
+id=folk-lamplighter-lost-2
+	category=folk.lamplighter.lost
+	text="I heard {who} got hurt.  I hope it's not serious."
+
+id=folk-lamplighter-wrong-1
+	category=folk.lamplighter.wrong
+	text="I heard some other party came back with a big find today.  Do you know who it was?"
+
+id=folk-lamplighter-ask-1
+	category=folk.lamplighter.ask
+	text="I don't really know about {what}.  You could try {friend}."
+
+id=folk-lamplighter-idle-1
+	category=folk.lamplighter.idle
+	text="Can't stop, sorry.  I've got the rest of the street to do."
+
+id=folk-lamplighter-idle-2
+	category=folk.lamplighter.idle
+	text="Hello again.  Are you going back down tonight?"
+
+id=folk-lamplighter-idle-3
+	category=folk.lamplighter.idle
+	text="Quiet night.  Take care of yourself, {lead}."
+
+id=folk-lamplighter-hid-1
+	category=folk.lamplighter.hid
+	text="My uncle used to say there's a room in {place} that {who} walled up.  He said it was {what} in there.  I don't know if anyone ever looked."
+
+id=folk-lamplighter-found-1
+	category=folk.lamplighter.found
+	text="You found the room {who} walled up?  So it's true!  My uncle will be impossible now."
+
+id=folk-lamplighter-found-2
+	category=folk.lamplighter.found
+	text="Another walled-up room?  How do you spot them?"
+
+id=folk-carrier-hello-1
+	category=folk.carrier.hello
+	text="{name}.  Water.  Two buckets, eleven trips, uphill both ways if you ask my shoulders."
+
+id=folk-carrier-kin-1
+	category=folk.carrier.kin
+	text="My sister {kin} went down to {kinplace}.  Said there was a spring there, clean.  I'd have liked to know if there was."
+
+id=folk-carrier-friend-1
+	category=folk.carrier.friend
+	text="{friend} talks to me.  Not many talk to the water."
+
+id=folk-carrier-side-1
+	category=folk.carrier.side
+	text="The {faction}, or some other lot, the buckets weigh the same.  You didn't hear me say it.  You didn't hear me say anything."
+
+id=folk-carrier-trouble-1
+	category=folk.carrier.trouble
+	text="It's true, what they say: {what}.  And who do they shout at?  Who's holding the buckets?"
+
+id=folk-carrier-raised-1
+	category=folk.carrier.raised
+	text="{who} dug the well before the walls.  Good.  The {what} would have done the walls first."
+
+id=folk-carrier-war-1
+	category=folk.carrier.war
+	text="The {who} and the {what} went to war over {place}.  You can't drink {place}."
+
+id=folk-carrier-sealed-1
+	category=folk.carrier.sealed
+	text="Down in {place} there's {what}, shut in.  {who} did the shutting.  Everything runs down, you know.  I don't like what it runs down to."
+
+id=folk-carrier-broke-1
+	category=folk.carrier.broke
+	text="A seal's a bung.  {who}'s was a good one, on {what}.  It's leaking.  They all leak."
+
+id=folk-carrier-tool-1
+	category=folk.carrier.tool
+	text="There's something dropped in {place} and nobody's bent down for it.  {what}.  I bend down all day.  Not there."
+
+id=folk-carrier-fell-1
+	category=folk.carrier.fell
+	text="{who}, that died on {place}.  Always had a drink off me going past.  Always said thank you."
+
+id=folk-carrier-took-1
+	category=folk.carrier.took
+	text="That was heavy, I'll bet.  {what}.  All the way up from {place}.  You want to lift with your legs."
+
+id=folk-carrier-took-2
+	category=folk.carrier.took
+	text="Another one.  {what}.  You'll do your back."
+
+id=folk-carrier-gave-1
+	category=folk.carrier.gave
+	text="You had {what} in your hands, and you gave it back.  Huh.  Here, have some water.  No charge."
+
+id=folk-carrier-sold-1
+	category=folk.carrier.sold
+	text="Sold {what}, did you?  Sensible.  You can't carry everything."
+
+id=folk-carrier-slew-1
+	category=folk.carrier.slew
+	text="{what}, dead.  I've to wash that off somebody's boots, I suppose.  Yours?  I'll not charge."
+
+id=folk-carrier-lost-1
+	category=folk.carrier.lost
+	text="I washed the step, after they brought {who} up from {place}.  I did it twice."
+
+id=folk-carrier-lost-2
+	category=folk.carrier.lost
+	text="{who} too?  I'll leave a bucket by the inn.  Warm.  Say it was there already."
+
+id=folk-carrier-wrong-1
+	category=folk.carrier.wrong
+	text="They found somebody drowned at the bottom of the stair, I heard.  Yours?  No?  I only hear half of it, under these."
+
+id=folk-carrier-ask-1
+	category=folk.carrier.ask
+	text="Don't know about {what}.  Ask {friend}.  {fname} has time to know things."
+
+id=folk-carrier-idle-1
+	category=folk.carrier.idle
+	text="Can't stop.  If I stop I have to pick them up again."
+
+id=folk-carrier-idle-2
+	category=folk.carrier.idle
+	text="Mind.  Wet."
+
+id=folk-carrier-idle-3
+	category=folk.carrier.idle
+	text="You going down?  Bring your own.  Water, I mean."
+
+id=folk-carrier-hid-1
+	category=folk.carrier.hid
+	text="{who} walled something up in {place}.  Walls don't sweat for nothing.  Knock on them.  Somebody should."
+
+id=folk-carrier-found-1
+	category=folk.carrier.found
+	text="So there was a room.  All that way down, and it was {what}.  {who} could have just asked somebody to carry it."
+
+id=folk-carrier-found-2
+	category=folk.carrier.found
+	text="Another room in {place}.  I hope it was dry."
+
+id=folk-watch-hello-1
+	category=folk.watch.hello
+	text="Hello.  {name}, town watch.  You're not in any trouble.  I just like to know who's going down the vault."
+
+id=folk-watch-trouble-1
+	category=folk.watch.trouble
+	text="You should know that {what}.  We've been looking into it.  We haven't got very far, if I'm honest."
+
+id=folk-watch-side-1
+	category=folk.watch.side
+	text="I take my orders from the {faction}.  I know not everyone likes them.  But somebody has to keep the gate."
+
+id=folk-watch-kin-1
+	category=folk.watch.kin
+	text="{kin} and I used to do this round together.  One night there was a noise from {kinplace}, and {kin} went to look.  If you see any sign down there, please tell me."
+
+id=folk-watch-friend-1
+	category=folk.watch.friend
+	text="If you need help with something, try {friend}.  I'd trust {fname} with my keys."
+
+id=folk-watch-raised-1
+	category=folk.watch.raised
+	text="Have you seen the name over the gate?  That's {who}, who founded the town for the {what}."
+
+id=folk-watch-war-1
+	category=folk.watch.war
+	text="You can still see arrow marks on the north wall.  That's from when the {who} fought the {what}."
+
+id=folk-watch-sealed-1
+	category=folk.watch.sealed
+	text="If you find a sealed door in {place}, please leave it shut.  {who} put {what} behind it, and we'd like it to stay there."
+
+id=folk-watch-broke-1
+	category=folk.watch.broke
+	text="We've had noises from below, three nights now.  I think {who}'s seal has failed.  If it has, then {what} is loose down there, so watch yourselves."
+
+id=folk-watch-tool-1
+	category=folk.watch.tool
+	text="We've had people asking about {what}.  As far as we know it's still in {place}.  If you find it, it's yours."
+
+id=folk-watch-fell-1
+	category=folk.watch.fell
+	text="{who} went out through my gate, and died on {place}.  Please don't go further than you can get back from."
+
+id=folk-watch-took-1
+	category=folk.watch.took
+	text="So that's {what}.  I saw you bring it in.  Was there much trouble in {place}?"
+
+id=folk-watch-took-2
+	category=folk.watch.took
+	text="You've brought {what} up too?  I've never seen a party do that well."
+
+id=folk-watch-took-3
+	category=folk.watch.took
+	text="That's {what}, isn't it?  Good work.  Go and get some rest."
+
+id=folk-watch-gave-1
+	category=folk.watch.gave
+	text="I hear you handed {what} back.  Thank you.  That's saved us a lot of arguments."
+
+id=folk-watch-gave-2
+	category=folk.watch.gave
+	text="{what} as well?  That was decent of you."
+
+id=folk-watch-sold-1
+	category=folk.watch.sold
+	text="I heard you sold {what}.  You're allowed to.  Some people won't be happy about it, though."
+
+id=folk-watch-sold-2
+	category=folk.watch.sold
+	text="You sold {what} too?  Just so you know, people have noticed."
+
+id=folk-watch-slew-1
+	category=folk.watch.slew
+	text="You killed {what}?  You're sure it's dead?  Good.  I'll let the others know."
+
+id=folk-watch-slew-2
+	category=folk.watch.slew
+	text="{what} is dead too?  You're doing our job for us."
+
+id=folk-watch-lost-1
+	category=folk.watch.lost
+	text="I saw {who} come in.  Get them to the inn, they'll look after them there."
+
+id=folk-watch-lost-2
+	category=folk.watch.lost
+	text="Is {who} going to be all right?  That looked bad."
+
+id=folk-watch-wrong-1
+	category=folk.watch.wrong
+	text="I was told another party did that.  Was it you?  I'll have to ask again."
+
+id=folk-watch-ask-1
+	category=folk.watch.ask
+	text="I don't know much about {what}, sorry.  Have you asked {friend}?"
+
+id=folk-watch-idle-1
+	category=folk.watch.idle
+	text="All quiet tonight."
+
+id=folk-watch-idle-2
+	category=folk.watch.idle
+	text="Are you going out?  Be careful."
+
+id=folk-watch-idle-3
+	category=folk.watch.idle
+	text="Evening, {lead}."
+
+id=folk-watch-hid-1
+	category=folk.watch.hid
+	text="There's an old report that {who} closed up a room in {place}, with {what} inside.  We never found it.  Look for a wall that doesn't match."
+
+id=folk-watch-found-1
+	category=folk.watch.found
+	text="You found {who}'s room?  We had that down as a rumour.  I'll correct the report."
+
+id=folk-watch-found-2
+	category=folk.watch.found
+	text="That's another of the old rooms open.  Was there anything dangerous in it?"
+
+id=folk-mason-hello-1
+	category=folk.mason.hello
+	text="Hello there.  {name}.  I'm the mason, so if a wall falls on you, come and find me."
+
+id=folk-mason-trouble-1
+	category=folk.mason.trouble
+	text="Did you know {what}?  I offered to help sort it out.  I'm still waiting for an answer."
+
+id=folk-mason-side-1
+	category=folk.mason.side
+	text="Most of my work comes from the {faction}.  They always want it done cheaply, and then they complain about it."
+
+id=folk-mason-kin-1
+	category=folk.mason.kin
+	text="My apprentice {kin} wanted to see the old stonework in {kinplace}.  I said it was safe.  That was in the spring.  If you find out what happened, tell me, even if it's bad."
+
+id=folk-mason-friend-1
+	category=folk.mason.friend
+	text="Have you met {friend}?  Good person.  You can believe what {fname} tells you."
+
+id=folk-mason-raised-1
+	category=folk.mason.raised
+	text="The oldest house on this street was built by {who}, when the {what} settled here.  It's still in good shape."
+
+id=folk-mason-war-1
+	category=folk.mason.war
+	text="The {who} and the {what} had a war here.  We're still finding burnt stone when we dig."
+
+id=folk-mason-sealed-1
+	category=folk.mason.sealed
+	text="You should see the wall {who} built in {place}, if you get the chance.  Just don't touch it.  {what} is supposed to be on the other side."
+
+id=folk-mason-broke-1
+	category=folk.mason.broke
+	text="I've seen the seal {who} made.  It's cracked right through.  I think {what} did that, from the inside."
+
+id=folk-mason-tool-1
+	category=folk.mason.tool
+	text="If you get as far as {place}, look out for {what}.  It was left down there, and it was very well made."
+
+id=folk-mason-fell-1
+	category=folk.mason.fell
+	text="{who} bought me a drink the night before.  Then I heard about {place}.  I still can't believe it."
+
+id=folk-mason-took-1
+	category=folk.mason.took
+	text="Can I have a look at {what}?  I've never seen anything that old up close.  Where was it, {place}?"
+
+id=folk-mason-took-2
+	category=folk.mason.took
+	text="You've got {what} too?  You must know your way round {place} by now."
+
+id=folk-mason-took-3
+	category=folk.mason.took
+	text="And {what}!  Nobody's found that many before."
+
+id=folk-mason-gave-1
+	category=folk.mason.gave
+	text="So {what} is back where it should be.  Good.  I didn't think I'd live to see it."
+
+id=folk-mason-gave-2
+	category=folk.mason.gave
+	text="You gave {what} back too.  I'll buy you a drink for that."
+
+id=folk-mason-sold-1
+	category=folk.mason.sold
+	text="You sold {what}?  That's a shame.  I'd have liked to see it first."
+
+id=folk-mason-sold-2
+	category=folk.mason.sold
+	text="{what} is sold too, is it?  It's up to you, I suppose."
+
+id=folk-mason-slew-1
+	category=folk.mason.slew
+	text="Is {what} really dead?  Then maybe we can get down there and shore up the ceiling."
+
+id=folk-mason-slew-2
+	category=folk.mason.slew
+	text="You killed {what} as well?  I wouldn't want to fight you."
+
+id=folk-mason-lost-1
+	category=folk.mason.lost
+	text="I'm sorry about {who}.  Was it a fall, or did something get them?"
+
+id=folk-mason-lost-2
+	category=folk.mason.lost
+	text="I heard about {who}.  Give them time.  Don't go rushing back down."
+
+id=folk-mason-wrong-1
+	category=folk.mason.wrong
+	text="Was it you that brought the roof down in the cistern?  Someone told me it was."
+
+id=folk-mason-ask-1
+	category=folk.mason.ask
+	text="{what}?  I'm not the one to ask.  Try {friend}."
+
+id=folk-mason-idle-1
+	category=folk.mason.idle
+	text="I'm just looking at that wall.  It'll need doing before winter."
+
+id=folk-mason-idle-2
+	category=folk.mason.idle
+	text="Still in one piece, then?"
+
+id=folk-mason-idle-3
+	category=folk.mason.idle
+	text="Watch the steps, {lead}.  They're loose."
+
+id=folk-mason-hid-1
+	category=folk.mason.hid
+	text="I'll tell you something for free.  One of the walls in {place} isn't a real wall.  {who} had a room closed up there.  Look for a stone with a gap all the way round it."
+
+id=folk-mason-hid-2
+	category=folk.mason.hid
+	text="{who} walled up a room in {place} too.  It was for {what}, I was told.  If a wall sounds hollow, search it."
+
+id=folk-mason-hid-3
+	category=folk.mason.hid
+	text="There's one more, in {place}.  That was {who} as well, or somebody who built the same way."
+
+id=folk-mason-found-1
+	category=folk.mason.found
+	text="You found it!  The room {who} closed up.  How was the stonework?"
+
+id=folk-mason-found-2
+	category=folk.mason.found
+	text="You opened the one in {place} too?  You've got a good eye."
+
+id=folk-shrouds-hello-1
+	category=folk.shrouds.hello
+	text="Hello, dear.  I'm {name}.  I make the burial cloths.  Don't look so worried, I'm only out for some air."
+
+id=folk-shrouds-trouble-1
+	category=folk.shrouds.trouble
+	text="Have you heard that {what}?  I do worry about it.  I've had more work this year than I'd like."
+
+id=folk-shrouds-side-1
+	category=folk.shrouds.side
+	text="The {faction} buys a lot from me.  They never ask who it's for.  I find that a little cold."
+
+id=folk-shrouds-kin-1
+	category=folk.shrouds.kin
+	text="My youngest, {kin}, went down to {kinplace}.  It's been three years.  I'd just like to know what happened.  If you find anything, will you come and tell me?"
+
+id=folk-shrouds-friend-1
+	category=folk.shrouds.friend
+	text="You should talk to {friend}.  I think {fname} gets lonely."
+
+id=folk-shrouds-raised-1
+	category=folk.shrouds.raised
+	text="{who} is buried here, you know.  The one who started the town for the {what}.  Somebody still leaves flowers."
+
+id=folk-shrouds-war-1
+	category=folk.shrouds.war
+	text="A lot of the old graves are from the war between the {who} and the {what}.  So many of them were young."
+
+id=folk-shrouds-sealed-1
+	category=folk.shrouds.sealed
+	text="Did you know {who} never came back from {place}?  Shut {what} in, and stayed down there.  There's no grave for them here."
+
+id=folk-shrouds-broke-1
+	category=folk.shrouds.broke
+	text="I've been having bad dreams about {what}.  So have my neighbours.  Do you think {who}'s seal is still holding?"
+
+id=folk-shrouds-tool-1
+	category=folk.shrouds.tool
+	text="My mother used to tell me about {what}.  She said it was left in {place}.  I'd be so pleased if somebody found it."
+
+id=folk-shrouds-fell-1
+	category=folk.shrouds.fell
+	text="I looked after {who}, when they brought the body up from {place}.  I'm sorry, dear.  Did you know each other?"
+
+id=folk-shrouds-took-1
+	category=folk.shrouds.took
+	text="You found {what}?  Oh, well done.  And you're all back safe?"
+
+id=folk-shrouds-took-2
+	category=folk.shrouds.took
+	text="And now {what} too!  You must tell me about it when you've rested."
+
+id=folk-shrouds-took-3
+	category=folk.shrouds.took
+	text="I heard about {what}.  I'm just glad nobody was killed."
+
+id=folk-shrouds-gave-1
+	category=folk.shrouds.gave
+	text="I heard you gave {what} back.  That was kind.  Not everybody would have."
+
+id=folk-shrouds-gave-2
+	category=folk.shrouds.gave
+	text="You gave {what} back as well?  Your mothers must be proud of you."
+
+id=folk-shrouds-sold-1
+	category=folk.shrouds.sold
+	text="You sold {what}, did you?  Well, you have to eat, dear."
+
+id=folk-shrouds-sold-2
+	category=folk.shrouds.sold
+	text="Oh, you sold {what} too.  I'm sure you had your reasons."
+
+id=folk-shrouds-slew-1
+	category=folk.shrouds.slew
+	text="They tell me {what} is dead.  Thank goodness.  It's killed so many people."
+
+id=folk-shrouds-slew-2
+	category=folk.shrouds.slew
+	text="You killed {what} too?  Thank you.  You don't know what that means to people here."
+
+id=folk-shrouds-lost-1
+	category=folk.shrouds.lost
+	text="I heard about {who}.  Are they awake yet?  I can sit with them tonight, if you want to sleep."
+
+id=folk-shrouds-lost-2
+	category=folk.shrouds.lost
+	text="Poor {who}.  I'll bring some soup round to the inn."
+
+id=folk-shrouds-wrong-1
+	category=folk.shrouds.wrong
+	text="Oh, you're alive!  Somebody told me you'd all been killed.  I'm so glad."
+
+id=folk-shrouds-ask-1
+	category=folk.shrouds.ask
+	text="I never heard much about {what}, dear.  {friend} might be able to tell you."
+
+id=folk-shrouds-idle-1
+	category=folk.shrouds.idle
+	text="Look after yourselves, won't you?"
+
+id=folk-shrouds-idle-2
+	category=folk.shrouds.idle
+	text="You look tired, {lead}.  Have you slept?"
+
+id=folk-shrouds-idle-3
+	category=folk.shrouds.idle
+	text="Get something to eat before you go back down, dear."
+
+id=folk-shrouds-hid-1
+	category=folk.shrouds.hid
+	text="People gave {who} things to look after, you know, in the bad years.  I was told there's a room in {place}, all walled up, with {what}."
+
+id=folk-shrouds-found-1
+	category=folk.shrouds.found
+	text="You found {who}'s little room?  And it was {what}, after all this time.  Oh, that's sad, isn't it?"
+
+id=folk-shrouds-found-2
+	category=folk.shrouds.found
+	text="Another of those rooms, dear?  I'm glad somebody has opened them."
+
+id=folk-clerk-hello-1
+	category=folk.clerk.hello
+	text="{name}.  I kept the {faction}'s books, until I added them up.  Now I walk about.  It is cheaper than prison."
+
+id=folk-clerk-kin-1
+	category=folk.clerk.kin
+	text="{kin} and I shared a desk.  Was sent to {kinplace} with a list and a lantern.  I found the list afterwards.  It had already been signed as complete."
+
+id=folk-clerk-friend-1
+	category=folk.clerk.friend
+	text="Believe {friend}, if you must believe somebody.  I have seen that name against no debts at all."
+
+id=folk-clerk-side-1
+	category=folk.clerk.side
+	text="The {faction} is not wicked.  Wicked people keep better records.  It is only that whatever goes wrong here, somebody there has been paid for it."
+
+id=folk-clerk-trouble-1
+	category=folk.clerk.trouble
+	text="For the record: {what}.  It has been for the record nine years.  I wrote the first one."
+
+id=folk-clerk-raised-1
+	category=folk.clerk.raised
+	text="Founded by {who}, for the {what}.  That is the fair copy.  In the rough copy there were people here already."
+
+id=folk-clerk-war-1
+	category=folk.clerk.war
+	text="The {who} fought the {what} over {place}.  I have seen the accounts.  Both sides bought their arrows at the same shop."
+
+id=folk-clerk-sealed-1
+	category=folk.clerk.sealed
+	text="{who}.  {place}.  Sealed: {what}.  There is a receipt.  I always thought that was the most frightening part of it."
+
+id=folk-clerk-broke-1
+	category=folk.clerk.broke
+	text="The seal {who} set was inspected every year, and passed every year, by someone who never went down.  I would ask {what} for a second opinion."
+
+id=folk-clerk-tool-1
+	category=folk.clerk.tool
+	text="Item: {what}, written off as lost in {place}.  It was never lost.  It was too far to walk."
+
+id=folk-clerk-fell-1
+	category=folk.clerk.fell
+	text="{who} filled in the form.  Next of kin, {place}, and the hour.  They guessed the hour very well."
+
+id=folk-clerk-took-1
+	category=folk.clerk.took
+	text="{what}, recovered from {place}.  You realise I shall have to cross something out?  I have not been so happy in years."
+
+id=folk-clerk-took-2
+	category=folk.clerk.took
+	text="{what}, out of {place}.  I have run out of red ink.  I had never opened it, before you."
+
+id=folk-clerk-gave-1
+	category=folk.clerk.gave
+	text="{what}: returned.  Nobody has ever used that column.  I drew it in as a joke."
+
+id=folk-clerk-sold-1
+	category=folk.clerk.sold
+	text="{what}: sold.  I make no remark.  I have written down that I make no remark."
+
+id=folk-clerk-slew-1
+	category=folk.clerk.slew
+	text="Deceased: {what}.  Cause: you.  I would frame it, if I still had a wall."
+
+id=folk-clerk-lost-1
+	category=folk.clerk.lost
+	text="{who}, brought up from {place}.  They have left the box for 'returned' empty.  I ticked it myself.  Do prove me right."
+
+id=folk-clerk-lost-2
+	category=folk.clerk.lost
+	text="{who}, from {place}.  I've filed it under 'temporary'.  See that I'm not made a liar of.  It's all I have left."
+
+id=folk-clerk-wrong-1
+	category=folk.clerk.wrong
+	text="According to the {faction}'s figures you never came back at all.  I should enjoy being dead, if I were you.  It's untaxed."
+
+id=folk-clerk-ask-1
+	category=folk.clerk.ask
+	text="There is a file on {what}, and I was not allowed it.  {friend} was, I think, or has been told."
+
+id=folk-clerk-idle-1
+	category=folk.clerk.idle
+	text="I still wake at the bell and reach for a pen."
+
+id=folk-clerk-idle-2
+	category=folk.clerk.idle
+	text="If anyone asks, we discussed the weather.  It was fair."
+
+id=folk-clerk-idle-3
+	category=folk.clerk.idle
+	text="You may trust me, {lead}.  I've nothing left to be bribed with."
+
+id=folk-clerk-hid-1
+	category=folk.clerk.hid
+	text="There is a room in {place} that is on the first plan and not on the second.  {who} signed both.  Contents: {what}.  Nobody asked where the wall came from."
+
+id=folk-clerk-found-1
+	category=folk.clerk.found
+	text="You found the room.  {who}'s room.  I had begun to think I'd invented it, for the company."
+
+id=folk-clerk-found-2
+	category=folk.clerk.found
+	text="{place}: one room more than declared.  I shall have to redo the total.  Thank you."
+
+id=folk-stair-warden-hello-1
+	category=folk.stair-warden.hello
+	text="Lower the light a bit.  Thank you.  I'm the warden here.  I watch this stair, and I count who goes down it."
+
+id=folk-stair-warden-kin-1
+	category=folk.stair-warden.kin
+	text="There were four of us on this post.  Two asked to be moved.  One went down to look at a noise.  That leaves me."
+
+id=folk-stair-warden-friend-1
+	category=folk.stair-warden.friend
+	text="If you see {friend} up in town, say I'm still at my post.  {fname} used to bring me soup."
+
+id=folk-stair-warden-way-1
+	category=folk.stair-warden.way
+	text="The way down?  {what}.  I could walk it blind.  I'd rather you didn't."
+
+id=folk-stair-warden-prize-1
+	category=folk.stair-warden.prize
+	text="Watch out for {who}.  It came past me carrying something: {what}.  I didn't ask for it back."
+
+id=folk-stair-warden-hid-1
+	category=folk.stair-warden.hid
+	text="I was told not to talk about this.  {who} had a room bricked up in {place}, with {what} in it.  Try the walls."
+
+id=folk-stair-warden-sealed-1
+	category=folk.stair-warden.sealed
+	text="{who} went down past me to seal {place}.  Shut {what} in there.  Came back up with white hair."
+
+id=folk-stair-warden-broke-1
+	category=folk.stair-warden.broke
+	text="{who}'s seal didn't hold.  I felt it go, through my boots.  I wrote it down, and nobody ever came to read it."
+
+id=folk-stair-warden-tool-1
+	category=folk.stair-warden.tool
+	text="{who} went by me with {what}, and came back without it.  It'll still be in {place}."
+
+id=folk-stair-warden-fell-1
+	category=folk.stair-warden.fell
+	text="{who} said good evening to me on the way down.  Got as far as {place}.  I still have the name in my book."
+
+id=folk-stair-warden-fell-2
+	category=folk.stair-warden.fell
+	text="I counted {who} in.  I never counted {who} out."
+
+id=folk-stair-warden-took-1
+	category=folk.stair-warden.took
+	text="You carried {what} up past me last time.  I pretended to be asleep.  Well done."
+
+id=folk-stair-warden-slew-1
+	category=folk.stair-warden.slew
+	text="It went quiet down there, all at once.  That was you, wasn't it?  {what}.  I slept that night."
+
+id=folk-stair-warden-lost-1
+	category=folk.stair-warden.lost
+	text="I held the lamp while you brought {who} up.  I'm sorry.  I'd have carried, but I can't leave the stair."
+
+id=folk-stair-warden-found-1
+	category=folk.stair-warden.found
+	text="So you found {who}'s room.  All these years I've heard a draught and blamed the door."
+
+id=folk-stair-warden-wrong-1
+	category=folk.stair-warden.wrong
+	text="I had you down as dead, last time.  I've crossed it out.  Don't make me write it again."
+
+id=folk-stair-warden-ask-1
+	category=folk.stair-warden.ask
+	text="{what}?  I only see what goes past.  Ask {friend}."
+
+id=folk-stair-warden-idle-1
+	category=folk.stair-warden.idle
+	text="Two hundred and six steps.  There used to be two hundred and four."
+
+id=folk-stair-warden-idle-2
+	category=folk.stair-warden.idle
+	text="Go quietly.  It's worse when they know you're coming."
+
+id=folk-stair-warden-idle-3
+	category=folk.stair-warden.idle
+	text="I'm not asleep.  I'm listening."
+
+id=folk-cistern-girl-hello-1
+	category=folk.cistern-girl.hello
+	text="Shh!  I'm on six.  Six skips is my best.  Oh, you made me miss.  Are you real people?  You're very loud for real people."
+
+id=folk-cistern-girl-kin-1
+	category=folk.cistern-girl.kin
+	text="My mum's a diver.  She went under to unblock the big drain.  I'm keeping her place for her.  She's ever so good at holding her breath."
+
+id=folk-cistern-girl-friend-1
+	category=folk.cistern-girl.friend
+	text="Do you know {friend}?  {fname} gave me a biscuit once, through the grate.  A whole one!"
+
+id=folk-cistern-girl-way-1
+	category=folk.cistern-girl.way
+	text="You want down?  It's {what}.  I'm not allowed.  I've been twice."
+
+id=folk-cistern-girl-prize-1
+	category=folk.cistern-girl.prize
+	text="There's a big one called {who}, and guess what it's got?  {what}!  It showed its teeth when I asked for a go."
+
+id=folk-cistern-girl-hid-1
+	category=folk.cistern-girl.hid
+	text="Want a secret?  There's a room in {place} with no door!  {who} made it.  It's got {what} in.  You have to push the right bit of wall."
+
+id=folk-cistern-girl-sealed-1
+	category=folk.cistern-girl.sealed
+	text="{who} put {what} to sleep in {place}.  You have to whisper there.  I don't, but you have to."
+
+id=folk-cistern-girl-broke-1
+	category=folk.cistern-girl.broke
+	text="You know the seal {who} did?  It's got a crack.  I put my ear on it.  It said my name, so I went and played somewhere else."
+
+id=folk-cistern-girl-tool-1
+	category=folk.cistern-girl.tool
+	text="I know where {what} is!  It's in {place}.  I saw it shining.  I can't reach."
+
+id=folk-cistern-girl-fell-1
+	category=folk.cistern-girl.fell
+	text="{who} was nice.  {who} showed me how to whistle.  Then went to {place}, and I whistled and whistled."
+
+id=folk-cistern-girl-fell-2
+	category=folk.cistern-girl.fell
+	text="There was one called {who} as well.  I've got a button."
+
+id=folk-cistern-girl-took-1
+	category=folk.cistern-girl.took
+	text="You got {what}!  Can I hold it?  Just for a bit?  Please?"
+
+id=folk-cistern-girl-slew-1
+	category=folk.cistern-girl.slew
+	text="Did you really kill {what}?  Did it go bang?  I felt the water jump!"
+
+id=folk-cistern-girl-lost-1
+	category=folk.cistern-girl.lost
+	text="Is {who} better yet?  I made a boat out of bark for when they are."
+
+id=folk-cistern-girl-found-1
+	category=folk.cistern-girl.found
+	text="You found the room!  I told you, didn't I?  Did I tell you?  I told somebody."
+
+id=folk-cistern-girl-wrong-1
+	category=folk.cistern-girl.wrong
+	text="I thought you were ghosts!  Somebody said you got eaten.  You don't look eaten."
+
+id=folk-cistern-girl-ask-1
+	category=folk.cistern-girl.ask
+	text="I don't know about {what}.  {friend} might.  Grown-ups always know, they just go quiet."
+
+id=folk-cistern-girl-idle-1
+	category=folk.cistern-girl.idle
+	text="Flat ones are best.  Round ones just go plop."
+
+id=folk-cistern-girl-idle-2
+	category=folk.cistern-girl.idle
+	text="If something pulls on your boot, stamp.  It doesn't like stamping."
+
+id=folk-cistern-girl-idle-3
+	category=folk.cistern-girl.idle
+	text="Eleven skips.  You weren't looking.  It was eleven."
+
+id=folk-ash-pilgrim-hello-1
+	category=folk.ash-pilgrim.hello
+	text="You walk quickly.  I did too, when I started.  Sit, if you like.  The ash is quite warm."
+
+id=folk-ash-pilgrim-kin-1
+	category=folk.ash-pilgrim.kin
+	text="Nine of us left home to see this door.  Each time one stopped, the rest took up what they carried.  It is all in my pack now.  It is not very heavy."
+
+id=folk-ash-pilgrim-friend-1
+	category=folk.ash-pilgrim.friend
+	text="{friend} gave me water, and did not ask where I was going.  When you go up, thank {fname} for me."
+
+id=folk-ash-pilgrim-way-1
+	category=folk.ash-pilgrim.way
+	text="The stair goes down again.  {what}.  I keep meaning to take it."
+
+id=folk-ash-pilgrim-prize-1
+	category=folk.ash-pilgrim.prize
+	text="One of them has a name.  {who}.  It carries something that was made with care: {what}.  I think it has forgotten why."
+
+id=folk-ash-pilgrim-hid-1
+	category=folk.ash-pilgrim.hid
+	text="{who} closed up a room in {place}, and left {what} inside.  I have sat against that wall.  It is thinner than the others."
+
+id=folk-ash-pilgrim-sealed-1
+	category=folk.ash-pilgrim.sealed
+	text="{who} came to {place} to shut {what} away.  I have thought about it a good deal.  I don't believe anyone else would do it."
+
+id=folk-ash-pilgrim-broke-1
+	category=folk.ash-pilgrim.broke
+	text="The seal {who} left is broken.  I found it that way.  You can hear {what} through it, on still nights."
+
+id=folk-ash-pilgrim-tool-1
+	category=folk.ash-pilgrim.tool
+	text="{who} laid {what} down in {place}, and did not pick it up again.  People do that, near the end of a long job."
+
+id=folk-ash-pilgrim-fell-1
+	category=folk.ash-pilgrim.fell
+	text="{who} rested here a while, before {place}.  We talked about bread."
+
+id=folk-ash-pilgrim-fell-2
+	category=folk.ash-pilgrim.fell
+	text="I said the words for {who}.  I did not know which god, so I said them all."
+
+id=folk-ash-pilgrim-took-1
+	category=folk.ash-pilgrim.took
+	text="You took {what} out of {place}.  Good.  It had been waiting longer than I have."
+
+id=folk-ash-pilgrim-slew-1
+	category=folk.ash-pilgrim.slew
+	text="{what} is dead.  I heard it stop.  I had grown used to the breathing."
+
+id=folk-ash-pilgrim-lost-1
+	category=folk.ash-pilgrim.lost
+	text="I saw you carry {who} away.  You did not put them down once.  I have thought about that since."
+
+id=folk-ash-pilgrim-found-1
+	category=folk.ash-pilgrim.found
+	text="You opened the room {who} closed.  The air is better now.  Can you smell it?"
+
+id=folk-ash-pilgrim-wrong-1
+	category=folk.ash-pilgrim.wrong
+	text="Someone told me you had gone home for good.  I was glad for you.  Now I am glad to see you.  It is confusing."
+
+id=folk-ash-pilgrim-ask-1
+	category=folk.ash-pilgrim.ask
+	text="I know very little about {what}.  Ask {friend}, who has lived beside it."
+
+id=folk-ash-pilgrim-idle-1
+	category=folk.ash-pilgrim.idle
+	text="The ash is only what was here before."
+
+id=folk-ash-pilgrim-idle-2
+	category=folk.ash-pilgrim.idle
+	text="I'm not lost.  I've arrived.  I am waiting to feel it."
+
+id=folk-ash-pilgrim-idle-3
+	category=folk.ash-pilgrim.idle
+	text="Go well.  Go slowly, if they let you."
+
+id=folk-road-stranger-hello-1
+	category=folk.road-stranger.hello
+	text="Easy.  I've no quarrel with you, and nothing worth taking.  I'm only passing through."
+
+id=folk-road-stranger-kin-1
+	category=folk.road-stranger.kin
+	text="No, nobody's waiting for me.  I made sure of that before I left."
+
+id=folk-road-stranger-friend-1
+	category=folk.road-stranger.friend
+	text="I know one person in your town, and that's {friend}.  {fname} won't thank you for bringing it up."
+
+id=folk-road-stranger-way-1
+	category=folk.road-stranger.way
+	text="Stair down's {what}.  I looked, and then I sat here instead."
+
+id=folk-road-stranger-way-2
+	category=folk.road-stranger.way
+	text="You'll be wanting the stair.  {what}.  Mind yourselves."
+
+id=folk-road-stranger-prize-1
+	category=folk.road-stranger.prize
+	text="There's one here to walk around.  {who}.  It's got hold of {what}, if that changes your mind."
+
+id=folk-road-stranger-prize-2
+	category=folk.road-stranger.prize
+	text="{who}'s on this floor.  It has {what}.  I like my hands where they are, so I left it."
+
+id=folk-road-stranger-hid-1
+	category=folk.road-stranger.hid
+	text="I'll trade you that for nothing: there's a room behind a wall in {place}.  {who}'s work.  {what}, by the sound of it."
+
+id=folk-road-stranger-sealed-1
+	category=folk.road-stranger.sealed
+	text="They tell it on other roads too, you know.  {who}, and {what}, and {place}.  They tell it better."
+
+id=folk-road-stranger-tool-1
+	category=folk.road-stranger.tool
+	text="I passed {what} in {place}.  Left it there.  Things like that get you followed."
+
+id=folk-road-stranger-fell-1
+	category=folk.road-stranger.fell
+	text="{who}?  Yes.  I saw the packs.  I didn't stay to count."
+
+id=folk-road-stranger-took-1
+	category=folk.road-stranger.took
+	text="So you're the ones who have {what}.  I'd keep that covered, on the road."
+
+id=folk-road-stranger-slew-1
+	category=folk.road-stranger.slew
+	text="Word is you put down {what}.  That explains why it's been so easy to sit here."
+
+id=folk-road-stranger-lost-1
+	category=folk.road-stranger.lost
+	text="Heard you lost {who} for a while.  It happens.  It keeps happening, is the trouble."
+
+id=folk-road-stranger-found-1
+	category=folk.road-stranger.found
+	text="You opened one of the shut rooms.  I'd wondered whose footprints those were."
+
+id=folk-road-stranger-wrong-1
+	category=folk.road-stranger.wrong
+	text="I heard your party had split up over money.  I'm pleased.  I had a bet on it."
+
+id=folk-road-stranger-ask-1
+	category=folk.road-stranger.ask
+	text="Can't help you with {what}.  Try {friend}."
+
+id=folk-road-stranger-idle-1
+	category=folk.road-stranger.idle
+	text="Don't let me keep you."
+
+id=folk-road-stranger-idle-2
+	category=folk.road-stranger.idle
+	text="You didn't see me.  I'd do the same for you."
+
+id=folk-road-stranger-idle-3
+	category=folk.road-stranger.idle
+	text="I'll move on when the noise does."
+
+id=folk-threshold-keeper-took-1
+	category=folk.threshold-keeper.took
+	text="You found {what}.  I didn't think I'd see it again.  Was it in {place} all this time?"
+
+id=folk-threshold-keeper-gave-1
+	category=folk.threshold-keeper.gave
+	text="Thank you for bringing {what} back.  I slept last night, for the first time in weeks."
+
+id=folk-threshold-keeper-sold-1
+	category=folk.threshold-keeper.sold
+	text="I heard you sold {what}.  I wish you'd come to me first.  Well, it's done now."
+
+id=folk-threshold-keeper-slew-1
+	category=folk.threshold-keeper.slew
+	text="So {what} is dead.  I've been afraid of that thing for most of my life.  Thank you."
+
+id=folk-threshold-keeper-lost-1
+	category=folk.threshold-keeper.lost
+	text="I heard about {who}.  Take them to the inn and let them rest.  The vault will still be there."
+
+id=folk-threshold-keeper-sealed-1
+	category=folk.threshold-keeper.sealed
+	text="It was {who} who sealed {what} in {place}.  Remember the name.  Hardly anybody does now."
+
+id=folk-threshold-keeper-broke-1
+	category=folk.threshold-keeper.broke
+	text="The seal on {what} is broken.  {who} made it, and it held for a long time.  Be careful down there."
+
+id=folk-threshold-keeper-wrong-1
+	category=folk.threshold-keeper.wrong
+	text="Somebody told me you'd all gone home.  I'm glad they were wrong."
+
+id=folk-threshold-keeper-ask-1
+	category=folk.threshold-keeper.ask
+	text="I don't know enough about {what} to help you.  {friend} might.  You'll find {fname} about the town."
+
+id=folk-threshold-keeper-idle-1
+	category=folk.threshold-keeper.idle
+	text="Get some rest before you go down."
+
+id=folk-threshold-keeper-idle-2
+	category=folk.threshold-keeper.idle
+	text="Come back safe, all of you."
+
+id=folk-threshold-keeper-hid-1
+	category=folk.threshold-keeper.hid
+	text="{who} closed up a room in {place}, and never said why.  I think it was {what}.  Watch the walls when you're down there."
+
+id=folk-threshold-keeper-found-1
+	category=folk.threshold-keeper.found
+	text="So you found {who}'s room.  I'm glad it was you and not something else."
+
+id=folk-town-guard-took-1
+	category=folk.town-guard.took
+	text="I hear you got {what} out of {place}.  Good work.  Most parties I train don't get that far."
+
+id=folk-town-guard-found-1
+	category=folk.town-guard.found
+	text="You found a walled-up room in {place}?  Good.  That's what I tell people: look at the walls."
+
+id=folk-town-merchant-took-1
+	category=folk.town-merchant.took
+	text="Is it true you've got {what}?  If you ever want to sell it, come to me first.  Please."
+
+id=folk-town-merchant-gave-1
+	category=folk.town-merchant.gave
+	text="You gave {what} away?  For nothing?  I'd have paid you good money for that!"
+
+id=folk-town-merchant-sold-1
+	category=folk.town-merchant.sold
+	text="I've already found a buyer for {what}.  If you get any more like it, bring them here."
+
+id=folk-town-merchant-slew-1
+	category=folk.town-merchant.slew
+	text="You killed {what}?  That's wonderful.  The road might get busy again."
+
+id=folk-town-merchant-lost-1
+	category=folk.town-merchant.lost
+	text="I was sorry to hear about {who}.  Do you need anything?  I've got salves in."
+
+id=folk-town-merchant-war-1
+	category=folk.town-merchant.war
+	text="My family has been trading here since the war.  The {who} and the {what} both bought from us."
+
+id=folk-town-merchant-tool-1
+	category=folk.town-merchant.tool
+	text="Are you going down to {place}?  If you find {what}, I'll give you a good price for it."
+
+id=folk-town-merchant-wrong-1
+	category=folk.town-merchant.wrong
+	text="I heard a party came back with a cart full of gold.  That wasn't you, was it?"
+
+id=folk-town-merchant-ask-1
+	category=folk.town-merchant.ask
+	text="I don't know much about {what}.  Ask {friend}."
+
+id=folk-town-merchant-idle-1
+	category=folk.town-merchant.idle
+	text="Take your time.  Let me know if you want anything."
+
+id=folk-town-merchant-idle-2
+	category=folk.town-merchant.idle
+	text="It's been slow today.  I'm glad you came by."
+
+id=folk-town-merchant-hid-1
+	category=folk.town-merchant.hid
+	text="They say {who} walled up {what}, somewhere in {place}.  If it's true, I'd like to see what's there."
+
+id=folk-town-merchant-found-1
+	category=folk.town-merchant.found
+	text="I heard you opened {who}'s old room.  Was there anything in it you want to sell?"
+
+id=folk-town-villager-took-1
+	category=folk.town-villager.took
+	text="You've got {what} with you, haven't you?  I can hear it.  It's a sort of hum.  Can't you hear that?"
+
+id=folk-town-villager-gave-1
+	category=folk.town-villager.gave
+	text="It's quieter since you gave {what} back.  I can sleep with the window open again."
+
+id=folk-town-villager-sold-1
+	category=folk.town-villager.sold
+	text="You sold {what}, didn't you?  I can still hear it, somewhere in town."
+
+id=folk-town-villager-slew-1
+	category=folk.town-villager.slew
+	text="The noise stopped last night.  Then somebody told me you'd killed {what}.  Was that why?"
+
+id=folk-town-villager-lost-1
+	category=folk.town-villager.lost
+	text="Is {who} all right?  I had a feeling something had happened in {place}."
+
+id=folk-town-villager-trouble-1
+	category=folk.town-villager.trouble
+	text="Everybody complains that {what}.  I'm more worried about the sounds at night.  Do you hear them?"
+
+id=folk-town-villager-broke-1
+	category=folk.town-villager.broke
+	text="I think the seal on {what} has gone.  {who}'s seal.  There's a new sound at night, and I don't like it."
+
+id=folk-town-villager-wrong-1
+	category=folk.town-villager.wrong
+	text="I heard singing on the stair last night.  Was that you?  It wasn't?  Oh."
+
+id=folk-town-villager-ask-1
+	category=folk.town-villager.ask
+	text="I don't know much about {what}.  {friend} might be able to tell you."
+
+id=folk-town-villager-idle-1
+	category=folk.town-villager.idle
+	text="Listen.  Did you hear that?  No, it's stopped."
+
+id=folk-town-villager-idle-2
+	category=folk.town-villager.idle
+	text="It gets louder after dark.  I'd stay indoors if I were you."
+
+id=folk-town-villager-hid-1
+	category=folk.town-villager.hid
+	text="There's a place in {place} where the sound goes hollow.  I think there's a room behind the wall."
+
+id=folk-town-villager-found-1
+	category=folk.town-villager.found
+	text="I heard the wall go down, in {place}.  So there really was a room."
+
+id=news-dog
+	category=news.dog
+	text="{who} shares a sausage with a stray and now it's got opinions about who comes in at the gate. It let me by. I felt quite honoured."
+
+id=news-osk3
+	category=news.osk3
+	text="You've been finding Osk's writing, then. My mother used to see it. My mother was no chicken."
+
+id=news-osk4
+	category=news.osk4
+	text="You met Osk? Osk's real? I owe a man a great deal of money."
+
+id=news-rival-saved
+	category=news.rival-saved
+	text="{who} let {place} have its door back and got five people out from behind it, so I'm told. One of them has been kissing strangers."
+
+id=news-rival-lost
+	category=news.rival-lost
+	text="That other party's not back. There's a spoon been left on the gatepost. I don't like to move it."
+
+id=news-letter-read
+	category=news.letter-read
+	text="Somebody finally got a letter. Went all round the street, that did. Nobody'll say what was in it, but the shutters have been open ever since."
+
+id=news-knock
+	category=news.knock
+	text="My cellar's started knocking. Seven, then it stops. Seven. Would you know anything about that, {who}?"
+
+id=news-coin-well
+	category=news.coin-well
+	text="There's a coin gone down the well that came up again in the bucket. We've thrown it back twice. Was it one of yours?"
+
+id=news-coin-kept
+	category=news.coin-kept
+	text="Would you show me your pockets, {who}? No. No, on second thoughts, don't."
+
+id=news-song2
+	category=news.song2
+	text="The babies all slept last night. Every one of them, right down the street. {who} was humming something as you went by, that's all I know."
+
+id=news-rat
+	category=news.rat
+	text="{who} has got something in that hood. It put its head out and looked at my cheese."
+
+id=news-rat3
+	category=news.rat3
+	text="The inn's got eleven rats in a box with a ribbon on, and they're not to be touched, on account of whose they are."
+
+id=news-android
+	category=news.android
+	text="You brought up something of the old people's out of {place}. My father used to say they weren't dead, they were only waiting to be asked."
+
+id=news-android-left
+	category=news.android-left
+	text="They say {who} stopped to put a dead thing's collar straight, down in {place}. I hope somebody does it for me."
+
+id=news-mushroom
+	category=news.mushroom
+	text="Is {who} all right? Only they've gone a bit blue round the edges when the lamps are out."
+
+id=news-debt-paid
+	category=news.debt-paid
+	text="{who}'s family have paid their debts. It's been read out. Nobody could remember that ever happening."
+
+id=news-debt2
+	category=news.debt2
+	text="There's a very clean person asking after {who}. Knew your shoe size. I said you'd gone to sea."
+
+id=news-list-done
+	category=news.list-done
+	text="You brought that party's list up and went round with it. The baker's got the dog. He never even liked dogs."
+
+id=news-heard
+	category=news.heard
+	text="{who} says &quot;not yet&quot; in their sleep. The whole inn's heard it. Not yet what?"
+
+id=news-mended
+	category=news.mended
+	text="I heard {who} put a splint on something. In {place}. With teeth, I heard. And let it go."
+
+id=news-roof
+	category=news.roof
+	text="It didn't rain on my gran last night, for the first time in six years. She says to tell you it's too quiet."
+
+id=news-kind
+	category=news.kind
+	text="There's one come up out of {place} telling everybody your names. He's got them all wrong but one."
+
+id=news-unkind
+	category=news.unkind
+	text="Someone was asking for you by what you look like. Not by name. I said I'd not seen you. I don't think it was to say thank you."
+
+id=news-portrait
+	category=news.portrait
+	text="That picture of you all. Were there five of you when it was done? I'd have said there were four."
+
+id=news-fortune
+	category=news.fortune
+	text="She told {who} to mind their left? She told me that. I've had this side padded."
+
+id=news-toll
+	category=news.toll
+	text="There's a man with a rope on the road who says {lead} is his best customer. He's saving up for a hat."
+
+id=news-child
+	category=news.child
+	text="You brought that child up. Out of {place}. I don't know what you usually drink, but it's on the whole street."
+
+id=news-count2
+	category=news.count2
+	text="There's a hum stopped. I'd had it in my ears since I was born, and I didn't know it was there. What did you do down in {place}?"
+
+id=news-barn-lock
+	category=news.barn-lock
+	text="You found the lock off the barn. It was locked, wasn't it? Yes. We all thought it was. Nobody liked to be the one to say."

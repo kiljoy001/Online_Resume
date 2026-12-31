@@ -5,16 +5,16 @@
  * for 32 bits.  Saves are shared with /vault.
  */
 import { createApp } from "../disvm/apphost.js?v=1";
-import { newScene, applyScene, sceneRecord } from "./vault-scene.js?v=2";
+import { newScene, applyScene, sceneRecord } from "./vault-scene.js?v=3";
 
-const VERSION = "2";
+const VERSION = "3";
 const MIN_WIDTH = 1024, HEIGHT = 600;
 const MODULES = ["rng", "vtab", "rules", "data", "battle", "explore", "material",
     "room", "view", "creature", "trail", "loot", "save", "input", "draw9", "icons",
-    "keepers", "ui", "screen", "game", "flow", "dialog", "battleui", "rumor", "spice", "history", "pub"];
+    "keepers", "ui", "screen", "game", "flow", "dialog", "battleui", "rumor", "spice", "history", "pub", "lore", "folk", "event"];
 const TABLES = ["abilities.tab", "affixes.tab", "callings.tab", "combos.tab", "dialog.tab",
     "effects.tab", "encounters.tab", "enemies.tab", "floors.tab", "items.tab", "materials.tab",
-    "names.tab", "npcs.tab", "spice.tab", "rarities.tab", "rumors.tab", "town.tab", "portraits.bin"];
+    "names.tab", "npcs.tab", "spice.tab", "events.tab", "nouns.tab", "rarities.tab", "rumors.tab", "town.tab", "portraits.bin"];
 const SAVES = ["save.0", "save.1", "save.cur", "deeds"];
 const SAVE_DIR = "/n/private/vaultfall/", PREFIX = "vaultfall/";
 const KEYS = {

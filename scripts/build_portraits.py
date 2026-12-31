@@ -5,7 +5,7 @@
 
 OUT.bin is read by appl/lib/icons.b in dungeon_crawler: for each calling, in
 the order below, and each size: 64 palette colours of 3 bytes, then a byte a
-pixel.  After them, in PEOPLE's order, one face each of the townspeople, 96 on
+pixel.  After them, in PEOPLE's order, one face each of the people who talk, 96 on
 a side, as far as their art has been painted.  The crops leave out the
 corners the painter signed or marked.
 """
@@ -31,6 +31,23 @@ PEOPLE = {
     "guard": (60, 10, 350, 300),
     "keeper": (40, 10, 330, 300),
     "merchant": (70, 10, 360, 300),
+    "villager": (45, 5, 335, 295),
+    "lamplighter": (75, 5, 335, 265),
+    "carrier": (95, 5, 365, 275),
+    "watch": (65, 10, 345, 290),
+    "mason": (80, 0, 350, 270),
+    "shrouds": (80, 5, 350, 275),
+    "clerk": (80, 10, 350, 280),
+    "pub": (85, 10, 355, 280),
+    "hunter": (55, 5, 345, 295),
+    "delver": (80, 10, 350, 280),
+    "gambler": (65, 5, 345, 285),
+    "singer": (60, 10, 370, 320),
+    "scribe": (65, 10, 335, 280),
+    "stairwarden": (75, 10, 345, 280),
+    "cisterngirl": (65, 5, 345, 285),
+    "ashpilgrim": (75, 10, 345, 280),
+    "stranger": (60, 5, 325, 270),
 }
 
 

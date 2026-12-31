@@ -4,15 +4,15 @@
 // (models/town_kit.bin) with one picture (models/town_kit.webp).
 // Until that file is in, the houses are drawn by the boxes of scene-mesh.js.
 import { MAT_ORGANIC, MAT_ROOF, MAT_PLASTER, MAT_STONE, MAT_WOOD, MAT_IRON } from "./mesh-writer.js?v=5";
-import { KIT_PARTS } from "./town-kit-parts.js?v=2";
+import { KIT_PARTS } from "./town-kit-parts.js?v=3";
 
 // A style's front (and the tint on it), the wall behind it, and its roof: the colour and how steep.
 export const STYLES = {
     timber: { front: "front_timber", wall: [0.60, 0.55, 0.46], mat: MAT_PLASTER, roof: [0.30, 0.19, 0.14], pitch: 1.35, gable: true },
     cob: { front: "front_cob", wall: [0.68, 0.62, 0.52], mat: MAT_PLASTER, roof: [0.46, 0.36, 0.19], pitch: 1.55, gable: false },
-    plank: { front: "front_plank", wall: [0.17, 0.14, 0.12], mat: MAT_WOOD, roof: [0.17, 0.16, 0.17], pitch: 1.25, gable: true },
+    plank: { front: "front_plank", wall: [0.40, 0.31, 0.23], mat: MAT_WOOD, roof: [0.17, 0.16, 0.17], pitch: 1.25, gable: true },
     brick: { front: "front_brick", tint: [0.52, 1.05, 1.05], wall: [0.46, 0.22, 0.16], mat: MAT_STONE, roof: [0.42, 0.18, 0.12], pitch: 1.45, gable: true },
-    iron: { front: "front_iron", wall: [0.27, 0.25, 0.25], mat: MAT_IRON, roof: [0.24, 0.27, 0.26], pitch: 0.80, gable: false },
+    iron: { front: "front_iron", tint: [1.8, 1.8, 1.75], wall: [0.42, 0.42, 0.43], mat: MAT_IRON, roof: [0.24, 0.27, 0.26], pitch: 0.80, gable: false },
     lamp: { front: "front_lamp", wall: [0.66, 0.60, 0.48], mat: MAT_PLASTER, roof: [0.20, 0.24, 0.31], pitch: 1.35, gable: false },
     stone: { front: "front_stone", wall: [0.48, 0.46, 0.43], mat: MAT_STONE, roof: [0.24, 0.24, 0.28], pitch: 1.10, gable: false },
     elven: { front: "front_elven", wall: [0.58, 0.62, 0.60], mat: MAT_STONE, roof: [0.20, 0.32, 0.31], pitch: 1.70, gable: false },

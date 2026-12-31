@@ -1,0 +1,1563 @@
+schema=event
+	col=id
+	col=at
+	col=odds
+	col=when
+	col=fact
+	col=cast
+	col=text
+	col=does
+	col=say
+	col=risk
+	col=baddo
+	col=bad
+	col=nodo
+	col=no
+
+id=stray-dog
+	at="trail step"
+	odds=900
+	when="depth<=3"
+	text="A dog is sitting in the way as if it had been told to wait there. It has no collar and one good ear. {hero} still has half a sausage. Share it?"
+	does=did:dog
+	say="The dog eats it in one bite and looks at {hero} as though something has been settled."
+	no="The dog watches you go. It doesn't bark."
+
+id=dog-warns
+	at=step
+	odds=500
+	when="did:dog !did:dog-gone"
+	text="There's a dog at your heels, one good ear up. It stops dead and growls at the dark ahead. Creep up on whatever it is?"
+	does="xp:8d did:dog-warned"
+	say="Two of them were waiting round the corner with their backs half turned. By the time they've understood, you're past them and the door is shut. {hero} scratches the good ear."
+	no="You wait until the growling stops. It takes a while."
+
+id=dog-finds
+	at=step
+	odds=700
+	when=did:dog-warned
+	text="The dog comes trotting out of a side passage with a purse in its mouth, very pleased, and won't let go of it until {hero} says please."
+	does=gold:9d
+
+id=dog-home
+	at=street
+	odds=300
+	when=did:dog-warned
+	text="The dog with one good ear is asleep across the doorway of the inn. The innkeeper steps over it with a tray. &quot;Yours, is it?&quot; the innkeeper says. &quot;It's been in and out all week. It pays better than some.&quot;"
+	does=did:dog-gone
+
+id=osk-1
+	at=step
+	odds=1500
+	when="depth<=3"
+	text="Scratched in the wall at knee height: OSK WAS HERE. The letters are neat. Somebody took their time."
+	does=did:osk1
+
+id=osk-2
+	at=step
+	odds=500
+	when="did:osk1 depth>=3"
+	text="On the back of a pillar, in the same neat letters: OSK WAS HERE TOO."
+	does=did:osk2
+
+id=osk-3
+	at=step
+	odds=500
+	when="did:osk2 depth>=5"
+	text="OSK IS STILL GOING, says the wall. Under it there's a crust of bread, wrapped up properly in a clean rag, and a little pile of coins. FOR WHOEVER, it says."
+	does="gold:5d allhp:10 did:osk3"
+
+id=osk-4
+	at=step
+	odds=500
+	when="did:osk3 depth>=7"
+	text="The letters are shakier here. OSK IS A BIT TIRED. An arrow points down a passage that isn't the way you were going. Follow it?"
+	does="did:osk4 xp:12d item:dawn-cordial"
+	say="A very small old woman is sitting on a very large pack. &quot;Osk,&quot; she says, and shakes everybody's hand. She only wanted her breath back. She gives you a bottle for the company, and she's off down the stair before you are."
+	no="You go your own way. Later, a long way behind you, somebody laughs."
+
+id=osk-5
+	at="step floor"
+	odds=400
+	when="did:osk4 depth>=9"
+	text="OSK WAS HERE, and under it, freshly cut: SO WERE THEY. {hero}'s name is spelt wrong."
+	does=xp:15d
+
+id=rival-1
+	at="step floor"
+	odds=1200
+	when="depth>=2"
+	cast=rival
+	text="Another party is sitting round a lamp, eating. The one in charge, {cast}, waves a spoon at you. &quot;There's soup, if you've got something to put in the pot.&quot; Spend a salve's worth of time with them?"
+	does="did:rival allhp:25 allpsycho:20"
+	say="It's bad soup and good company. {cast} has been down here four times and come up three. &quot;Work it out,&quot; {cast} says, and won't explain."
+	no="&quot;More for us,&quot; says {cast}, and means it kindly."
+
+id=rival-2
+	at=step
+	odds=600
+	when="did:rival depth>=4"
+	cast=rival
+	text="You hear {cast} before you see them: swearing, steadily, at a door. The whole party is on the wrong side of it. There's a bar on yours. Lift it?"
+	does="did:rival-saved xp:8d gold:8d"
+	say="They come out blinking. {cast} counts heads, then coins, and puts some of the coins in your hand. &quot;Don't tell them in town.&quot;"
+	no="&quot;I can hear you breathing,&quot; says the door."
+
+id=rival-3
+	at=step
+	odds=700
+	when="did:rival !did:rival-saved depth>=5"
+	cast=rival
+	text="There's a lamp on the floor here, burnt dry, and a spoon beside it. You know that spoon. There's nobody with it."
+	does=did:rival-lost
+
+id=rival-4
+	at=street
+	odds=250
+	when=did:rival-saved
+	cast=rival
+	text="{cast} is outside the Low Lantern with an arm in a sling, telling a crowd how they broke down a door from the inside. They see you and stop. Then they buy you a drink, loudly."
+	does="allpsycho:20 item:black-stout"
+
+id=rival-5
+	at=street
+	odds=250
+	when=did:rival-lost
+	cast=rival
+	text="Someone has pinned a note to the town board: {cast}'S PARTY, LAST SEEN GOING DOWN. Somebody else has drawn a spoon on it."
+	does=xp:5
+
+id=rival-6
+	at=step
+	odds=900
+	when="did:rival-saved depth>=6"
+	cast=rival
+	text="{cast}'s mark is chalked on the wall, and under it, in a hurry: GOOD FLOOR, BAD STAIR, MIND THE LEFT. They've drawn you the way down."
+	does=map
+
+id=letter-1
+	at=step
+	odds=1800
+	when="depth>=2"
+	cast=letter
+	text="A letter is stuck in a crack in the wall, sealed, with a street in {town} on it and the name {cast}. It's gone soft with damp. Take it along?"
+	does=did:letter
+	say="It goes in the bottom of {hero}'s pack, between two dry things."
+	no="It isn't yours. You push it further into the crack, out of the wet."
+
+id=letter-2
+	at=street
+	odds=150
+	when="did:letter !did:letter-read"
+	cast=letter
+	text="There's a door in this street with {cast}'s name on it. The letter is still in the bag. Knock?"
+	does="did:letter-read gold:15 xp:12"
+	say="{cast} reads it standing on the step. It's short. &quot;Well,&quot; {cast} says after a bit, &quot;he took his time.&quot; You're given what's in the jar on the shelf, and you're not allowed to say no to it."
+	no="Not today. The letter goes back in the bag."
+
+id=knock-1
+	at=step
+	odds=2200
+	when="depth>=2"
+	text="Three knocks come up through the floor. They stop, as if waiting. Knock back?"
+	does=did:knock
+	say="{hero} knocks three times with a boot heel. There's a long silence. Then, much faster, seven."
+	no="You walk on. It knocks three times more, a little further along, and gives up."
+
+id=knock-2
+	at=step
+	odds=600
+	when="did:knock depth>=4"
+	text="Three knocks, right under {hero}'s feet. It's kept up with you. Knock back?"
+	does="did:knock2 prize xp:6d"
+	say="Seven, comes the answer, and a flagstone tips. Something pushes a bundle up through the gap, and the stone drops shut again. Inside is {prize}. It's been polished."
+	risk=4
+	baddo=fight
+	bad="Seven knocks. Then the flagstone tips, and it turns out that not everything down there knows how to count."
+	no="You don't. It follows you for a while, then doesn't."
+
+id=knock-3
+	at=step
+	odds=600
+	when="did:knock2 depth>=6"
+	text="Knock knock knock. {hero} answers without thinking about it. {other} stares. &quot;What?&quot; says {hero}. &quot;It's only polite.&quot;"
+	does="allpsycho:15 xp:8d"
+
+id=coin-1
+	at="step street"
+	odds=2500
+	text="A coin is lying {heads|tails} up {on the floor|in the gutter}. It's older than any you've seen, with a hole punched where the face should be. Pick it up?"
+	does="did:coin gold:1"
+	say="It's warm. {hero} puts it with the others."
+	no="You leave it. It's still catching the light when you look back."
+
+id=coin-2
+	at="step street"
+	odds=700
+	when=did:coin
+	text="{hero} is certain they spent the coin with the hole in it. It's in their pocket. It's warm."
+	does=did:coin2
+
+id=coin-3
+	at=street
+	odds=300
+	when=did:coin2
+	text="The coin with the hole is in {other}'s pocket now. Nobody put it there. You're passing the well. Drop it in?"
+	does="did:coin-well gold:25"
+	say="You don't hear it land. By the time you've reached the corner {hero}'s purse is heavier, and the coin isn't in it."
+	risk=3
+	baddo="allpsycho:-15 did:coin-kept"
+	bad="You don't hear it land. {other} feels a pocket and swears."
+	nodo=did:coin-kept
+	no="You keep it. It seems to like the company."
+
+id=coin-4
+	at=win
+	odds=60
+	when=did:coin-kept
+	text="That last blow should have split {hero}'s ribs. It hit the coin with the hole in it instead. The coin isn't even marked."
+	does="hp:20 xp:6d"
+
+id=letter-song
+	at=step
+	odds=2600
+	when="depth>=3"
+	text="Somebody is singing, a long way off through the stone. It's four notes and then the same four backwards. {hero} finds they're humming along. Stop and learn it?"
+	does="did:song allmagic:10"
+	say="You stand in the dark until you've all got it. The singer never comes any nearer, or any further off."
+	no="You put your hands over your ears until you're round the corner."
+
+id=song-2
+	at=step
+	odds=700
+	when="did:song depth>=5"
+	text="Something large is lying across the passage with its eyes open. {hero}, for want of a better idea, sings it the four notes and then the four notes backwards. It sighs, and shuts its eyes. You step over."
+	does="xp:14d did:song2"
+
+id=song-3
+	at=street
+	odds=400
+	when=did:song2
+	text="An old woman is {pegging out washing|sweeping a step} and singing the four notes from under the ground. &quot;My gran's,&quot; she says when you ask. &quot;It's for getting the baby off.&quot; She sings you the rest of it."
+	does="allmagic:100 xp:20"
+
+id=rat-1
+	at=step
+	odds=2400
+	when="depth<=4"
+	text="A very small rat is stuck in a very small jar. It gives {hero} a look. Break the jar?"
+	does=did:rat
+	say="The rat sits in the bits and washes its face. Then it climbs up {hero}'s sleeve and goes to sleep."
+	no="You leave it to its jar. It looks resigned."
+
+id=rat-2
+	at=step
+	odds=700
+	when="did:rat depth>=3"
+	text="The rat in {hero}'s hood wakes, squeaks once, and runs down an arm to a crack in the wall. It comes back pulling a bandage by the end, and there's a pot of salve still tied to it."
+	does="item:salve did:rat2"
+
+id=rat-3
+	at=win
+	odds=60
+	when=did:rat2
+	text="{hero}'s rat has been in the thick of it again. It's sitting on the biggest of them with its chest out."
+	does=psycho:40
+
+id=rat-4
+	at=rest
+	odds=12
+	when=did:rat2
+	text="The rat had eleven young in {hero}'s boot in the night. The innkeeper says nothing at all, very slowly, and brings you a box."
+	does="xp:15 did:rat3"
+
+id=count-1
+	at=step
+	odds=900
+	when=in:works
+	text="A square of glass on the wall lights up as you pass. It shows a number, a very long one. While you look at it, it goes down by one."
+	does=did:count
+
+id=count-2
+	at=step
+	odds=500
+	when="did:count in:works"
+	text="The same number, on another wall, a good deal smaller. There's a button under it. Press it?"
+	does="did:count2 xp:15d"
+	say="The number stops. All along the passage, small lights that you had taken for damp go out one at a time, as if they'd been let off duty."
+	risk=3
+	baddo=fight
+	bad="The number stops. Then it begins again, from ten."
+	no="You leave it alone. It goes down by one."
+
+id=count-3
+	at=step
+	odds=500
+	when="did:count2 in:works"
+	text="A square of glass lights up. There isn't a number. There's a picture of four people walking, seen from above and behind. {other} waves. One of the four waves."
+	does=xp:12d
+
+id=android
+	at=step
+	odds=700
+	when=in:works
+	text="A person is sitting against the wall with their legs out. They aren't a person. The skin has gone from one hand, and what's under it is brass and fine wire. There's a flower in the hand, a real one, dried to paper. Take what's in the pack?"
+	does="prize did:android"
+	say="{prize}, wrapped in oilcloth. Whoever it was, they looked after their things. {hero} leaves the flower where it is."
+	nodo="xp:10d did:android-left"
+	no="You straighten the collar and leave it be. Somebody sat down here with it once, by the marks in the dust, and stayed a good while."
+
+id=android-2
+	at=step
+	odds=400
+	when="did:android-left in:works"
+	text="A voice comes out of the ceiling, badly worn. &quot;Thank you,&quot; it says, &quot;for the collar.&quot; A cupboard you'd have walked past swings open."
+	does="prize xp:10d"
+
+id=mushroom-1
+	at=step
+	odds=2000
+	when=in:cistern
+	text="There are mushrooms growing up the wall like a flight of steps, blue underneath. They smell of {pepper|warm bread|rain}. Eat one?"
+	does="allhp:20 did:mushroom"
+	say="They taste the way they smell. You feel a good deal better and slightly taller."
+	risk=3
+	baddo="hp:-25 did:mushroom"
+	bad="{hero} is sick for some time. When it's over they say, quite calmly, that they could see everybody's bones."
+	no="You leave them to their wall."
+
+id=mushroom-2
+	at=rest
+	odds=10
+	when=did:mushroom
+	text="{hero} coughs in the night, and the room lights up blue. In the morning there's a small mushroom growing on the windowsill. It smells of the cistern."
+	does="magic:30 item:ash-tonic"
+
+id=debt-1
+	at=street
+	odds=900
+	when="gold>=40"
+	cast=collector
+	text="A tidy person called {cast} falls into step beside {lead}. &quot;There was a debt,&quot; {cast} says. &quot;Your grandfather's. It's grown.&quot; There's a paper, and it does look right. Pay forty?"
+	does="gold:-40 did:debt-paid"
+	say="{cast} counts it twice, tears the paper up, and gives you half. &quot;You keep that half,&quot; {cast} says. &quot;People will say you didn't.&quot;"
+	nodo=did:debt
+	no="&quot;It'll grow,&quot; says {cast}, not unkindly, and stops to look in a window."
+
+id=debt-2
+	at=street
+	odds=400
+	when="did:debt gold>=90"
+	cast=collector
+	text="&quot;Ninety now,&quot; says {cast}, who was not there a moment ago. &quot;I did say.&quot; Pay?"
+	does="gold:-90 did:debt-paid"
+	say="{cast} counts it twice and looks, for a moment, almost sorry. &quot;He was a nice old man. He bought a boat with it.&quot;"
+	nodo=did:debt2
+	no="&quot;I'll come and find you,&quot; says {cast}. &quot;I'm very good at it.&quot;"
+
+id=debt-3
+	at=step
+	odds=600
+	when="did:debt2 depth>=4"
+	cast=collector
+	text="{cast} is standing in the passage in clean shoes with a paper in one hand. &quot;I did say I'd find you.&quot; Then, looking past you: &quot;Is that thing with you?&quot; Fight it off?"
+	does="did:debt-paid xp:10d"
+	say="{cast} gets behind {hero}, and writes something on the paper, and signs it."
+	risk=2
+	baddo=fight::2
+	bad="{cast} gets behind {hero}. It has brought a friend."
+	no="You run, and {cast} runs, and for as long as the running lasts nobody mentions money."
+
+id=debt-4
+	at=street
+	odds=400
+	when=did:debt-paid
+	cast=collector
+	text="A tidy person tips their hat to {lead} from across the road. It's a small thing, but the shopkeepers see it."
+	does=gold:20
+
+id=well-voice
+	at=street
+	odds=1200
+	when=trouble:sealed-voice
+	text="The water carrier has put the bucket down. There's a voice in the well, saying numbers. &quot;It does that,&quot; says the water carrier. &quot;It got to four thousand last week. Then it said sorry and went back to one.&quot;"
+	does=xp:8
+
+id=blue-lamp
+	at=street
+	odds=700
+	when=trouble:blue-lamps
+	text="The lamp over your heads turns blue. Everyone in the street stops walking, quite calmly, until it's yellow again. Nobody will tell you why. &quot;You just do,&quot; says a boy."
+	does=allmagic:10
+
+id=wolf-tracks
+	at="street trail"
+	odds=700
+	when=trouble:wolves
+	text="There are wolf tracks in the mud, big ones, going along beside a set of bare feet. After a while there are only the wolf tracks."
+	does=xp:8
+
+id=barn-ash
+	at=street
+	odds=700
+	when=trouble:burned-barn
+	text="{hero} stops at the burnt barn and kicks something loose from the ash. It's a lock. It was locked. {other} looks at it for a moment and then puts it away without saying anything."
+	does=did:barn-lock
+
+id=flood-fish
+	at=street
+	odds=700
+	when=trouble:flood
+	text="There's a fish in the gutter, a pale one with no eyes, alive. A child with a jam jar has been following it for two streets. &quot;It's going back to the hatch,&quot; the child says. &quot;They all do.&quot;"
+	does=xp:8
+
+id=well-ash
+	at=street
+	odds=700
+	when=trouble:ash-well
+	text="A man hauls up the well bucket, looks into it, and tips it out on the stones. It's grey. &quot;It was better yesterday,&quot; he tells you. He says that every day."
+	does=xp:8
+
+id=fact-tool-near
+	at=step
+	odds=900
+	fact="tool here"
+	text="The dust is swept clean here in a wide circle, and nothing has set foot in it since. {what} is somewhere on this floor. You can feel it in your teeth, like a bell that's just been rung."
+	does=allmagic:15
+
+id=fact-sealer-hand
+	at=step
+	odds=1500
+	fact="sealed here"
+	text="There's a hand pressed into the mortar, from when the mortar was wet. Somebody has scratched {who} under it. {hero}'s hand fits. Leave yours against it for a moment?"
+	does="allpsycho:25 xp:4d"
+	say="The stone is cold and then it isn't. {hero} takes the hand away and has to flex the fingers."
+	no="It doesn't seem right. You go round it."
+
+id=fact-sealer-lunch
+	at=step
+	odds=1800
+	fact="sealed here"
+	text="Behind a loose brick: a tin box, a knife, and the bones of a very old lunch. {who}'s, by the scratching on the lid. It must have been put by for after."
+	does=gold:4d
+
+id=fact-broke-crack
+	at=step
+	odds=1500
+	fact="broke here"
+	text="A crack runs across the floor and up both walls. It isn't wide. You can hear {what} through it, or something that wants you to think so. Listen?"
+	does=xp:9d
+	say="It isn't words. It's the sound of a great many people being careful not to make one. You learn more from it than you'd like."
+	risk=3
+	baddo="allpsycho:-20 did:heard"
+	bad="It knows {hero}'s name. It says it the way {hero}'s mother does."
+	no="You step over the crack. All of you do it without treading on the edge."
+
+id=heard-2
+	at=rest
+	odds=8
+	when=did:heard
+	text="{hero} sits up in the night and says, in someone else's voice, &quot;Not yet.&quot; In the morning {hero} remembers nothing and is very hungry."
+	does="allpsycho:20 xp:20"
+
+id=fact-broke-tally
+	at=step
+	odds=1500
+	fact="broke here"
+	text="Somebody watched this place after {who} was gone. There are rows of strokes on the wall, a stroke a day, for years. The last row stops partway through a stroke."
+	does=xp:5d
+
+id=fact-hid-draught
+	at=step
+	odds=1100
+	fact="hid here"
+	text="{other} holds the lamp up. The flame leans toward the wall, only a little. &quot;{who} walled up {what} on this floor,&quot; {other} says. &quot;That's what they told us. So where's the wall?&quot;"
+	does=allpsycho:10
+
+id=fact-raised-stone
+	at=street
+	odds=900
+	fact=raised
+	text="There's a stone set in the road with a boot worn into it, or that's what it looks like. {who} stood here, they say, and said the town would go here, and wouldn't move until somebody started digging."
+	does=xp:6
+
+id=fact-war-old
+	at=street
+	odds=900
+	fact=war
+	text="Two old men are sitting at opposite ends of one bench. One of them was {who}, back when it mattered, and the other was {what}. They fought over {place}. &quot;He still cheats,&quot; says the one on the left. They've got a draughts board between them."
+	does=xp:6
+
+id=fact-war-below
+	at=step
+	odds=2200
+	fact=war
+	text="Two skeletons are lying across each other. One's badge says {who}, and the other's says {what}. Neither of them has any money on him. There's a loaf-shaped patch of mould between them, cut exactly in half."
+	does=xp:4d
+
+id=fact-fell-camp
+	at=step
+	odds=900
+	fact=fell
+	text="This was a camp. {who}'s name is on the pack. They'd have been the ones who met {what}. There's nothing left in it but a list of who was to have what, if it came to that. Carry the list up?"
+	does=did:list
+	say="{hero} folds it small and puts it somewhere it won't get wet."
+	no="You put the list back where somebody else can find it."
+
+id=list-2
+	at=street
+	odds=120
+	when=did:list
+	text="It takes most of an hour, going from door to door with a dead party's list. The dog goes to the baker. The good boots go to the brother. The last line says: and whoever brings this, the rest."
+	does="gold:30 xp:25 did:list-done"
+
+id=fact-slew-song
+	at=street
+	odds=250
+	fact=slew
+	text="Children are skipping in the road. &quot;{lead} went down the stair, stair, stair, and what did {lead} meet down there? {what}!&quot; They stop when they see who it is. Then they start again, louder."
+	does=allpsycho:25
+
+id=fact-slew-tooth
+	at=street
+	odds=350
+	fact=slew
+	text="A man is selling teeth off a tray. &quot;Genuine {what},&quot; he says. &quot;Pulled by {lead} personally.&quot; He looks up. There's a short silence. He gives you a share."
+	does=gold:18
+
+id=fact-slew-shrine
+	at=step
+	odds=900
+	fact="slew here"
+	text="Something has been to where {what} fell. There are little heaps of stones, very neat, and a saucer of water. You hadn't thought there was anything down here that would be sorry."
+	does=xp:6d
+
+id=fact-lost-stone
+	at=street
+	odds=300
+	fact=lost
+	text="The shroud maker stops {who} in the street and hands over a parcel. &quot;I'd already started,&quot; the shroud maker says. &quot;You came back, so. It'll make a good towel.&quot;"
+	does="hp:20 xp:8"
+
+id=fact-lost-floor
+	at=step
+	odds=900
+	fact="lost here"
+	text="{who} was carried out of here. You find the place without meaning to. The stain has gone brown. &quot;I thought it would be bigger,&quot; says {who}."
+	does="xp:5d allpsycho:10"
+
+id=fact-gave-window
+	at=street
+	odds=350
+	fact=gave
+	text="{what} is in the keeper's front window with a card beside it. The card says who made it and who lost it. At the bottom, in smaller writing, it says who brought it back."
+	does="xp:15 allpsycho:20"
+
+id=fact-sold-gone
+	at=street
+	odds=350
+	fact=sold
+	text="A stranger goes by in a very good coat with {what} under one arm. {hero} watches until it's round the corner. &quot;We got a fair price,&quot; says {other}. Nobody answers."
+	does=gold:6
+
+id=fact-took-hum
+	at=step
+	odds=1200
+	fact=took
+	text="Since you took {what} out of the ground, the walls have been quieter. It isn't a restful quiet. It's the kind you get when somebody has stopped talking because you came in."
+	does=xp:5d
+
+id=fact-took-sealer
+	at=rest
+	odds=14
+	fact=took
+	text="{hero} dreams about {who}, who is sitting on the end of the bed with muddy boots. &quot;Heavy, isn't it?&quot; says {who}. &quot;I never got used to it.&quot;"
+	does="allpsycho:30 xp:10"
+
+id=fact-found-thanks
+	at=step
+	odds=1200
+	fact=found
+	text="There's writing on the wall that you'd swear wasn't there when you came this way before. FOUND IT, THEN, it says, and {who}'s mark is under it."
+	does=xp:7d
+
+id=fact-trouble-below
+	at=step
+	odds=2400
+	fact=trouble
+	text="Someone has sat here and written it all down. {what}: and then a line, and every reason they could think of. The last one says IT IS US. That one's been crossed out, and written in again."
+	does=xp:5d
+
+id=hum-pipe
+	at=step
+	odds=4000
+	when=in:works
+	text="A pipe as thick as a {horse|barrel} runs along the ceiling, and something inside it is keeping pace with you. When you stop, it stops. {Tap on it|Rap it with a hilt}?"
+	does=xp:6d
+	say="It taps back, and hurries off ahead, and for the next few rooms the lights are on before you get there."
+	risk=4
+	baddo=allhp:-10
+	bad="A joint lets go. It's only steam. It's a lot of steam."
+	no="You walk on. It walks on."
+
+id=glass-room
+	at=step
+	odds=4000
+	when=in:works
+	text="Behind a window in the wall there's a small room with a chair, a table and a cup. The cup is steaming. There's no door."
+	does=xp:5d
+
+id=works-voice
+	at=step
+	odds=3500
+	when=in:works
+	text="&quot;Please hold the handrail,&quot; says the wall. There's no handrail. There are four holes where there was one, and a glove."
+	does=xp:4d
+
+id=works-bed
+	at=step
+	odds=4000
+	when=in:works
+	text="There's a row of beds with lids, all open but one. Something in the shut one is knocking {politely|slowly|with one finger}. Open it?"
+	does="prize xp:8d"
+	say="It's a clockwork thing on a spring, meant to wake somebody up. It's been trying for a very long time. Under the pillow there's {prize}."
+	risk=2
+	baddo=fight:vat-born
+	bad="It has been in there far too long, and it blames you."
+	no="You leave the lid down. {hero} tells it sorry through the glass."
+
+id=works-food
+	at=step
+	odds=3800
+	when=in:works
+	text="A slot in the wall rattles and pushes out a tray with four small grey squares on it. {hero} sniffs one. Eat them?"
+	does=allhp:30
+	say="{They taste of nothing whatever, very strongly|Soup. It's a square, and it's soup}. You feel remarkably well."
+	risk=5
+	baddo=allhp:-10
+	bad="They were meant for the floor. Your teeth are very clean."
+	no="You leave them. The slot takes the tray back and makes a small hurt noise."
+
+id=works-lift
+	at=step
+	odds=4500
+	when=in:works
+	text="There's a cupboard with a folding gate, just big enough for four. A brass arrow over it points down. As you look, the arrow turns and points at you. {hero} shuts the gate again, gently, from the outside."
+	does=allpsycho:5
+
+id=works-moon
+	at=step
+	odds=4200
+	when=in:works
+	text="A dark ceiling, and then suddenly it isn't. It's full of small lights. They aren't any stars you know. One of them has a ring drawn round it, and a word in letters like fish hooks. {hero} looks at it until the lights go out."
+	does="allmagic:20 xp:6d"
+
+id=works-hand
+	at=step
+	odds=4200
+	when=in:works
+	text="A brass arm hangs from a rail in the roof, holding out {a cup|a folded cloth|a key with no teeth} to nobody. {hero} takes it, says thank you, and puts it back. The arm goes up into the dark, squeaking."
+	does=allpsycho:10
+
+id=works-floor-map
+	at=step
+	odds=3000
+	when=in:works
+	text="A sheet of glass in the wall shows this floor from above, every room, drawn in thin green lines. Someone has scratched a cross on the stair."
+	does=map
+
+id=works-school
+	at=step
+	odds=4500
+	when=in:works
+	text="Small chairs in rows. On the wall, in chalk that hasn't faded: WHAT WE WILL DO WHEN WE WAKE UP. Under it there's a drawing of a house, a dog and a green sun."
+	does=xp:7d
+
+id=works-mirror
+	at=step
+	odds=4500
+	when=in:works
+	text="A tall glass shows you all as you come in. It's a moment late. In it, {hero} is wearing {a grey uniform|a different face|somebody else's coat}. Wave?"
+	does="xp:9d allmagic:15"
+	say="They wave back. Then the one that's {hero} holds up a hand with the fingers spread, and closes them one at a time. It's a warning, or a number. You remember it."
+	risk=3
+	baddo=fight:pale-attendant
+	bad="They wave back. Then they walk out of the edge of the glass, on this side."
+	no="None of you waves. One of them does."
+
+id=ash-drift
+	at=step
+	odds=4000
+	when=in:ash
+	text="{Ash|Fine grey ash} has blown into a drift against the wall, and there's the shape of a sleeper in it, still sharp. It's warm."
+	does=allhp:8
+
+id=ash-choir
+	at=step
+	odds=4000
+	when=in:ash
+	text="The ash on the floor is shaking into rings, the way sand does on a drum. {hero} puts a boot in the middle, and it stops. Somewhere below, something else has stopped as well."
+	does=xp:6d
+
+id=ash-door
+	at=step
+	odds=4000
+	when=in:ash
+	text="There's a door painted on the wall, very well done, with a painted key in it. Turn the key?"
+	does=prize
+	say="It turns. There's a cupboard behind it a hand deep. {prize} is hanging on a painted nail."
+	risk=3
+	baddo=hp:-15
+	bad="It turns. It's hot. It's very hot, and it doesn't want to let go of {hero}'s fingers."
+	no="You know when you're being laughed at."
+
+id=ash-parliament
+	at=step
+	odds=3000
+	when="in:ash burden:ash-parliament"
+	text="Twelve chairs stand round a table with twelve heaps of ash on them. The one at the end has a hat. When you've gone past, you hear somebody clear their throat and go on."
+	does=xp:9d
+
+id=ash-letter
+	at=step
+	odds=4000
+	when=in:ash
+	text="A sheet of burnt paper lies whole on the floor. You can still read it, silver on black: DO NOT LET THEM TELL YOU IT WAS FOR NOTHING. {hero} breathes on it, and it's gone."
+	does="xp:5d allpsycho:15"
+
+id=ash-glove
+	at=step
+	odds=4000
+	when=in:ash
+	text="A pair of gloves is folded on a ledge, as if their owner had only stepped out. Try them on?"
+	does=item:leather-gloves
+	say="They fit {hero}. They'd fit anybody. They're that sort of glove."
+	risk=5
+	baddo=psycho:-20
+	bad="{hero} takes them off again quickly. There was somebody holding hands in there."
+	no="You leave them for whoever stepped out."
+
+id=ash-snow
+	at=step
+	odds=4500
+	when=in:ash
+	text="It's snowing. It isn't snow. It's coming down quite gently out of the dark, and for a minute or two nobody wants to be the first to say so."
+	does=allpsycho:10
+
+id=ash-kiln
+	at=step
+	odds=3800
+	when=in:ash
+	text="There's an old kiln in the wall, still going, with nobody to feed it. Stop and get warm?"
+	does="allhp:25 allpsycho:10"
+	say="{hero} takes both boots off. {other} asks {hero} to put both boots back on. It's the best quarter of an hour this week."
+	risk=6
+	baddo=fight:cinder-wisp:2
+	bad="The fire looks up."
+	no="You hold your hands out to it as you pass."
+
+id=cistern-ripple
+	at=step
+	odds=4000
+	when=in:cistern
+	text="{Rings|Slow rings} are spreading in the black water, one after another, from a place where nothing is. {hero} throws a stone in. After a moment the stone comes back."
+	does=xp:4d
+
+id=cistern-boat
+	at=step
+	odds=3800
+	when=in:cistern
+	text="There's a boat tied to the wall, with grass growing in it. A tin under the seat has worms in it, and they're still fresh. Look under the grass?"
+	does=gold:7d
+	say="A purse, a pipe, and a note that says BACK BY SUPPER."
+	risk=4
+	baddo=fight:cistern-eel
+	bad="You find out what the worms were for."
+	no="You leave it tied. The rope has been mended lately."
+
+id=cistern-saint
+	at=step
+	odds=3000
+	when="in:cistern burden:drowned-saint"
+	text="A face is looking up from under the water, very peaceful, with its hair spread out. You all stand there longer than you meant to. {other} has to pull {hero} back by the belt."
+	does=xp:7d
+
+id=cistern-wash
+	at=step
+	odds=3600
+	when=in:cistern
+	text="There's a shelf of clean water here with the light coming up through it. Wash?"
+	does=allhp:20
+	say="It's so cold that nobody can speak, and then everybody does. The cuts have closed."
+	risk=5
+	baddo=allhp:-8
+	bad="It's clean because nothing will live in it."
+	no="You fill nothing and wash nothing. It's probably wise."
+
+id=cistern-bucket
+	at=step
+	odds=3800
+	when=in:cistern
+	text="A bucket comes down on a rope from a hole in the roof, fills itself, and goes up again. Up there somebody is whistling. {hero} puts a coin in it the next time round. When it comes back there's a bottle in it."
+	does="item:small-beer gold:-1"
+
+id=cistern-frogs
+	at=step
+	odds=4200
+	when=in:cistern
+	text="Hundreds of tiny white frogs are crossing the passage, all going the same way. It takes a while. Nobody treads on one. When you look at where they were coming from, you decide to walk a bit faster."
+	does=xp:5d
+
+id=cistern-ladder
+	at=step
+	odds=4200
+	when=in:cistern
+	text="An iron ladder goes down into the water. There are wet footprints coming up out of it, {small|bare|very long} ones, and they go round behind you."
+	does=xp:5d
+
+id=cistern-pearl
+	at=step
+	odds=4000
+	when=in:cistern
+	text="Something round and white is shining at the bottom of a shallow pool. Reach for it?"
+	does=gold:12d
+	say="It's a pearl, or near enough that the merchant won't argue."
+	risk=3
+	baddo=hp:-15
+	bad="It's an eye. The rest of it wasn't far away."
+	no="{hero} looks at it for a while. It seems to look at {hero}. You go."
+
+id=stair-coat
+	at=step
+	odds=4000
+	when=in:stair
+	text="There's a row of hooks by the wall, and one coat left hanging. The label says {J. HARROW|SPARE|PROPERTY OF THE WATCH}. There's a coin sewn into the hem."
+	does=gold:4d
+
+id=stair-chalk
+	at=step
+	odds=4000
+	when=in:stair
+	text="A chalk line runs along the wall at shoulder height, for finding the way back. It goes on for three rooms and then up the wall, and across the ceiling."
+	does=xp:4d
+
+id=stair-lamp
+	at=step
+	odds=3800
+	when=in:stair
+	text="A lamp is burning in a niche with nobody near it. There's a card: TAKE IF DARK, FILL IF NOT. {hero} fills it. It seems to be that sort of place."
+	does=allpsycho:15
+
+id=stair-pilgrims
+	at=step
+	odds=3800
+	when=in:stair
+	text="A line of people in grey goes by on their way up, each with a hand on the shoulder of the one in front. All of them have their eyes shut. The last one is a child, and it's looking straight at you. Ask where they've been?"
+	does=xp:6d
+	say="&quot;To the bottom,&quot; the child says. &quot;It's not finished yet.&quot; Then it shuts its eyes and takes hold of the coat in front."
+	no="You stand against the wall until they've passed."
+
+id=stair-dice
+	at=step
+	odds=3600
+	when="in:stair gold>=20"
+	text="{A man with no lamp|A woman with no lamp} is throwing dice against the wall and losing. &quot;Twenty says the next is a six.&quot; Bet?"
+	does=gold:20
+	say="It's a two. &quot;I knew it,&quot; comes the answer, very bitterly, and you're paid in warm coins."
+	risk=2
+	baddo=gold:-20
+	bad="It's a six. There's a silence. &quot;I've never done that before.&quot;"
+	no="&quot;Wise,&quot; says the voice, throwing. &quot;Four. See?&quot;"
+
+id=stair-stone
+	at=step
+	odds=4000
+	when=in:stair
+	text="A block in the wall has a face, an ordinary tired one, carved by somebody with time to spare. The nose is shiny from people touching it. Touch the nose?"
+	does="allpsycho:10 xp:2d"
+	say="It's only luck. But it's better to have it than not."
+	risk=6
+	baddo=hp:-8
+	bad="It bites. Nobody will ever believe {hero} about this."
+	no="{hero} nods to it instead."
+
+id=call-warden
+	at=step
+	odds=5000
+	when=calling:warden
+	text="A block has slipped in the roof and the arch is groaning. {hero} puts a shoulder under it while the others go through. It comes down one step behind the last of you."
+	does="xp:7d hp:-8"
+
+id=call-warden-2
+	at=step
+	odds=5000
+	when="calling:warden phy>=20"
+	text="There's a chest here with no key and no lock, only a very heavy lid. {hero} has a go at it."
+	does=gold:9d
+
+id=call-mender
+	at=step
+	odds=5000
+	when=calling:mender
+	text="Something small is lying in the passage with a broken leg, too tired to be frightened. Let {hero} see to it?"
+	does="xp:9d magic:-15 did:mended"
+	say="It takes a splint, a strip off {other}'s shirt and all of {hero}'s patience. It doesn't thank anybody. It limps off with its tail up."
+	no="{hero} looks back twice."
+
+id=mended-2
+	at=step
+	odds=700
+	when=did:mended
+	text="There's a heap of things in the middle of the passage: a button, a snail shell, a salve in a good stopper, and a dead beetle. Behind it, three small splinted footprints and one whole one."
+	does="item:salve xp:4d"
+
+id=call-arc
+	at=step
+	odds=5000
+	when=calling:arcwright
+	text="There's a spark dancing between two nails in the wall. {hero} holds out a finger before anyone can say not to."
+	does="magic:60 hp:-5"
+
+id=call-arc-2
+	at=step
+	odds=4500
+	when="calling:arcwright in:works"
+	text="{hero} has the front off a panel and is up to the elbows in it. &quot;It's only asleep,&quot; {hero} says. &quot;Shall I?&quot;"
+	does="map xp:8d"
+	say="Lights run away down the passage one after another, all the way to the stair."
+	risk=3
+	baddo=allhp:-10
+	bad="It wasn't asleep. It was pretending."
+	no="{hero} puts the front back on, one screw at a time, sulking."
+
+id=call-wayfarer
+	at=step
+	odds=5000
+	when=calling:wayfarer
+	text="{hero} holds up a hand, and lies down with an ear to the floor for a long moment. &quot;There's a stair,&quot; {hero} says, getting up. &quot;I can hear the air going down it.&quot;"
+	does=map
+
+id=call-wayfarer-2
+	at=trail
+	odds=2500
+	when=calling:wayfarer
+	text="{hero} steps off the road, parts the brambles, and comes back with a hatful of berries. &quot;Two more minutes and the birds would have had them.&quot;"
+	does=allhp:15
+
+id=call-cantor
+	at=step
+	odds=5000
+	when=calling:cantor
+	text="{hero} sings one low note to try the room, and the room gives back a chord. {Everyone|All of you} can feel it in the ribs. {hero} looks shaken, and very happy."
+	does="allmagic:25 allpsycho:10"
+
+id=hurt-water
+	at=step
+	odds=3000
+	when=hurt
+	text="{hero} has to sit down. There's a trickle of water here and a dry place to put your back. {Someone|Somebody before you} has cut a cup into the stone. Stop for a bit?"
+	does=hp:30
+	say="You stop for a bit. {hero}'s colour comes back."
+	risk=8
+	baddo=fight
+	bad="You weren't the only ones who knew about the water."
+	no="&quot;I'm all right,&quot; says {hero}, and gets up in stages."
+
+id=hurt-joke
+	at=step
+	odds=4000
+	when=hurt
+	text="{other} is telling {hero} the one about the bishop and the eel, badly, to keep {hero} on their feet. It isn't funny. By the end of it you're all holding on to the wall."
+	does="psycho:40 hp:5"
+
+id=hurt-herb
+	at=trail
+	odds=1500
+	when=hurt
+	text="Woundwort is growing by the road, a whole bank of it. {hero} knows it by the smell and starts to chew before anybody can ask if that's really woundwort."
+	does=hp:25
+
+id=down-heavy
+	at=step
+	odds=2500
+	when=down
+	text="You put {hero} down for a moment to change hands. {hero}'s lips are moving. {other} bends down to listen, and comes up smiling. &quot;Complaining,&quot; {other} says."
+	does=allpsycho:15
+
+id=down-stranger
+	at=step
+	odds=1800
+	when="down !has:waking-salt"
+	text="A cloaked figure comes the other way, looks at who you're carrying, and holds out something in a twist of paper. &quot;I had one over,&quot; they say. &quot;I had two over. I don't need them now.&quot;"
+	does=item:waking-salt
+
+id=rich-1
+	at=street
+	odds=1500
+	when="gold>=300"
+	text="Your purse is the first thing round the corner, and people have noticed. {A very polite man|A very polite woman} would like fifty of it for the roof of the almshouse. Give fifty?"
+	does="gold:-50 did:roof xp:30"
+	say="You get a receipt. It's quite a good roof, going by the drawing."
+	no="&quot;It's only rain,&quot; says the polite one, sadly."
+
+id=roof-2
+	at=street
+	odds=300
+	when=did:roof
+	text="There's scaffolding round the almshouse and a man on it with nails in his mouth. An old woman comes to the door and looks at {lead} for some time. She goes in, and comes out with a cake."
+	does="allhp:100 allpsycho:30"
+
+id=rich-2
+	at=step
+	odds=3500
+	when="gold>=200"
+	text="{hero}'s pack strap has gone, cut clean through, and there's a small quick noise going away down the passage. Run after it?"
+	does="gold:4d xp:4d"
+	say="You corner it. It's a boy of about nine with a knife and a cold. He gives it all back, and some that isn't yours."
+	risk=3
+	baddo=gold:-45
+	bad="You run into a wall and then into {other}. It's got {gold} gold, whatever it is."
+	nodo=gold:-25
+	no="You let it go. {gold} gold has gone with it."
+
+id=poor-1
+	at=street
+	odds=900
+	when="gold<=8 day>=1"
+	text="{A baker|A carter|A washerwoman} looks at your boots, and then at your faces, and pushes a parcel into {hero}'s arms. &quot;It's yesterday's,&quot; comes the explanation. It isn't. It's hot."
+	does="allhp:15 gold:5"
+
+id=poor-2
+	at=step
+	odds=3000
+	when="gold<=10"
+	text="There's a coin on the floor, and another further on, and another. Nobody has ever been this lucky. Follow them?"
+	does=gold:8d
+	say="At the end of the trail there's a pocket with a hole in it, and a skeleton who never noticed."
+	risk=3
+	baddo=fight
+	bad="Nobody has ever been this lucky."
+	nodo=gold:1
+	no="You pick up the first one and stop there."
+
+id=salve-ask
+	at=step
+	odds=3000
+	when=has:salve
+	text="{A miner|A lamp boy|A soldier with no badge} is sitting very still, holding a leg. &quot;I don't suppose,&quot; they say, and stop, because it's a lot to ask down here. Give up a salve?"
+	does="take:salve xp:9d did:kind"
+	say="It's only a salve. You'd think it was a house. &quot;I'll say your names,&quot; they tell you. &quot;When I'm up there.&quot;"
+	nodo=did:unkind
+	no="&quot;No,&quot; they say. &quot;No, you're quite right.&quot; They're still sitting there when the light's gone from them."
+
+id=kind-2
+	at=street
+	odds=250
+	when=did:kind
+	text="Somebody comes limping across the street with both arms out. You don't know them clean. &quot;That's them!&quot; they tell the whole road. &quot;That's them!&quot; It costs you half an hour and a lot of handshaking."
+	does="gold:22 allpsycho:30"
+
+id=kind-3
+	at=step
+	odds=1500
+	when="did:kind did:mended"
+	text="A door that ought to be locked is standing open, and there's a chalk mark on it like a pair of cupped hands. You've seen it before today, now that you think. Somebody's been marking your way."
+	does="prize xp:6d"
+
+id=unkind-2
+	at=step
+	odds=900
+	when=did:unkind
+	text="There's a boot here, and a stick, and somebody has scratched four people into the wall, walking away. It's a good likeness of {hero}."
+	does=allpsycho:-10
+
+id=beer-ask
+	at=step
+	odds=3500
+	when=has:small-beer
+	text="{A ghost|Something thin and grey} is standing in the passage, looking at {hero}'s pack with great sorrow. It mimes drinking. Give it the beer?"
+	does="take:small-beer xp:10d allmagic:15"
+	say="It can't, of course. It goes straight through. But it stands in the puddle with its eyes shut for a long time, and you feel you've done something."
+	no="It nods. It's used to it."
+
+id=rum-ask
+	at=step
+	odds=3500
+	when=has:dead-mans-rum
+	text="Something creaks. A skeleton in a sea hat has put out its hand, palm up, and is waiting. You do have some of that rum. Hand it over?"
+	does="take:dead-mans-rum prize"
+	say="It drinks it off, all down its ribs, sighs through its nose hole, and gives you {prize} from under the hat."
+	no="The hand stays out. It's got time."
+
+id=win-quiet
+	at=win
+	odds=900
+	text="It's quiet afterwards. {hero} finds that they've been holding {other}'s sleeve, and lets go of it, and nobody says anything."
+	does=allpsycho:15
+
+id=win-purse
+	at=win
+	odds=700
+	text="{Under one of them|In what one of them was using for a nest} there's a purse with a name stitched in it. You read the name out. Nobody knows it."
+	does=gold:5d
+
+id=win-tooth
+	at=win
+	odds=900
+	text="{hero} has a tooth stuck in the {shield|boot|sleeve}. It isn't {hero}'s, and it isn't from any of the ones you've just fought. It's still biting."
+	does=xp:3d
+
+id=win-child
+	at=win
+	odds=900
+	when="depth>=4"
+	text="One of them had a doll. It's been washed, and one of the arms has been sewn back on. {other} props it up against the wall where it can see the door."
+	does=xp:6d
+
+id=win-laugh
+	at=win
+	odds=1000
+	text="{other} starts to laugh and can't stop. Then you all look at {hero}, and see the {hat|eyebrows|trousers}, and nobody can."
+	does=allpsycho:20
+
+id=win-counted
+	at=win
+	odds=900
+	text="&quot;Eleven,&quot; says {hero}, wiping down. &quot;No, twelve.&quot; {other} has made it nine. You've been keeping two different counts since the trail, it turns out, and there's money on it."
+	does=xp:4d
+
+id=win-flee
+	at=win
+	odds=1100
+	when="depth>=3"
+	text="One of them got away. It's stopped at the corner to look back at you. It bows, quite correctly, and goes."
+	does=xp:5d
+
+id=rest-dream-stair
+	at=rest
+	odds=60
+	text="{hero} dreams of a stair going up. It goes up and up, and at the top there's a door, and behind the door somebody is saying, &quot;They're nearly here. Hide the cups.&quot;"
+	does="allpsycho:20 xp:8"
+
+id=rest-cards
+	at=rest
+	odds=60
+	when="gold>=15"
+	text="There's a game going on by the fire. &quot;Fifteen in,&quot; says {a carter with enormous hands|the one with the eyepatch|a woman knitting}. Sit down?"
+	does=gold:30
+	say="You leave with your winnings, a scarf, and somebody's opinion of you."
+	risk=2
+	baddo=gold:-15
+	bad="{hero} has never seen five of those in one hand before."
+	no="You listen to it through the floor all night instead."
+
+id=rest-snore
+	at=rest
+	odds=70
+	text="Nobody has slept except {hero}, who slept beautifully and wants to know why everyone is looking at {hero} like that."
+	does=hp:5
+
+id=rest-window
+	at=rest
+	odds=70
+	text="{other} wakes before dawn and sees a light going along the ridge, slow and steady, like somebody walking. It goes down where the stair is. It doesn't come up."
+	does=xp:10
+
+id=rest-boots
+	at=rest
+	odds=60
+	text="Your boots have all been cleaned in the night and stood in a row. The innkeeper swears it was nobody at the inn. There's a coin in each left one."
+	does=gold:4
+
+id=floor-breath
+	at=floor
+	odds=120
+	when="depth>=2"
+	text="The air comes up to meet you off the last step, warm, and then goes back down. A moment later it does it again. &quot;Don't say it,&quot; says {other}."
+	does=xp:3d
+
+id=floor-silence
+	at=floor
+	odds=140
+	when="depth>=3"
+	text="You come off the stair, and everything on this floor stops at once. You hadn't known there was so much noise until it went. You all stand on one foot, more or less. Then it starts again."
+	does=xp:3d
+
+id=floor-sign
+	at=floor
+	odds=140
+	text="There's a board at the foot of the stair with numbers on hooks: DAYS SINCE. It doesn't say since what. It's at {none|2|1,417}. {hero} moves it on by one."
+	does=allpsycho:10
+
+id=floor-candles
+	at=floor
+	odds=130
+	text="Someone has set out candles down here, a double row, all lit, with an empty space between them just as wide as your party. Walk between them?"
+	does="allmagic:30 xp:4d"
+	say="They lean toward you as you pass and straighten up behind. At the end there's nobody. You feel you ought to have made a speech."
+	risk=5
+	baddo=allpsycho:-15
+	bad="They go out behind you two at a time. You find that you're running."
+	no="You go round by the wall, one at a time, feeling rude."
+
+id=floor-guard
+	at=floor
+	odds=150
+	when="depth>=2"
+	text="A sentry is asleep at the foot of the stair, sitting up, with a halberd. The uniform is two hundred years old. So is the sentry. {hero} salutes. The skull tips forward, which will do."
+	does=gold:3d
+
+id=floor-smell
+	at=floor
+	odds=140
+	text="It smells of {bread|a wet dog|oranges|your old school} down here. It can't. Everybody agrees that it can't. {hero} is quite upset by it for the next few minutes."
+	does=allpsycho:8
+
+id=town-bells
+	at=town
+	odds=60
+	when="day>=2"
+	text="They're ringing the bell as you come in, and for a moment you think it's for you. It's a wedding. You're given flowers all the same, and {hero} is kissed by somebody's aunt."
+	does="allpsycho:25 hp:10"
+
+id=town-bread
+	at=town
+	odds=60
+	when="day>=1"
+	text="The baker has named a loaf after {lead}. It's {long and rather hard|small and burnt on one side|surprisingly good}. You're told it's selling."
+	does="allhp:10 gold:5"
+
+id=town-count
+	at=town
+	odds=60
+	when="day>=1"
+	text="The guard at the gate looks up, counts you, looks at a slate, and rubs something out. &quot;I had money on three,&quot; says the guard. &quot;I'm glad. I'm out of pocket, but I'm glad.&quot;"
+	does=xp:6
+
+id=town-boy
+	at="town street"
+	odds=900
+	when="day>=1"
+	text="A boy in a saucepan helmet blocks the road with a stick. &quot;Who goes there?&quot; He's quite serious. Give him the password?"
+	does=allpsycho:15
+	say="{hero} thinks, and says, &quot;Sausages.&quot; The boy lowers the stick. &quot;It was,&quot; he says, amazed."
+	no="He makes you go round."
+
+id=street-hat
+	at=street
+	odds=2000
+	text="The wind takes {hero}'s hat, or would have if {hero} had one. It's somebody else's hat. {hero} catches it anyway. A bald gentleman comes puffing up and presses a coin on you."
+	does=gold:3
+
+id=street-cat
+	at=street
+	odds=2000
+	text="A cat is sitting exactly in the middle of the street. A cart is waiting for it. Two more carts are waiting for that one. Nobody seems to think this is strange. {hero} waits as well."
+	does=allpsycho:5
+
+id=street-paint
+	at=street
+	odds=2200
+	text="{A painter|A girl with a drawing board} has done you all from memory. {hero}'s nose is wrong. {other}, in the picture, is standing at the front. Buy it for ten?"
+	does="gold:-10 did:portrait"
+	say="It's better with the money spent on it. {other} carries it rolled up, and won't let anybody else have a turn."
+	no="&quot;You'll be sorry when you're famous,&quot; comes the answer."
+
+id=portrait-2
+	at=step
+	odds=1500
+	when=did:portrait
+	text="{other} gets the picture out to see it by lamplight. There are five people in it. There were four. The fifth is at the back, a long way off, coming nearer."
+	does="xp:7d did:fifth"
+
+id=portrait-3
+	at=step
+	odds=600
+	when="did:fifth depth>=5"
+	text="You don't need to look at the picture. You can hear them now, a long way behind, walking when you walk. Wait for them?"
+	does="prize xp:10d"
+	say="It's a thin person with paint under the nails, dreadfully out of breath. &quot;I left somebody out,&quot; they say, and give you {prize} by way of apology, and turn round and go home."
+	risk=2
+	baddo=fight
+	bad="It comes into the light. Whoever painted it had been very kind."
+	no="You roll the picture up tight and tie it."
+
+id=street-medicine
+	at=street
+	odds=1800
+	when="gold>=12"
+	text="&quot;Cures cough, curse and curiosity,&quot; says a man with a folding table. &quot;Twelve.&quot; Buy a bottle?"
+	does="gold:-12 item:dawn-cordial"
+	say="It's the real thing. He looks as surprised as you do, and starts packing up the table."
+	risk=3
+	baddo="gold:-12 item:small-beer"
+	bad="It's beer. It's quite nice beer."
+	no="&quot;That'll be the curiosity gone already,&quot; he says."
+
+id=street-oldparty
+	at=street
+	odds=1500
+	when="day>=2"
+	text="An old man with three fingers on one hand walks beside you as far as the corner. &quot;It's the going back down that does it,&quot; he says. &quot;Not the being there. You'd think you'd just stop.&quot; He turns for home."
+	does=xp:12
+
+id=street-fortune
+	at=street
+	odds=1800
+	when="gold>=5"
+	text="&quot;Five to know,&quot; says a woman with cards. &quot;Ten not to.&quot; Pay five?"
+	does="gold:-5 xp:10 did:fortune"
+	say="She turns up {a tower|a cup with a crack in it|two people and a dog}, and looks at {hero}, and gives you your money's worth: &quot;Not the first one. The one after. Mind your left.&quot;"
+	no="She puts the cards away. &quot;That's what I'd have done,&quot; she says."
+
+id=fortune-2
+	at=win
+	odds=40
+	when="did:fortune depth>=3"
+	text="&quot;Mind your left,&quot; {hero} was thinking, and so it went past an ear instead of through it. There's a neat groove in the wall behind. {hero} puts a finger in it."
+	does="hp:15 xp:8d"
+
+id=trail-cart
+	at=trail
+	odds=2200
+	text="A cart is on its side in the ditch with a wheel gone, and the carter is sitting on the wheel. Lend a hand?"
+	does="gold:12 xp:6"
+	say="It takes all of you and some language. The carter pays you in coins and one enormous turnip. {hero} is still carrying the turnip a mile later."
+	no="&quot;Go on, then,&quot; says the carter. &quot;I'm only here till it's dark.&quot;"
+
+id=trail-hare
+	at=trail
+	odds=2400
+	text="A hare sits up in the road and looks at each of you in turn. Then it nods, or it might be an itch, and goes back into the trees."
+	does=allpsycho:10
+
+id=trail-grave
+	at=trail
+	odds=2400
+	text="There's a grave by the road with fresh flowers on it. The stone has a name and one date. There's room left for the other one. {hero} reads the name again and walks on a bit faster."
+	does=xp:7
+
+id=trail-toll
+	at=trail
+	odds=2000
+	when="gold>=10"
+	text="There's a rope across the road and a man at one end of it. &quot;Toll,&quot; he says. &quot;Ten.&quot; There's nobody at the other end. It's tied to a bush. Pay him?"
+	does="gold:-10 xp:10 did:toll"
+	say="He writes you a ticket. It's numbered. You're the first."
+	no="You step over the rope. &quot;That's also allowed,&quot; he says after a while."
+
+id=toll-2
+	at=trail
+	odds=400
+	when=did:toll
+	text="The toll man has a hut now, and a hat, and somebody holding the other end of the rope. &quot;Not you,&quot; he says to {lead}, lifting it. &quot;You've got a ticket.&quot; He gives you your ten back out of a tin. &quot;For believing in it.&quot;"
+	does=gold:20
+
+id=trail-rain
+	at=trail
+	odds=2400
+	text="It comes down so hard that you can't see the trees. You all get under one oak, packed in like spoons, and {hero} steams. When it stops, the whole wood is dripping and shining, and nobody moves for a bit."
+	does="allpsycho:15 allmagic:10"
+
+id=trail-tree
+	at=trail
+	odds=2300
+	text="A tree by the road has {spoons|bells|boots|small shoes} hanging all over it, hundreds of them, on strings. {hero} adds one. You couldn't say why, but you'd not have liked to go by without."
+	does=allpsycho:10
+
+id=echo
+	at=step
+	odds=5000
+	text="{hero} says something, and it comes back off the walls a word at a time, and the last word isn't one that {hero} said."
+	does=xp:4d
+
+id=own-tracks
+	at=step
+	odds=5000
+	text="There are tracks in the dust, four people's, going the same way as you. {other} puts a foot into one. It fits. {other} puts the other foot in the next."
+	does=xp:4d
+
+id=stair-map-dead
+	at=step
+	odds=3500
+	when="depth>=2"
+	text="{A dead man|Someone long dead} is sitting with a map across the knees and one finger on it. The finger's on the stair. The other hand has a pencil in it, and has written ALMOST."
+	does=map
+
+id=warm-stone
+	at=step
+	odds=4500
+	text="One stone in the wall is warm. There's a flat place worn beside it, from people sitting. Sit down?"
+	does="allhp:12 allpsycho:12"
+	say="You sit in a row like birds. Nobody speaks. It's the best thing that's happened since the stair."
+	risk=7
+	baddo=fight
+	bad="It's warm because something's asleep behind it. It was asleep behind it."
+	no="{hero} puts a hand flat on it as you go by."
+
+id=bottle-shelf
+	at=step
+	odds=4200
+	text="There's a shelf cut into the wall with three bottles on it: a red one, a clear one, and one that's {moving|humming|empty}. Take the red?"
+	does="item:salve hp:15"
+	say="{hero} takes a mouthful to be sure. It's salve, thinned with something. It's mostly something."
+	risk=3
+	baddo="hp:-15 item:ash-tonic"
+	bad="{hero} takes a mouthful to be sure. It wasn't the red one."
+	no="You leave all three. The third one settles down."
+
+id=locked-box
+	at=step
+	odds=4000
+	when="agi>=15"
+	text="There's an iron box chained to a ring, and a lock on it made by someone with a grudge. {hero} cracks their knuckles. Let {hero} try?"
+	does=gold:10d
+	say="It takes three picks and part of a fourth. Inside is somebody's whole savings, in very small coins."
+	risk=4
+	baddo=hp:-12
+	bad="There's a needle in it. There's always a needle in it."
+	no="{hero} walks away from it backwards."
+
+id=strong-door
+	at=step
+	odds=4000
+	when="phy>=22"
+	text="A door has swollen shut in its frame. Someone behind it, long ago, piled furniture up. {hero} could shift it. Go in?"
+	does=prize
+	say="One heave, and it's in. The furniture was all that was holding the roof up on that side, but you're quick. {prize} was on the top of the pile."
+	risk=4
+	baddo=allhp:-12
+	bad="One heave, and it's in, and so is most of the ceiling."
+	no="Whoever it was, they went to a lot of trouble. You leave it shut."
+
+id=old-words
+	at=step
+	odds=4000
+	when="int>=20"
+	text="There are letters cut round a doorway in a hand nobody writes now. {hero} spells it out, lips moving. &quot;'Wipe your feet,'&quot; says {hero}. &quot;No. 'Mind your {head|manners|soul}.'&quot;"
+	does=xp:8d
+
+id=will-dark
+	at=step
+	odds=4000
+	when="wil>=20"
+	text="The lamp goes down to a blue bead, and something in the dark puts a cold hand flat on {hero}'s chest. &quot;No,&quot; says {hero}, not very loudly. The lamp comes up again."
+	does="xp:9d psycho:20"
+
+id=talked-down
+	at=step
+	odds=4000
+	when="cha>=20 depth>=2"
+	text="It's {foe}, on its own, and it hasn't decided about you yet. {hero} thinks it might listen. Try talking?"
+	does="xp:10d gold:5d"
+	say="It's mostly tone. {hero} keeps talking, low and easy, and holds out an empty hand. It looks at the hand. It drops something shiny and goes away sideways, still thinking about it."
+	risk=3
+	baddo=fight
+	bad="It listens to all of it. Then it decides."
+	no="You all go backwards, slowly, until there's a corner between you."
+
+id=nest
+	at=step
+	odds=4200
+	when="depth>=2"
+	text="Up on a ledge there's a nest made of {gloves|bandages|playing cards|hair}. Something glitters in it. Climb up?"
+	does=gold:9d
+	say="Rings, buckles, one glass eye. {hero} leaves the eye, in case it's needed."
+	risk=3
+	baddo=fight
+	bad="{hero} has one arm in it when the owner comes home."
+	no="You leave it. Something up there shuffles round and settles."
+
+id=dropped-lamp
+	at=step
+	odds=4200
+	when="depth>=2"
+	text="A lamp comes bouncing down the passage toward you, still lit, with nobody behind it. It rolls to {hero}'s foot. From where it came from, quite calmly, somebody says, &quot;Oh, damn.&quot; Take it back to them?"
+	does="gold:6d xp:5d"
+	say="{A surveyor|A lay sister|A very old lamp boy}, stuck to the elbow in a grating. It takes butter. You had butter. They pay well for the butter."
+	risk=4
+	baddo=fight::2
+	bad="There's nobody there. There's something there that's learned to say &quot;Oh, damn.&quot;"
+	no="You set the lamp down where it can be seen. After a while it goes away."
+
+id=sleeping-foe
+	at=step
+	odds=4000
+	when="depth>=2"
+	text="{foe} is lying right across the way, fast asleep, with its feet twitching. There's a ring on one of its claws. Try for the ring?"
+	does="item:copper-ring xp:5d"
+	say="It comes off with a bit of spit. It sighs and rolls over. Nobody breathes until the next room."
+	risk=3
+	baddo=fight
+	bad="It comes off. So does the claw. It's awake."
+	no="One at a time, on your toes, holding your buckles."
+
+id=toll-wall
+	at=step
+	odds=4500
+	when="gold>=10"
+	text="There's a mouth cut in the wall with its tongue out, and a dish on the tongue. The dish has {a tooth|two coins|a wedding ring} in it. Add ten gold?"
+	does="gold:-10 allmagic:40 allpsycho:20"
+	say="The tongue goes in. You hear it swallow. All the hair on {hero}'s arms stands up, and it's as if you'd slept for a day."
+	risk=4
+	baddo=gold:-10
+	bad="The tongue goes in. That's all it does."
+	no="It leaves its tongue out at you."
+
+id=moths
+	at=step
+	odds=4500
+	text="White moths come down the passage in a cloud, without a sound, and go round you on both sides. When they've passed, {other} has one on each shoulder and an expression of great dignity."
+	does=allmagic:12
+
+id=shadow
+	at=step
+	odds=4600
+	when="depth>=3"
+	text="{hero}'s shadow has fallen a step behind. {hero} stops. The shadow catches up, a little too quickly, and stands exactly where it ought to."
+	does=xp:5d
+
+id=two-doors
+	at=step
+	odds=3800
+	when="depth>=2"
+	text="Two chalk arrows. One says THIS WAY and points left. The other says DON'T LISTEN TO HIM. Go left?"
+	does=gold:8d
+	say="There's a dead end with a purse hanging on a nail. SEE, says the wall."
+	risk=2
+	baddo=allhp:-8
+	bad="There's a dead end with a bucket balanced over it. TOLD YOU, says the wall."
+	no="You go neither way. A little further on it says SUIT YOURSELF."
+
+id=drum
+	at=step
+	odds=4600
+	when="depth>=4"
+	text="There's a drum a long way down. You don't notice it start. You only notice that you're all in step. {hero} breaks it on purpose, and trips."
+	does=xp:5d
+
+id=salt-circle
+	at=step
+	odds=4400
+	when="depth>=2"
+	text="Someone has poured a circle of salt here just big enough to sleep in, and slept in it. The salt has been walked round and round by something, close to, all night. It never went over the line."
+	does="xp:4d allpsycho:5"
+
+id=child-voice
+	at=step
+	odds=4200
+	when="depth>=3"
+	text="&quot;I'm lost,&quot; says a child's voice round the corner. {other} is already moving. {hero} has got {other} by the collar. Go and look?"
+	does="xp:14d did:child"
+	say="It's a child. It's simply a child, with a jam jar, a long way from home. {other} doesn't say anything to {hero} for some time."
+	risk=2
+	baddo=fight::2
+	bad="&quot;I'm lost,&quot; it says again, in exactly the same way, and comes round the corner."
+	no="You wait. &quot;I'm lost,&quot; it says. &quot;I'm lost. I'm lost. I'm lost.&quot; You go back the way you came."
+
+id=child-2
+	at=street
+	odds=180
+	when=did:child
+	text="A door bangs, and a child with a jam jar runs across the street and hits {other} round the knees. There's a mother behind, who can't get any words out at all, and gives up, and gives you everything on the kitchen table."
+	does="allhp:50 gold:15 xp:15"

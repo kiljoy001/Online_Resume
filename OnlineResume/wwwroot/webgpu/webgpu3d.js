@@ -1,26 +1,26 @@
-import { NedoClothSystem } from "./nedo-cloth.js?v=12";
-import { wear } from "./capes.js?v=3";
+import { NedoClothSystem } from "./nedo-cloth.js?v=13";
+import { wear } from "./capes.js?v=4";
 import { planMoodLayers } from "./nes-bgm.js?v=17";
-import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=13";
-import { moveClip, staysBack, reachOf, helps, colourOf } from "./moves.js?v=1";
+import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=14";
+import { moveClip, staysBack, reachOf, helps, colourOf, flightOf } from "./moves.js?v=2";
 import { createBattleOverlay, talkMarks, weigh, punch, calm } from "./battle-overlay.js?v=4";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
 import { createRetroSfx } from "./retro-sfx.js?v=16";
-import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=17";
+import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=19";
 import { mat4Multiply, mat4Perspective, mat4Ortho, vec3Normalize, vec3Cross, mat4LookAt } from "./gpu-math.js?v=1";
 import {
     MONSTER_MAP, MODEL_REV, MAX_ANIM_INSTANCES, FOE_LAYERS, FOE_TEXTURE,
     createModelCache, sampleClipBones, blendBones, turnBone, writeBoneMatrix,
     PARTY_Z, STAGE_WIDTH, stageSpot, stageScale, stageShade, stageStep,
-} from "./models.js?v=12";
+} from "./models.js?v=14";
 import { PROFILES, PROFILE_ORDER, detectProfile, saveProfile, createGovernor, nextLower } from "./profiles.js?v=2";
-import { VERTEX_FLOATS } from "./mesh-writer.js?v=5";
-import { meshBuilder, partySpot, bossIn, strikeSpots, foeMarks, clearFallen, carryWalks, lineUp, struckAt, fallAt } from "./scene-mesh.js?v=30";
-import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside } from "./mechanisms.js?v=4";
-import { handOf, carry, away } from "./weapons.js?v=2";
-import { trackOmens, stepOmens, omenBones } from "./omens.js?v=2";
+import { VERTEX_FLOATS, GRID_CELL } from "./mesh-writer.js?v=5";
+import { meshBuilder, partySpot, bossIn, strikeSpots, foeMarks, clearFallen, carryWalks, townWalkers, lineUp, struckAt, fallAt } from "./scene-mesh.js?v=35";
+import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside, stroll, STOREY, levelMaps, ladderSide, leakBones } from "./mechanisms.js?v=7";
+import { handOf, carry, away, throwing } from "./weapons.js?v=3";
+import { trackOmens, stepOmens, omenBones } from "./omens.js?v=3";
 import { roomOf, createRooms, flicker } from "./rooms.js?v=3";
-import { BURDEN_AIR, BURDEN_SLUGS } from "./burdens.js?v=3";
+import { BURDEN_AIR, BURDEN_SLUGS, DIMMEST, dimAtLeast } from "./burdens.js?v=4";
 
 
 let canvas = null;
@@ -87,6 +87,7 @@ const state = {
     mechSeen: new Map(),
     // What each omen on a floor has done (omens.js), by key, and this
     // frame's torch and lantern brightness from them.
+    levels: [],
     omenSeen: new Map(),
     omenLight: null,
     // The burden sealed on the floor in view (burdens.js), "" for none.
@@ -279,7 +280,7 @@ const dungeonBlocks = new DungeonBlockCache((biome) => {
 
 // The scene in view built again: for models that have come in, by name, or for
 // any reason when no names are given.
-const OF_TOWN = /^(npc_|gear_npc_|prop_|town_kit)/, OF_PEOPLE = /^(npc_|gear_npc_)/;
+const OF_TOWN = /^(npc_|gear_npc_|prop_|town_kit)/, OF_PEOPLE = /^(npc_|gear_|party_)/;
 function rebuildForModels(names = null) {
     if (!state.device) return;
     const some = (kind) => !names || names.some((n) => kind.test(n));
@@ -288,8 +289,8 @@ function rebuildForModels(names = null) {
     } else if (pendingTownGrid && state.kind === "town" && some(OF_TOWN)) {
         setMesh(buildMesh(pendingTownGrid));
     } else if (pendingDungeonGrid && state.driven && !state.kind.startsWith("battle") && state.kind !== "town" &&
-        some(OF_PEOPLE) && pendingDungeonGrid.rows.some((r) => r.includes("v"))) {
-        // somebody lost is on the floor, and has a body now
+        some(OF_PEOPLE) && ((pendingDungeonGrid.places || []).length || pendingDungeonGrid.rows.some((r) => r.includes("v")))) {
+        // somebody is on the floor, lost or at home, and has a body now
         setMesh(buildMesh(pendingDungeonGrid));
     }
 }
@@ -331,7 +332,7 @@ function buildMesh(grid) {
 // a shop's scene says nothing of the town outside, which is there still.
 function gridNow() {
     return state.grid = { rows: state.currentRows, kind: state.kind, dropRows: state.dropRows, dropKind: state.dropKind,
-        leaks: state.leaks, burden: state.burden, town: state.townTrouble || "", places: state.townPlaces || [] };
+        levels: state.levels || [], leaks: state.leaks, burden: state.burden, town: state.townTrouble || "", places: state.townPlaces || [], walkers: state.walkers || [] };
 }
 
 function bindPaint() {
@@ -427,6 +428,12 @@ function setMesh(mesh) {
     state.motes = mesh.motes || null;
     // The town's banners and its people's capes, hung where its streets put them.
     state.townCloth = mesh.cloth || null;
+}
+
+// How far a lamp is from the eye. One on another level counts for further: there
+// is a floor between, but for a hall's.
+function awayOf(lamp, c) {
+    return Math.hypot(lamp[0] - c.x, Math.max(0, Math.abs(lamp[1] - c.y) - 1.7) * 2.2, lamp[2] - c.z);
 }
 
 function inkIndices(vertices, indices) {
@@ -601,7 +608,7 @@ async function openDevice() {
         usage: GPUBufferUsage.VERTEX,
     });
     state.boneBuffer = device.createBuffer({
-        size: 448 * 16 * 4,
+        size: MAX_ANIM_INSTANCES * 14 * 16 * 4,
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
     state.boneBindGroup = device.createBindGroup({
@@ -1010,6 +1017,12 @@ function takeControl() {
     if (driverEl) driverEl.textContent = "mouse look active";
 }
 
+// Those who walk about, as places, where they have got to.
+function strollers(cell) {
+    return animInstances.filter((a) => a.walker !== undefined && a._x !== undefined)
+        .map((a) => ["npc:walk", a._x / cell - 0.5, a._z / cell - 0.5]);
+}
+
 function wrapAngle(a) {
     while (a > Math.PI) a -= Math.PI * 2;
     while (a < -Math.PI) a += Math.PI * 2;
@@ -1067,7 +1080,10 @@ function updateCamera(dt) {
             // Where the town's people and landmarks stand ([name, x, y, x2, y2]).
             const placeLines = scene.places ?? scene.Places;
             if (!String(sceneKind).startsWith("battle"))
-                state.townPlaces = Array.isArray(placeLines) ? placeLines : [];
+                [state.townPlaces, state.walkers] = townWalkers(placeLines);
+            const levelLines = scene.levels ?? scene.Levels;
+            if (!String(sceneKind).startsWith("battle"))
+                state.levels = Array.isArray(levelLines) && levelLines.length > 1 ? levelLines : [];
             const drop = scene.drop || scene.Drop;
             if (Array.isArray(drop) && drop.length > 0) {
                 state.dropRows = drop;
@@ -1082,8 +1098,8 @@ function updateCamera(dt) {
             }
             const outside = state.shop !== "";
             if (outside) leaveRoom();
-            const leakKey = Array.isArray(state.leaks)
-                ? state.leaks.map((p) => p.join(",")).join("|") : "";
+            // How many there are is the floor's; where they are is drawn as they go.
+            const leakKey = Array.isArray(state.leaks) ? state.leaks.length : 0;
             if (kind === "title") {
                 state.kind = "title";
                 sfx.setTrack("title");
@@ -1134,7 +1150,9 @@ function updateCamera(dt) {
                 // The fallen leave the stage, so a fight's party is part of it.
                 const line = baseKind.startsWith("battle") ? (scene.party || scene.Party || []).join(",") : "";
                 const key = baseKind + "|" + rows.join("|") + "|" + line +
-                    "|" + (state.dropKind || "") + "|" + leakKey + "|" + state.burden + "|" + (state.townTrouble || "") + "|" + JSON.stringify(state.townPlaces || []);
+                    "|" + (state.dropKind || "") + "|" + JSON.stringify(state.levels || []) + "|" + leakKey + "|" + state.burden + "|" + (state.townTrouble || "") + "|" + JSON.stringify(state.townPlaces || []) +
+                    // who walks about, but not where: a step of theirs builds nothing again
+                    "|" + (state.walkers || []).map((w) => w.n + ":" + w.look).join();
                 if (fxId && !baseKind.startsWith("battle")) {
                     const sfxKey = fxName + ":" + fxId;
                     if (sfxKey !== state.lastSfxId) {
@@ -1454,7 +1472,7 @@ function updateCamera(dt) {
                 if (climbing && !mapChanged && Array.isArray(rows)) {
                     // Climb from the ladder end the party stood on to the end the
                     // game has put it at: up to the gallery, or back down.
-                    const ends = ladderEnds(rows);
+                    const ends = state.levels.length > 1 ? null : ladderEnds(rows);
                     const at = [Math.floor(camera[0]), Math.floor(camera[2])];
                     const src = !ends ? null
                         : ends.high[0] === at[0] && ends.high[1] === at[1] ? ends.low : ends.high;
@@ -1465,14 +1483,27 @@ function updateCamera(dt) {
                     const ladderAt = bl > 0.01
                         ? [lc[0] + bx / bl * 0.2 * sc, lc[1] + bz / bl * 0.2 * sc]
                         : [lc[0] - Math.sin(state.camera.yaw) * 0.2 * sc, lc[1] + Math.cos(state.camera.yaw) * 0.2 * sc];
+                    // A great hall's ladder stands in the open under its gallery.
+                    const hall = ends && ends.high[0] === ends.low[0] && ends.high[1] === ends.low[1] - 1;
                     state.climb = {
                         from: { ...state.camera },
-                        ladder: ladderAt,
+                        ladder: hall ? [(ends.low[0] + 0.5) * sc, (ends.low[1] + 0.34) * sc] : ladderAt,
+                        face: 0,
                         to: { ...nextCam },
                         exit: [nextCam.x - Math.sin(nextCam.yaw) * 0.2 * sc, nextCam.z + Math.cos(nextCam.yaw) * 0.2 * sc],
                         up: !ends || src === ends.low,
                         start: state.time,
                     };
+                    if (state.levels.length > 1) {
+                        // Between levels the ladder goes straight up through the
+                        // floor, and is climbed in sight all the way.
+                        const up = nextCam.y > state.camera.y;
+                        const low = Math.round((Math.min(nextCam.y, state.camera.y) - 1.6) / STOREY);
+                        const side = ladderSide(levelMaps(rows, state.levels)[low] || rows, at[0], at[1]);
+                        const [dx, dz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][side];
+                        Object.assign(state.climb, { up, face: [0, Math.PI / 2, Math.PI, -Math.PI / 2][side],
+                            ladder: [(at[0] + 0.5 + dx * 0.12) * sc, (at[1] + 0.5 + dz * 0.12) * sc] });
+                    }
                 } else if (mapChanged) {
                     state.climb = null;
                 }
@@ -1483,10 +1514,10 @@ function updateCamera(dt) {
             }
             if (light && light.length >= 7) state.sceneLight = light;
             if (typeof room === "number") state.room = room;
-            // Leak drift on a camera-only scene: rebuild so the
-            // shimmer columns move with the drift.
+            // A leak come or gone on a camera-only scene: build the floor with
+            // as many as there are.
             if (state.device && state.currentRows &&
-                leakKey !== (state.leakKey || "")) {
+                leakKey !== (state.leakKey || 0)) {
                 try {
                     setMesh(buildMesh(gridNow()));
                     state.leakKey = leakKey;
@@ -1583,8 +1614,8 @@ function settle(all = false) {
 // and upload its 8 bone matrices for the tag-20 vertex path.
 function updateBoneMats(time) {
     if (!state.boneBuffer) return;
-    const data = new Float32Array(448 * 16);
-    for (let i = 0; i < 448; i++) data[i * 16 + 0] = 1, data[i * 16 + 5] = 1, data[i * 16 + 10] = 1, data[i * 16 + 15] = 1;
+    const data = new Float32Array(MAX_ANIM_INSTANCES * 14 * 16);
+    for (let i = 0; i < MAX_ANIM_INSTANCES * 14; i++) data[i * 16 + 0] = 1, data[i * 16 + 5] = 1, data[i * 16 + 10] = 1, data[i * 16 + 15] = 1;
     const fxAge = time - (state.fx ? state.fx.startTime : -10);
     let partySeen = -1;
     for (let idx = 0; idx < animInstances.length && idx < MAX_ANIM_INSTANCES; idx++) {
@@ -1595,6 +1626,11 @@ function updateBoneMats(time) {
             for (let b = 0; b < ms.length && b < 14; b++) data.set(ms[b], (idx * 14 + b) * 16);
             continue;
         }
+        if (inst.kind === "leak") {
+            const ms = leakBones(inst, (state.leaks || []).map(([x, z]) => [x * GRID_CELL, z * GRID_CELL]), time);
+            ms.forEach((m, b) => data.set(m, (idx * 14 + b) * 16));
+            continue;
+        }
         if (inst.kind === "omen") {
             const ms = omenBones(inst, time);
             for (let b = 0; b < ms.length && b < 14; b++) data.set(ms[b], (idx * 14 + b) * 16);
@@ -1603,7 +1639,7 @@ function updateBoneMats(time) {
         const mesh = inst.mesh;
         if (!mesh || !mesh.clips) continue;
         let clipName = "idle", ct = time + (inst.phase || 0), loop = true;
-        let patrol = null;
+        let walk = null;
         // Who acts steps out of the line to do it, and back again.
         let step = 0, aside = 0;
         // How far into its move it is from standing.
@@ -1614,18 +1650,19 @@ function updateBoneMats(time) {
             const actAge = acts ? fxAge + LAND : -1;
             // The acting member swings on the battle stage:
             // weapon clips by family, a cast raise for arts.
-            if (actAge >= 0 && actAge < SWING && mesh.clips.attack) {
+            const turn = acts ? throwing(actAge, SWING, LAND, flightOf(String(state.fx.move))) : null;
+            if (turn && actAge >= 0 && actAge < turn.end && mesh.clips.attack) {
                 clipName = moveClip(state.fx.move) ||
                     ({ 1: "attack", 5: "brace" })[state.fx.type] || "cast";
                 if (!mesh.clips[clipName]) clipName = "attack";
-                ct = actAge; loop = false;
+                ct = turn.at; loop = false;
                 // Archers and casters need not walk up to their mark.
                 const far = staysBack(clipName);
-                const k = stageStep(actAge, SWING);
+                const k = stageStep(turn.at, SWING);
                 step = (far ? -0.5 : -1.5) * k;
                 // The rest close with the one they strike.
                 if (!far && (state.fx.type === 1 || state.fx.struck.length)) aside = Math.max(-1.6, Math.min(1.6, (state.fx.tx - inst.mx) * 0.55)) * k;
-                ease = Math.min(1, actAge / 0.10, (SWING - actAge) / 0.14);
+                ease = Math.min(1, actAge / 0.10, (turn.end - actAge) / 0.14);
             }
         }
         if (inst.kind === "party" && state.fx && state.fx.foe && state.fx.heroes[partySeen] > 0 &&
@@ -1671,27 +1708,17 @@ function updateBoneMats(time) {
                     }
                 }
             }
-        } else if (inst.kind === "npc" && inst.walkTag > 0 && mesh.clips.walk) {
-            clipName = "walk";
-            // Constant-speed patrol: distance drives both the
-            // lane position (a triangle wave between the ends)
-            // and the clip phase, so feet and ground stay in
-            // step and the pose never collapses at the turn.
+        } else if (inst.kind === "npc" && inst.walker !== undefined && mesh.clips.walk) {
+            const w = (state.walkers || []).find((o) => o.n === inst.walker);
             const dt = Math.min(0.1, Math.max(0, time - (updateBoneMats._last ?? time)));
-            const speed = 0.9 * (inst.scale || 1);
-            const lane = Math.max(0.01, inst.walkAmp);
-            if (inst._dist === undefined) inst._dist = (inst.phase || 0) * lane;
-            inst._dist += dt * speed;
-            const cyc = (inst._dist / (2 * lane)) % 2;
-            const tri = cyc < 1 ? cyc : 2 - cyc;
-            const disp = (tri * 2 - 1) * lane;
-            const facing = cyc < 1 ? 1 : -1;
-            const alongZ = inst.walkTag === 11;
-            const over = stepAside(inst, inst.wx + (alongZ ? 0 : disp), inst.wz + (alongZ ? disp : 0),
-                state.camera.x, state.camera.z, dt);
-            patrol = { disp, facing, bob: 0, over };
-            inst._acc = (inst._acc || 0) + dt * speed / (0.73 * (mesh.height || 1) * (inst.scale || 1));
-            ct = inst._acc * mesh.clips.walk.duration;
+            const cell = state.worldScale || 1;
+            const goal = w ? { x: (w.x + 0.5) * cell, z: (w.y + 0.5) * cell } : { x: inst.wx, z: inst.wz };
+            stroll(inst, goal, cell, state.camera, dt);
+            walk = stepAside(inst, inst._x, inst._z, state.camera.x, state.camera.z, dt);
+            // Their feet go by the way they have come, so feet and ground stay in step.
+            clipName = "walk";
+            ct = inst._dist / (0.73 * (mesh.height || 1) * (inst.scale || 1)) * mesh.clips.walk.duration;
+            ease = inst._gait;
         }
         let bones = sampleClipBones(mesh, clipName, ct, loop);
         if (!bones) continue;
@@ -1713,7 +1740,7 @@ function updateBoneMats(time) {
             yaw = [-1, 0, 0, 0, 1, 0, 0, 0, -1]; C = [inst.mx, 0, inst.mz]; s = inst.es;
         } else {
             const cy = Math.cos(inst.yaw), sy = Math.sin(inst.yaw);
-            yaw = [cy, 0, sy, 0, 1, 0, -sy, 0, cy]; C = [inst.wx, 0, inst.wz]; s = inst.scale;
+            yaw = [cy, 0, sy, 0, 1, 0, -sy, 0, cy]; C = [inst.wx, inst.wy || 0, inst.wz]; s = inst.scale;
         }
         const nbones = Math.min(14, bones.length);
         for (let b = 0; b < nbones; b++) {
@@ -1725,19 +1752,12 @@ function updateBoneMats(time) {
             data[off + 14] += step;
             // What has been thrown is not in the hand.
             if (b === 7 && inst.away) data.fill(0, off, off + 12);
-            if (patrol) {
-                // Turn the whole NPC 180 degrees at patrol ends instead of
-                // mirroring: a mirror matrix inverts normals and lighting.
-                const P = new Float32Array(16);
-                const dx = (inst.walkTag === 11 ? 0 : patrol.disp) + patrol.over[0];
-                const dz = (inst.walkTag === 11 ? patrol.disp : 0) + patrol.over[1];
-                if (patrol.facing >= 0) {
-                    P.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, dx, patrol.bob, dz, 1]);
-                } else {
-                    // Rotate PI about Y through the NPC centre, then patrol-shift.
-                    P.set([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0,
-                        2 * inst.wx + dx, patrol.bob, 2 * inst.wz + dz, 1]);
-                }
+            if (walk) {
+                // Turned about where they were built, and set down where they are.
+                const cy = Math.cos(inst._yaw), sy = Math.sin(inst._yaw);
+                const P = new Float32Array([cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0,
+                    inst._x + walk[0] - (cy * inst.wx + sy * inst.wz), 0,
+                    inst._z + walk[1] - (cy * inst.wz - sy * inst.wx), 1]);
                 const W = mat4Multiply(P, data.subarray(off, off + 16));
                 data.set(W, off);
             }
@@ -1869,7 +1889,7 @@ function writeUniforms(time) {
     if (town) {
         data[48] = sunDir[0]; data[49] = sunDir[1]; data[50] = sunDir[2]; data[51] = 1.15;
         data[52] = 1.0; data[53] = 0.60; data[54] = 0.36; // sunColor: amber, low
-        data[56] = 0.10; data[57] = 0.14; data[58] = 0.30; data[59] = 0.24; // skyTop + hemiStrength
+        data[56] = 0.10; data[57] = 0.14; data[58] = 0.30; data[59] = 0.44; // skyTop + hemiStrength: the shaded side of a street is dusk, not night
         data[60] = 0.64; data[61] = 0.44; data[62] = 0.42; data[63] = 0.040; // skyHorizon (rose) + fogDensity
         data[64] = 0.32; data[65] = 0.32; data[66] = 0.38; data[67] = 0.16; // fogColor (blue mist) + heightFalloff
     } else if (trail) {
@@ -1925,7 +1945,7 @@ function writeUniforms(time) {
     // The burden's own motes (shaders.js particles): which burden, 1-based.
     data[122] = state.renderWidth || 1;
     data[123] = state.renderHeight || 1;
-    data[121] = profile.lite ? 1 : 0;
+    data[121] = (profile.lite ? 1 : 0) + ((state.levels || []).length > 1 ? 2 : 0);
     data[120] = air && !state.kind.startsWith("battle") ? BURDEN_SLUGS.indexOf(state.burden) + 1 : 0;
     // Ash falls in a town whose well has gone to ash (the Ash Parliament's motes).
     if (town && state.motes === "ash") data[120] = BURDEN_SLUGS.indexOf("ash-parliament") + 1;
@@ -1933,6 +1953,15 @@ function writeUniforms(time) {
         data[56] = air.sky[0]; data[57] = air.sky[1]; data[58] = air.sky[2]; data[59] = air.hemi;
         data[60] = air.horizon[0]; data[61] = air.horizon[1]; data[62] = air.horizon[2]; data[63] = air.density;
         data[64] = air.fog[0]; data[65] = air.fog[1]; data[66] = air.fog[2];
+    }
+
+    // However dark its air, a floor can be made out (burdens.js DIMMEST).
+    const dimmest = DIMMEST[state.kind === "abyss" ? "abyss" : cistern ? "cistern" : ruin ? "ruin" : pens ? "pens" : vault ? "vault" : "pale"];
+    if (!town && !trail && !state.kind.startsWith("battle")) {
+        const hemi = data[59] || 1;
+        data.set(dimAtLeast([data[56], data[57], data[58]], dimmest.above / hemi), 56);
+        data.set(dimAtLeast([data[60], data[61], data[62]], dimmest.around / hemi), 60);
+        data.set(dimAtLeast([data[64], data[65], data[66]], dimmest.far), 64);
     }
 
     // Build up to 6 dynamic point lights
@@ -1963,7 +1992,7 @@ function writeUniforms(time) {
                 pos: [l[0] * sc, l[1] - 0.35, l[2] * sc],
                 range: isBattle ? 12.0 : 6.5,
                 color: playerCol,
-                intensity: isBattle ? 3.0 : 1.05,
+                intensity: isBattle ? 3.0 : dimmest.carry,
                 flicker: true,
             });
             // A light on the monsters' fronts: the room's own lamps are behind them.
@@ -1974,7 +2003,7 @@ function writeUniforms(time) {
         // A torch an omen has put out gives no light (omens.js snuff).
         const om = state.omenLight;
         const nearT = (state.torches || [])
-            .map((t, i) => ({ t, d: Math.hypot(t[0] - c.x, t[2] - c.z), k: om && om.torch.has(i) ? om.torch.get(i) : 1 }))
+            .map((t, i) => ({ t, d: awayOf(t, c), k: om && om.torch.has(i) ? om.torch.get(i) : 1 }))
             .filter((x) => x.d < 11 && x.k > 0.02)
             .sort((a, b) => a.d - b.d)
             .slice(0, 4);
@@ -1995,15 +2024,22 @@ function writeUniforms(time) {
         // The nearest lanterns (portals, levers, a burden's candles and
         // glows) take the slots that are left.
         const nearL = (state.lanterns || [])
-            .map((l, i) => ({ l, d: Math.hypot(l[0] - c.x, l[2] - c.z), k: om && om.lantern.has(i) ? om.lantern.get(i) : 1 }))
-            .filter((x) => x.d < 12)
+            .map((l, i) => ({ l, d: awayOf(l, c), k: om && om.lantern.has(i) ? om.lantern.get(i) : 1 }))
+            .filter((x) => x.d < (x.l[7] || 12))
             .sort((a, b) => a.d - b.d);
+        // A hall's great fire is seen by from all over it, so it has its place first.
+        // Two of them, in a hall so tall that it has more.
+        const fires = nearL.filter((x) => x.l[7]).slice(0, 2);
+        if (fires.length) {
+            nearL.unshift(...fires.map((f) => nearL.splice(nearL.indexOf(f), 1)[0]));
+            lights.length = Math.min(lights.length, 6 - fires.length);
+        }
         for (const { l, k } of nearL) {
             if (lights.length >= 6) break;
             {
                 lights.push({
                     pos: [l[0], l[1], l[2]],
-                    range: 7.0,
+                    range: l[7] || 7.0,
                     color: l.length >= 7 ? [l[3], l[4], l[5]] : [0.35, 0.62, 1.0],
                     intensity: (l.length >= 7 ? l[6] : 3.0) * k,
                     flicker: false,
@@ -2290,8 +2326,9 @@ function frame(now) {
     state.device.queue.submit([encoder.finish()]);
     if (state.battleOverlay) {
         const cell = state.worldScale || 1;
-        const marks = state.kind === "town" && state.currentRows
-            ? talkMarks(state.townPlaces, state.currentRows, state.camera.x / cell, state.camera.z / cell)
+        // not through the floor, to a party up on another level
+        const marks = !state.kind.startsWith("battle") && state.currentRows && state.camera.y < 3.2
+            ? talkMarks([...(state.townPlaces || []), ...strollers(cell)], state.currentRows, state.camera.x / cell, state.camera.z / cell)
                 .map((m) => ({ wx: m.x * cell, wy: 1.9, wz: m.z * cell }))
             : [];
         state.battleOverlay.render(dt, state.lastViewProj, marks);

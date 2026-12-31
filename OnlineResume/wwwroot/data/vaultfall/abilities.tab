@@ -224,7 +224,7 @@ id=sanctuary-bell
 	effect=enervate
 	requires=charisma:22
 	owner=Cantor
-	text="Unthreads the will.  Enemy presence and casting sag."
+	text="The strength goes out of every foe.  Blows, spells and songs all go wide."
 
 id=rend
 	name=Rend
@@ -368,6 +368,35 @@ id=mend
 	owner=Mender
 	scope=both
 	text="Closes one ally's wounds."
+
+id=draw-out
+	name=Draw out
+	class=magic
+	stat=willpower
+	power=0
+	scale=0
+	cost=4
+	accuracy=100
+	target=ally
+	effect=cure
+	requires=willpower:22
+	owner=Mender
+	text="Takes the burning, bleeding and poison out of one ally."
+
+id=clean-linen
+	name=Clean linen
+	class=magic
+	stat=willpower
+	power=0
+	scale=0
+	cost=11
+	accuracy=100
+	target=all-allies
+	effect=cure
+	requires=willpower:48
+	owner=Mender
+	prior=draw-out
+	text="No one in the party burns, bleeds or sickens."
 
 id=field-dressing
 	name=Field dressing

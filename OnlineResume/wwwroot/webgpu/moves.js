@@ -40,18 +40,20 @@ export const PATHS = {
         const e = u < 0.4 ? smooth(u / 0.4) : u < 0.5 ? 1 : 1 - smooth((u - 0.5) / 0.5), [fx, fy, fz] = b.from;
         return { x: (fx - b.x) * (1 - e), y: (fy - b.y) * (1 - e), z: (fz - b.z) * (1 - e), s: 0.6 + 0.4 * e, f: 1 };
     },
-    // Along everyone it reaches, one after another, and home to the hand.
+    // Through everyone it reaches in one sweep, and home to the hand: a curve
+    // through b.knots ([when, x, y, z]) with no corner in it.
     slice(b, u, age) {
-        const stops = b.stops, [fx, fy, fz] = b.from;
-        const pts = [[0, fx, fy, fz], ...stops, [b.life, fx, fy, fz]];
+        const k = b.knots;
         let i = 0;
-        while (i < pts.length - 2 && age > pts[i + 1][0]) i++;
-        const [t0, x0, y0, z0] = pts[i], [t1, x1, y1, z1] = pts[i + 1];
-        const e = clamp((age - t0) / Math.max(0.001, t1 - t0));
-        // It bows out between one and the next, and wide on the way home.
-        const last = i === pts.length - 2, bow = Math.sin(Math.PI * e) * (last ? 1.5 : i ? 0.35 : 0);
-        return { x: mix(x0, x1, e) - b.x + (last ? bow : 0), y: mix(y0, y1, e) - b.y + (last ? bow * 0.5 : bow * 0.6),
-            z: mix(z0, z1, e) - b.z + (i && !last ? bow : 0), s: i || age > 0.05 ? 1 : 0.7, f: 1 };
+        while (i < k.length - 2 && age > k[i + 1][0]) i++;
+        const dt = k[i + 1][0] - k[i][0], e = clamp((age - k[i][0]) / dt);
+        const way = (n, a) => {
+            const p = k[Math.max(0, n - 1)], q = k[Math.min(k.length - 1, n + 1)];
+            return (q[a] - p[a]) / (q[0] - p[0]) * dt;
+        };
+        const at = (a) => k[i][a] * (1 + 2 * e) * (1 - e) ** 2 + way(i, a) * e * (1 - e) ** 2
+            + k[i + 1][a] * e * e * (3 - 2 * e) - way(i + 1, a) * e * e * (1 - e);
+        return { x: at(1) - b.x, y: at(2) - b.y, z: at(3) - b.z, f: 1 };
     },
     // Hangs "hang" of its life at "h" up, then comes down by "q".
     drop(b, u) {
@@ -450,6 +452,13 @@ const HERO = {
         q("feather", "ring", 0.4, 0.35, 0.35, 1.1, WHITE, { at: "party", n: 6, r0: 1.0, r1: 0.6, turns: 0.8, climb: 1.2 }),
         q("wings", "float", 0.8, 0.3, 1.2, 1.1, WHITE, { at: "party", h: 0.5, r0: 0.01, d: 0.2 }),
         q("ring", "stay", 0.3, 0.2, 1.7, 0.8, GREEN, { at: "party" })],
+    "draw-out": ["cast", 0, 0,
+        q("smoke", "float", 0.8, 0.7, 0.2, 0.9, ASH, { at: "party", n: 3, h: 1.1, r0: 0.3 }),
+        q("orb", "ring", 0.8, 0.2, 0.1, 0.9, GREEN, { at: "party", n: 5, r0: 0.3, r1: 0.9, turns: 0.8, climb: 0.9 })],
+    "clean-linen": ["cast", 0, 0,
+        q("ribbon", "drop", 1.0, 0.8, 1.0, 1.0, WHITE, { at: "line", h: 1.2, q: 0.4 }),
+        q("smoke", "float", 1.0, 0.4, 0.2, 0.9, ASH, { at: "line", h: 0.9, r0: 0.2, d: 0.25 }),
+        q("ring", "stay", 0.3, 0.3, 1.6, 0.7, GREEN, { at: "party", d: 0.3 })],
     "field-dressing": ["cast", 0, 0,
         q("ribbon", "ring", 0.5, 0.35, 0.35, 1.0, WHITE, { at: "line", r0: 0.4, r1: 0.35, turns: 1.5, climb: 0.9 }),
         q("cross", "stay", 1.2, 0.05, 0.28, 0.7, GREEN, { at: "line", d: 0.3 })],
@@ -621,14 +630,15 @@ const WEAPONS = {
     bow: ["shoot", 0.13, 0,
         q("arrow", "fly", 1.3, 1.9, 1.5, 0.55, [1.2, 1.15, 0.75], { q: 0.24, arc: 0.18, aim: 1 }),
         q("ring", "stay", 1.3, 0.1, 0.9, 0.35, WHITE, { d: 0.13 })],
-    // Out along the row, through each of them in turn, and home to the hand.
-    boomerang: ["throw", 0.14, 0.09,
-        q("boomerang", "slice", 1.3, 0.6, 0.6, 0.72, [1.1, 1.15, 1.0], { at: "foes", roll: -30 }),
-        q("arc", "stay", 1.3, 0.4, 1.1, 0.28, GREEN, { d: 0.12, spin: -10 })],
-    "great-boomerang": ["hurl", 0.18, 0.11,
-        q("greatboomerang", "slice", 1.2, 0.95, 0.95, 0.85, [1.1, 1.1, 1.15], { at: "foes", roll: 19 }),
-        q("slash", "stay", 1.2, 0.8, 2.0, 0.32, GOLD, { d: 0.16, spin: 6 }),
-        q("shards", "wheel", 1.0, 0.2, 0.3, 0.6, STEEL, { n: 5, r0: 0.2, r1: 1.2, fall: 1.0, d: 0.18 })],
+    // Thrown to spin flat, as a slicer is: out wide, through the row in one
+    // sweep, round and home to the hand.  Each is cut by a thin line.
+    boomerang: ["throw", 0.2, 0.13,
+        q("boomerang", "slice", 1.25, 0.62, 0.62, 0.95, [1.25, 1.25, 1.1], { at: "foes", roll: -34, lay: 1.05 }),
+        q("beam", "stay", 1.25, 0.1, 0.02, 0.2, WHITE, { d: 0.2, long: 0.8, roll: -0.6 })],
+    "great-boomerang": ["hurl", 0.24, 0.15,
+        q("greatboomerang", "slice", 1.2, 0.95, 0.95, 1.05, [1.2, 1.25, 1.35], { at: "foes", roll: -25, lay: 1.0 }),
+        q("beam", "stay", 1.2, 0.16, 0.03, 0.24, WHITE, { d: 0.24, long: 1.1, roll: -0.5 }),
+        q("shards", "wheel", 1.0, 0.16, 0.22, 0.5, STEEL, { n: 4, r0: 0.2, r1: 1.0, fall: 1.0, d: 0.26 })],
     staff: ["cast", 0.12, 0,
         q("orb", "fly", 1.3, 0.35, 0.7, 0.4, FIRE, { q: 0.32, arc: 0.3 }),
         q("burst", "stay", 1.25, 0.2, 1.7, 0.6, FIRE, { d: 0.12, spin: 4 })],
@@ -699,10 +709,11 @@ export const staysBack = (clip) => STAYS.has(clip);
 
 // How long after the hand lets go each of n is struck, in the order they stand.
 // The beaten must have time to come apart before the next turn.
-export const LONGEST = 0.34;
+// What is thrown has longer: the game waits for it (THROWSHOW, vaultfall.b).
+export const LONGEST = 0.34, THROWN = 0.54;
 export function reachOf(name, n) {
     const m = moveOf(name), [, reach, step] = m || ["", 0, 0];
-    const each = n > 1 ? Math.min(step, (LONGEST - reach) / (n - 1)) : 0;
+    const each = n > 1 ? Math.min(step, ((flightOf(name) ? THROWN : LONGEST) - reach) / (n - 1)) : 0;
     return Array.from({ length: n }, (_, k) => reach + each * k);
 }
 
@@ -741,7 +752,14 @@ export function stageMove(name, ctx, time) {
                     ph: (b.ph || b.ph0 || 0) + i / n, start: time + (b.d || 0) + each * k + (b.stag || 0) * (b.at === "line" ? k : i),
                     g0: b.g0 * size, g1: b.g1 * size, from, span, tint: b.t };
                 if (b.wideBeam) part.long = Math.max(0.6, span);
-                if (b.p === "slice") part.stops = targets.map((t, j) => [when[j], t.x, b.y, t.z]);
+                if (b.p === "slice") {
+                    // Out past the first, in front of each, round past the last and home.
+                    const a = targets[0], c = targets[targets.length - 1], w0 = when[0], w1 = when[when.length - 1];
+                    part.knots = [[0, ...from], [w0 * 0.55, a.x - 0.8, b.y - 0.05, mix(from[2], a.z, 0.6)],
+                        ...targets.map((t, j) => [when[j], t.x, b.y, t.z + 0.4]),
+                        [mix(w1, b.life, 0.3), c.x + 0.9, b.y + 0.05, c.z + 1.0],
+                        [mix(w1, b.life, 0.65), mix(c.x + 0.9, from[0], 0.5), b.y - 0.1, mix(c.z, from[2], 0.75)], [b.life, ...from]];
+                }
                 out.push(part);
             }
         });
@@ -759,5 +777,5 @@ export function pose(b, time) {
         (b.blink ? (Math.sin(age * 63 + (b.i || 0) * 2) > -0.35 ? 1 : 0.15) : 1);
     return { x: b.x + (w.x || 0), y: b.y + (w.y || 0), z: b.z + (w.z || 0), size,
         yaw: (b.yaw || 0) + (w.yaw || 0) + age * (b.spin || 0), roll: (b.pitch || 0) + (w.r || 0) + age * (b.roll || 0),
-        long: w.long === undefined ? b.long || 0 : w.long, f, u };
+        lay: b.lay || 0, long: w.long === undefined ? b.long || 0 : w.long, f, u };
 }

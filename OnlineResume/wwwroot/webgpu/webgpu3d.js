@@ -6,19 +6,19 @@ import { moveClip, staysBack, reachOf, helps, colourOf, flightOf } from "./moves
 import { createBattleOverlay, talkMarks, weigh, punch, calm } from "./battle-overlay.js?v=4";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
 import { createRetroSfx } from "./retro-sfx.js?v=16";
-import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=19";
+import { SHADOW_WGSL, PARTICLE_WGSL, SKY_WGSL, SCENE_WGSL, POST_WGSL } from "./shaders.js?v=20";
 import { mat4Multiply, mat4Perspective, mat4Ortho, vec3Normalize, vec3Cross, mat4LookAt } from "./gpu-math.js?v=1";
 import {
     MONSTER_MAP, MODEL_REV, MAX_ANIM_INSTANCES, FOE_LAYERS, FOE_TEXTURE,
     createModelCache, sampleClipBones, blendBones, turnBone, writeBoneMatrix,
     PARTY_Z, STAGE_WIDTH, stageSpot, stageScale, stageShade, stageStep,
-} from "./models.js?v=14";
+} from "./models.js?v=15";
 import { PROFILES, PROFILE_ORDER, detectProfile, saveProfile, createGovernor, nextLower } from "./profiles.js?v=2";
 import { VERTEX_FLOATS, GRID_CELL } from "./mesh-writer.js?v=5";
-import { meshBuilder, partySpot, bossIn, strikeSpots, foeMarks, clearFallen, carryWalks, townWalkers, lineUp, struckAt, fallAt } from "./scene-mesh.js?v=35";
-import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside, stroll, STOREY, levelMaps, ladderSide, leakBones } from "./mechanisms.js?v=7";
+import { meshBuilder, walkersKey, partySpot, bossIn, strikeSpots, foeMarks, clearFallen, carryWalks, townWalkers, lineUp, struckAt, fallAt } from "./scene-mesh.js?v=36";
+import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside, stroll, strayGoal, strayClip, STOREY, levelMaps, ladderSide, leakBones } from "./mechanisms.js?v=8";
 import { handOf, carry, away, throwing } from "./weapons.js?v=3";
-import { trackOmens, stepOmens, omenBones } from "./omens.js?v=3";
+import { trackOmens, stepOmens, omenBones } from "./omens.js?v=4";
 import { roomOf, createRooms, flicker } from "./rooms.js?v=3";
 import { BURDEN_AIR, BURDEN_SLUGS, DIMMEST, dimAtLeast } from "./burdens.js?v=4";
 
@@ -139,6 +139,7 @@ const rooms = createRooms();
 function placeView(battle) {
     const host = canvas && canvas.closest(".vault-3d");
     if (!host) return;
+    state.placedForBattle = !!battle;
     host.style.left = battle ? "42.2%" : "0";
     host.style.top = battle ? "8.7%" : "7%";
     host.style.width = battle ? "56.6%" : state.shop ? "100%" : "var(--view-w)";
@@ -280,7 +281,7 @@ const dungeonBlocks = new DungeonBlockCache((biome) => {
 
 // The scene in view built again: for models that have come in, by name, or for
 // any reason when no names are given.
-const OF_TOWN = /^(npc_|gear_npc_|prop_|town_kit)/, OF_PEOPLE = /^(npc_|gear_|party_)/;
+const OF_TOWN = /^(npc_|gear_npc_|prop_|town_kit)/, OF_PEOPLE = /^(npc_|gear_|party_|noun_)/;
 function rebuildForModels(names = null) {
     if (!state.device) return;
     const some = (kind) => !names || names.some((n) => kind.test(n));
@@ -289,7 +290,7 @@ function rebuildForModels(names = null) {
     } else if (pendingTownGrid && state.kind === "town" && some(OF_TOWN)) {
         setMesh(buildMesh(pendingTownGrid));
     } else if (pendingDungeonGrid && state.driven && !state.kind.startsWith("battle") && state.kind !== "town" &&
-        some(OF_PEOPLE) && ((pendingDungeonGrid.places || []).length || pendingDungeonGrid.rows.some((r) => r.includes("v")))) {
+        some(OF_PEOPLE) && ((pendingDungeonGrid.places || []).length || (pendingDungeonGrid.walkers || []).length || pendingDungeonGrid.rows.some((r) => r.includes("v")))) {
         // somebody is on the floor, lost or at home, and has a body now
         setMesh(buildMesh(pendingDungeonGrid));
     }
@@ -1019,7 +1020,7 @@ function takeControl() {
 
 // Those who walk about, as places, where they have got to.
 function strollers(cell) {
-    return animInstances.filter((a) => a.walker !== undefined && a._x !== undefined)
+    return animInstances.filter((a) => a.walker !== undefined && a._x !== undefined && !a.mesh.clips.adrift)
         .map((a) => ["npc:walk", a._x / cell - 0.5, a._z / cell - 0.5]);
 }
 
@@ -1151,8 +1152,7 @@ function updateCamera(dt) {
                 const line = baseKind.startsWith("battle") ? (scene.party || scene.Party || []).join(",") : "";
                 const key = baseKind + "|" + rows.join("|") + "|" + line +
                     "|" + (state.dropKind || "") + "|" + JSON.stringify(state.levels || []) + "|" + leakKey + "|" + state.burden + "|" + (state.townTrouble || "") + "|" + JSON.stringify(state.townPlaces || []) +
-                    // who walks about, but not where: a step of theirs builds nothing again
-                    "|" + (state.walkers || []).map((w) => w.n + ":" + w.look).join();
+                    "|" + walkersKey(state.walkers);
                 if (fxId && !baseKind.startsWith("battle")) {
                     const sfxKey = fxName + ":" + fxId;
                     if (sfxKey !== state.lastSfxId) {
@@ -1365,6 +1365,7 @@ function updateCamera(dt) {
                     state.worldScale = isBattle ? 1.0 : 2.8;
                     state.currentRows = rows;
                     state.leakKey = leakKey;
+                    if (!isBattle) state.walkKey = walkersKey(state.walkers);
                     if (!isBattle) {
                         pendingBattleGrid = null;
                         if (state.battleOverlay) state.battleOverlay.clear();
@@ -1424,7 +1425,9 @@ function updateCamera(dt) {
                     }
                     // Only resize WebGPU render targets when entering/leaving battle
                     // (not on every battle button/target click, which caused audio/visual hitches!)
-                    if (wasBattle !== isBattle || !prevKind) placeView(isBattle);
+                    // By where it stands, not by what was last seen: a battle that is lost
+                    // is followed by the game's end, and then by a floor.
+                    if (state.placedForBattle !== isBattle || !prevKind) placeView(isBattle);
                     mapChanged = true;
                 }
                 // Adaptive music, Phantasy Star III style: the
@@ -1514,15 +1517,17 @@ function updateCamera(dt) {
             }
             if (light && light.length >= 7) state.sceneLight = light;
             if (typeof room === "number") state.room = room;
-            // A leak come or gone on a camera-only scene: build the floor with
-            // as many as there are.
-            if (state.device && state.currentRows &&
-                leakKey !== (state.leakKey || 0)) {
+            // A leak come or gone on a camera-only scene, or somebody who walks
+            // about: build the floor with as many as there are.
+            const walkKey = walkersKey(state.walkers);
+            if (state.device && state.currentRows && !state.kind.startsWith("battle") &&
+                (leakKey !== (state.leakKey || 0) || walkKey !== (state.walkKey || ""))) {
                 try {
                     setMesh(buildMesh(gridNow()));
                     state.leakKey = leakKey;
+                    state.walkKey = walkKey;
                 } catch (buildErr) {
-                    console.error("vaultfall: leak rebuild failed", buildErr);
+                    console.error("vaultfall: rebuild failed", buildErr);
                 }
             }
         }
@@ -1639,7 +1644,7 @@ function updateBoneMats(time) {
         const mesh = inst.mesh;
         if (!mesh || !mesh.clips) continue;
         let clipName = "idle", ct = time + (inst.phase || 0), loop = true;
-        let walk = null;
+        let walk = null, before = null;	// what a walker does, and did before it
         // Who acts steps out of the line to do it, and back again.
         let step = 0, aside = 0;
         // How far into its move it is from standing.
@@ -1712,18 +1717,28 @@ function updateBoneMats(time) {
             const w = (state.walkers || []).find((o) => o.n === inst.walker);
             const dt = Math.min(0.1, Math.max(0, time - (updateBoneMats._last ?? time)));
             const cell = state.worldScale || 1;
-            const goal = w ? { x: (w.x + 0.5) * cell, z: (w.y + 0.5) * cell } : { x: inst.wx, z: inst.wz };
+            const stray = !!mesh.clips.adrift;
+            const goal = !w ? { x: inst.wx, z: inst.wz } : stray ? strayGoal(pendingDungeonGrid?.rows || [], w, cell)
+                : { x: (w.x + 0.5) * cell, z: (w.y + 0.5) * cell };
             stroll(inst, goal, cell, state.camera, dt);
             walk = stepAside(inst, inst._x, inst._z, state.camera.x, state.camera.z, dt);
             // Their feet go by the way they have come, so feet and ground stay in step.
             clipName = "walk";
             ct = inst._dist / (0.73 * (mesh.height || 1) * (inst.scale || 1)) * mesh.clips.walk.duration;
             ease = inst._gait;
+            if (stray) {
+                const now = strayClip(inst, w ? w.way : "o", time);
+                clipName = now.does; ease = now.ease;
+                if (clipName === "adrift") ct = inst._ct = inst._dist / (0.73 * (mesh.height || 1) * (inst.scale || 1)) * mesh.clips.adrift.duration;
+                else ct = now.age;
+                loop = clipName !== "startle";
+                if (now.was) before = sampleClipBones(mesh, now.was[0], now.was[1], now.was[0] !== "startle");
+            }
         }
         let bones = sampleClipBones(mesh, clipName, ct, loop);
         if (!bones) continue;
         if (ease < 1)
-            bones = blendBones(sampleClipBones(mesh, "idle", time + (inst.phase || 0)), bones, Math.max(0, ease));
+            bones = blendBones(before || sampleClipBones(mesh, "idle", time + (inst.phase || 0)), bones, Math.max(0, ease));
         if (inst.kind === "party" && inst.holds && bones.length > 7) {
             const at = loop || clipName === "hit" ? -1 : ct / SWING;
             turnBone(bones[7], handOf(mesh), carry(inst.holds, at));
@@ -2000,13 +2015,19 @@ function writeUniforms(time) {
                 pos: [0, 4.4, 1.6], range: 16.0, color: [1.0, 0.94, 0.86], intensity: 9.0, flicker: false,
             });
         }
+        // Whoever is lost here has a small lamp by them, to be seen by from afar.
+        // It has the place of the furthest torch, not of a candle by the party.
+        const carried = lights.length;
+        for (const a of isBattle ? [] : animInstances)
+            if (a.walker !== undefined && a._x !== undefined && a.mesh.clips.adrift && Math.hypot(a._x - c.x, a._z - c.z) < 15)
+                lights.push({ pos: [a._x + 0.55 * Math.sin(a._yaw), 1.25, a._z + 0.55 * Math.cos(a._yaw)], range: 4.2, color: [1.0, 0.74, 0.38], intensity: 2.4, flicker: true });
         // A torch an omen has put out gives no light (omens.js snuff).
         const om = state.omenLight;
         const nearT = (state.torches || [])
             .map((t, i) => ({ t, d: awayOf(t, c), k: om && om.torch.has(i) ? om.torch.get(i) : 1 }))
             .filter((x) => x.d < 11 && x.k > 0.02)
             .sort((a, b) => a.d - b.d)
-            .slice(0, 4);
+            .slice(0, 4 - (lights.length - carried));
         const torchCol = state.torchColour ? state.torchColour
             : cistern ? [0.34, 0.82, 1.0]
             : vault ? [1.0, 0.34, 0.10]

@@ -1149,6 +1149,12 @@ fn evalMaterial(matId: i32, uv: vec2f, world: vec3f, n: vec3f, tint: vec3f,
     }
     if ((matId == 6 || matId == 19) && emissiveStr > 0.05) {
         m.emissive = tint * emissiveStr;
+        // A failing lamp (FAILING in scene-mesh.js): mostly out, it catches and stutters.
+        if (seed > 99.0) {
+            let beat = hash21(vec2f(floor(time * 11.0), 3.7));
+            let spell = smoothstep(0.42, 0.60, vnoise(vec2f(time * 0.55, 8.3)));
+            m.emissive *= mix(0.10 + 0.10 * beat, 0.45 + 0.55 * step(0.35, beat), spell);
+        }
     }
 
     return m;
@@ -1249,6 +1255,34 @@ fn fs(v: VSOut) -> @location(0) vec4f {
         albedo = pmSurf.albedo;
         rough = pmSurf.rough;
         metal = pmSurf.metal;
+        // Metal left to the weather (a glow below nought is how far gone it
+        // is): rust in blooms, and running down from them in streaks.
+        if ((matId == 6 || matId == 19) && v.mat.y < -0.05) {
+            let gone = min(-v.mat.y, 1.0);
+            let across = v.world.x * 1.0 + v.world.z * 0.83;
+            let bloom = fbm3(vec2f(across * 1.7, wy * 1.5 + v.world.z * 0.4));
+            let run = fbm3(vec2f(across * 9.0, wy * 0.55));
+            let grain = vnoise(vec2f(across * 31.0, wy * 31.0));
+            var relief = pmSurf.height;
+            if (matId == 19) {
+                // plain rolled sheet, with none of the works' seams and vents
+                let brushed = vnoise(vec2f(across * 60.0, wy * 2.0));
+                albedo = v.color.rgb * (0.86 + 0.16 * brushed + 0.10 * (grain - 0.5));
+                n = baseN;
+                relief = 0.7;
+            } else {
+                relief = mix(0.55, relief, 0.35);
+                albedo = mix(v.color.rgb * 0.8, albedo, 0.5);
+            }
+            let eaten = bloom * 0.62 + run * 0.38 + (grain - 0.5) * 0.10;
+            let k = smoothstep(0.80 - gone * 0.62, 0.92 - gone * 0.62, eaten);
+            let deep = smoothstep(0.46, 0.66, eaten + (grain - 0.5) * 0.2);
+            var oxide = mix(vec3f(0.36, 0.145, 0.05), vec3f(0.15, 0.055, 0.025), deep);
+            oxide = mix(oxide, vec3f(0.48, 0.23, 0.08), smoothstep(0.62, 0.82, run) * 0.5);
+            albedo = mix(albedo, oxide * (0.75 + 0.5 * grain) * (0.55 + 0.45 * relief), k);
+            rough = mix(rough, 0.95, k);
+            metal = mix(metal, 0.0, k);
+        }
         // Preserve damp floor moss on dungeon stone (matId == 0) & specular puddles on flagstone (matId == 1)
         if (matId == 0 && mode == 0) {
             let damp = smoothstep(0.85, 0.0, wy) * smoothstep(0.35, 0.72, fbm3(v.world.xz * 1.8 + vec2f(wy * 2.0)));

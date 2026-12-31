@@ -363,7 +363,8 @@ export function stepAside(inst, px, pz, cx, cz, dt) {
 // there. goal is where they are to be, in metres, and cell how far a step of
 // theirs is. inst keeps where they have got to (_x, _z), which way they face
 // (_yaw), how far they have walked (_dist) and how much of a walk they are in
-// (_gait, 0 standing to 1). Whoever stands by the eye turns to it.
+// (_gait, 0 standing to 1). Whoever stands by the eye turns to it, unless
+// goal.yaw says which way they look, or, as null, that they look where they did.
 export const STROLL = 1.12;       // metres a second: a cell in a beat, and a little over
 export const HAIL = 4.0;          // metres off at which one who stands looks at the party
 
@@ -381,10 +382,46 @@ export function stroll(inst, goal, cell, eye, dt) {
         inst._z += dz / left * go;
         inst._dist += go;
         to = Math.atan2(dx, dz);
+    } else if (goal.yaw !== undefined) {
+        if (goal.yaw !== null) to = goal.yaw;
     } else if (Math.hypot(eye.x - inst._x, eye.z - inst._z) < HAIL)
         to = Math.atan2(eye.x - inst._x, eye.z - inst._z);
     const turn = Math.atan2(Math.sin(to - inst._yaw), Math.cos(to - inst._yaw));
     inst._yaw += turn * (1 - Math.exp(-Math.max(0, dt) * 7));
     inst._gait += ((left > 0.02 ? 1 : 0) - inst._gait) * (1 - Math.exp(-Math.max(0, dt) * 9));
     return inst;
+}
+
+// Those who are lost (dungeon_crawler folk.m) do one thing and another when
+// they stop, and each is a clip of theirs.
+export const DOING = { k: "look", h: "feel", c: "crouch", i: "sit", j: "startle" };
+export const TO_WALL = 0.24;      // of a cell, that they step up to a wall to feel it
+
+// Where one who is lost is to be, by the way the game says of them: up to the
+// wall beside them to feel along it, else in the middle of their cell.
+export function strayGoal(rows, w, cell) {
+    const goal = { x: (w.x + 0.5) * cell, z: (w.y + 0.5) * cell };
+    if (w.way === "h") {
+        const wall = [[0, -1], [1, 0], [0, 1], [-1, 0]].find(([dx, dy]) => (rows[w.y + dy]?.[w.x + dx] ?? "#") === "#");
+        if (wall) {
+            goal.x += wall[0] * TO_WALL * cell;
+            goal.z += wall[1] * TO_WALL * cell;
+            goal.yaw = Math.atan2(wall[0], wall[1]);
+        }
+    } else if (DOING[w.way] && w.way !== "j") goal.yaw = null;
+    return goal;
+}
+
+// The clip they are in, how far into it, and how much of it they are in yet,
+// the rest being what they did before. A jump is not waited for.
+export function strayClip(inst, way, time) {
+    const does = way === "j" ? "startle" : inst._gait > 0.3 ? "adrift" : DOING[way] || "idle";
+    if (does !== inst._does) {
+        inst._was = inst._does ? [inst._does, inst._ct] : null;
+        inst._does = does;
+        inst._since = time;
+    }
+    const age = Math.max(0, time - inst._since);
+    inst._ct = age;
+    return { does, age, was: inst._was, ease: inst._was ? Math.min(1, age / (does === "startle" ? 0.06 : 0.55)) : 1 };
 }

@@ -7,7 +7,7 @@
 import { createApp } from "../disvm/apphost.js?v=1";
 import { newScene, applyScene, sceneRecord } from "./vault-scene.js?v=3";
 
-const VERSION = "3";
+const VERSION = "4";
 const MIN_WIDTH = 1024, HEIGHT = 600;
 const MODULES = ["rng", "vtab", "rules", "data", "battle", "explore", "material",
     "room", "view", "creature", "trail", "loot", "save", "input", "draw9", "icons",

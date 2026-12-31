@@ -33,7 +33,9 @@ export const MONSTER_MAP = {
 // in a fight are textured; past that a kind is painted by the vertex.
 export const OWN_TEXTURE = new Set(["pen_whelp", "stitched_hound", "vat_born", "graft_mother",
     "first_litter", "rust_tender", "lens_wisp", "pale_attendant", "custodian",
-    "rat", "hound", "moth", "crow", "eel", "pilgrim", "sentinel", "warden"]);
+    "rat", "hound", "moth", "crow", "eel", "pilgrim", "sentinel", "warden",
+    // and the people met lost below, one to a floor
+    "noun_ivo"]);
 // The road's and the first floor's, had ready before the first fight.
 const FIRST_FOES = ["rat", "moth", "hound", "crow"];
 export const FOE_LAYERS = 4;

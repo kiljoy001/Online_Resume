@@ -7,7 +7,8 @@
 Reads a rigged VMSH v5 model, finds its joints from the clips and the skin it
 already has, and writes the motions below over the clips of the same names, in
 place: how it stands and walks, how it takes a blow, and its battle moves.
-The town's people stand at ease; the party and the monsters, who are only met
+The town's people stand at ease; those met lost below (noun_*) also look about,
+feel along a wall, crouch, sit, and jump; the party and the monsters, who are only met
 in battle, stand on guard.  The monsters keep battle moves of their own.
 Any other clip keeps its frames.  Running it again
 changes nothing.
@@ -640,13 +641,106 @@ def stride(u, h):
     }
 
 
+# ---- the lost: people met below, who go about with nothing in their hands -----
+
+def held(keys, u):
+    """A pose eased through its keys, (u, pose), with no blow in it."""
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if u <= t1:
+            k = smooth((u - t0) / (t1 - t0))
+            out = {}
+            for name in set(a) | set(b):
+                p, q = a.get(name, (0, 0, 0)), b.get(name, (0, 0, 0))
+                if name == "Feet":
+                    out[name] = [(tuple(x + (y - x) * k for x, y in zip(f[0], g[0])), f[1] + (g[1] - f[1]) * k,
+                                  f[2] + (g[2] - f[2]) * k) for f, g in zip(p, q)]
+                else:
+                    out[name] = tuple(x + (y - x) * k for x, y in zip(p, q))
+            return out
+    return keys[-1][1]
+
+
+def adrift(u, h):
+    """Walking and not sure of it: shoulders up, the head going from side to side."""
+    out = stride(u, h)
+    out["Spine"] = (7, out["Spine"][1] * 0.7, out["Spine"][2])
+    out["Head"] = (-2 + 3 * wave(u, 1, 0.2), 26 * wave(u, 1, 0.1), 3 * wave(u, 1, 0.3))
+    for side, s in (("L", 1), ("R", -1)):
+        out["Arm_" + side] = (out["Arm_" + side][0] * 0.55 - 6, 0, 9 * s)
+        out["Fore_" + side] = (out["Fore_" + side][0] - 24, 0, 0)
+    return out
+
+
+def looking(u, h):
+    """Standing: a long look one way, one the other with a hand to the brow, and
+    a scratch of the head."""
+    still = ease(0, h)
+    feet = {"Hips": (0, -0.012 * h, 0), "Feet": [((0.014 * h, 0, 0.02 * h), 0, 14), ((-0.006 * h, 0, -0.01 * h), 0, 14)]}
+    left = {**feet, "Spine": (2, 20, 0), "Head": (-6, 44, 0), "Arm_L": (0, 0, 9), "Fore_L": (-20, 0, 0), "Arm_R": (2, 0, -9), "Fore_R": (-24, 0, 0)}
+    right = {**feet, "Spine": (4, -24, 0), "Head": (-4, -40, 0), "Arm_L": (0, 0, 9), "Fore_L": (-26, 0, 0), "Arm_R": (-112, 22, -20), "Fore_R": (-122, 0, 0)}
+    scratch = {**feet, "Spine": (6, 0, 3), "Head": (12, 4, 10), "Arm_L": (0, 0, 9), "Fore_L": (-30, 0, 0), "Arm_R": (-128, 26, -26), "Fore_R": (-128, 0, 0)}
+    still = {**feet, "Spine": (2, 0, 0), "Arm_L": (0, 0, 8), "Fore_L": (-20, 0, 0), "Arm_R": (2, 0, -8), "Fore_R": (-22, 0, 0)}
+    out = held([(0, still), (0.10, left), (0.27, left), (0.38, right), (0.58, right), (0.68, scratch), (0.88, scratch), (1, still)], u)
+    if 0.68 < u < 0.88:
+        out["Fore_R"] = (out["Fore_R"][0] + 7 * wave((u - 0.68) / 0.20, 4), 0, 0)
+    return out
+
+
+def feeling(u, h):
+    """Before a wall: a hand laid on it and slid along, an ear to it, a knock."""
+    feet = {"Hips": (0, -0.02 * h, 0.03 * h), "Feet": [((0.01 * h, 0, 0.05 * h), 0, 8), ((0, 0, -0.07 * h), 0, 16)]}
+    side = 16 * wave(u, 1)
+    out = {**feet, "Spine": (12, side * 0.5, 0), "Head": (-4 + 6 * wave(u, 2, 0.1), side * 0.6, 0),
+           "Arm_R": (-88 - 10 * wave(u, 2), side - 4, 0), "Fore_R": (-22 + 8 * wave(u, 2), 0, 0),
+           "Arm_L": (-72 + 8 * wave(u, 2, 0.3), side + 8, 0), "Fore_L": (-44 - 8 * wave(u, 2, 0.3), 0, 0)}
+    if 0.62 < u < 0.82:
+        # three knocks
+        out["Fore_L"] = (out["Fore_L"][0] - 16 * abs(wave((u - 0.62) / 0.20, 1.5)), 0, 0)
+    return out
+
+
+def crouching(u, h):
+    """Down on the heels over the ground, a finger following something on it."""
+    trace = wave(u, 2)
+    return {"Hips": (0, -0.285 * h, -0.07 * h), "Pelvis": (12, 0, 0),
+            "Feet": [((0.03 * h, 0, 0.09 * h), 0, 20), ((-0.03 * h, 0, -0.06 * h), 34, 16)],
+            "Spine": (24 + 1.5 * wave(u, 3), -8 + 5 * trace, 0), "Head": (16, 6 * trace, 0),
+            "Arm_R": (-46 + 4 * trace, 10 * trace, -4), "Fore_R": (-22, 0, 0),
+            "Arm_L": (-50, 0, 8), "Fore_L": (-62, 0, 0)}
+
+
+def sitting(u, h):
+    """Sat down with the knees up, arms over them; the head goes down, and comes
+    up again to see whether anything has changed."""
+    breath = wave(u, 3)
+    down = smooth((u - 0.25) / 0.12) * (1 - smooth((u - 0.68) / 0.12))
+    return {"Hips": (0, -0.405 * h, -0.10 * h), "Pelvis": (-14, 0, 0),
+            "Feet": [((0.03 * h, 0, 0.21 * h), 0, 10), ((-0.03 * h, 0, 0.17 * h), 0, 14)],
+            "Spine": (24 + breath + 9 * down, 0, 0), "Head": (-6 + 34 * down, 16 * wave(u) * (1 - down), 0),
+            "Arm_L": (-66 - 4 * down, -14, 0), "Fore_L": (-38, 0, 0),
+            "Arm_R": (-62 - 4 * down, 14, 0), "Fore_R": (-44, 0, 0)}
+
+
+def startled(u, h):
+    """Off the ground with the arms up, and down again staring."""
+    stand = [((0.014 * h, 0, 0.02 * h), 0, 14), ((-0.006 * h, 0, -0.01 * h), 0, 14)]
+    still = {"Hips": (0, -0.012 * h, 0), "Feet": stand, "Arm_L": (0, 0, 8), "Fore_L": (-20, 0, 0), "Arm_R": (2, 0, -8), "Fore_R": (-22, 0, 0)}
+    up = {"Hips": (0, 0.10 * h, -0.03 * h), "Feet": [((0.05 * h, 0.13 * h, 0.03 * h), 26, 22), ((-0.05 * h, 0.12 * h, -0.02 * h), 30, 22)],
+          "Spine": (-16, 0, 0), "Head": (-12, 0, 0), "Arm_L": (-70, 0, 62), "Fore_L": (-96, 0, 0), "Arm_R": (-76, 0, -62), "Fore_R": (-102, 0, 0)}
+    land = {"Hips": (0, -0.075 * h, -0.02 * h), "Feet": [((0.04 * h, 0, 0.05 * h), 0, 18), ((-0.05 * h, 0, -0.07 * h), 0, 22)],
+            "Spine": (10, 0, 0), "Head": (-10, 0, 0), "Arm_L": (-44, 0, 34), "Fore_L": (-84, 0, 0), "Arm_R": (-50, 0, -34), "Fore_R": (-88, 0, 0)}
+    chest = {"Hips": (0, -0.02 * h, 0), "Feet": land["Feet"], "Spine": (6, 0, 0), "Head": (2, 0, 0),
+             "Arm_L": (-8, 0, 12), "Fore_L": (-40, 0, 0), "Arm_R": (-34, 28, 0), "Fore_R": (-112, 0, 0)}
+    return held([(0, still), (0.13, up), (0.27, land), (0.44, {**land, "Hips": (0, -0.04 * h, -0.02 * h)}), (0.64, chest), (0.86, chest), (1, still)], u)
+
+
 def rebuild(path):
     head, pos, skin, clips = read(path)
     head, skin = ankles(head, pos, skin)
     at, hand, soles = joints(pos, skin, clips)
     h = float(pos[:, 1].max() - pos[:, 1].min())
     kind = path.rsplit("/", 1)[-1].split("_")[0]
-    monster = kind not in ("npc", "party")
+    monster = kind not in ("npc", "party", "noun")
     if monster:
         # A raised spear is no part of its height.
         h = float(pos[skin[:, 0] == BONES.index("Head")][:, 1].max())
@@ -667,13 +761,21 @@ def rebuild(path):
             frames.append(frame(pose, at, hand, soles))
         clips[name] = (n / fps, fps, np.stack(frames))
 
-    stand = {"npc": ease, "party": guard}.get(kind, looming)
-    put("idle", 5.0 if kind == "npc" else 3.2, 24, lambda u: stand(u, h))
+    stand = {"npc": ease, "noun": ease, "party": guard}.get(kind, looming)
+    put("idle", 5.0 if kind in ("npc", "noun") else 3.2, 24, lambda u: stand(u, h))
     # Robes to the ground keep the walk they came with.
     if len(soles[0]):
         put("walk", 1.2, 40, lambda u: stride(u, h))
     put("hit", 0.5, 48, lambda u: flinch(u, h, looming(0, h) if monster else None), loops=False)
-    if not monster:
+    if kind == "noun":
+        clips = {name: clips[name] for name in ("idle", "walk", "hit")}
+        put("adrift", 1.4, 30, lambda u: adrift(u, h))
+        put("look", 9.0, 16, lambda u: looking(u, h))
+        put("feel", 6.0, 16, lambda u: feeling(u, h))
+        put("crouch", 5.0, 16, lambda u: crouching(u, h))
+        put("sit", 9.0, 12, lambda u: sitting(u, h))
+        put("startle", 1.5, 40, lambda u: startled(u, h), loops=False)
+    elif not monster:
         start = {**GUARD, **BRACE}
         for name, keys in MOVES.items():
             full = [(0.0, start), *keys, (LENGTH, start)]

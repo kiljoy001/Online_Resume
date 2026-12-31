@@ -8,13 +8,13 @@
 // wanted was in (town: null when the grid is no town), so the renderer can
 // build it again when they arrive.
 
-import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=14";
+import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=15";
 import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
 import {
     ladderEnds, hallLevels, layoutKey, rotatePoint, LEVER_SECONDS, SEAL_SECONDS, DOOR_SECONDS, LEAF_SECONDS, GATE_SECONDS,
     STOREY, levelMaps, ladderSide, hallFires,
-} from "./mechanisms.js?v=7";
+} from "./mechanisms.js?v=8";
 import { weaponShape, handOf, leftHanded } from "./weapons.js?v=3";
 import { gearLook, townLook } from "./gear.js?v=5";
 import { capeOf, MAX_WEARERS } from "./capes.js?v=4";
@@ -150,7 +150,8 @@ export function carryWalks(was, now) {
         if (a.kind !== "npc" || a.walker === undefined) continue;
         const b = was.find((o) => o.kind === "npc" && o.name === a.name && o.walker === a.walker);
         if (b && b._x !== undefined)
-            Object.assign(a, { _x: b._x, _z: b._z, _yaw: b._yaw, _dist: b._dist, _gait: b._gait, _over: b._over, _aside: b._aside });
+            Object.assign(a, { _x: b._x, _z: b._z, _yaw: b._yaw, _dist: b._dist, _gait: b._gait, _over: b._over, _aside: b._aside,
+                _does: b._does, _was: b._was, _since: b._since, _ct: b._ct });
     }
 }
 
@@ -671,8 +672,9 @@ function mapMesh(grid, env) {
     // Modular Blender dungeon blocks enhance (never replace) procedural dungeon geometry
     const dungeonBiome = !outdoor ? biomeFromKind(grid.kind) : null;
     let blockPlan = null;
+    // Every floor is kept, of blocks or not: somebody on it may have a body yet to come.
+    if (!town) pending.dungeon = grid;
     if (dungeonBiome) {
-        pending.dungeon = grid;
         const manifest = blocks.getManifest(dungeonBiome);
         if (!manifest) {
             blocks.requestBiome(dungeonBiome);
@@ -818,6 +820,207 @@ function mapMesh(grid, env) {
         const [ox, oz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][dir];
         lanterns.push([x + 0.5 - ox * 0.25, 3.1, y + 0.5 - oz * 0.25, light[0], light[1], light[2], day ? 3.0 : 2.0]);
         lanterns.push([x + 0.5 + ox * 0.45, 1.5, y + 0.5 + oz * 0.45, light[0], light[1], light[2], 1.0]);
+    }
+
+    // The way into the vault, at the end of the forest trail: the head of a
+    // lift shaft, half taken back by the wood. Its doors jammed open long ago,
+    // its car is at the bottom, and someone has since built steps down the
+    // shaft. It is of the same make as the buried works, far below, and is the
+    // first that is seen of them.
+    function liftHead(x, y) {
+        const seed = hb(x, y) / 255.0, dir = wallDir(x, y);
+        const box = (u0, u1, v0, v1, d0, d1, col, mat, glow = 0, ao = 0.95) =>
+            faceBox(x, y, dir, u0, u1, v0, v1, d0, d1, col, mat, glow, ao, seed);
+        const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+        const FAILING = 100, RUSTED = -0.62, EATEN = -0.95;
+        const old = [0.46, 0.49, 0.46], dark = shade(RUIN_PANEL, 0.30), rib = shade(RUIN_RAIL, 0.45), wood = [0.36, 0.24, 0.13], red = [1.0, 0.20, 0.10], wire = [0.07, 0.06, 0.06];
+        const TOP = 2.72, PIT = -3.4, FRONT = 0.70, L = 0.14, R = 0.86, HEAD = 2.18;
+        // a box leaning by a, across the doorway, about its own middle
+        const leaning = (u, v, d, w, h, t, a, col, mat, glow = 0, sd = seed) => {
+            const co = Math.cos(a), si = Math.sin(a), at3 = (i, j, k) => {
+                const p = i * w / 2, q = j * h / 2, f = faceWorld(x, y, dir, u + (p * co - q * si) / CELL, v + p * si + q * co, d + k * t / 2);
+                return [f[0] / CELL, f[1], f[2] / CELL];
+            };
+            const n0 = faceWorld(x, y, dir, 0, 0, 0), n1 = faceWorld(x, y, dir, 0, 0, 1), nu = faceWorld(x, y, dir, 1, 0, 0);
+            const D = [n1[0] - n0[0], 0, n1[2] - n0[2]], U = [nu[0] - n0[0], 0, nu[2] - n0[2]];
+            const face = (c, n) => addQuad(c[0], c[1], c[2], c[3], n, 1.0, col, mat, glow, 0.95, sd);
+            const neg = v3 => v3.map(q => -q), along = [U[0] * co, si * CELL, U[2] * co], up = [-U[0] * si, co * CELL, -U[2] * si];
+            face([at3(-1, -1, 1), at3(1, -1, 1), at3(1, 1, 1), at3(-1, 1, 1)], D);
+            face([at3(1, -1, -1), at3(-1, -1, -1), at3(-1, 1, -1), at3(1, 1, -1)], neg(D));
+            face([at3(1, -1, 1), at3(1, -1, -1), at3(1, 1, -1), at3(1, 1, 1)], along);
+            face([at3(-1, -1, -1), at3(-1, -1, 1), at3(-1, 1, 1), at3(-1, 1, -1)], neg(along));
+            face([at3(-1, 1, 1), at3(1, 1, 1), at3(1, 1, -1), at3(-1, 1, -1)], up);
+        };
+
+        // The shaft: panelled, ribbed, its guide rails running down out of sight.
+        box(0.0, 1.0, PIT, TOP, 0.0, 0.05, dark, MAT_PANEL, RUSTED, 0.45);
+        for (const [a, b] of [[0.0, L - 0.06], [R + 0.06, 1.0]]) box(a, b, PIT, TOP, 0.05, FRONT, dark, MAT_PANEL, RUSTED, 0.45);
+        box(0.0, 1.0, PIT, -0.02, FRONT, 1.0, RUIN_SEAM, MAT_PANEL, 0, 0.6);
+        for (let v = PIT + 0.5; v < TOP - 0.3; v += 0.75) {
+            box(L - 0.06, R + 0.06, v, v + 0.07, 0.05, 0.075, rib, MAT_IRON, EATEN, 0.6);
+            for (const u of [L - 0.055, R + 0.03]) box(u, u + 0.025, v, v + 0.07, 0.05, FRONT, rib, MAT_IRON, EATEN, 0.6);
+        }
+        for (const u of [0.24, 0.72]) box(u, u + 0.035, PIT, TOP, 0.05, 0.10, shade(RUIN_RAIL, 0.7), MAT_IRON, 0, 0.6);
+        box(0.0, 1.0, TOP - 0.03, TOP, 0.05, FRONT, RUIN_SEAM, MAT_IRON, 0, 0.4);
+        // The car where it fell, a lamp in it not dead yet.
+        box(0.10, 0.90, PIT, PIT + 0.05, 0.05, FRONT, RUIN_GLOW, MAT_PORTAL, 1.6, 1.0);
+        leaning(0.52, PIT + 0.38, 0.24, 1.7, 0.10, 0.30, 0.16, shade(old, 0.7), MAT_IRON);
+        lanterns.push([x + 0.5, -1.9, y + 0.5, RUIN_GLOW[0], RUIN_GLOW[1], RUIN_GLOW[2], 1.6]);
+        // Its cables: one still taut, one parted and curled.
+        box(0.47, 0.478, PIT, TOP, 0.12, 0.128, [0.10, 0.10, 0.11], MAT_IRON);
+        box(0.53, 0.538, 1.25, TOP, 0.13, 0.138, [0.10, 0.10, 0.11], MAT_IRON);
+        leaning(0.545, 1.14, 0.134, 0.022, 0.28, 0.008, 0.45, [0.12, 0.11, 0.11], MAT_IRON);
+        leaning(0.575, 0.99, 0.134, 0.022, 0.16, 0.008, 1.1, [0.12, 0.11, 0.11], MAT_IRON);
+
+        // The steps built since: planks on stringers, and a rope to hold.
+        const STEPS = 9, GOING = (FRONT - 0.10) / STEPS;
+        for (let i = 0; i < STEPS; i++) {
+            const v = -0.20 * (i + 1), d1 = FRONT - i * GOING, w = ((i * 7) % 3) * 0.008;
+            box(0.22 + w, 0.78 - w, v - 0.05, v, d1 - GOING - 0.02, d1, shade(wood, 0.92 + ((i * 5) % 4) * 0.07), MAT_WOOD);
+            for (const u of [0.245, 0.735]) box(u, u + 0.02, v - 0.34, v - 0.05, d1 - GOING, d1, shade(wood, 0.6), MAT_WOOD);
+            if (i % 2 === 0) box(0.785, 0.80, v - 0.05, v + 0.80, d1 - 0.04, d1 - 0.02, shade(wood, 0.8), MAT_WOOD);
+            box(0.788, 0.797, v + 0.70, v + 0.73, d1 - GOING, d1, [0.55, 0.45, 0.28], MAT_CLOTH);
+        }
+
+        for (const u of [0.262, 0.60]) {
+            box(u, u + 0.024, -0.3, 1.02, FRONT - 0.05, FRONT - 0.02, wood, MAT_WOOD);
+            box(u - 0.004, u + 0.028, 1.02, 1.05, FRONT - 0.055, FRONT - 0.015, shade(wood, 1.2), MAT_WOOD);
+            for (let i = 0; i < 9; i++)
+                box(u + 0.007, u + 0.017, 0.92 - i * 0.21, 0.95 - i * 0.19, FRONT - 0.05 - (i + 1) * GOING, FRONT - 0.05 - i * GOING, [0.62, 0.50, 0.30], MAT_CLOTH);
+        }
+        // boards laid over the sill, onto the first step
+        for (let i = 0; i < 3; i++)
+            box(0.27 + (i % 2) * 0.012, 0.62 - ((i + 1) % 2) * 0.014, 0.022, 0.055, FRONT - 0.07 + i * 0.105, FRONT + 0.03 + i * 0.105, shade(wood, 1.0 + i * 0.09), MAT_WOOD);
+
+        // The housing, its roof and lintel, and the sill the doors ran in.
+        for (const [a, b] of [[-0.02, L], [R, 1.02]]) {
+            box(a, b, -0.05, TOP, FRONT, FRONT + 0.07, old, MAT_PANEL, RUSTED);
+            box(a + (a > 0.5 ? 0 : 0.10), b - (a > 0.5 ? 0.10 : 0), 0, HEAD, FRONT + 0.07, FRONT + 0.085, RUIN_RAIL, MAT_IRON, EATEN);
+        }
+        for (const u of [-0.02, 1.0]) box(u, u + 0.02, 0, TOP, 0.0, FRONT, shade(old, 0.8), MAT_PANEL, EATEN);
+        box(L, R, HEAD, TOP, FRONT, FRONT + 0.07, old, MAT_PANEL, RUSTED);
+        box(-0.05, 1.05, TOP, TOP + 0.13, -0.02, FRONT + 0.14, shade(old, 0.7), MAT_IRON, EATEN);
+        box(L, R, -0.05, 0.015, FRONT - 0.01, FRONT + 0.12, RUIN_RAIL, MAT_IRON, RUSTED);
+        for (const d of [0.02, 0.055]) box(L, R, 0.015, 0.022, FRONT + d, FRONT + d + 0.012, RUIN_SEAM, MAT_IRON);
+        // One leaf went home into the wall but for its edge; the other has come
+        // off its runner and leans across the way.
+        box(L, L + 0.09, 0.02, HEAD, FRONT + 0.01, FRONT + 0.035, shade(old, 1.12), MAT_PANEL, RUSTED);
+        box(L + 0.082, L + 0.09, 0.02, HEAD, FRONT + 0.008, FRONT + 0.037, RUIN_SEAM, MAT_IRON);
+        leaning(0.765, 1.06, FRONT + 0.05, 0.56, 2.10, 0.022, 0.10, shade(old, 1.12), MAT_PANEL, -0.52);
+        // a raised rim round the leaf and a kick plate at its foot
+        for (const [du, dv, w, h] of [[-0.088, 0, 0.035, 2.06], [0.088, 0, 0.035, 2.06], [0, 1.01, 0.50, 0.035], [0, -1.01, 0.50, 0.035], [0, -0.80, 0.46, 0.34]])
+            leaning(0.765 + (du * CELL * Math.cos(0.1) - dv * Math.sin(0.1)) / CELL, 1.06 + du * CELL * Math.sin(0.1) + dv * Math.cos(0.1),
+                FRONT + 0.063, w, h, 0.007, 0.10, shade(old, h > 0.3 && w > 0.1 ? 0.8 : 0.95), MAT_PANEL, h > 0.3 && w > 0.1 ? EATEN : RUSTED);
+        leaning(0.765, 1.16, FRONT + 0.064, 0.36, 0.05, 0.006, 0.10, [0.82, 0.62, 0.12], MAT_IRON, -0.45);
+        leaning(0.755, 1.34, FRONT + 0.064, 0.36, 0.05, 0.006, 0.10, [0.82, 0.62, 0.12], MAT_IRON, -0.45);
+        // Over the door, a lamp for every floor there is, on a strip that has
+        // dropped at one end. Some have lost their glass, two hang by their
+        // wires, one is gone; only the last still catches now and then, and
+        // says the car is at the bottom.
+        const DROP = -0.045, slope = u => 2.335 + (u - 0.5) * CELL * DROP;
+        leaning(0.5, 2.335, FRONT + 0.078, 0.52 * CELL, 0.21, 0.016, DROP, RUIN_SEAM, MAT_IRON, EATEN);
+        box(0.246, 0.262, 2.30, 2.46, FRONT + 0.07, FRONT + 0.092, RUIN_RAIL, MAT_IRON, EATEN);
+        const glass = [0.23, 0.075, 0.06];
+        for (let i = 0; i < 8; i++) {
+            const u = 0.294 + i * 0.058, v = slope(u), d = FRONT + 0.09, w = 0.122, h = 0.12;
+            // the socket, and a rim round it
+            leaning(u, v, d - 0.002, w + 0.02, h + 0.02, 0.006, DROP, RUIN_RAIL, MAT_IRON, EATEN);
+            leaning(u, v, d + 0.001, w, h, 0.006, DROP, [0.02, 0.02, 0.02], MAT_IRON);
+            if (i === 2 || i === 5) {
+                // out of its socket, on its wires
+                const fall = i === 2 ? 0.20 : 0.31, sway = i === 2 ? 0.35 : -0.6;
+                for (const k of [-0.006, 0.007])
+                    box(u + k, u + k + 0.0035, v - fall + 0.03, v, d + 0.004, d + 0.009, k < 0 ? wire : [0.30, 0.06, 0.04], MAT_IRON);
+                leaning(u, v - fall, d + 0.010, w * 0.9, h * 0.9, 0.012, sway, i === 2 ? glass : RUIN_DEAD, MAT_IRON);
+            } else if (i === 3) {
+                // gone, but for the ends of its wires
+                leaning(u - 0.006, v - 0.03, d + 0.006, 0.010, 0.09, 0.005, 0.5, wire, MAT_IRON);
+                leaning(u + 0.008, v - 0.02, d + 0.006, 0.010, 0.07, 0.005, -0.7, [0.30, 0.06, 0.04], MAT_IRON);
+            } else if (i === 7) {
+                // a crack across it, and the glow leaking through
+                const half = (k, hgt, dv, a) => leaning(u + k, v + dv, d + 0.006, w * 0.42, hgt, 0.008, a, red, MAT_IRON, 1.1, FAILING);
+                half(-0.012, h, 0, DROP); half(0.012, h * 0.62, -h * 0.17, DROP);
+                leaning(u, v, d + 0.012, 0.012, h * 1.1, 0.003, 0.35, wire, MAT_IRON);
+            } else {
+                // broken glass, still in the bottom of the rim
+                leaning(u - 0.012, v - h * 0.22, d + 0.006, w * 0.40, h * 0.52, 0.006, DROP + 0.18, glass, MAT_IRON);
+                leaning(u + 0.012, v - h * 0.32, d + 0.006, w * 0.38, h * 0.32, 0.006, DROP - 0.25, shade(glass, 1.3), MAT_IRON);
+                if (i % 2) leaning(u + 0.014, v + h * 0.36, d + 0.006, w * 0.25, h * 0.22, 0.006, 0.6, glass, MAT_IRON);
+            }
+        }
+        // The call plate, hanging from one screw with its wires out; the lower
+        // button is lit, on and off.
+        leaning(0.062, 1.17, FRONT + 0.088, 0.17, 0.34, 0.014, 0.20, RUIN_RAIL, MAT_IRON, EATEN);
+        leaning(0.070, 1.25, FRONT + 0.099, 0.08, 0.06, 0.010, 0.20, [0.02, 0.02, 0.02], MAT_IRON);
+        leaning(0.057, 1.11, FRONT + 0.099, 0.08, 0.06, 0.010, 0.20, RUIN_GLOW, MAT_IRON, 1.5, FAILING);
+        for (const [u, h, a] of [[0.074, 0.20, 0.25], [0.084, 0.13, -0.35], [0.05, 0.15, -0.1]])
+            leaning(u, 1.0 - h / 2 + 0.03, FRONT + 0.084, 0.010, h, 0.006, a, u > 0.08 ? [0.30, 0.06, 0.04] : wire, MAT_IRON);
+        // A lantern the last party in left hung by the door.
+        box(0.105, 0.125, 1.86, 1.90, FRONT + 0.07, FRONT + 0.14, RUIN_SEAM, MAT_IRON);
+        box(0.10, 0.13, 1.60, 1.82, FRONT + 0.105, FRONT + 0.135, [1.0, 0.50, 0.14], MAT_IRON, 0.75, 1.0);
+        box(0.096, 0.134, 1.82, 1.86, FRONT + 0.10, FRONT + 0.14, RUIN_SEAM, MAT_IRON);
+        const lamp = faceWorld(x, y, dir, 0.16, 1.7, FRONT + 0.16);
+        lanterns.push([lamp[0] / CELL, 1.7, lamp[2] / CELL, 1.0, 0.72, 0.34, 1.8]);
+
+        // What has grown over it: the forest's own leaves (ez-tree's sprigs),
+        // in clumps on the roof and falling from its corners, thick at one
+        // side and thin over the door, on stems that have found their way down.
+        box(-0.05, 1.05, TOP + 0.13, TOP + 0.16, -0.02, FRONT + 0.12, [0.20, 0.16, 0.09], MAT_DIRT);
+        let roll = hb(x * 7 + 3, y * 5 + 1) * 7919 + 17;
+        const rnd = () => { roll = (Math.imul(roll, 1103515245) + 12345) & 0x7fffffff; return (roll >>> 8) % 4096 / 4096; };
+        // a sprig with its stem at (u, v, d), growing the way a says (0 is up,
+        // pi is hanging), its tip coming out by lean metres; side turns it to
+        // lie along the housing's flank
+        const sprig = (u, v, d, size, a, lean, side = 0) => {
+            const sa = Math.sin(a), ca = Math.cos(a), w = size * 0.5, k = rnd(), layer = k < 0.62 ? 3 : 0;
+            const at3 = (p, q) => {
+                const l = (q * sa + p * ca) / CELL, o = q / size * lean / CELL;
+                const g = side ? faceWorld(x, y, dir, u + side * o, v + q * ca - p * sa, d + l) : faceWorld(x, y, dir, u + l, v + q * ca - p * sa, d + o);
+                return [g[0] / CELL, g[1], g[2] / CELL];
+            };
+            const c = faceWorld(x, y, dir, 0, 0, 0), e = side ? faceWorld(x, y, dir, side, 0, 0) : faceWorld(x, y, dir, 0, 0, 1);
+            const t = 0.75 + rnd() * 0.5;
+            addQuad(at3(-w, 0), at3(w, 0), at3(w, size), at3(-w, size), [e[0] - c[0], 1.2, e[2] - c[2]], 1.0,
+                [0.17 * t, 0.34 * t, 0.10 * t], MAT_LEAF_CARD, layer + 1, 0.7 + rnd() * 0.3, seed, true);
+        };
+        for (let i = 0; i < 46; i++) {
+            // the roof's own growth, crossed so that it has depth
+            const u = -0.03 + rnd() * 1.06, d = 0.05 + rnd() * (FRONT + 0.04), thick = 0.55 + 0.45 * Math.abs(u - 0.42) * 2;
+            const z = (0.34 + rnd() * 0.40) * thick, a = (rnd() - 0.5) * 1.3;
+            sprig(u, TOP + 0.12, d, z, a, (rnd() - 0.3) * 0.3);
+            if (i % 2) sprig(u, TOP + 0.12, d, z, a, 0.1, 1);
+        }
+        // a stem that wanders down from the eave, putting out leaves as it goes
+        const stem = (u, d, len, size, side = 0) => {
+            let v = TOP + 0.12, a = (rnd() - 0.5) * 0.5;
+            const end = v - len;
+            while (v > end) {
+                const seg = 0.13 + rnd() * 0.08, left = (v - end) / len, nu = (side ? d : u) + Math.sin(a) * seg / CELL;
+                if (side) box(u, u + 0.006, v - seg, v, Math.min(d, nu), Math.max(d, nu) + 0.006, [0.20, 0.14, 0.08], MAT_BARK);
+                else leaning((u + nu) / 2, v - seg / 2, d, 0.016, seg * 1.15, 0.012, Math.sin(a), [0.20, 0.14, 0.08], MAT_BARK);
+                const z = size * (0.55 + 0.45 * left) * (0.7 + rnd() * 0.6);
+                sprig(u, v, d + 0.006, z, Math.PI + a + (rnd() - 0.5) * 1.5, 0.05 + rnd() * 0.16, side);
+                if (rnd() < 0.7) sprig(u, v - seg / 2, d + 0.012, z * 0.8, Math.PI + (rnd() < 0.5 ? -1 : 1) * (0.7 + rnd() * 0.7), 0.04 + rnd() * 0.12, side);
+                v -= seg;
+                if (side) d = nu; else u = nu;
+                a = a * 0.5 + (rnd() - 0.5) * 0.9;
+            }
+        };
+        const EAVE = FRONT + 0.15;
+        for (const [u, len, size] of [[-0.03, 1.9, 0.50], [0.02, 1.15, 0.46], [0.07, 0.62, 0.42], [0.15, 0.34, 0.36], [0.24, 0.20, 0.30],
+            [0.43, 0.12, 0.26], [0.66, 0.16, 0.28], [0.90, 0.42, 0.36], [0.97, 0.95, 0.42], [1.03, 0.55, 0.44]])
+            stem(u, EAVE, len, size);
+        for (const u of [-0.026, 1.022])
+            for (let k = 0; k < 6; k++) stem(u, 0.06 + k * 0.125 + rnd() * 0.05, 0.35 + rnd() * rnd() * 2.0, 0.50, u < 0 ? -1 : 1);
+        for (const [u, d] of [[-0.02, FRONT + 0.16], [1.02, FRONT + 0.12]]) {
+            const f = faceWorld(x, y, dir, u, 0, d);
+            addBoulder(f[0] / CELL, f[2] / CELL, 0.12, 0.34, 0.10, seed);
+            addFernCluster(f[0] / CELL, f[2] / CELL, 0.34, [0.16, 0.38, 0.11], seed);
+            const g = faceWorld(x, y, dir, u + (u < 0.5 ? -0.12 : 0.12), 0, d - 0.22);
+            addEzTree(g[0] / CELL, g[2] / CELL, EZ_BUSHES[u < 0.5 ? 0 : 2], u < 0.5 ? 1.15 : 0.8, [0.20, 0.15, 0.10], [0.16, 0.34, 0.10], 41 + Math.round(u * 10), seed);
+        }
+        // the ground before the door, trodden bare
+        box(0.06, 0.94, -0.06, 0.004, FRONT + 0.10, 1.0, [0.24, 0.18, 0.11], MAT_DIRT);
     }
 
     // Crossed billboard-style animated procedural torch flame
@@ -1262,6 +1465,10 @@ function mapMesh(grid, env) {
         addBox(x + 0.72, 0.19, y + 0.60, 0.016, 0.06, 0.016, [1.0, 0.72, 0.30], MAT_WINDOW, 2.4, 1.0, seed);
         lanterns.push(light);
     };
+    // Whoever is lost here goes about it, as the town's walkers do the streets.
+    if (!town)
+        for (const w of grid.walkers || [])
+            if (WALKERS[w.look]) lost.push([WALKERS[w.look][0], w.x + 0.5, w.y + 0.5, 0, 1, 0, w.n]);
     // Those who live here, each by a light of their own: they look round at
     // whoever comes near, as the town's walkers do.
     if (!town)
@@ -1640,6 +1847,8 @@ function mapMesh(grid, env) {
                                 1.25 + (dh / 2 - dy2 - 0.5) * sc, y + 0.50,
                                 sc * 0.95, sc * 0.95, 0.03, wallCol, MAT_IRON, 0.55, 0.9, seed);
             }
+        } else if (c === '>' && trail) {
+            liftHead(x, y);
         } else if (c === '>') {
             // A real descending flight: 8 treads with 19 cm risers drop
             // 1.5 m into an open pit toward the nearest wall, flanked by
@@ -2162,8 +2371,18 @@ function mapMesh(grid, env) {
 
     if (trail) {
         // Seamless forest floor skirt stretching into the mist beyond the grid edges
-        addQuad([-8, -0.02, -8], [-8, -0.02, gh + 8], [gw + 8, -0.02, gh + 8], [gw + 8, -0.02, -8],
+        // but for the shaft the way down is in, which grass would close.
+        const skirt = (x0, y0, x1, y1) => addQuad([x0, -0.02, y0], [x0, -0.02, y1], [x1, -0.02, y1], [x1, -0.02, y0],
             [0, 1, 0], 0.5, [0.14, 0.21, 0.09], MAT_DIRT, 0, 0.72, 0.4);
+        const hy = rows.findIndex(r => r.includes('>'));
+        if (hy < 0) skirt(-8, -8, gw + 8, gh + 8);
+        else {
+            const hx = rows[hy].indexOf('>');
+            skirt(-8, -8, gw + 8, hy);
+            skirt(-8, hy + 1, gw + 8, gh + 8);
+            skirt(-8, hy, hx, hy + 1);
+            skirt(hx + 1, hy, gw + 8, hy + 1);
+        }
 
         // Dense procedural woodland ring outside the maze perimeter so no blank field ever shows
         const placeDeepTree = (gx, gz) => {
@@ -2389,8 +2608,11 @@ function mapMesh(grid, env) {
                         }
                     };
 
+                    // None before the lift's doors, where a branch would hide them.
+                    const lift = [0, 1, 2].some(k => at(x - 1, y - k) === '>' || at(x + 1, y - k) === '>');
                     // Edge trees are the densest cost in a maze;
                     // plant on ~45% of open faces (hash-varied).
+                    if (lift) continue;
                     if (isOpen(x, y - 1) && (hb(x * 17 + 1, y * 23 + 5) % 100) < 45) placeForestEdge(x + 0.5, y, 0, -1, 1);
                     if (isOpen(x, y + 1) && (hb(x * 19 + 2, y * 29 + 6) % 100) < 45) placeForestEdge(x + 0.5, y + 1, 0, 1, 2);
                     if (isOpen(x - 1, y) && (hb(x * 23 + 3, y * 31 + 7) % 100) < 45) placeForestEdge(x, y + 0.5, -1, 0, 3);
@@ -2613,6 +2835,7 @@ function mapMesh(grid, env) {
     // The town's people, where its streets put them (grid.places), in
     // metres, with the cloth they and the town's banners wear.
     let cloth = null, caped = 0;
+    const ownPaint = [];	// who among them has a texture of their own, by its layer
     if (town || lost.length) {
         if (town) pending.town = grid;
         const placeNpc = (name, gx, gz, yaw, scale = 0.96, phase = 0, walker = undefined, dyes = 0, hair = null, wear = name, suit = null) => {
@@ -2624,6 +2847,12 @@ function mapMesh(grid, env) {
             const base = vertices.length / VERTEX_FLOATS;
             const mv = mesh.verts;
             const uvCenter = wx;
+            let layer = -1;
+            if (!kit && OWN_TEXTURE.has(name) && mesh.image) {
+                layer = ownPaint.findIndex((p) => p.name === name);
+                if (layer < 0 && ownPaint.length < FOE_LAYERS) layer = ownPaint.push({ name, image: mesh.image }) - 1;
+            }
+            const paintU = (u) => (layer < 0 ? u : 2 + layer + Math.min(0.9995, Math.max(0.0005, u)));
             // Blender clip playback (tag 20) when this NPC has clips.
             let clipIdx = -1;
             if (mesh.clips && anim.length < MAX_ANIM_INSTANCES) {
@@ -2635,7 +2864,7 @@ function mapMesh(grid, env) {
                     const so = (k / 16) * 10;
                     skin.push(mesh.skin[so], mesh.skin[so + 1], mesh.skin[so + 2], mesh.skin[so + 3],
                         mesh.skin[so + 4], mesh.skin[so + 5], mesh.skin[so + 6], mesh.skin[so + 7],
-                        mesh.skin[so + 8], mesh.skin[so + 9]);
+                        paintU(mesh.skin[so + 8]), mesh.skin[so + 9]);
                 } else {
                     skin.push(Math.floor(Math.round(mv[k + 14]) / 100), 0, 0, 0, 1, (mesh.wingPivotY || 0) * scale, 0, 0, 0, 0);
                 }
@@ -2715,7 +2944,7 @@ function mapMesh(grid, env) {
     } else {
         pending.town = null;
     }
-    return finish(torches, lanterns, { anim, pending, shut, foePaint: kit ? kit.sheet : undefined, torchColour: dress ? dress.torchColour || null : null,
+    return finish(torches, lanterns, { anim, pending, shut, foePaint: kit ? kit.sheet : ownPaint, torchColour: dress ? dress.torchColour || null : null,
         motes: trouble ? trouble.motes || null : null, cloth });
 }
 
@@ -2828,13 +3057,16 @@ export function townPlaces(list) {
 export function townWalkers(list) {
     const rest = [], walkers = [];
     for (const p of Array.isArray(list) ? list : []) {
-        const m = Array.isArray(p) && /^walk:(\d+):(\d+):/.exec(p[0]);
+        const m = Array.isArray(p) && /^walk:(\d+):(\d+):(\w)/.exec(p[0]);
         if (!m) rest.push(p);
         else if (WALKERS[+m[2]] && Number.isFinite(p[1]) && Number.isFinite(p[2]))
-            walkers.push({ n: +m[1], look: +m[2], x: p[1], y: p[2] });
+            walkers.push({ n: +m[1], look: +m[2], way: m[3], x: p[1], y: p[2] });
     }
     return [rest, walkers];
 }
+
+// Who walks about, but not where: a step of theirs builds nothing again.
+export const walkersKey = (walkers) => (walkers || []).map((w) => w.n + ":" + w.look).join();
 
 // What is on a banner (shaders.js emblem): the town's sealed gate, the smiths'
 // hammer, the healers' sprig, and the warding eye that hangs where one fights.
@@ -2858,7 +3090,9 @@ export const VAULT_LOOK = {
 // How those who walk about look, by trade (dungeon_crawler lore.b), and in
 // which of their dyes (gear.js townLook): the lamplighter, the water carrier,
 // the watch, the mason, the shroud maker, the clerk, whose hair is white.
-const WALKERS = [["npc_townsfolk_b", 0], ["npc_townsfolk_c", 0], ["npc_guard", 0], ["npc_townsfolk_b", 2], ["npc_townsfolk", 1], ["npc_townsfolk_c", 2, [0.74, 0.74, 0.78]]];
+const WALKERS = [["npc_townsfolk_b", 0], ["npc_townsfolk_c", 0], ["npc_guard", 0], ["npc_townsfolk_b", 2], ["npc_townsfolk", 1], ["npc_townsfolk_c", 2, [0.74, 0.74, 0.78]],
+    // and those met lost below (nouns.tab): Ivo the mapmaker
+    ["noun_ivo", 0]];
 
 // Whether a corner of a townsperson's model, at k in v, is of their dark brown
 // hair: by its colour, on the head.

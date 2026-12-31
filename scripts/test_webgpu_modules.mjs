@@ -36,7 +36,7 @@ import { fightSongs } from "../OnlineResume/wwwroot/webgpu/burden-songs.js";
 import { createNesBgm, scaleTone, FM_PATCHES, TRACKS, planMoodLayers, planBattleSong, BATTLE_SONGS, CHIP_SONGS } from "../OnlineResume/wwwroot/webgpu/nes-bgm.js";
 import { Ym2612 } from "../OnlineResume/wwwroot/webgpu/md-chip.js";
 import { MdDriver, BANDS } from "../OnlineResume/wwwroot/webgpu/md-driver.js";
-import { meshBuilder, rankOf, strikeSpots, foeMarks, FALL_START, FALL_SECONDS } from "../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12";
+import { townWalkers as townWalkersOf, walkersKey, meshBuilder, rankOf, strikeSpots, foeMarks, FALL_START, FALL_SECONDS } from "../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12";
 import { VERTEX_FLOATS } from "../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=4";
 import {
     hallLevels,
@@ -951,7 +951,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=92"),
+    assert.ok(app.includes("webgpu3d.js?v=93"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -2494,7 +2494,7 @@ test("town: a generated town stands its people, hangs its cloth and dresses its 
     const walkers = npcs.filter((a) => a.walker !== undefined);
     assert.deepEqual(walkers.map((a) => [a.walker, a.wx, a.wz]), walking.map((w) => [w.n, (w.x + 0.5) * CELL, (w.y + 0.5) * CELL]),
         "and those who walk about are where the game has them");
-    assert.ok(/state\.walkers \|\| \[\]\)\.map\(\(w\) => w\.n \+ ":" \+ w\.look\)/.test(rendererSource()), "a step of theirs does not build the town again");
+    assert.ok(/"\|" \+ walkersKey\(state\.walkers\);/.test(rendererSource()), "a step of theirs does not build the town again");
     assert.ok(m.cloth && m.cloth.pieces.length >= 4, "banners");
     const { MAT_CLOTH } = await import("../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=5");
     const { EMBLEM } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");
@@ -2636,6 +2636,81 @@ test("scene-mesh: the lower pens are skin over alloy, lit by their vats, behind 
     const slit = door.lanterns.filter((l) => l[3] === PENS_GLOW[0] && l[4] === PENS_GLOW[1]);
     assert.equal(slit.length, 1, "its seam lets out the pens' amber");
     assert.ok(Math.abs(slit[0][0] - 3.5 * 2.8) < 0.5 && slit[0][2] < 2 * 2.8, "at the door, by the back wall");
+});
+
+test("mechanisms: whoever is lost feels along a wall, looks about, and jumps at once", async () => {
+    const { strayGoal, strayClip, stroll, TO_WALL } = await import("../OnlineResume/wwwroot/webgpu/mechanisms.js?v=4");
+    const rows = ["#####", "#...#", "#...#", "#####"], cell = 2.8;
+    const mid = strayGoal(rows, { x: 2, y: 2, way: "k" }, cell);
+    assert.deepEqual([mid.x, mid.z, mid.yaw], [2.5 * cell, 2.5 * cell, null], "they look about from the middle of their cell");
+    const wall = strayGoal(rows, { x: 2, y: 2, way: "h" }, cell);
+    assert.ok(Math.abs(wall.z - (2.5 + TO_WALL) * cell) < 1e-9 && wall.yaw === 0, "up to the wall that is there, and facing it");
+    assert.equal(strayGoal(rows, { x: 2, y: 2, way: "j" }, cell).yaw, undefined, "one who jumps turns to the party");
+    const inst = { _gait: 0 }, eye = { x: 2.5 * cell, z: 1.5 * cell };
+    for (let i = 0; i < 60; i++) stroll(inst, wall, cell, eye, 0.05);
+    assert.ok(Math.abs(inst._yaw) < 0.01, "the party beside them is not seen while they feel along it");
+    for (let i = 0; i < 60; i++) stroll(inst, strayGoal(rows, { x: 2, y: 2, way: "j" }, cell), cell, eye, 0.05);
+    assert.ok(Math.abs(Math.abs(inst._yaw) - Math.PI) < 0.1, "till they jump");
+
+    const one = { _gait: 0 };
+    assert.deepEqual([strayClip(one, "i", 10).does, strayClip(one, "i", 12).age], ["sit", 2], "a clip runs from when it began");
+    const up = strayClip(one, "k", 13);
+    assert.deepEqual([up.does, up.was[0], up.ease], ["look", "sit", 0], "one thing goes over into the next");
+    assert.equal(strayClip(one, "j", 13.1).does, "startle");
+    assert.equal(strayClip(one, "j", 13.2).ease, 1, "a jump is not waited for");
+    one._gait = 1;
+    assert.equal(strayClip(one, "h", 14).does, "adrift", "who is on the way still walks");
+});
+
+test("scene-mesh: whoever is lost on a floor stands there in a paint of their own", async () => {
+    const [rest, walkers] = townWalkersOf([["walk:0:6:h", 2, 1, 2, 1]]);
+    assert.deepEqual([rest.length, walkers], [0, [{ n: 0, look: 6, way: "h", x: 2, y: 1 }]]);
+    assert.equal(walkersKey(walkers), walkersKey([{ ...walkers[0], way: "w", x: 3 }]), "a step of theirs is the same floor");
+    assert.notEqual(walkersKey(walkers), walkersKey([]), "one gone is not");
+    const verts = new Float32Array(3 * 16), skin = new Float32Array(3 * 10).fill(0.25);
+    for (let i = 0; i < 3; i++) verts.set([i, i === 2 ? 1.7 : 0, 0, 0, 0, 1, 0.25, 0.25, 1, 1, 1, 1, 15, 0, 0, 1], i * 16);
+    const asked = [], image = {};
+    const env = { models: { get: (n) => (n === "noun_ivo" ? { verts, skin, indices: new Uint32Array([0, 1, 2]), clips: { idle: {}, adrift: {} }, image } : undefined), load: (n) => asked.push(n) } };
+    const m = meshBuilder({ kind: "dungeon", rows: ["#####", "#...#", "#####"], walkers }, env);
+    const his = m.anim.find((a) => a.name === "noun_ivo");
+    assert.ok(his && his.walker === 0 && Math.abs(his.wx - 2.5 * 2.8) < 1e-6, "in the cell the game says");
+    assert.deepEqual(m.foePaint.map((p) => p.name), ["noun_ivo"], "with his picture on a layer");
+    assert.ok([...m.skin].some((v) => v > 2 && v < 3), "which his corners name");
+    assert.equal(meshBuilder({ kind: "dungeon", rows: ["#####", "#...#", "#####"], walkers: [] }, env).anim.length, 0, "and nobody where there is nobody");
+    // A body that has yet to come is asked for, and the floor kept to be built again with it, whatever floor it is.
+    for (const kind of ["stair", "cistern", "vault", "ruin", "pens", "abyss", "trail"]) {
+        const grid = { kind, rows: ["#####", "#...#", "#####"], walkers }, none = { models: { get: () => undefined, load: (n) => asked.push(n) } };
+        asked.length = 0;
+        assert.equal(meshBuilder(grid, none).pending.dungeon, grid, `${kind} is kept`);
+        assert.ok(asked.includes("noun_ivo"), `and he is asked for in ${kind}`);
+    }
+});
+
+test("scene-mesh: the way into the vault is a lift shaft, open to the bottom, with steps built down it", async () => {
+    const { MAT_DIRT, MAT_IRON, MAT_PANEL, MAT_LEAF_CARD } = await import("../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=4");
+    const rows = ["#########", "###...#>#", "###.....#", "#HE.....#", "#########"];
+    const m = meshBuilder({ kind: "trail", rows }), CELL = 2.8;
+    const lit = [];
+    let steps = 0, cover = 0, sprigs = 0, clean = 0, rusted = 0;
+    for (let i = 0; i < m.indices.length; i += 3) {
+        const v = [0, 1, 2].map(k => m.vertices.slice(m.indices[i + k] * VERTEX_FLOATS, (m.indices[i + k] + 1) * VERTEX_FLOATS));
+        const xs = v.map(p => p[0] / CELL), ys = v.map(p => p[1]), zs = v.map(p => p[2] / CELL);
+        const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+        const inside = cx > 7 && cx < 8 && cz > 1 && cz < 1.6;
+        if (inside && Math.max(...ys) < -1.5 && v[0][4] > 0.9) steps++;
+        // grass over the shaft: earth, facing up, at the ground, across its middle
+        if (v[0][12] === MAT_DIRT && Math.abs(ys[0]) < 0.05 && Math.min(...xs) < 7.4 && Math.max(...xs) > 7.6
+            && Math.min(...zs) < 1.2 && Math.max(...zs) > 1.5) cover++;
+        const near = cx > 6.9 && cx < 8.1 && cz > 1 && cz < 2;
+        if (near && v[0][12] === MAT_LEAF_CARD && v[0][13] > 0.5 && Math.min(...ys) > 1) sprigs++;
+        if (near && v[0][12] === MAT_PANEL && Math.min(...ys) >= 0) v[0][13] < 0 ? rusted++ : clean++;
+        if (v[0][12] === MAT_IRON && !inside && cx > 7.2 && cx < 7.8 && ys[0] > 2.2 && ys[0] < 2.5 && v[0][13] > 1) lit.push(cx);
+    }
+    assert.equal(cover, 0, "no grass lies over it");
+    assert.ok(steps > 4, "steps go down it");
+    assert.ok(lit.length > 0 && lit.every(u => u > 7.65), "of the lamps for its floors only the last is lit");
+    assert.ok(sprigs > 100, "the forest's own leaves hang from it");
+    assert.ok(rusted > 0 && clean === 0, "all its sheet metal has rusted");
 });
 
 test("scene-mesh: a trail fight is fought under a moving sky, the ground one way and the clouds the other", async () => {
@@ -3137,6 +3212,7 @@ test("creatures: each has its model, its texture, its clips, and a letter to be 
     const dir = path.resolve(import.meta.dirname, "../OnlineResume/wwwroot/webgpu/models");
     assert.ok(letters.every((name) => m.OWN_TEXTURE.has(name)), "every monster is one of these");
     for (const name of m.OWN_TEXTURE) {
+        if (name.startsWith("noun_")) continue;     // people, who are not fought
         assert.ok(letters.includes(name), `${name} has a letter`);
         assert.equal(fs.readFileSync(path.join(dir, `${name}_tex.webp`)).toString("latin1", 8, 12), "WEBP", `${name} has a texture`);
         const mesh = await loadModel(name);

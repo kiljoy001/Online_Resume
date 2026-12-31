@@ -2,8 +2,8 @@
 // 1) Translucent additive NeDO magical silk cloth ribbons
 // 2) Instanced 3D Blender-sculpted musical notes (eighth, beamed, treble clef) for Bellringer spells
 
-import { stageMove, pose } from "./moves.js?v=2";
-export { MOVE_FX, WEAPON_MOVES } from "./moves.js?v=2";
+import { stageMove, pose } from "./moves.js?v=3";
+export { MOVE_FX, WEAPON_MOVES } from "./moves.js?v=3";
 
 const VERTEX_BUFFER_LAYOUT = [{
     arrayStride: 64,

@@ -18,6 +18,9 @@
 //          comes near, and are gone.
 //   shadow parts { pos, move }: a shadow on a wall with nobody to cast it,
 //          that slides away when it is seen.
+//   shade  parts { pos, move, stays }: the dark passenger (dungeon_crawler
+//          folk.m) on its wall. It goes along it as shadow does, unless it
+//          stays: then it is the taller the nearer the party comes.
 //   hum    parts { pos, lantern }: pipes that swell with light and sound
 //          when the party stands near.
 //   rise   one part: water that creeps up while the party stays on the floor.
@@ -42,6 +45,8 @@ export const SCURRY_NEAR = 5.0;	// inside the party's own light
 export const SCURRY_SECONDS = 0.6;
 export const SHADOW_NEAR = 5.5;	// on a wall the party's light reaches
 export const SHADOW_SECONDS = 3.4;
+export const SHADE_NEAR = 7.4;
+export const SHADE_SECONDS = 2.2;
 export const HUM_NEAR = 6.5;
 export const HUM_SECONDS = 4.0;
 export const HUM_REST = 14;
@@ -144,6 +149,14 @@ const STEP = {
             out.sounds.push("breath");
         }
     },
+    shade(inst, st, now, view, out) {
+        const p = inst.parts[0], d = dist(view, p.pos);
+        if (p.stays) st.close = clamp01((SHADE_NEAR - d) / (SHADE_NEAR - 2.5));
+        if (st.t === undefined && d < SHADE_NEAR && inView(view, p.pos)) {
+            st.t = now;
+            out.sounds.push("breath");
+        }
+    },
     hum(inst, st, now, view, out) {
         const ready = st.t === undefined || now - st.t > HUM_REST;
         if (ready && inst.parts.some((p) => dist(view, p.pos) < HUM_NEAR)) {
@@ -212,6 +225,13 @@ export function omenBones(inst, now) {
             const slide = k * k, gone = clamp01((k - 0.7) / 0.3);
             return boneMatrix({ pivot, move: [p.move[0] * slide, 0, p.move[1] * slide],
                 scale: [1, 1 - 0.99 * gone] }, 1);
+        }
+        case "shade": {
+            if (p.stays) return boneMatrix({ pivot, scale: [1, 1 + 0.3 * (st.close || 0)] }, 1);
+            if (st.t === undefined) return boneMatrix({}, 0);
+            // still a moment, as one caught; then off along the wall
+            const k = clamp01((now - st.t - 0.35) / SHADE_SECONDS), gone = clamp01((k - 0.75) / 0.25);
+            return boneMatrix({ pivot, move: [p.move[0] * k * k, 0, p.move[1] * k * k], scale: [1, 1 - 0.99 * gone] }, 1);
         }
         case "rise": {
             const k = st.t === undefined ? 0 : clamp01((now - st.t) / RISE_SECONDS);

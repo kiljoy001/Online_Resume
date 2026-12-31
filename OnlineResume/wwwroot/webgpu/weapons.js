@@ -7,7 +7,7 @@
 // (scripts/build_clips.py), in the right hand.  A bow is in the left,
 // made as it hangs there: its limbs along z and the string above.
 
-import { flightOf } from "./moves.js?v=2";
+import { flightOf } from "./moves.js?v=3";
 
 const RAD = Math.PI / 180;
 
@@ -166,8 +166,8 @@ export function throwing(age, swing, land, flight) {
 
 // Whether the thing has left the hand, "since" seconds after it was let go: a
 // boomerang on its way.
-export function away(kind, since) {
-    return since >= 0 && since < flightOf(kind) - 0.03;
+export function away(move, since) {
+    return since >= 0 && since < flightOf(move) - 0.03;
 }
 
 export const leftHanded = (kind) => kind === "bow";

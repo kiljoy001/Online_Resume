@@ -8,17 +8,17 @@
 // wanted was in (town: null when the grid is no town), so the renderer can
 // build it again when they arrive.
 
-import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=15";
+import { MONSTER_MAP, MAX_ANIM_INSTANCES, BAKED_PROPS, FOE_LAYERS, OWN_TEXTURE, PARTY_Z, stageSpot, stageScale, stageShade } from "./models.js?v=16";
 import { biomeFromKind, planDungeonBlocks, appendBlockToMesh, appendBlockLights } from "./dungeon-blocks.js?v=2";
 import { EZ_OAK, EZ_PINE, EZ_ASPEN, EZ_BUSHES } from "./ez-tree.js?v=1";
 import {
     ladderEnds, hallLevels, layoutKey, rotatePoint, LEVER_SECONDS, SEAL_SECONDS, DOOR_SECONDS, LEAF_SECONDS, GATE_SECONDS,
     STOREY, levelMaps, ladderSide, hallFires,
 } from "./mechanisms.js?v=8";
-import { weaponShape, handOf, leftHanded } from "./weapons.js?v=3";
+import { weaponShape, handOf, leftHanded } from "./weapons.js?v=4";
 import { gearLook, townLook } from "./gear.js?v=5";
 import { capeOf, MAX_WEARERS } from "./capes.js?v=4";
-import { burdenDresser } from "./burdens.js?v=4";
+import { burdenDresser, facePoint } from "./burdens.js?v=4";
 import { troubleDresser } from "./town-trouble.js?v=3";
 import { STYLES, DOOR_FRONTS, styleOf, putPart, roofOf, putRoof } from "./town-kit.js?v=3";
 import {
@@ -616,6 +616,42 @@ function mapMesh(grid, env) {
         addBox, addCylinder, isOpen, hb, H, lanterns, CELL, rig, omen,
         wallBox: (...a) => wallBox(...a),
     });
+    // The dark passenger (dungeon_crawler folk.m), when it is on a wall here:
+    // the cell of the wall, its side, and whether it will stay there.
+    const shade = town ? null : (grid.places || []).flatMap(([name, x, y]) => {
+        const m = /^shade:([0-3]):([01])$/.exec(name);
+        return m ? [{ x, y, dir: +m[1], stays: m[2] === "1" }] : [];
+    })[0] || null;
+    function shadeOn({ x, y, dir, stays }) {
+        const inst = omen("shade", x + "," + y + "," + dir + ":" + stays);
+        if (inst) {
+            const [bx, bz] = facePoint(x, y, dir, 0.5, 0.01), [ax, az] = facePoint(x, y, dir, 1.5, 0.01);
+            inst.parts.push({ pos: [bx * CELL, bz * CELL], move: [(ax - bx) * CELL, (az - bz) * CELL], stays });
+            rig(inst.slot, 0);
+        }
+        // The wall behind it is lit, from nowhere, so that it can be seen.
+        const [lx, lz] = facePoint(x, y, dir, 0.5, 0.62);
+        lanterns.push([lx, 1.7, lz, 1.0, 0.62, 0.30, 3.4, 5.5, 18]);
+        // Somebody tall in a long coat, by the half-width of them at each
+        // height; then the arms, held a little off, and too long.
+        const dark = [0.003, 0.003, 0.005];
+        const across = [[0, 0.115], [0.25, 0.085], [0.7, 0.070], [1.15, 0.058], [1.5, 0.078], [1.72, 0.085], [1.80, 0.030],
+            [1.88, 0.028], [1.94, 0.044], [2.04, 0.050], [2.13, 0.040], [2.19, 0.012]];
+        const strip = (u0, u1, v0, v1) => wallBox(x, y, dir, u0, u1, v0, v1, 0.0, 0.014, dark, MAT_PLASTER, 0, 0.2, 0.5);
+        const STEP = 0.05;
+        for (let v = 0; v < 2.19; v += STEP) {
+            const i = across.findIndex(([h]) => h > v), [h0, w0] = across[i - 1], [h1, w1] = across[i];
+            const w = w0 + (w1 - w0) * (v - h0) / (h1 - h0);
+            strip(0.5 - w, 0.5 + w, v, v + STEP);
+        }
+        for (const s of [-1, 1])
+            for (let v = 0.62; v < 1.70; v += STEP) {
+                const k = (1.70 - v) / 1.08, mid = 0.5 + s * (0.078 + 0.075 * k), w = 0.016 - 0.004 * k;
+                if (v > 0.82) strip(mid - w, mid + w, v, v + STEP);
+                else for (const f of [-1, 0, 1]) strip(mid + f * 0.013 - 0.004, mid + f * 0.013 + 0.004, v, v + STEP);
+            }
+        if (inst) rig();
+    }
     // The floor's torches, when its burden puts them out (omens.js snuff):
     // each flame drawn as a bone that shrinks to nothing.
     let snuffInst = null, snuffN = 0;
@@ -2141,6 +2177,10 @@ function mapMesh(grid, env) {
                 wallBox(x, y, dir, 0, 1, H - 0.22, H, 0, 0.12, RUIN_RAIL, MAT_PANEL, 0, 0.8, seed);
                 return;
             }
+            // What the dark passenger is on is bare wall, and lit from beside.
+            const here = shade && shade.dir === dir ? [x - shade.x, y - shade.y] : null;
+            if (here && !here[0] && !here[1]) return;
+            const beside = here && (dir % 2 ? here[1] === 1 && !here[0] : here[0] === 1 && !here[1]);
             if (ruin) {
                 ruinWall(x, y, dir, seed);
                 return;
@@ -2179,8 +2219,8 @@ function mapMesh(grid, env) {
             // Place torches at spaced intervals (alternating sides, not every wall)
             // and none where a maze is dark.
             const lit = at(dir === 1 ? x + 1 : dir === 3 ? x - 1 : x, dir === 0 ? y - 1 : dir === 2 ? y + 1 : y);
-            if (((x * 3 + y * 5 + dir) & 3) === 0 && lit !== ',' && at(x, y) !== 'D') {
-                if (!dress || dress.keepTorch(x, y, dir))
+            if ((beside || ((x * 3 + y * 5 + dir) & 3) === 0) && lit !== ',' && at(x, y) !== 'D') {
+                if (!dress || beside || dress.keepTorch(x, y, dir))
                     addTorch(x, y, dir, seed);
                 else // a cold bracket where the torch was
                     wallBox(x, y, dir, 0.47, 0.53, 1.62, 1.80, 0, 0.12, [0.16, 0.15, 0.15], MAT_IRON, 0, 0.8, seed);
@@ -2451,7 +2491,8 @@ function mapMesh(grid, env) {
                         if (c === 'D') secretJoint(x, y, d);
                         // A burden marks the wall whether or not a block
                         // dresses it; a secret door is left plain.
-                        if (dress && c !== 'D' && !overAir(x, y, d)) lifted(isHigh(nx, ny), () => dress.wall(x, y, d));
+                        if (shade && shade.x === x && shade.y === y && shade.dir === d) shadeOn(shade);
+                        else if (dress && c !== 'D' && !overAir(x, y, d)) lifted(isHigh(nx, ny), () => dress.wall(x, y, d));
                     }
                 }
                 const townPerimeter = x === 0 || x === gw - 1 || y === 0 || y === gh - 1;
@@ -3066,7 +3107,9 @@ export function townWalkers(list) {
 }
 
 // Who walks about, but not where: a step of theirs builds nothing again.
-export const walkersKey = (walkers) => (walkers || []).map((w) => w.n + ":" + w.look).join();
+// What is on a wall (shade) is built where it is, so its going elsewhere does.
+export const walkersKey = (walkers, places) => (walkers || []).map((w) => w.n + ":" + w.look).join() +
+    (places || []).filter((p) => String(p[0]).startsWith("shade:")).map((p) => "|" + p.slice(0, 3)).join("");
 
 // What is on a banner (shaders.js emblem): the town's sealed gate, the smiths'
 // hammer, the healers' sprig, and the warding eye that hangs where one fights.

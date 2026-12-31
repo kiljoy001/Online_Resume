@@ -440,4 +440,22 @@ id=first-litter
 	text="The first thing the pens bred.  Everything else down here is its kin."
 	shape=warden
 
+id=dark-passenger
+	name=The Dark Passenger
+	physical=18
+	agility=16
+	willpower=22
+	charisma=22
+	intelligence=16
+	health=random:[56,66]
+	abilities=into-the-wall long-reach ride-along dread-note
+	ai=lurker
+	target=weakest
+	loot=dawn-cordial:35 lamp-crown:20 quiet-treads:20 glass-amulet:20
+	xp=60
+	gold=random:[14,28]
+	boss=0
+	text="A shadow with nobody to cast it.  It has been walking beside you for some time."
+	shape=pilgrim
+
 # end

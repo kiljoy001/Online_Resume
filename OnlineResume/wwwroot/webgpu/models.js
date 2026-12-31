@@ -26,13 +26,14 @@ export const MONSTER_MAP = {
     o: "lens_wisp",
     a: "pale_attendant",
     z: "custodian",
+    n: "dark_passenger",
 };
 
 // Monsters with a texture of their own (NAME_tex.webp) in place of a tile on
 // creature_atlas.png.  They are fetched when met, and at most FOE_LAYERS kinds
 // in a fight are textured; past that a kind is painted by the vertex.
 export const OWN_TEXTURE = new Set(["pen_whelp", "stitched_hound", "vat_born", "graft_mother",
-    "first_litter", "rust_tender", "lens_wisp", "pale_attendant", "custodian",
+    "first_litter", "rust_tender", "lens_wisp", "pale_attendant", "custodian", "dark_passenger",
     "rat", "hound", "moth", "crow", "eel", "pilgrim", "sentinel", "warden",
     // and the people met lost below, one to a floor
     "noun_ivo"]);
@@ -49,7 +50,7 @@ export const PARTY_Z = 2.30;
 const STAGE_HEIGHT = {
     rat: 2.4, hound: 2.9, moth: 2.9, crow: 2.6, eel: 3.1, pilgrim: 3.4, sentinel: 3.6, warden: 4.1,
     pen_whelp: 2.3, stitched_hound: 3.0, vat_born: 3.2, graft_mother: 3.9, first_litter: 4.2,
-    rust_tender: 3.1, lens_wisp: 2.6, pale_attendant: 3.4, custodian: 4.2,
+    rust_tender: 3.1, lens_wisp: 2.6, pale_attendant: 3.4, custodian: 4.2, dark_passenger: 4.0,
 };
 
 /** How much of the stage's light a monster takes: the hollow pilgrim keeps to

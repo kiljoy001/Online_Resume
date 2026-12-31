@@ -319,6 +319,32 @@ test("moves: what flies leaves the hand and comes to each in turn", async () => 
             if (la > 0.03 && lc > 0.03) assert.ok((a[0] * c[0] + a[1] * c[1]) / la / lc > 0.8, `${kind} turns a corner at ${i * 5} ms`);
         }
     }
+    // A strike with a bow or a boomerang in the hand is a shot or a throw: every
+    // skill of the body has one of its own, done from where the hero stands.
+    const own = fs.readFileSync(path.resolve(import.meta.dirname, "../../dungeon_crawler/data/abilities.tab"), "utf8").split(/^(?=id=)/m)
+        .filter((b) => /^\tclass=physical$/m.test(b) && /^\towner=(Warden|Wayfarer)$/m.test(b) && !/^\tarm=/m.test(b)).map((b) => b.match(/^id=(\S+)/)[1]);
+    assert.ok(own.length >= 17, `${own.length} of them`);
+    for (const id of [...own, "phantom-rend", "phantom-flense", "phantom-host"]) for (const kind of ["bow", "boomerang", "great-boomerang"]) {
+        const name = m.doneWith(id, kind), parts = m.moveOf(name).slice(3);
+        assert.notEqual(name, id, `${id} has a way of its own with a ${kind}`);
+        assert.ok(m.staysBack(m.moveClip(name)), `${id} with a ${kind} is done from afar`);
+        assert.ok(!parts.some((b) => ["fx_sword", "fx_maul", "fx_axe", "fx_knives"].includes(b.m)), `${id} with a ${kind} swings nothing else`);
+        if (kind === "bow") assert.equal(m.flightOf(name), 0, "a bow stays in the hand");
+        else if (own.includes(id)) assert.ok(m.flightOf(name) > 0 && m.flightOf(name) <= 1.05, `${id} throws the ${kind}, and it comes back`);
+        const w = m.reachOf(name, 3);
+        assert.ok(w[2] <= (m.flightOf(name) ? m.THROWN : m.LONGEST) + 1e-9, `${id} with a ${kind} has them all struck in time`);
+    }
+    for (const kind of ["bow", "boomerang", "great-boomerang"]) {
+        const seen = new Map([[m.moveOf(kind).slice(3).map((b) => `${b.m} ${b.p} ${b.at}`).sort().join("|"), "a plain attack"]]);
+        for (const name of Object.keys(m.FAR).filter((n) => n.endsWith("@" + kind))) {
+            const key = m.FAR[name].slice(3).map((b) => `${b.m} ${b.p} ${b.at}`).sort().join("|");
+            assert.ok(!seen.has(key), `${name} is shown as ${seen.get(key)} is`);
+            seen.set(key, name);
+        }
+    }
+    assert.equal(m.doneWith("Throat cut", "bow"), "throat-cut@bow", "by the name on the page as well");
+    assert.equal(m.doneWith("cleave", "axe"), "cleave", "what is swung is swung");
+    assert.equal(m.doneWith("ember-lance", "bow"), "ember-lance", "and a spell is a spell");
     const arrow = m.stageMove("bow", { targets: [targets[0]], from }, 0)[0];
     assert.ok(near(m.pose(arrow, 0), ...from, 0.05) && near(m.pose(arrow, 0.14), 3, 1.3, -1.2, 0.1), "an arrow goes from the hand to the mark");
     // All of them, all the way through, are somewhere, and on the stage.
@@ -951,7 +977,7 @@ test("title music: first gesture starts the hymn and the module is cache-busted"
         "../OnlineResume/Components/App.razor"), "utf8");
     assert.ok(!app.includes("webgpu3d.js?v=15"),
         "the week-long browser cache must not keep serving the old renderer");
-    assert.ok(app.includes("webgpu3d.js?v=93"),
+    assert.ok(app.includes("webgpu3d.js?v=94"),
         "renderer module URL carries the new cache version");
     const src = rendererSource();
     assert.ok(src.includes('window.addEventListener("pointerdown", unlock, { capture: true, passive: true })'),
@@ -2229,6 +2255,48 @@ test("omens: the litter runs for the wall and is gone; the shadow walks only onc
     assert.ok(gone[1] < 0.05, "and gone");
 });
 
+test("omens: the dark passenger goes off along the wall when it is looked at, until the time it stays", async () => {
+    const { trackOmens, stepOmens, omenBones, SHADE_NEAR, SHADE_SECONDS } = await omensModule();
+    const seen = new Map();
+    const goes = omenInst("shade", [{ pos: [0, 10], move: [2.8, 0], stays: false }]);
+    const stays = { ...omenInst("shade", [{ pos: [0, 10], move: [2.8, 0], stays: true }]), key: "stays" };
+    trackOmens(seen, [goes, stays]);
+    let out = stepOmens(seen, [goes], 0, viewAt(0, 10 - SHADE_NEAR - 1, 0, 10));
+    assert.deepEqual(out.sounds, [], "far off it only stands there");
+    out = stepOmens(seen, [goes], 1, viewAt(0, 10 - SHADE_NEAR + 1, 0, -20));
+    assert.deepEqual(out.sounds, [], "nor does it stir behind them");
+    out = stepOmens(seen, [goes], 2, viewAt(0, 10 - SHADE_NEAR + 1, 0, 10));
+    assert.deepEqual(out.sounds, ["breath"], "near and looked at, it breathes");
+    assert.ok(near3(boneApply(omenBones(goes, 2.2)[0], [0, 1.9, 10]), [0, 1.9, 10]), "is still a moment");
+    const head = boneApply(omenBones(goes, 2.35 + SHADE_SECONDS * 0.7)[0], [0, 1.9, 10]);
+    assert.ok(head[0] > 0.5 && head[0] < 2.8 && head[2] === 10, "goes off along the wall");
+    assert.ok(boneApply(omenBones(goes, 2.4 + SHADE_SECONDS)[0], [0, 1.9, 10])[1] < 0.05, "and is gone");
+    const tall = (d) => { stepOmens(seen, [stays], 9, viewAt(0, 10 - d, 0, 10)); return boneApply(omenBones(stays, 20)[0], [0, 2, 10]); };
+    assert.ok(near3(tall(SHADE_NEAR + 1), [0, 2, 10]), "the time it stays, it does not go");
+    assert.ok(tall(4)[1] > 2.05 && tall(2)[1] > tall(4)[1], "and is the taller the nearer they come");
+});
+
+test("floor: the dark passenger is on the wall the scene says, and its going elsewhere builds the floor again", async () => {
+    const { walkersKey, townPlaces, townWalkers } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");
+    const env = { models: { get: () => undefined, load() {} } };
+    const build = (places) => meshBuilder({ kind: "dungeon:hall", rows: wideFloor, places }, env);
+    const shades = (m) => m.anim.filter((a) => a.type === "shade");
+    assert.equal(shades(build([])).length, 0, "no wall has a shadow of its own accord");
+    // the pillar at 6,6, seen from the south
+    const m = build([["shade:2:0", 6, 6, 6, 6]]), [one] = shades(m);
+    assert.ok(one && shades(m).length === 1, "one wall has it");
+    assert.ok(near3([...one.parts[0].pos, 0], [6.5 * 2.8, 7.01 * 2.8, 0], 1e-3), "on the side of the cell it was put");
+    assert.equal(one.parts[0].stays, false);
+    assert.equal(m.lanterns.length, build([]).lanterns.length + 1, "and there is light on that wall to see it by");
+    assert.equal(shades(build([["shade:2:1", 6, 6, 6, 6]]))[0].parts[0].stays, true, "and whether it will go is the game's to say");
+    assert.equal(shades(build([["shade:9:1", 6, 6, 6, 6]])).length, 0, "a side there is not has nothing");
+    const [rest, walking] = townWalkers([["shade:2:0", 6, 6, 6, 6]]);
+    assert.equal(walking.length, 0);
+    assert.deepEqual(townPlaces(rest).npcs, [], "it is nobody to talk to");
+    assert.notEqual(walkersKey([], [["shade:2:0", 6, 6, 6, 6]]), walkersKey([], [["shade:2:0", 9, 6, 9, 6]]), "elsewhere is another floor to build");
+    assert.equal(walkersKey([], [["npc:town-gate", 6, 6, 6, 6]]), "", "but not for those who do not move");
+});
+
 test("omens: the pipes swell and sing when the party stands near; the water creeps up while it stays", async () => {
     const { trackOmens, stepOmens, omenBones, HUM_NEAR, HUM_SECONDS, HUM_REST, RISE_SECONDS, RISE_METRES } = await omensModule();
     const seen = new Map();
@@ -2494,7 +2562,7 @@ test("town: a generated town stands its people, hangs its cloth and dresses its 
     const walkers = npcs.filter((a) => a.walker !== undefined);
     assert.deepEqual(walkers.map((a) => [a.walker, a.wx, a.wz]), walking.map((w) => [w.n, (w.x + 0.5) * CELL, (w.y + 0.5) * CELL]),
         "and those who walk about are where the game has them");
-    assert.ok(/"\|" \+ walkersKey\(state\.walkers\);/.test(rendererSource()), "a step of theirs does not build the town again");
+    assert.ok(/"\|" \+ walkersKey\(state\.walkers, state\.townPlaces\);/.test(rendererSource()), "a step of theirs does not build the town again");
     assert.ok(m.cloth && m.cloth.pieces.length >= 4, "banners");
     const { MAT_CLOTH } = await import("../OnlineResume/wwwroot/webgpu/mesh-writer.js?v=5");
     const { EMBLEM } = await import("../OnlineResume/wwwroot/webgpu/scene-mesh.js?v=12");

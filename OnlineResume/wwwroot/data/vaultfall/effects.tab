@@ -167,4 +167,14 @@ id=cure
 	chance=100
 	text="Burning, bleeding and poison are gone."
 
+id=in-the-wall
+	name=In the wall
+	kind=hide
+	stat=
+	delta=0
+	magnitude=35
+	turns=3
+	chance=100
+	text="Flat in the shadows on the wall, and hard to hit with anything but fire."
+
 # end

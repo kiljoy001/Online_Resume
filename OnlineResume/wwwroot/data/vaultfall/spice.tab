@@ -2727,3 +2727,43 @@ id=news-count2
 id=news-barn-lock
 	category=news.barn-lock
 	text="You found the lock off the barn. It was locked, wasn't it? Yes. We all thought it was. Nobody liked to be the one to say."
+
+id=folk-lamplighter-casts-1
+	category=folk.lamplighter.casts
+	text="You know how your shadow goes round you when you pass a lamp?  I've seen one that didn't, down on the stair.  My gran said it was {who}'s."
+
+id=folk-carrier-casts-1
+	category=folk.carrier.casts
+	text="I don't look at walls when I'm below.  There's a shadow down there with nobody in front of it.  They say it was {who}'s, once."
+
+id=folk-watch-casts-1
+	category=folk.watch.casts
+	text="Count your shadows down there.  I'm serious.  Two of ours did, and got one over.  The old men call it {what}."
+
+id=folk-mason-casts-1
+	category=folk.mason.casts
+	text="There's a shadow in the vault that belongs to {who}, and {who}'s been gone since before this town.  Light doesn't bother it.  Fire does."
+
+id=folk-shrouds-casts-1
+	category=folk.shrouds.casts
+	text="We never buried {who}.  There was only the shadow left, on the wall at {place}, and then one morning that had gone too."
+
+id=folk-clerk-casts-1
+	category=folk.clerk.casts
+	text="The register has {who} going in to set the seal at {place}, and only a shadow coming out.  I assumed it was a joke.  Clerks do make them."
+
+id=folk-stair-warden-casts-1
+	category=folk.stair-warden.casts
+	text="Something goes past me on the wall some nights.  It walks the way {who} walked.  I say good evening, and it has never answered."
+
+id=folk-cistern-girl-casts-1
+	category=folk.cistern-girl.casts
+	text="There's a shadow that does what it likes.  I waved at it.  It waved with the wrong hand."
+
+id=folk-ash-pilgrim-casts-1
+	category=folk.ash-pilgrim.casts
+	text="{who} went through to the other side and the shadow stayed here.  Bring fire if you meet it.  It can't keep to the wall when it's burning."
+
+id=folk-road-stranger-casts-1
+	category=folk.road-stranger.casts
+	text="If a shadow slides off when you look at it, let it go.  It'll do that twice.  I wouldn't be near it the third time."

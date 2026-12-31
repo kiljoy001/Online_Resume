@@ -234,6 +234,37 @@ CREATURES = {
         (0.64, {"root": (0, 0, 0, 0, 0, 0.08), "skirt": (4, 0, 0), "chest": (18, 0, 0), "head": (4, 0, 12)}),
     ], {"skirt": (-4, 0, 0), "chest": (-10, 10, 0), "head": (-14, 0, 22), "arm_l": (-8, 0, 0), "arm_r": (-8, 0, 0)}),
 
+    # a shadow stands stiller than a man does, and its reach is not one arm long
+    "dark_passenger": ({
+        "root": ROOT,
+        "chest": ("root", (0, 0.58, 0.00), (0, 0.80, 0.00), 0.10),
+        "head": ("chest", (0, 0.88, 0.01), (0, 0.96, 0.02), 0.06),
+        "arm_l": ("chest", (0.10, 0.80, -0.01), (0.115, 0.68, -0.02), 0.035),
+        "fore_l": ("arm_l", (0.118, 0.65, -0.01), (0.130, 0.50, 0.01), 0.033),
+        "hand_l": ("fore_l", (0.125, 0.47, 0.025), (0.118, 0.41, 0.035), 0.025),
+        "arm_r": ("chest", (-0.10, 0.80, -0.01), (-0.115, 0.68, -0.02), 0.035),
+        "fore_r": ("arm_r", (-0.118, 0.65, -0.01), (-0.130, 0.50, 0.01), 0.033),
+        "hand_r": ("fore_r", (-0.125, 0.47, 0.025), (-0.118, 0.41, 0.035), 0.025),
+        "coat": ("root", (0, 0.54, -0.01), (0, 0.26, -0.01), 0.10),
+        "leg_l": ("root", (0.05, 0.40, -0.02), (0.06, 0.03, -0.01), 0.03),
+        "leg_r": ("root", (-0.05, 0.40, -0.02), (-0.06, 0.03, -0.01), 0.03),
+    }, (5.0, lambda u: {
+        "chest": (4 + 0.8 * wave(u), 0, 1.0 * wave(u, 0.1)),
+        "head": (3, 4 * wave(u, 0.3), 16 * smooth(min(1, max(0, (0.5 - abs(u - 0.5)) * 5 - 1)))),
+        "arm_l": (-4 + 2 * wave(u, 0.2), 0, 5), "arm_r": (-4 + 2 * wave(u, 0.35), 0, -5),
+        "fore_l": (-10 + 3 * wave(u, 0.3), 0, 0), "fore_r": (-10 + 3 * wave(u, 0.45), 0, 0),
+        "hand_l": (-8 + 6 * wave(2 * u, 0.1), 0, 0), "hand_r": (-8 + 6 * wave(2 * u, 0.3), 0, 0),
+        "coat": (2 * wave(u, 0.4), 0, 2.5 * wave(u, 0.2)),
+    }), [
+        (0.30, {"root": (0, 0, 0, 0, 0, -0.06), "chest": (-10, -24, 0, 0, 0.03, 0), "head": (6, 22, 14), "arm_r": (44, 0, -16), "fore_r": (-60, 0, 0),
+                "hand_r": (-20, 0, 0), "arm_l": (-18, 0, 12), "fore_l": (-20, 0, 0), "coat": (6, 0, 0)}),
+        (BLOW, {"root": (0, 0, 0, 0, 0, 0.10), "chest": (18, 30, 0), "head": (-10, -24, -8), "arm_r": (-98, 0, 4),
+                "fore_r": (-4, 0, 0, 0, -0.09, 0), "hand_r": (10, 0, 0, 0, -0.07, 0), "arm_l": (30, 0, 10), "fore_l": (-24, 0, 0), "coat": (-12, 0, 0)}),
+        (0.66, {"root": (0, 0, 0, 0, 0, 0.07), "chest": (12, 18, 0), "head": (-4, -12, 6), "arm_r": (-66, 0, 0),
+                "fore_r": (-10, 0, 0, 0, -0.04, 0), "hand_r": (0, 0, 0, 0, -0.03, 0), "coat": (8, 0, 0)}),
+    ], {"chest": (-12, 16, 6), "head": (-8, 10, 24), "arm_l": (-22, 0, 16), "arm_r": (-22, 0, -16),
+        "fore_l": (-26, 0, 0), "fore_r": (-26, 0, 0), "coat": (10, 0, 0)}),
+
     "custodian": ({
         "root": ROOT,
         "hips": ("root", (0, 0.62, -0.01), (0, 0.26, 0.04), 0.055),
@@ -454,11 +485,17 @@ CREATURES = {
 }
 
 # not made facing us: degrees about y that bring it round, as a pose's are
+# Bones whose limbs only touched when the figure was made, a hand at a coat:
+# what joins one of the first to one of the second is cut.
+PARTED = {"dark_passenger": (("fore_l", "hand_l", "fore_r", "hand_r"), ("chest", "coat", "root", "leg_l", "leg_r"))}
+# Painted over: how much of its colour it keeps, and the points of light on it,
+# each (x, y, half its width, half its height) of its front in heights, and the light.
+PAINTED = {"dark_passenger": ((0.42, 0.40, 0.55), ((0.0165, 0.9315, 0.0095, 0.0030), (-0.0165, 0.9315, 0.0095, 0.0030)), (236, 232, 255))}
 TURNED = {"rust_tender": 90, "rat": 37, "eel": -60}
 
 
-def weights(pos, tris, rig, h):
-    """The four bones of each corner and their shares."""
+def weights(pos, tris, rig, h, parted=((), ())):
+    """The four bones of each corner and their shares, and the triangles kept."""
     _, weld = np.unique(np.round(pos / h * 1e4).astype(np.int64), axis=0, return_inverse=True)
     weld = weld.ravel()
     m = weld.max() + 1
@@ -470,7 +507,26 @@ def weights(pos, tris, rig, h):
         d = b - a
         t = np.clip(((p - a) @ d) / max(d @ d, 1e-9), 0, 1)
         near.append(np.linalg.norm(p - a - t[:, None] * d, axis=1) / r)
-    w = np.eye(len(rig))[np.argmin(np.stack(near, 1), axis=1)]
+    near = np.stack(near, 1)
+    first = np.argmin(near, axis=1)
+    sides = [[list(rig).index(n) for n in side] for side in parted]
+    if sides[0]:
+        # A scrap of the coat that only the hand holds up is the hand's.
+        coat, same = np.isin(first, sides[1]), weld[tris]
+        piece = np.arange(m)
+        own = same[coat[same].all(1)]
+        while True:
+            low = piece[own].min(1)
+            was = piece.copy()
+            for k in range(3):
+                np.minimum.at(piece, own[:, k], low)
+            if (piece == was).all():
+                break
+        scrap = coat & (np.bincount(piece, minlength=m)[piece] < 0.04 * m)
+        first[scrap] = np.array(sides[0])[np.argmin(near[scrap][:, sides[0]], axis=1)]
+    w = np.eye(len(rig))[first]
+    of = [np.isin(first, side)[weld[tris]].any(1) for side in sides]
+    tris = tris[~(of[0] & of[1])]
     e = weld[np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])]
     e = np.unique(np.sort(e[e[:, 0] != e[:, 1]], axis=1), axis=0)
     deg = np.maximum(np.bincount(e.ravel(), minlength=m), 1)[:, None]
@@ -485,7 +541,30 @@ def weights(pos, tris, rig, h):
     if idx.shape[1] < 4:
         more = 4 - idx.shape[1]
         idx, top = np.pad(idx, ((0, 0), (0, more))), np.pad(top, ((0, 0), (0, more)))
-    return idx, top / top.sum(1, keepdims=True)
+    return idx, top / top.sum(1, keepdims=True), tris
+
+
+def paint(img, name, pos, uv, tris, h):
+    """The texture darkened, and its eyes lit."""
+    keep, lights, colour = PAINTED[name]
+    a = np.asarray(img).astype(float) * keep
+    size = np.array([img.width, img.height])
+    for t in tris:
+        p, q = pos[t] / h, uv[t] * size
+        if p[:, 2].mean() < 0 or not any(abs(p[:, 0].mean() - x) < 0.05 and abs(p[:, 1].mean() - y) < 0.05 for x, y, _, _ in lights):
+            continue
+        lo, hi = np.floor(q.min(0)).astype(int) - 1, np.ceil(q.max(0)).astype(int) + 1
+        gx, gy = np.meshgrid(np.arange(max(lo[0], 0), min(hi[0], img.width)), np.arange(max(lo[1], 0), min(hi[1], img.height)))
+        m = np.stack([q[1] - q[0], q[2] - q[0]], 1)
+        if abs(np.linalg.det(m)) < 1e-9:
+            continue
+        k = np.stack([gx + 0.5 - q[0, 0], gy + 0.5 - q[0, 1]], -1) @ np.linalg.inv(m).T
+        k = np.concatenate([1 - k.sum(-1, keepdims=True), k], -1)
+        at = k @ p
+        for x, y, rx, ry in lights:
+            on = (k > -0.02).all(-1) & (((at[..., 0] - x) / rx) ** 2 + ((at[..., 1] - y) / ry) ** 2 < 1)
+            a[gy[on], gx[on]] = colour
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
 def frame(pose, rig, h):
@@ -533,7 +612,8 @@ def build(src, name):
         verts[:, [0, 2]] -= (verts[:, [0, 2]].min(0) + verts[:, [0, 2]].max(0)) / 2
     h = float(verts[:, 1].max())
     verts[:, 12], verts[:, 13], verts[:, 14], verts[:, 15] = 15, 0, 0, 1   # flesh, drawn as creatures are
-    idx, share = weights(verts[:, :3], tris, rig, h)
+    idx, share, tris = weights(verts[:, :3], tris, rig, h, PARTED.get(name, ((), ())))
+    ni = tris.size
     skin = np.concatenate([idx, share, verts[:, 6:8]], 1).astype("<f4")
     keys = [(0.0, {}), *attack, (1.0, {})]
     blow = [(0.0, {}), (0.22, hit), (0.45, mix({}, hit, 0.7)), (1.0, {})]
@@ -543,14 +623,17 @@ def build(src, name):
         "attack": (FPS, [frame(play(keys, i / (n_att - 1)), rig, h) for i in range(n_att)]),
         "hit": (FPS, [frame(play(blow, i / (n_hit - 1)), rig, h) for i in range(n_hit)]),
     }
-    out = bytearray(data[:16]) + verts.astype("<f4").tobytes() + tris.tobytes() + skin.tobytes()
+    out = bytearray(struct.pack("<4sIII", magic, version, nv, ni)) + verts.astype("<f4").tobytes() + tris.tobytes() + skin.tobytes()
     out += struct.pack("<II", BONES, len(clips))
     for clip, (fps, frames) in sorted(clips.items()):
         out += bytes([len(clip)]) + clip.encode() + struct.pack("<fII", len(frames) / fps, len(frames), fps)
         out += np.stack(frames).astype("<f4").tobytes()
     with open(os.path.join(OUT, name + ".bin"), "wb") as f:
         f.write(out)
-    Image.open(os.path.join(src, name + "_tex.png")).convert("RGB").save(
+    img = Image.open(os.path.join(src, name + "_tex.png")).convert("RGB")
+    if name in PAINTED:
+        img = paint(img, name, verts[:, :3], verts[:, 6:8], tris, h)
+    img.save(
         os.path.join(OUT, name + "_tex.webp"), quality=88, method=6)
     print(f"{name}: {nv} corners, {ni // 3} triangles, {len(rig)} bones, {len(out)} bytes")
 

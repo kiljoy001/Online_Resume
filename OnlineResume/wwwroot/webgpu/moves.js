@@ -80,10 +80,12 @@ export const PATHS = {
         return { x: Math.cos(a) * r, y: (b.climb || 0) * u, z: Math.sin(a) * r * 0.55 };
     },
     // Round it face on: outwards with r1 the greater, and gathered in with r0.
+    // face 1 is turned the way it goes round, and -1 so for what is yawed about,
+    // whose point is to look inwards.
     wheel(b, u) {
         const a = TAU * ((b.ph || 0) + u * (b.turns || 0)), e = b.r1 > b.r0 ? 1 - (1 - u) ** 2.2 : u * u;
         const r = mix(b.r0, b.r1, e);
-        return { x: Math.cos(a) * r, y: b.fall ? Math.max(0.05 - b.y, Math.sin(a) * r - b.fall * u * u) : Math.sin(a) * r, r: b.face ? a : 0 };
+        return { x: Math.cos(a) * r, y: b.fall ? Math.max(0.05 - b.y, Math.sin(a) * r - b.fall * u * u) : Math.sin(a) * r, r: (b.face || 0) * a };
     },
     // As a thing on a chain, held "len" above.
     swing(b, u) {
@@ -296,7 +298,7 @@ const HERO = {
         q("pillar", "grow", 1.0, 1.1, 1.4, 0.8, WHITE, { h: 1.8, q: 0.2, spin: 6 }),
         q("ribbon", "ring", 0.6, 0.7, 0.8, 0.8, FIRE, { n: 2, r0: 0.9, r1: 0.6, turns: 1.4, climb: 1.4 })],
     "pyre": ["cast", 0.24, 0,
-        q("arrow", "wheel", 0.6, 0.7, 0.7, 0.3, [1.1, 0.75, 0.45], { n: 6, r0: 1.4, r1: 0.4, face: 1, yaw: Math.PI }),
+        q("arrow", "wheel", 0.6, 0.7, 0.7, 0.3, [1.1, 0.75, 0.45], { n: 6, r0: 1.4, r1: 0.4, face: -1, yaw: Math.PI }),
         q("pillar", "grow", 1.3, 1.6, 2.2, 0.95, FIRE, { h: 2.2, q: 0.25, d: 0.22, spin: 3 }),
         q("smoke", "float", 2.0, 0.5, 1.2, 1.0, EMBER, { h: 1.2, d: 0.4 })],
     "star-pyre": ["cast", 0.32, 0,
@@ -603,6 +605,16 @@ const FOE = {
     "dust-wing": ["cast", 0, 0,
         q("smoke", "fly", 1.1, 0.4, 1.0, 0.8, [1.25, 1.15, 0.75], { n: 3, stag: 0.08, q: 0.5 }),
         q("feather", "sift", 0.5, 0.25, 0.25, 0.9, [1.25, 1.15, 0.75], { n: 3, h: 1.0 })],
+    // the dark passenger's
+    "into-the-wall": ["cast", 0, 0,
+        q("smoke", "sift", 1.2, 0.9, 0.4, 0.8, DUSK, { n: 4, h: 0.8, r0: 0.4, at: "self" }),
+        q("vortex", "stay", 1.1, 1.6, 0.1, 0.6, DUSK, { roll: 5, at: "self" })],
+    "long-reach": ["attack", 0, 0,
+        q("fang", "fly", 1.4, 0.7, 1.3, 0.45, DUSK, { q: 0.4, aim: 1 }),
+        q("drop", "sift", 1.2, 0.12, 0.14, 0.8, BLOOD, { n: 3, h: 0.9, r0: 0.2, d: 0.2 })],
+    "ride-along": ["cast", 0, 0,
+        q("eye", "grow", 1.8, 0.3, 0.8, 0.6, VIOLET, {}),
+        q("smoke", "yoyo", 1.1, 0.5, 0.7, 0.9, DUSK, { n: 3, stag: 0.09 })],
 };
 
 const WEAPONS = {
@@ -665,6 +677,201 @@ const WEAPONS = {
         q("smoke", "float", 0.9, 0.3, 0.9, 0.9, SMOKE, { n: 2, h: 0.9, d: 0.12 })],
 };
 
+// What a hero's own strikes are with a bow in the hand, or something thrown:
+// not a swing at arm's length, but a shot, or a throw that comes home.  Each is
+// still known for the skill it is.
+const arrow = (tint, o = {}) => q("arrow", "fly", 1.3, 1.9, 1.5, 0.55, tint, { q: 0.24, arc: 0.18, aim: 1, ...o });
+const shaft = (tint, o = {}) => q("arrow", "drop", 1.0, 1.3, 1.3, 0.6, tint, { h: 3.0, q: 0.3, pitch: -Math.PI / 2, ...o });
+const SHOT = {
+    "cleave": [0.13, 0,
+        arrow(STEEL),
+        q("shards", "wheel", 1.2, 0.18, 0.3, 0.55, STEEL, { n: 5, r0: 0.1, r1: 1.2, fall: 0.8, d: 0.13, roll: 6 })],
+    "deep-cleave": [0.13, 0,
+        arrow(WHITE, { g0: 2.5, g1: 2.1, arc: 0.05 }),
+        q("ring", "fly", 1.3, 0.3, 1.5, 0.5, GOLD, { n: 3, stag: 0.05, q: 0.3 }),
+        q("beam", "beam", 1.3, 0.2, 0.9, 0.35, WHITE, { q: 0.24 })],
+    "world-cleave": [0.2, 0,
+        shaft(GOLD, { g0: 3.0, g1: 3.0, y: 1.4, life: 0.8, q: 0.25 }),
+        q("ring", "stay", 0.2, 0.4, 3.4, 0.7, GOLD, { d: 0.2 }),
+        q("shards", "wheel", 0.9, 0.35, 0.6, 0.8, GOLD, { n: 9, r0: 0.2, r1: 2.4, fall: 1.2, d: 0.2, roll: 5 })],
+    "sunder": [0.13, 0,
+        arrow(STEEL, { arc: 0.7 }),
+        q("spike", "stay", 0.45, 0.4, 1.4, 0.5, GOLD, { d: 0.13 })],
+    "break-plate": [0.18, 0,
+        q("shield", "shake", 1.3, 1.1, 1.1, 0.24, STEEL, { r0: 0.15 }),
+        arrow(WHITE, { g0: 2.2, g1: 2.0, arc: 0, q: 0.32 }),
+        q("shards", "wheel", 1.3, 0.25, 0.4, 0.75, STEEL, { n: 8, r0: 0.2, r1: 1.7, fall: 1.4, d: 0.18, roll: 7 })],
+    "break-gate": [0.22, 0,
+        q("cage", "stay", 1.2, 1.7, 1.6, 0.24, STEEL),
+        arrow(GOLD, { n: 3, stag: 0.05, g0: 1.8, g1: 1.8, arc: 0.1, q: 0.22 }),
+        q("burst", "stay", 1.2, 0.3, 1.9, 0.5, GOLD, { d: 0.22, spin: 5 }),
+        q("cage", "cross", 1.2, 1.5, 0.6, 0.6, STEEL, { d: 0.24, wide: 1.6, arc: 0.7, roll: 6, spin: 5 })],
+    "wide-swing": [0.13, 0.06,
+        arrow(STEEL, { g0: 1.6, g1: 1.4 }),
+        q("spark", "stay", 1.2, 0.2, 0.9, 0.3, WHITE, { roll: 4, d: 0.13 })],
+    "reaping-swing": [0.13, 0.07,
+        q("arrow", "cross", 1.1, 1.8, 1.8, 0.6, GOLD, { at: "foes", n: 3, stag: 0.06, wide: 2.0, yaw: 0.01 }),
+        arrow(STEEL, { g0: 1.6, g1: 1.4, arc: 0.6 }),
+        q("feather", "wheel", 0.9, 0.25, 0.3, 0.8, GOLD, { n: 5, r0: 0.1, r1: 1.0, fall: -0.4, d: 0.13, roll: 5 })],
+    "hew-the-root": [0.14, 0,
+        arrow(GOLD, { y: 0.35, arc: 0.4, g0: 2.1, g1: 1.9 }),
+        q("leaves", "sift", 0.8, 0.5, 0.7, 1.0, [1.2, 0.7, 0.35], { n: 3, h: 1.6, d: 0.17 }),
+        q("ring", "stay", 0.15, 0.4, 2.8, 0.7, GOLD, { d: 0.14 })],
+    "slipstep": [0.1, 0,
+        q("arc", "cross", 1.1, 0.6, 0.9, 0.3, GREEN, { at: "self", wide: 0.8, spin: -11 }),
+        arrow(GREEN, { q: 0.16, arc: 0, life: 0.4 })],
+    "slipstream": [0.12, 0,
+        arrow(GREEN, { n: 2, stag: 0.07, arc: 0.05 }),
+        q("ribbon", "fly", 1.2, 0.8, 1.2, 0.5, GREEN, { q: 0.4, d: 0.03 }),
+        q("arc", "wheel", 1.3, 0.9, 1.1, 0.5, GREEN, { n: 3, r0: 0.1, r1: 0.9, turns: 0.6, spin: 9, d: 0.12 })],
+    "nowhere-step": [0.24, 0,
+        q("smoke", "stay", 1.0, 1.0, 0.1, 0.35, SKY, { at: "self" }),
+        // from every side but the one they are on
+        q("arrow", "wheel", 1.4, 1.2, 1.2, 0.34, SKY, { n: 6, r0: 2.2, r1: 0.1, face: -1, yaw: Math.PI, stag: 0.02 }),
+        q("spark", "stay", 1.3, 0.3, 1.7, 0.3, WHITE, { d: 0.26, roll: 3 })],
+    "throat-cut": [0.12, 0,
+        arrow(BLOOD, { y: 1.75, arc: 0, q: 0.2 }),
+        q("drop", "sift", 0.4, 0.16, 0.2, 0.9, BLOOD, { n: 4, h: 1.3, r0: 0.15, d: 0.14 })],
+    "second-smile": [0.12, 0,
+        arrow(WHITE, { n: 2, stag: 0.12, y: 1.65, arc: 0.05, q: 0.2 }),
+        q("moon", "stay", 1.55, 0.3, 1.2, 0.5, BLOOD, { pitch: -1.57, d: 0.24 })],
+    "last-smile": [0.3, 0,
+        q("eye", "stay", 1.9, 0.9, 1.1, 0.45, WHITE),
+        arrow(BLOOD, { d: 0.18, q: 0.24, arc: 0, y: 1.8, g0: 2.2 }),
+        q("skull", "float", 1.6, 0.5, 0.9, 0.9, BLOOD, { h: 0.9, r0: 0.1, d: 0.34 })],
+    // every arrow lit
+    "knife-rain": [0.24, 0.05,
+        shaft(FIRE, { n: 3, ring: 0.4, stag: 0.05, h: 2.8, q: 0.36 }),
+        q("burst", "stay", 0.8, 0.2, 1.5, 0.7, FIRE, { d: 0.24, spin: 4 }),
+        q("ring", "stay", 0.15, 0.3, 1.9, 0.55, EMBER, { d: 0.26 })],
+    "knife-storm": [0.16, 0.05,
+        shaft(GREEN, { n: 6, ring: 0.7, stag: 0.05, h: 3.2, g0: 1.1, g1: 1.1 }),
+        q("arrow", "cross", 1.7, 1.4, 1.4, 0.6, STEEL, { at: "foes", n: 3, stag: 0.1, wide: 1.8, tilt: -0.2 }),
+        q("vortex", "stay", 1.3, 0.4, 1.8, 0.7, GREEN, { at: "foes", roll: -8, d: 0.1 })],
+    "vanishing-stroke": [0.3, 0,
+        q("smoke", "stay", 0.9, 0.9, 1.3, 0.4, SKY, { at: "self" }),
+        // nobody sees the arrow, only its line
+        q("beam", "beam", 1.4, 0.15, 0.5, 0.3, WHITE, { d: 0.26, q: 0.12 }),
+        q("arrow", "shake", 1.35, 1.2, 1.2, 0.5, WHITE, { d: 0.3, r0: 0.08 }),
+        q("feather", "sift", 0.6, 0.35, 0.35, 0.9, WHITE, { n: 3, h: 1.6, d: 0.2 })],
+    "phantom-rend": [0.12, 0,
+        arrow(VIOLET, { n: 2, stag: 0.05, arc: 0.4 }),
+        q("eye", "stay", 1.5, 0.2, 0.9, 0.4, VIOLET, { d: 0.2 })],
+    "phantom-flense": [0.16, 0,
+        q("arrow", "wheel", 1.35, 1.0, 1.0, 0.45, VIOLET, { n: 5, r0: 1.9, r1: 0.1, face: -1, yaw: Math.PI, stag: 0.04 }),
+        q("hand", "wheel", 1.3, 0.35, 0.5, 0.6, DUSK, { n: 3, r0: 0.4, r1: 1.2, turns: 0.3, d: 0.2 })],
+    "phantom-host": [0.16, 0,
+        q("eye", "ring", 1.6, 0.4, 0.4, 0.9, DUSK, { n: 5, r0: 1.7, r1: 1.2, turns: 0.4 }),
+        arrow(VIOLET, { n: 6, stag: 0.05, arc: 0.8, g0: 1.4, g1: 1.3 }),
+        q("skull", "stay", 1.5, 0.4, 1.8, 0.5, VIOLET, { d: 0.45 })],
+};
+
+// "it" is what is thrown, a light one or a heavy: it goes out and round and is
+// caught again.  The phantoms' never leaves the hand, only its likeness does.
+const threw = (it, k) => {
+    const out = (tint, o = {}) => q(it, "slice", 1.25, 0.62 * k, 0.62 * k, 1.0, tint, { at: "foes", roll: -34 / k, lay: 1.05, ...o });
+    const ghost = (tint, o = {}) => q(it, "yoyo", 1.3, 0.6 * k, 0.6 * k, 0.75, tint, { roll: -26, ...o });
+    return {
+        "cleave": [0.2, 0,
+            out(STEEL),
+            q("shards", "wheel", 1.2, 0.18, 0.3, 0.55, STEEL, { n: 5, r0: 0.1, r1: 1.2, fall: 0.8, d: 0.2, roll: 6 })],
+        "deep-cleave": [0.22, 0,
+            out(WHITE, { g0: 0.8 * k, g1: 0.8 * k }),
+            q("slash", "stay", 1.3, 0.6, 2.4, 0.4, WHITE, { pitch: 0.7, d: 0.22 }),
+            q("ring", "stay", 1.2, 0.4, 2.2, 0.5, GOLD, { d: 0.24, pitch: 0.2 })],
+        "world-cleave": [0.3, 0,
+            out(GOLD, { g0: 0.7 * k, g1: 0.95 * k, roll: -44 / k }),
+            q("ring", "stay", 0.2, 0.4, 3.4, 0.7, GOLD, { d: 0.3 }),
+            q("spark", "stay", 1.2, 0.4, 2.4, 0.3, WHITE, { d: 0.3, roll: 1.5 }),
+            q("shards", "wheel", 0.9, 0.35, 0.6, 0.8, GOLD, { n: 9, r0: 0.2, r1: 2.4, fall: 1.2, d: 0.3, roll: 5 })],
+        "sunder": [0.2, 0,
+            out(STEEL, { y: 0.8 }),
+            q("spike", "stay", 0.45, 0.5, 1.7, 0.55, GOLD, { d: 0.2 })],
+        "break-plate": [0.22, 0,
+            out(STEEL),
+            q("shield", "shake", 1.3, 1.1, 1.1, 0.26, STEEL, { r0: 0.2 }),
+            q("shards", "wheel", 1.3, 0.25, 0.4, 0.75, STEEL, { n: 8, r0: 0.3, r1: 1.5, fall: 1.6, d: 0.22, roll: 7 })],
+        "break-gate": [0.26, 0,
+            out(GOLD, { g0: 0.8 * k, g1: 0.8 * k }),
+            q("cage", "stay", 1.2, 1.7, 1.6, 0.28, STEEL),
+            q("cage", "cross", 1.2, 1.5, 0.6, 0.6, STEEL, { d: 0.26, wide: 1.6, arc: 0.7, roll: 6, spin: 5 }),
+            q("smoke", "wheel", 0.5, 0.5, 1.2, 0.8, STEEL, { n: 4, r0: 0.2, r1: 1.4, d: 0.26 })],
+        "wide-swing": [0.18, 0.11,
+            out(STEEL),
+            q("spark", "stay", 1.2, 0.2, 0.9, 0.3, WHITE, { roll: 4, d: 0.18 })],
+        "reaping-swing": [0.18, 0.12,
+            out(GOLD, { y: 0.8 }),
+            q("moon", "stay", 0.9, 0.3, 1.2, 0.35, STEEL, { roll: -9, d: 0.18 }),
+            q("feather", "wheel", 0.9, 0.25, 0.3, 0.8, GOLD, { n: 5, r0: 0.1, r1: 1.0, fall: -0.4, d: 0.2, roll: 5 })],
+        "hew-the-root": [0.22, 0,
+            out(GOLD, { y: 0.4 }),
+            q("leaves", "sift", 0.8, 0.5, 0.7, 1.0, [1.2, 0.7, 0.35], { n: 3, h: 1.6, d: 0.24 }),
+            q("ring", "stay", 0.15, 0.4, 2.8, 0.7, GOLD, { d: 0.22 })],
+        "slipstep": [0.16, 0,
+            out(GREEN, { roll: -46 / k }),
+            q("arc", "cross", 1.1, 0.6, 0.9, 0.3, GREEN, { at: "self", wide: 0.8, spin: -11 })],
+        "slipstream": [0.18, 0,
+            // one after itself
+            out(GREEN),
+            out([0.4, 0.8, 0.5], { d: 0.07, g0: 0.5 * k, g1: 0.5 * k, life: 0.93 }),
+            q("ribbon", "cross", 1.0, 1.0, 1.4, 0.5, GREEN, { dir: -1, wide: 1.4, arc: 0.4, d: 0.18 })],
+        "nowhere-step": [0.28, 0,
+            out(SKY),
+            q("smoke", "stay", 1.0, 1.0, 0.1, 0.35, SKY, { at: "self" }),
+            q(it, "blink", 1.4, 0.5 * k, 0.5 * k, 0.5, SKY, { jumps: 4, r0: 1.1 }),
+            q("spark", "stay", 1.3, 0.3, 1.8, 0.3, WHITE, { d: 0.28, roll: 2 })],
+        "throat-cut": [0.18, 0,
+            out(BLOOD, { y: 1.75 }),
+            q("drop", "sift", 0.4, 0.16, 0.2, 0.9, BLOOD, { n: 4, h: 1.3, r0: 0.15, d: 0.2 })],
+        "second-smile": [0.2, 0,
+            // cut going out, and cut coming back
+            out(WHITE, { y: 1.65 }),
+            q("needle", "cross", 1.75, 0.8, 0.8, 0.2, WHITE, { wide: 1.2, d: 0.18 }),
+            q("moon", "stay", 1.55, 0.5, 1.3, 0.5, BLOOD, { pitch: -1.57, d: 0.3 })],
+        "last-smile": [0.32, 0,
+            out(BLOOD, { y: 1.7 }),
+            q("eye", "stay", 1.9, 0.9, 1.1, 0.45, WHITE),
+            q("skull", "float", 1.6, 0.5, 0.9, 0.9, BLOOD, { h: 0.9, r0: 0.1, d: 0.34 })],
+        "knife-rain": [0.2, 0.1,
+            out(FIRE),
+            q("burst", "stay", 0.9, 0.2, 1.5, 0.7, FIRE, { d: 0.2, spin: 4 }),
+            q("ring", "stay", 0.15, 0.3, 1.9, 0.55, EMBER, { d: 0.22 })],
+        "knife-storm": [0.18, 0.1,
+            out(GREEN, { roll: -46 / k }),
+            q(it, "ring", 1.6, 0.45 * k, 0.45 * k, 0.9, GREEN, { at: "foes", n: 4, r0: 0.6, r1: 2.6, turns: 1.4, roll: -20 }),
+            q("vortex", "stay", 1.3, 0.4, 1.8, 0.7, GREEN, { at: "foes", roll: -8, d: 0.1 })],
+        "vanishing-stroke": [0.3, 0,
+            out(WHITE),
+            q("smoke", "stay", 0.9, 0.9, 1.3, 0.4, SKY, { at: "self" }),
+            q("needle", "cross", 1.4, 1.3, 1.3, 0.25, WHITE, { d: 0.26, wide: 1.4 }),
+            q("feather", "sift", 0.6, 0.35, 0.35, 0.9, WHITE, { n: 3, h: 1.6 })],
+        "phantom-rend": [0.24, 0,
+            ghost(VIOLET, { n: 2, stag: 0.08 }),
+            q("eye", "stay", 1.5, 0.2, 0.9, 0.4, VIOLET, { d: 0.24 })],
+        "phantom-flense": [0.2, 0,
+            q(it, "wheel", 1.35, 0.5 * k, 0.5 * k, 0.5, VIOLET, { n: 5, r0: 1.7, r1: 0.1, turns: 0.4, roll: -20 }),
+            q("hand", "wheel", 1.3, 0.35, 0.5, 0.6, DUSK, { n: 3, r0: 0.4, r1: 1.2, turns: 0.3, d: 0.2 })],
+        "phantom-host": [0.24, 0,
+            q("eye", "ring", 1.6, 0.4, 0.4, 0.9, DUSK, { n: 5, r0: 1.7, r1: 1.2, turns: 0.4 }),
+            ghost(VIOLET, { n: 5, stag: 0.05, life: 0.6 }),
+            q("skull", "stay", 1.5, 0.4, 1.8, 0.5, VIOLET, { d: 0.45 })],
+    };
+};
+
+// Those by the skill and what it is done with: "cleave@bow".
+export const FAR = Object.fromEntries([["bow", "shoot", SHOT], ["boomerang", "throw", threw("boomerang", 1)],
+    ["great-boomerang", "hurl", threw("greatboomerang", 1.45)]]
+    .flatMap(([kind, clip, moves]) => Object.entries(moves).map(([id, m]) => [id + "@" + kind, [clip, ...m]])));
+
+const keyOf = (name) => String(name || "").toLowerCase().replace(/\s+/g, "-");
+
+// A skill as it is done with what is in the hand: its own name when that is
+// nothing to it.
+export function doneWith(name, holds) {
+    const key = keyOf(name) + "@" + holds;
+    return FAR[key] ? key : name;
+}
+
 // What the game calls some of them on the page is not what they are called in
 // its tables, and a monster's turn is sent by name.
 const ALIAS = {
@@ -672,12 +879,12 @@ const ALIAS = {
     "enervation": "sanctuary-bell", "backlash": "requiem",
 };
 
-export const MOVES = { ...HERO, ...FOE, ...WEAPONS };
+export const MOVES = { ...HERO, ...FOE, ...WEAPONS, ...FAR };
 export const WEAPON_MOVES = WEAPONS, FOE_MOVES = FOE;
 
 // "foe" when a monster does it: a maul is a weapon, and a blow of a beast's.
 export function moveOf(name, foe = false) {
-    const key = String(name || "").toLowerCase().replace(/\s+/g, "-");
+    const key = keyOf(name);
     if (foe && FOE[key]) return FOE[key];
     return MOVES[key] || MOVES[ALIAS[key]];
 }
@@ -717,9 +924,9 @@ export function reachOf(name, n) {
     return Array.from({ length: n }, (_, k) => reach + each * k);
 }
 
-// How long a thrown weapon is out of the hand, or 0 for what is not thrown.
-export function flightOf(kind) {
-    const m = WEAPONS[kind], part = m && m.slice(3).find((b) => b.p === "slice");
+// How long what is thrown is out of the hand, or 0 for a move that throws nothing.
+export function flightOf(name) {
+    const m = moveOf(name), part = m && m.slice(3).find((b) => b.p === "slice");
     return part ? part.life : 0;
 }
 

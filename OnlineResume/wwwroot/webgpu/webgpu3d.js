@@ -1,8 +1,8 @@
 import { NedoClothSystem } from "./nedo-cloth.js?v=13";
 import { wear } from "./capes.js?v=4";
 import { planMoodLayers } from "./nes-bgm.js?v=17";
-import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=14";
-import { moveClip, staysBack, reachOf, helps, colourOf, flightOf } from "./moves.js?v=2";
+import { FxBurstSystem, BellNoteSystem } from "./spell-vfx.js?v=15";
+import { moveClip, staysBack, reachOf, helps, colourOf, flightOf, doneWith } from "./moves.js?v=3";
 import { createBattleOverlay, talkMarks, weigh, punch, calm } from "./battle-overlay.js?v=4";
 import { DungeonBlockCache, biomeFromKind } from "./dungeon-blocks.js?v=2";
 import { createRetroSfx } from "./retro-sfx.js?v=16";
@@ -12,13 +12,13 @@ import {
     MONSTER_MAP, MODEL_REV, MAX_ANIM_INSTANCES, FOE_LAYERS, FOE_TEXTURE,
     createModelCache, sampleClipBones, blendBones, turnBone, writeBoneMatrix,
     PARTY_Z, STAGE_WIDTH, stageSpot, stageScale, stageShade, stageStep,
-} from "./models.js?v=15";
+} from "./models.js?v=16";
 import { PROFILES, PROFILE_ORDER, detectProfile, saveProfile, createGovernor, nextLower } from "./profiles.js?v=2";
 import { VERTEX_FLOATS, GRID_CELL } from "./mesh-writer.js?v=5";
-import { meshBuilder, walkersKey, partySpot, bossIn, strikeSpots, foeMarks, clearFallen, carryWalks, townWalkers, lineUp, struckAt, fallAt } from "./scene-mesh.js?v=36";
+import { meshBuilder, walkersKey, partySpot, bossIn, strikeSpots, foeMarks, clearFallen, carryWalks, townWalkers, lineUp, struckAt, fallAt } from "./scene-mesh.js?v=37";
 import { mechBones, trackMechanisms, climbCamera, ladderEnds, stepAside, stroll, strayGoal, strayClip, STOREY, levelMaps, ladderSide, leakBones } from "./mechanisms.js?v=8";
-import { handOf, carry, away, throwing } from "./weapons.js?v=3";
-import { trackOmens, stepOmens, omenBones } from "./omens.js?v=4";
+import { handOf, carry, away, throwing } from "./weapons.js?v=4";
+import { trackOmens, stepOmens, omenBones } from "./omens.js?v=5";
 import { roomOf, createRooms, flicker } from "./rooms.js?v=3";
 import { BURDEN_AIR, BURDEN_SLUGS, DIMMEST, dimAtLeast } from "./burdens.js?v=4";
 
@@ -1147,12 +1147,12 @@ function updateCamera(dt) {
                 const fxDmg = parseInt(parts[4] || "0", 10) || 0;
                 // "skill+combination" when two heroes' skills met: the one
                 // is seen, and then what it became.
-                const [fxAbility, joined] = (parts[5] || "").split("+");
+                const [ability, joined] = (parts[5] || "").split("+");
                 // The fallen leave the stage, so a fight's party is part of it.
                 const line = baseKind.startsWith("battle") ? (scene.party || scene.Party || []).join(",") : "";
                 const key = baseKind + "|" + rows.join("|") + "|" + line +
                     "|" + (state.dropKind || "") + "|" + JSON.stringify(state.levels || []) + "|" + leakKey + "|" + state.burden + "|" + (state.townTrouble || "") + "|" + JSON.stringify(state.townPlaces || []) +
-                    "|" + walkersKey(state.walkers);
+                    "|" + walkersKey(state.walkers, state.townPlaces);
                 if (fxId && !baseKind.startsWith("battle")) {
                     const sfxKey = fxName + ":" + fxId;
                     if (sfxKey !== state.lastSfxId) {
@@ -1174,6 +1174,9 @@ function updateCamera(dt) {
                             fell: parseInt(parts[9] || "0", 10) || 0,
                         });
                         const foe = ftype === 6;
+                        // With a bow, or something to throw, a strike goes from where they stand.
+                        const doer = foe || !(parts.length > 6) ? "" : (scene.party || scene.Party || [])[parseInt(parts[6], 10) || 0];
+                        const fxAbility = doneWith(ability, String(doer || "").toLowerCase().split("/")[1]);
                         const each = (parts[10] || "").split(",").map((v) => parseInt(v, 10) || 0);
                         // Every monster reached has the effect; the aimed at, or the middle, when none was.
                         const on = spots.length ? spots : [{ x: tx, z: tz, i: -1 }];
@@ -1365,7 +1368,7 @@ function updateCamera(dt) {
                     state.worldScale = isBattle ? 1.0 : 2.8;
                     state.currentRows = rows;
                     state.leakKey = leakKey;
-                    if (!isBattle) state.walkKey = walkersKey(state.walkers);
+                    if (!isBattle) state.walkKey = walkersKey(state.walkers, state.townPlaces);
                     if (!isBattle) {
                         pendingBattleGrid = null;
                         if (state.battleOverlay) state.battleOverlay.clear();
@@ -1519,7 +1522,7 @@ function updateCamera(dt) {
             if (typeof room === "number") state.room = room;
             // A leak come or gone on a camera-only scene, or somebody who walks
             // about: build the floor with as many as there are.
-            const walkKey = walkersKey(state.walkers);
+            const walkKey = walkersKey(state.walkers, state.townPlaces);
             if (state.device && state.currentRows && !state.kind.startsWith("battle") &&
                 (leakKey !== (state.leakKey || 0) || walkKey !== (state.walkKey || ""))) {
                 try {
@@ -1744,7 +1747,7 @@ function updateBoneMats(time) {
             turnBone(bones[7], handOf(mesh), carry(inst.holds, at));
             // It is out of the hand for as long as it is seen to fly.
             inst.away = state.fx && state.fx.type > 0 && !state.fx.foe && state.fx.pslot === partySeen &&
-                String(state.fx.move) === inst.holds && away(inst.holds, fxAge);
+                away(state.fx.move, fxAge);
         }
         let yaw, C, s;
         if (inst.kind === "battle") {
@@ -2046,7 +2049,7 @@ function writeUniforms(time) {
         // glows) take the slots that are left.
         const nearL = (state.lanterns || [])
             .map((l, i) => ({ l, d: awayOf(l, c), k: om && om.lantern.has(i) ? om.lantern.get(i) : 1 }))
-            .filter((x) => x.d < (x.l[7] || 12))
+            .filter((x) => x.d < (x.l[8] || x.l[7] || 12))
             .sort((a, b) => a.d - b.d);
         // A hall's great fire is seen by from all over it, so it has its place first.
         // Two of them, in a hall so tall that it has more.
